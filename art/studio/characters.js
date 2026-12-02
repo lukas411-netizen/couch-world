@@ -96,7 +96,7 @@ export const LOOKS = {
   // The standalone Couch World family (2026-12-01). Dad: beard, trucker hat, plaid shirt, jeans, grey work socks.
   dad: {
     skin: '#e6b998', blush: '#dd9a86', hair: '#3a2a20', hairHi: '#5a4232',
-    shirt: '#a8392e', shirtTrim: '#a8392e', plaid: '#5c1a1c', shirtHem: 0.645, hem: 0.115, shorts: '#3d5878', belly: 0.6,
+    shirt: '#a8392e', shirtTrim: '#a8392e', plaid: '#5c1a1c', shirtHem: 0.705, hem: 0.115, shorts: '#3d5878', belly: 0.6, fit: 1, jeans: 1,
     trucker: '#27405e', truckerFront: '#efe7d3', truckerPatch: '#d9892b', beard: 1,
     socks: '#8f9296', sockToe: '#efe9dc', sockBand: '#b3352b',
     shoe: '#8f9296', shoeSole: '#8f9296', shoeStripe: '#8f9296', jet: '#ff9a3c',
@@ -493,19 +493,19 @@ function girlParts(who, look, F) {
   sh(cone(S([-0.13, 0.997, -0.006]), S([0.13, 0.997, -0.006]), 0.046 * rb), 'Chest', 0.06);
   sh(ell(S([0, 0.80, 0]), [0.114 * rb * (look.waist ?? 1), 0.1 * rb, 0.082 * rb * (look.waist ?? 1)]), 'Spine', 0.07);
   if (look.bust) for (const s of [1, -1]) sh(ell(S([s * 0.05, 0.915, 0.044]), [0.05 * rb, 0.036, 0.046 * rb]), 'Chest', 0.045);
-  sh(ell(S([0, 0.715, 0.0]), [0.147 * rb, 0.085 * rb, 0.104 * rb]), 'Hips', 0.06);
-  { const sl = look.sleeve ?? 1; for (const [s, L] of [[1, 'L'], [-1, 'R']]) sh(cone(S([s * 0.135, 0.993, -0.006]), S([s * lerp(0.135, 0.17, sl), lerp(0.993, 0.872, sl), -0.01]), 0.053 * rb, lerp(0.05, 0.047, sl) * rb), 'UpperArm_' + L, 0.035); }
+  sh(ell(S([0, 0.715, 0.0]), [(look.fit ? 0.135 : 0.147) * rb, 0.085 * rb, 0.104 * rb]), 'Hips', 0.06);
+  { const sl = look.sleeve ?? 1; for (const [s, L] of [[1, 'L'], [-1, 'R']]) sh(cone(S([s * 0.135, 0.993, -0.006]), S([s * lerp(0.135, 0.17, sl), lerp(0.993, 0.872, sl), -0.01]), 0.053 * rb, lerp(0.05, 0.047, sl) * rb), 'UpperArm_' + L, look.fit ? 0.02 : 0.035); }
   if (F.grown && !look.dress) for (const [s, L] of [[1, 'L'], [-1, 'R']]) {
     sh(cone(S([s * 0.17, 0.872, -0.01]), S([s * 0.172, 0.80, -0.012]), 0.047 * rb, 0.04 * rb), 'UpperArm_' + L, 0.02);
     sh(cone(S([s * 0.172, 0.80, -0.012]), S([s * 0.1845, 0.662, -0.001]), 0.04 * rb, 0.031 * rb), 'LowerArm_' + L, 0.02);
   }
-  if (look.belly) sh(ell(S([0, 0.79, 0.016]), [0.27 * look.belly, 0.25 * look.belly, 0.235 * look.belly]), 'Spine', 0.06); // a big round middle
+  if (look.belly) sh(look.fit ? ell(S([0, 0.79, 0.03]), [0.2 * look.belly, 0.25 * look.belly, 0.235 * look.belly]) : ell(S([0, 0.79, 0.016]), [0.27 * look.belly, 0.25 * look.belly, 0.235 * look.belly]), 'Spine', look.fit ? 0.045 : 0.06); // a big round middle (round 13 'fit': forward, not out into the sleeves)
   shirtOps.push({ and: half([0, -1, 0], -S([0, look.shirtHem ?? 0.70, 0])[1]), k: 0.012 });
   { const nk = look.dress ? 1.22 : 1; shirtOps.push({ sub: ell(S([0, 1.05, 0.016]), [0.058 * rb * nk, 0.05 * rb * nk, 0.062 * rb * nk]), k: 0.012 }); }
   const trimC = C(look.shirtTrim), shirtC = C(look.shirt);
   const neckC = S([0, 1.035, 0.016]);
   const shirt = {
-    name: 'shirt', h: 0.0062 / q, ne: 0.003, ops: shirtOps, blend: 0.03,
+    name: 'shirt', h: 0.0062 / q, ne: 0.003, ops: shirtOps, blend: look.fit ? 0.014 : 0.03,
     // cloth glow tinted with the cloth's own colour: a white sheen washed the clothes out to grey under the house lights
     mat: { name: 'shirt', rough: 0.88, sheen: 0.3, sheenRough: 0.6, sheenColor: tint(look.shirt) },
   };
@@ -523,7 +523,7 @@ function girlParts(who, look, F) {
     if (look.plaid) {
       // check shirt: dark bands across and down, cut as their own thin layer so the edges are clean
       const per = 0.07 * rb, band = (v) => (Math.abs((((v / per) % 1) + 1) % 1 - 0.5) - 0.13) * per;
-      parts.push({ name: 'plaid', h: 0.0042 / q, ne: 0.0024, blend: 0.03, colorHex: look.plaid, displace: (p, d) => d - 0.002,
+      parts.push({ name: 'plaid', h: 0.0042 / q, ne: 0.0024, blend: look.fit ? 0.014 : 0.03, colorHex: look.plaid, displace: (p, d) => d - 0.002,
         ops: [...shirtOps, { and: field((p) => Math.min(band(p[1]), band(p[0] + per * 0.5)), [0, 0, 0], 0), k: 0.002 }],
         mat: { name: 'plaid', rough: 0.9, sheen: 0.25, sheenRough: 0.6, sheenColor: tint(look.plaid) } });
     }
@@ -582,13 +582,30 @@ function girlParts(who, look, F) {
   if (F.grown && !look.dress) for (const [s, L] of [[1, 'L'], [-1, 'R']]) {
     shortsOps.splice(3, 0, { add: cone(S([s * 0.072, 0.50, 0.004]), S([s * 0.062, 0.37, 0.008]), 0.064 * rb, 0.05 * rb), bone: 'UpperLeg_' + L, k: 0.02 },
       { add: cone(S([s * 0.062, 0.37, 0.008]), S([s * 0.058, 0.08, -0.003]), 0.05 * rb, 0.042 * rb), bone: 'LowerLeg_' + L, k: 0.02 });
+    // round 13 (Luke: "holes in the back of his pants"): the calf under the jeans bulged out through the back of the
+    // leg. The jeans get a calf of their own, a little roomier than the leg inside, and a fuller knee.
+    if (look.jeans) { const lw = (look.legW ?? 1) * rb;
+      shortsOps.splice(3, 0, { add: ell(S([s * 0.06, 0.25, -0.012]), [0.037 * lw + 0.012, 0.12 * lw, 0.036 * lw + 0.014]), bone: 'LowerLeg_' + L, k: 0.04 },
+        { add: sphere(S([s * 0.062, 0.37, 0.004]), 0.053 * rb), bone: 'LowerLeg_' + L, k: 0.03 }); }
   }
   parts.push({ name: 'shorts', h: 0.007 / q, ne: 0.003, ops: shortsOps, colorHex: look.shorts, blend: 0.025,
     mat: { name: 'shorts', rough: 0.85, sheen: 0.25, sheenRough: 0.6, sheenColor: tint(look.shorts) },
     color: (p) => {
       const c = hex(look.shorts);
       const hem = F.grown ? 0 : smooth(S([0, 0.53, 0])[1], S([0, 0.515, 0])[1], p[1]);
-      return mix(c, c.map((v) => v * 0.72), hem * 0.6);
+      let out = mix(c, c.map((v) => v * 0.72), hem * 0.6);
+      if (look.jeans) {
+        // plain jeans from behind: two back pockets with a stitch line, a seam down the middle and down each side
+        const y = p[1], ax = Math.abs(p[0]), dk = c.map((v) => v * 0.7), st = [0.86, 0.66, 0.36];
+        const py0 = S([0, 0.6, 0])[1], py1 = S([0, 0.69, 0])[1], px0 = S([0.025, 0, 0])[0], px1 = S([0.105, 0, 0])[0];
+        if (p[2] < -0.02 && y > py0 - 0.01 && y < py1 && ax > px0 && ax < px1) {
+          const e = Math.min(ax - px0, px1 - ax, y - py0 + 0.01 * (1 - Math.abs((ax - (px0 + px1) / 2) / ((px1 - px0) / 2))), py1 - y);
+          out = e < 0.006 ? dk : e < 0.010 ? mix(out, st, 0.3) : out.map((v) => v * 0.93);
+        }
+        if (p[2] < 0 && ax < 0.0045 && y > S([0, 0.6, 0])[1]) out = dk;                       // the seat seam
+        if (Math.abs(p[2] + 0.004) < 0.004 && ax > 0.11) out = mix(out, dk, 0.6);            // outside leg seams
+      }
+      return out;
     } });
 
   // ---- dress: a flared skirt from the waist to the knee, and a thin belt ----
