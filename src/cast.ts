@@ -15,7 +15,7 @@ import type { Pose } from './bob';
 export const CAST_SCALE = 1.6 / 1.314;
 /** the flail after a fork or spoon launch: how long (s), how fast the arms go round (rad/s), how far she rocks over (rad) */
 /** how silly Dad looks in the air (0 = as tidy as everybody else) */
-export const DAD_WOBBLE = 1;
+export const DAD_WOBBLE = 0.62;   // round 13 (Luke: "a bit too extreme"): was 1
 export const FLAIL = { dur: 0.95, speed: 17, roll: 0.45 };
 const ONCE = ['crouch', 'jump', 'land', 'flip', 'cartwheel', 'wave'];
 const loader = new GLTFLoader();
@@ -49,6 +49,8 @@ export class CastHero {
   private q = new THREE.Quaternion(); private e = new THREE.Euler();
   private hipY0: number | null = null; private hipWrote = NaN;
   landed() { this.landT = 0; }
+  /** round 13: put down for good (sat back in a seat): no tip, roll or air pose left over */
+  settle() { this.dadPitch = 0; this.dadRoll = 0; this.dadVy = 0; this.airW = 0; this.airVy = null; this.spin = 0; }
   soft = false;                    // gentle bouncing on the title couch: small, loose versions of the air poses
   crouchOv: number | null = null;  // set by the title bounce: how deep in the cushion she is (0..1), instead of the landing timer
   /** 0..1: how folded into the cushion she is right now */
@@ -148,6 +150,9 @@ export class CastHero {
       if (hips.position.y === this.hipWrote) hips.position.y = this.hipY0;   // no clip moved it: undo last frame's drop
       this.hipWrote = NaN;
     }
+    // round 13: back on his feet (or his seat), Dad's tip and roll settle out. They used to freeze where they were when
+    // the air ended, which left him hanging tilted in mid-air over the couch after a fall.
+    if (this.airVy === null) { const d = Math.max(0, 1 - dt * 10); this.dadPitch *= d; this.dadRoll *= d; this.dadVy = 0; }
     if (this.airW < 0.01 || this.airVy === null) return;
     const u = THREE.MathUtils.clamp(this.airVy / 15.5, -1.3, 1.4);
     const cl = THREE.MathUtils.clamp, ss = (x: number) => { x = cl(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -211,11 +216,11 @@ export class CastHero {
       const ring = Math.exp(-2.4 * this.dadRing), st = this.dadStyle, sd = this.dadSide;
       // round 11 (Luke: "maybe dad lands on his back or something the odd time"): style 3, about one bounce in six, he tips
       // over backwards at the top, comes down flat on his back with his legs in the air, and the cushion throws him up again
-      const pT = st === 3 ? -0.3 * (top + f) + 0.1 * Math.sin(t * 3.1) : (st === 1 ? 0.12 * r : st === 2 ? 0.62 * r + 0.5 * top + 0.32 * f : 0.55 * r + 0.1 * top - 0.34 * f) + 0.14 * Math.sin(t * 3.1) + 0.3 * ring * Math.sin(this.dadRing * 12);
-      const rT = st === 3 ? sd * (0.2 * r + 0.75 * top + 1.3 * f) + 0.1 * Math.sin(t * 4.3) : sd * (st === 1 ? 0.3 * r + 0.62 * top + 0.4 * f : 0.1 + 0.22 * top) + 0.16 * Math.sin(t * 4.3 + 1) + 0.34 * ring * Math.sin(this.dadRing * 10 + 1.3) * sd;
+      const pT = st === 3 ? -0.3 * (top + f) + 0.1 * Math.sin(t * 3.1) : (st === 1 ? 0.12 * r : st === 2 ? 0.62 * r + 0.5 * top + 0.32 * f : 0.55 * r + 0.1 * top - 0.34 * f) + 0.14 * Math.sin(t * 3.1) + 0.18 * ring * Math.sin(this.dadRing * 12);
+      const rT = st === 3 ? sd * (0.2 * r + 0.75 * top + 1.3 * f) + 0.1 * Math.sin(t * 4.3) : sd * (st === 1 ? 0.3 * r + 0.62 * top + 0.4 * f : 0.1 + 0.22 * top) + 0.16 * Math.sin(t * 4.3 + 1) + 0.2 * ring * Math.sin(this.dadRing * 10 + 1.3) * sd;
       const k = Math.min(1, dt * 9);
       const gg = st === 3 ? 1 : g; this.dadPitch += (gg * pT * w - this.dadPitch) * k; this.dadRoll += (gg * rT * w - this.dadRoll) * k;
-      legBack = st === 3 ? -(0.5 * top + 0.75 * f) * g : st === 1 ? 0 : (1.05 * r + 0.35 * top) * g; bendFwd = (st === 3 ? 0.25 * f : st === 1 ? 0.1 : 0.5 * r + 0.25 * top) * g; pedal = (st === 3 ? 0.9 : 0.2 + 0.75 * f) * g; stick = st === 1 ? (0.5 * top + 0.4 * f + 0.25 * r) * g * sd : 0;
+      legBack = st === 3 ? -(0.5 * top + 0.75 * f) * g : st === 1 ? 0 : (1.05 * r + 0.35 * top) * g; bendFwd = (st === 3 ? 0.25 * f : st === 1 ? 0.1 : 0.5 * r + 0.25 * top) * g; pedal = (st === 3 ? 0.55 : st === 0 ? 0.35 * f : 0.08 + 0.2 * f) * g;   // round 13: a big pedal only one bounce in three stick = st === 1 ? (0.5 * top + 0.4 * f + 0.25 * r) * g * sd : 0;
       hd = -this.dadRoll * 0.7;
     } else { this.dadPitch *= Math.max(0, 1 - dt * 12); this.dadRoll *= Math.max(0, 1 - dt * 12); this.dadVy = 0; }
     for (const [sd, s, tuck] of [['L', 1, 1], ['R', -1, neat ? 1 : 0.8]] as const) {
@@ -224,9 +229,9 @@ export class CastHero {
       this.bend('UpperArm_' + sd, A.armX + g * 0.4 * Math.sin(t * 7.3 + ph), 0, s * (A.arm + g * (0.55 * Math.sin(t * 9.1 + ph) - 0.2)), w);
       this.bend('LowerArm_' + sd, -A.elbow * 0.5, 0, s * (A.elbow * 0.8 + g * 0.6 * (0.5 + 0.5 * Math.sin(t * 12.7 + ph * 1.3))), w);
       this.bend('Hand_' + sd, 0, 0, g * 0.5 * Math.sin(t * 15 + ph), w);
-      this.bend('UpperLeg_' + sd, -th + legBack - (g * 0.3 + pedal * 0.7) * Math.sin(t * (8.2 + pedal * 9) + ph * 1.6), s * A.splay * 1.2, s * (A.splay + g * (0.22 + 0.12 * Math.sin(t * 6.1 + ph))) + (s * stick > 0 ? stick * 1.1 : stick * 0.15), w);
-      this.bend('LowerLeg_' + sd, kn + legBack * 0.9 + (g * 0.35 + pedal * 0.6) * (0.5 + 0.5 * Math.sin(t * (10.3 + pedal * 9) + ph * 2)), 0, 0, w);
-      this.bend('Foot_' + sd, 0.55 * r * (1 - c) - (kn - th) * c, 0, g * 0.3 * Math.sin(t * 11 + ph), w);
+      this.bend('UpperLeg_' + sd, -th + legBack - (g * 0.22 + pedal * 0.55) * Math.sin(t * (5.2 + pedal * 4) + ph * 1.6), s * A.splay * 1.2, s * (A.splay + g * (0.22 + 0.12 * Math.sin(t * 6.1 + ph))) + (s * stick > 0 ? stick * 1.1 : stick * 0.15), w);
+      this.bend('LowerLeg_' + sd, kn + legBack * 0.9 + (g * 0.25 + pedal * 0.45) * (0.5 + 0.5 * Math.sin(t * (6.3 + pedal * 4) + ph * 2)), 0, 0, w);
+      this.bend('Foot_' + sd, 0.55 * r * (1 - c) - (kn - th) * c, 0, g * 0.2 * Math.sin(t * 7 + ph), w);
     }
     this.bend('Spine', A.spine + bendFwd, 0, g * 0.16 * Math.sin(t * 5.3) - hd * 0.4, w); this.bend('Chest', A.spine * 0.5 + bendFwd * 0.4, g * 0.12 * Math.sin(t * 4.1), g * 0.1 * Math.sin(t * 6.7 + 1), w);
     this.bend('Neck', 0, 0, hd * 0.5, w); this.bend('Head', (g > 0 ? A.head * 0.3 - bendFwd * 0.8 : A.head) + g * 0.12 * Math.sin(t * 8.9), g * 0.15 * Math.sin(t * 3.7), g * 0.2 * Math.sin(t * 6.1 + 2) + hd, w);
@@ -355,7 +360,8 @@ export class CastHero {
   /** Dad is coming down flat on his back (main.ts plays the thump) */
   get flopped() { return this.dadStyle === 3 && Math.abs(this.dadRoll) > 0.8; }
   private dadVy = 0; private dadN = 0; private dadSide = 1; private dadStyle = 0; private dadRing = 9; private dadPitch = 0; private dadRoll = 0;
-  flailOut(dir: number, dur = FLAIL.dur) { this.flailT = 0; this.flailDur = dur; this.flailDir = dir < 0 ? -1 : 1; }
+  flailRollK = 1;   // round 13: the dive into the crack kicks the legs without rocking the body over
+  flailOut(dir: number, dur = FLAIL.dur, roll = 1) { this.flailT = 0; this.flailDur = dur; this.flailDir = dir < 0 ? -1 : 1; this.flailRollK = roll; }
   private flailLayer(dt: number) {
     this.flailT += dt;
     const u = this.flailT / this.flailDur;
@@ -373,7 +379,7 @@ export class CastHero {
     }
     this.bend('Spine', -0.15, 0, 0.12 * Math.sin(t * 9), w); this.bend('Head', -0.25 + 0.15 * Math.sin(t * 11), 0.2 * Math.sin(t * 7), 0, w);
     // the body rocks over the way she is flying and wobbles; it is all back to upright by the time she comes down
-    this.flailRoll = -this.flailDir * (FLAIL.roll + 0.22 * Math.sin(t * 10)) * w;
+    this.flailRoll = -this.flailDir * (FLAIL.roll + 0.22 * Math.sin(t * 10)) * w * this.flailRollK;
   }
 
   // ---- Dad's cannonball: knees up, arms round them, and down he comes.

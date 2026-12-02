@@ -116,3 +116,16 @@ on 2026-12-01 (same as game-next then). Plan doc: https://claude.ai/artifact/Qjj
   scene; a tap skips. talk() puts a bubble over the speaker's head ('say talk' pops last as long as the line needs).
   DAD (Luke: lands on his back the odd time): cast.ts dadStyle 3, about one bounce in six after the third: he rolls over
   flat and lands with a thump and a puff (main.ts land, CastHero.flopped). Tests tools/solo11.
+- Round 13 (2026-12-02, test copy only; Luke's notes on Dad, the dive and the ticket). DAD'S MODEL (art/studio
+  characters.js, look flags `fit` and `jeans`, re-exported to public/cast/dad.glb with art/family/slim.py): a fitted
+  shirt (belly goes forward, not out into the sleeves; sharper skin weights, so raised arms no longer pull "wings"), a
+  straight hem at 0.705 above the jeans (it used to run down between the legs like a swimsuit), and plain jeans (own calf
+  and knee so the leg no longer pokes through the back, two back pockets and seams painted in). WOBBLE: DAD_WOBBLE 0.62,
+  smaller ring, slower and smaller pedalling, a big pedal one bounce in three (cast.ts). FLOATING DAD FIX: Dad's tip and
+  roll froze when the air ended (cast.ts airLayer); now they settle, and after a fall Mom and Dad drop back into their
+  own seat (main.ts outroStep, CastHero.settle). DIVE (main.ts jumpStep): a sitter stands up first, hop onto the seat,
+  turn to face the back, over head first, down into the crack; each player has a clip plane (setupClip/clipAt) that hides
+  what is inside the couch, and their own place along the crack (crackX). WAY BACK OUT: shoots straight up out of the
+  crack at full size, then the arc (a fall turns one tumble about the middle). TICKET: at most four rows (all rows have a
+  data-p), and #recap scrolls inside itself so AGAIN and home are always on screen. Tests: tools/solo13 (dive, spit,
+  recap, air; SHOTS sets the picture folder).

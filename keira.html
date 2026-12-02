@@ -513,6 +513,10 @@
   .solo #hud::before { left:calc(50% - 50vw); right:auto; width:100vw; }
   .solo #over { background:none; } .solo #over::before, .solo #paused::before { content:''; position:fixed; left:calc(50% - 50vw); width:100vw; top:0; bottom:0; background:rgba(12,6,16,.72); z-index:-1; }
   .solo #paused { background:none; }
+  /* round 13 (Luke: a long ticket could not be closed): the ticket scrolls inside itself, AGAIN and home stay on screen */
+  .solo #recap { max-height:calc(100dvh - var(--safe-top) - var(--safe-bot) - 196px); overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+  .solo #recap::-webkit-scrollbar { display:none; }
+  @supports not (height:100dvh) { .solo #recap { max-height:calc(100vh - 196px); } }
   .solo #loading { left:calc(50% - 50vw); width:100vw; background:#120b12; color:#fbf8f0; font:400 20px var(--type); }
   .solo #loading::after { border-color:var(--tick); border-right-color:transparent; width:34px; height:34px; border-width:4px; margin-top:76px; }
   /* start screen: three tape labels top left, the cog top right */
