@@ -22,8 +22,8 @@ time", as many rounds as needed.
 
 | What | Where |
 |---|---|
-| Source (the only copy that matters now) | GitHub `lukas411-netizen/couch-world`, branch `main` |
-| Test link (new) | https://lukas411-netizen.github.io/couch-world/ (rebuilt on every push to `main`) |
+| Source (the only copy that matters now) | GitHub `lukas411-netizen/couch-world` (public), branch `main` |
+| Test link (new) | https://lukas411-netizen.github.io/couch-world/ (every push to `main` rebuilds the `gh-pages` branch, which GitHub serves; never edit `gh-pages` by hand) |
 | Old test link (kept working, frozen) | https://lukas411-netizen.github.io/up-to-no-good/couch-solo/ (repo up-to-no-good, commit 1b0c35f) |
 | Build steps and code map | `README.md`, then `README_SOLO.md` (every round's code, save names, debug hooks) |
 | Family models (Mom, Dad, girls, George, the 70s couch) | `public/cast/*.glb`; how Mom and Dad were made: `art/family/README.md`, the Art Studio code in `art/studio/` |
@@ -111,6 +111,38 @@ star; old test saves still hold big penny jars from before round 11.
 - Luke drops rough ideas; Claude decides do, axe or later, and says where each went.
 - USAGE: Luke batches his notes into one list per round. After each round, close the thread and start the next round
   in a fresh thread with a short handoff (long threads cost a lot).
+
+## 3D art: Meshy and Blender (still works here)
+
+Luke picked this pipeline on 2026-11-29: Meshy (AI) makes a model's shape and paint, then Blender scripts finish it
+(palette, size, origin, triangle budget). Blender runs in the cloud container as a Python module, no Mac needed:
+`pip install bpy` (Blender 5.3, Python 3.13, about 430 MB). Render checks with Cycles on CPU (Workbench needs a GPU).
+
+Recipes and scripts copied from the old project into `art/pipeline/`:
+- `boat/README.md` (asset 1, the first full recipe) and `boat/tools/grade.py`: THE SHARED FINISH for every AI texture.
+  It pulls each colour the AI painted onto the game palette, keeps the grain, shrinks to 1024. `look.py` renders any GLB
+  from four sides.
+- `furniture/` (asset 2, big furniture; `grade2.py` colour families) and `small/` (asset 3, 23 small things: queue
+  runner `runq.py` with the prompts, `finish_small.py` weld, thin to ~2500 triangles, fit to size, grade, JPEG 512).
+- The Art Studio for the family characters is separate: `art/studio/` and `art/family/` (code-built, not AI).
+
+Meshy account: Luke pays for Meshy Pro (about US$20 a month, 1,100 credits a month, resets on the 29th; about 280
+were left on 2026-11-30). Costs: preview 5 credits with ai_model `meshy-6-lite` (20 with `meshy-6`), refine 10. Max 10
+jobs queued at once. The API key is NEVER typed into code or chat: it is a Network secret in the cloud environment for
+host `api.meshy.ai`, and the proxy adds the key itself, so scripts call `https://api.meshy.ai/openapi/v1/...` with no
+key (check: `GET /openapi/v1/balance`). The network must also allow `assets.meshy.ai` (downloads).
+IF THE NEW PROJECT USES A DIFFERENT CLOUD ENVIRONMENT, Luke has to add that secret and those two hosts to it (Claude
+can read the environment docs and give him the button). If the new project uses the same Default environment, it
+already works.
+
+Lessons: ask Meshy for the object alone; an AI mesh is one fused shell (fix by moving vertices, not deleting parts);
+AI lamp shades and thin parts come out torn, rebuild them by script; a multi-material GLB loads as a Group, so find
+the node by name.
+
+LUKE'S TASTE FOR MODELS: clean, bright, stylised, smooth tidy shapes. NOT realistic, gritty, dirty or worn
+(2026-11-30 he rejected the AI dog bed: "i dont want things looking like super realistic like a dirty dog bed i just
+want them to look good"; he preferred the code-built navy velvet bed with gold piping). Show him pictures first; new
+models go on the test link before anything else.
 
 ## Test method that works
 
