@@ -1,0 +1,31 @@
+{
+  "name": "boost-bob",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "embed": "node scripts/embed-bob.mjs && node scripts/embed-cast.mjs && node scripts/embed-crop.mjs",
+    "build": "npm run embed && vite build",
+    "preview": "vite preview --host",
+    "typecheck": "tsc --noEmit",
+    "compress-bob": "gltf-transform meshopt art/bob_two_legs_original.glb public/bob.glb"
+  },
+  "dependencies": {
+    "@fontsource/abril-fatface": "^5.3.0",
+    "@fontsource/alfa-slab-one": "^5.3.0",
+    "@fontsource/fredoka": "^5.3.0",
+    "@fontsource/lilita-one": "^5.3.0",
+    "@fontsource/nunito": "^5.3.0",
+    "@fontsource/permanent-marker": "^5.3.0",
+    "@fontsource/special-elite": "^5.3.0",
+    "@fontsource/titan-one": "^5.3.0",
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/cli": "4.1.1",
+    "@types/three": "0.170.0",
+    "typescript": "5.6.3",
+    "vite": "5.4.11"
+  }
+}

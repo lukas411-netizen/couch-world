@@ -1,0 +1,23 @@
+const { chromium } = require('playwright');
+(async () => {
+  const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true });
+  const page = await ctx.newPage(); const ext = [], errors = [];
+  page.on('request', (r) => { if (!r.url().startsWith('http://localhost') && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) ext.push(r.url()); });
+  page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto('http://localhost:4173/keira.html');
+  await page.waitForFunction(() => !!window.__game, null, { timeout: 60000 });
+  await page.waitForTimeout(2500);
+  await page.screenshot({ path: 'out/f_title.png' });
+  const fonts = await page.evaluate(() => [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family + ' ' + f.weight));
+  console.log('loaded fonts', fonts.join(', '));
+  await page.evaluate(() => window.__game.play(0));
+  await page.waitForTimeout(2500);
+  await page.evaluate(() => { const g = __game, B = g.B; const mk = (v, dx) => { const b = g.level.bolts.find(b => b.alive && b.v === v); return b; }; });
+  await page.screenshot({ path: 'out/f_play.png' });
+  await page.evaluate(() => window.__game.gameOver());
+  await page.waitForTimeout(2500);
+  await page.screenshot({ path: 'out/f_over.png' });
+  console.log('external requests', ext); console.log('errors', errors.slice(0, 5));
+  await browser.close();
+})();

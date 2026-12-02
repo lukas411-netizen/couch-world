@@ -1,0 +1,31 @@
+// round 6: the title with the calendar, today's couch through the dive, channel 13, the recap of a daily climb
+const { open } = require('/home/user/cs/tools/couch-round/lib.cjs');
+const fs = require('fs'); const { execSync } = require('child_process');
+const OUT = process.env.OUT || 'misc', D = `/home/user/shots/${OUT}`;
+fs.rmSync(D, { recursive: true, force: true }); fs.mkdirSync(D, { recursive: true });
+(async () => {
+  const init = `try { localStorage.setItem('cw.km.intros.v1', JSON.stringify({ family: 1 })); localStorage.setItem('cw.ung_runs','3'); } catch (e) {}`;
+  const { browser, page, errors } = await open('?nohint&nointro&autopilot', { w: +(process.env.W || 390), h: +(process.env.H || 844), init });
+  await page.waitForTimeout(3500);
+  await page.screenshot({ path: `${D}/00_title.png` });
+  await page.click('#calBtn');
+  await page.waitForTimeout(900); await page.screenshot({ path: `${D}/01_dive.png` });
+  await page.waitForTimeout(3200); await page.screenshot({ path: `${D}/02_start.png` });
+  await page.waitForTimeout(5000);
+  await page.evaluate(() => window.__r6.tv13());
+  await page.waitForTimeout(700); await page.screenshot({ path: `${D}/03_tv.png` });
+  await page.waitForTimeout(2500); await page.screenshot({ path: `${D}/04_tv.png` });
+  await page.waitForTimeout(9000); await page.screenshot({ path: `${D}/05_after.png` });
+  const st = await page.evaluate(() => ({ s: window.__game.state, m: Math.floor(window.__game.maxY * 2), daily: window.__game.daily, tv: document.documentElement.classList.contains('tv13') }));
+  console.log(JSON.stringify(st));
+  await page.evaluate(() => { if (window.__game.state === 'play') window.__game.gameOver(); });
+  await page.waitForTimeout(700); await page.screenshot({ path: `${D}/06_fall.png` });
+  await page.waitForTimeout(3000);
+  await page.evaluate(() => document.getElementById('recap')?.classList.add('skip'));
+  await page.waitForTimeout(700); await page.screenshot({ path: `${D}/07_recap.png` });
+  await page.click('#home'); await page.waitForTimeout(1500); await page.screenshot({ path: `${D}/08_title2.png` });
+  console.log('pennies', await page.evaluate(() => localStorage.getItem('pennies.v1')), 'daily', await page.evaluate(() => localStorage.getItem('daily6.v1')));
+  console.log(errors.slice(0, 8).join('\n') || 'no errors');
+  await browser.close();
+  execSync(`montage ${D}/*.png -tile 9x -geometry 293x634+2+2 -background '#222' ${D}.png`);
+})();

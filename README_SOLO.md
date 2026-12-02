@@ -1,0 +1,118 @@
+# Couch World standalone app (started 2026-12-01)
+
+Source of the standalone Couch World (Luke: ship Couch World FIRST as its own app). Forked from /mnt/project-files/game
+on 2026-12-01 (same as game-next then). Plan doc: https://claude.ai/artifact/QjjDcuiPdBbzruJaP9Qxo6
+
+- Build: `npm install`, then `VITE_SOLO=1 npm run build`. Copy `dist/keira.html` to repo folder `couch-solo/index.html`
+  and `dist/assets/*` (not workshop-*) to `couch-solo/assets/`. Test link:
+  https://lukas411-netizen.github.io/up-to-no-good/couch-solo/
+- src/solo.ts: `SOLO` flag, the girls' store names (Iris = Keira's look, Lulu = Mila's look), the Lost and Found box
+  (save `box.v1`). store.ts puts `cw.` in front of every save name in a SOLO build, so it never touches the family's
+  game or the store game.
+- Done in step 1: no house links (FROM_HOUSE off, no inbox, no run note, no Bertram key, no house save read), finds go
+  to the box, one-of-a-kind finds stop once in the box, Grandpa's car keys and the overdue book removed, teeth renamed,
+  Dad's TV Remote, Mom's earring text, end screen says "In your Lost and Found box".
+- Done in round 2 (2026-12-01, repo e801f78, test copy only): the whole family plays. src/solo.ts holds FAMILY (five
+  players, each with a move and a feel: Iris spin kick, Lulu somersault kick, George zoomies with one extra hop, Mom
+  twirl and floats down, Dad cannonball), the unlocks (George at The Springs 100 m, Mom at The Coin Seam 230 m, Dad
+  when his remote is in the box; `?all` opens everyone for testing), FLOORS (ten named floors, one goal each, counts
+  kept in save `floors.v1`) and settings (`settings.v1`). src/family.ts builds the living room, the couch
+  (public/cast/couch70.glb, tinted rust), Dad's can of pop, the curb scene and the FREE / please sign.
+  src/intro_family.ts is the story (id `family`; `?intro` plays it again, `?nointro` skips it). Mom and Dad are
+  public/cast/mom.glb and dad.glb, made in the Art Studio (/mnt/project-files/art/refined/family/README.md).
+  New finds in src/couch.ts (hairtie, brick, granola, candle, earbud, carkeys, glasses, five). Dad's remote is the sure
+  find from 300 m until it is in the box. Icon drawing: store/icon.svg and store/icon-1024.png.
+- Testing: tools in tools/solo-round (s1 to s5 capture scripts). The dev server reloads the page on any source edit,
+  so never edit while a capture is running.
+- Still to do: the separate app project and app id (Luke confirms the id and developer name first), free or paid
+  (Luke), real tablets, sound check of the settings switches on a device.
+- Round 5 (2026-12-01, repo e09b0f2, test copy only): the "one more time" loop. src/meta.ts holds the penny jar
+  (save `pennies.v1`), upgrades (`shop.v1`: springier cushions, stronger magnet, Caught You! pillow, the Elevator),
+  13 find jars (progress read from `box.v1`, celebrated once in `jars.v1`), Dad's daily ask (`ask.v1`) and the
+  20 stages of 500 m with their stacking twists (`knobs()`). world.ts reads the knobs (gaps, widths, creatures,
+  sliding, crumbling, drifting and fading seats, creature speed); main.ts runs drafts, lint rain, flickering lights,
+  rusty springs and the catch (twistStep, catchFall). FLOORS (solo.ts) go on to 9500 m (27 floors); the way out is at
+  10,000 m. family.ts makeRewards() puts the jar rewards in the living room; main.ts applyRewards() changes the
+  family (Dad's green flannel and reading glasses, Mom's pinned-up hair and pearls, Lulu's side ponytail).
+  George is no longer playable (Luke): he stays asleep on the couch arm. Tests: tools/solo5 (title, climb with
+  START/BEST for the elevator, outro at 10,000 m, catch).
+- Round 6 (2026-12-02, repo 1dd1ef6, test copy only): the first "make it incredible" round. src/hand.ts and main.ts
+  "round 6" block: Dad's hand comes down the couch (Mom's when Dad plays), grabs, hauls about 60 m, drops pennies;
+  Channel 13 (fifth remote click in one climb: black and white, pennies x3 for 9 s); today's couch (calendar on the
+  wall, seeded climb, streak pennies, save `daily6.v1` plus the old `ung_daily`); goal chip under the pause button;
+  hit-stop, launch lens kick and spark trail, pennies fly to the counter, fall whistle and dust puff; one card per
+  floor. Tests: tools/solo6 (hand.cjs, misc.cjs). Debug hook window.__r6.
+- Round 7 (2026-12-02, repo f292777, test copy only): src/looks.ts gives each of the 27 floors its own look (LOOKS, in
+  the order of FLOORS): one of 17 wall cloths drawn on a canvas (wallTex), what hangs in the air (MOTES), what drifts
+  far back (mix, new far things in EXTRA: stuffing puff, tack, needle, aerial, bulb), the light tint and a wall
+  brightness (gain). main.ts lookStep() blends this floor's wall into the next over the last 40 m; skyStops() gives each
+  floor its own haze (it was near black above 1,200 m). A fall is startSpit(): the outro run with `spit: true`
+  (cameOut() is the real way out). George's visit is GEO/geoStep (kids[2], not playable). audio.lift makes the tune a
+  little quicker and fuller with height. Tests: tools/solo7 (heights, spit, george, flow; build, then
+  `npx vite preview --port 4173`, so edits never reload a capture). Debug hook window.__r7.
+- Round 8 (2026-12-02, repo 35a06c6, test copy only): main.ts roomStep `fam.jolt` is the family's reaction when a
+  fall lands somebody back on the couch (everyone thrown off the seat in a wave, Dad's pop splashes and he says a
+  short line, the sister is launched, George leaves the arm, the couch squashes, the lake picture swings on its nail
+  and hangs a little more crooked each time: family.ts `frames`). src/landmarks.ts: one landmark per floor (MAKERS in
+  the order of FLOORS; `bake` welds the still parts into one mesh per colour; anything that moves is marked
+  `userData.live`), placed by main.ts lmStep/lmAt (once per climb, 45% up the floor or 70 m in), and makeShafts()
+  for the light on The Way Out (from 9,500 m). shareCard()/shareRun(): the "share" button on the ticket (#shareBtn)
+  draws a 1080x1350 picture and hands it to the phone's share sheet, or saves it. #teach: a finger that slides then
+  taps, shown on the first two climbs on touch screens instead of the worded hint (`?teach` forces it).
+  Tests: tools/solo8 (spit, marks, share, top, new). Debug hook window.__r8 (LM.dbg = 0..1 forces the light).
+  Under software rendering the living room runs about ten times slower than real time: a stalled-looking test is slow.
+- Hand fix (Luke 2026-12-02: "happens too often and usually drops you in the middle of nowhere so you die"): first hand
+  at 240 to 320 m of a climb (was 115 to 160), then every 900 to 1,300 m (was 330 to 500). In the last half second of
+  the haul handStep picks a plain solid seat 0.6 to 9 units above (H.to), carries her across to it, keeps hold until
+  she is 0.9 above it, and lets go with a small hop (3.5) instead of a toss (14). No such seat: the old toss.
+  Test: tools/solo8/hand.cjs (12 of 12 drops landed at 0, 1,500, 4,000 and 7,000 m).
+- Round 9 (2026-12-02, test copy only): the one-more-go pull. src/pull.ts holds the saves and lists (new saves, never
+  rename: `roll.v1`, `sights.v1`, `secrets.v1`, `warm.v1`, `fam9.v1`); main.ts block "round 9" (R9) holds the play.
+  FRESH SEATS: every landing on a seat not sat on yet this climb adds to a run (seatLanded; chip #rollChip from 3; a note
+  up the scale per seat, audio.note; every fifth pays pull.rollPay); the same seat twice, a bite or lint ends it.
+  FINGERTIP SAVE: coming down up to EDGE (0.34) past a seat's edge still lands (edgeSave). SOMEWHERE TO COME DOWN:
+  safeSeat() when a lost thing going home, the warm breath or the pillow lets go (a seat puffs up if none is in reach);
+  NEVER STRANDED: nextUp()/wayOn() puff up seats when the second bounce in a row has nothing within a plain bounce
+  above (a snapped rusty spring used to leave you stuck for good). Drafts show and sound for WIND_LEAD 0.5 s before they
+  push; a fading seat never goes while she is right above it (world.ts); lights out is softer (#dim). YOUR BEST: tag
+  #bestTag counts down from 40 m under it, newBest() when passed, then counts up in gold. TICKET: #overGap bar (nearest
+  of your best, the next floor, a new elevator stop), rows for the run, secrets and sights; fitRecap() drops the least
+  important rows so AGAIN is always on screen. SIGHTS: the first time a floor's landmark goes by (sightsStep, 10
+  pennies, listed in the Floors sheet). SECRETS: 13 (pull.SECRETS, 25 pennies each), the note on the wall #noteBtn
+  opens the sheet; three are pokes on the title (titlePoke: Dad, George, the lake picture). KINDER START: after three
+  climbs in a row under 80 m, world.ts `kind` widens and closes up the first 100 m until one climb gets past 80 m.
+  Fixed: the first climb from the title never showed its floor's landmark (lmReset in play()).
+  Tests: tools/solo9 (stats.cjs = bot climbs without drawing via window.__r9.sim, with where and why each ended;
+  look.cjs, ticket.cjs, twists.cjs, misc.cjs). tools/couch-round/lib.cjs takes PORT.
+- Round 10 (2026-12-02, repo 7694a4a, test copy only): main.ts block "round 10" (R10; debug on window.__r9).
+  DIFFICULTY: the test bot takes `?skill=0..1` (AP_SKILL: picks its seat late, aims off centre) so climbs can be measured
+  for a child (0.15 to 0.3), an average player (0.5) and a good one (0.75); `?kind` forces the kinder start. Lint is
+  burst, not bumped, while she rises faster than LINT_THROUGH (13). The kinder start (now after 2 short climbs,
+  pull.warmOn) also gives one free pillow catch. CLOSE CALL: closeCall() when she lands on a seat lower than the last
+  one and near the bottom edge (bubble, count on the ticket). LAST TIME: lastSet()/lastStep(), a chalk line where the
+  last climb ended (save `last.v1`), +5 pennies for passing it. keepClear(): banners, sight tags, bubbles and FOUND
+  labels never overlap each other or the card, and stay on the screen. Chip label "new seats in a row" the first three
+  times (`rolltell.v1`). landmarks.ts LIFT (0.42): landmarks keep some of their own colour on dark walls. Lights-out
+  fades as the light on The Way Out grows (LM.k). Title: tap Mom (poke.mom), Mom and Dad look at whoever is picked
+  (fam.pickT), Dad's "1,240 m. Huh." after a new best (fam.bestSay). DAD in the air (cast.ts airLayer, dadStyle 0..2
+  per bounce: dragged up bent double, tipped sideways with a leg out, belly first; dadPitch/dadRoll on the root, a ring
+  after each take-off). Tests: tools/solo10 (marks.cjs, misc.cjs, dad.cjs), tools/solo9/stats.cjs with Q="&skill=0.5".
+- Round 11 (2026-12-02, repo 6516ef2, test copy only). THE SPOTLIGHT (Luke: a spotlight room / workshop in the living
+  room): src/spot.ts holds FITS (16 outfits, colours per model part, a 'hue' turn for Dad's check), EXTRAS (7: pencil,
+  glasses, ponytail, shades, hair up, pearls, readers), what each person has on and what was bought (saves `wear.v1`,
+  `fits.v1`, never rename). main.ts block "round 11": dress() replaces flannel() (vertex colours, originals kept),
+  SP/stageStep/stageCam/openSpot/closeSpot: the picked one stands on the rug, the room lamp becomes the spotlight (no new
+  light), the environment is turned down, the TV tray beside the rug is the workbench and shows the bought upgrades.
+  Opened from the fifth polaroid "Spotlight" or the penny chip (Workshop drawer). Debug window.__r11.
+  RARE PENNIES (Luke: too many): one placed penny every 14 to 24 up, out over the air beside a seat (world.ts
+  sincePenny), one coin at the top of a ride, kicks and lint pay nothing, quarters 4%, rolls every 10th seat, goals
+  5 + 3 x floor, sight 3, secret 10, Dad's ask 15; prices cut about seven times (meta.ts, spot.ts); coin floor goals
+  3/2/8/3/12/4. Measured: a few to 60 pennies a climb (was 100 to 600). `?pen` logs where pennies came from.
+  CALMER CLIMB (Luke: too fast): PACE 0.86 (the play state runs slower than the clock; `?pace=1` turns it off), calm
+  stretches 2.0 to 3.1 apart, 10% wider, never more than 2.7 across from the last seat, a crowded stretch (old spacing)
+  of about 20 m every 120 to 200 m. Bot at skill 0.5: median 472 m, no stuck climbs (same as before).
+  BANTER (Luke: big part of the game; Dad tormented, Mom proper and old fashioned): src/banter.ts AFTER (scenes for the
+  climber, height, best, finds, daily) and IDLE (start screen every 20 to 32 s). After a fall the ticket waits for the
+  scene; a tap skips. talk() puts a bubble over the speaker's head ('say talk' pops last as long as the line needs).
+  DAD (Luke: lands on his back the odd time): cast.ts dadStyle 3, about one bounce in six after the third: he rolls over
+  flat and lands with a thump and a puff (main.ts land, CastHero.flopped). Tests tools/solo11.

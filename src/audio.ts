@@ -1,0 +1,356 @@
+// All sound is synthesised live with Web Audio: no audio files to license or load.
+// A compressor on the master bus keeps it LOUD without clipping.
+
+type Osc = OscillatorType;
+
+export class Audio {
+  ctx?: AudioContext;
+  master!: GainNode;
+  /** ship round 6c: coming from the house, the two switches on the notebook's Settings page decide (sounds, music) */
+  sfxOff = false; musicOff = false;
+  sfxBus!: GainNode;
+  musicBus!: GainNode;
+  noise!: AudioBuffer;
+  muted = false;
+  private musicOn = false;
+  private nextNote = 0;
+  private step = 0;
+  private timer?: number;
+  private intensity = 0; // 0 title, 1 play
+  style: 'bouncy' | 'weird' = 'bouncy';
+  private echo?: GainNode;
+
+  unlock() {
+    if (!this.ctx) {
+      const AC = (window as any).AudioContext || (window as any).webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC() as AudioContext;
+      try { const as = (navigator as any).audioSession; if (as) as.type = 'ambient'; } catch { /* older iPhones */ }   // round 7: follow the iPhone's silent switch, same as the house
+      const ctx = this.ctx;
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -14; comp.knee.value = 8; comp.ratio.value = 6;
+      comp.attack.value = 0.003; comp.release.value = 0.15;
+      this.master = ctx.createGain();
+      this.master.gain.value = this.muted ? 0 : 0.9;
+      this.master.connect(comp); comp.connect(ctx.destination);
+      this.sfxBus = ctx.createGain(); this.sfxBus.gain.value = this.sfxOff ? 0 : 1; this.sfxBus.connect(this.master);
+      this.musicBus = ctx.createGain(); this.musicBus.gain.value = this.musicOff ? 0 : 0.32; this.musicBus.connect(this.master);
+      // dark tape-style echo for the weird soundtrack: dotted-eighth delay through a lowpass
+      const dl = ctx.createDelay(1); dl.delayTime.value = 60 / 92 * 0.75;
+      const fb = ctx.createGain(); fb.gain.value = 0.42;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800;
+      this.echo = ctx.createGain(); this.echo.gain.value = 1;
+      this.echo.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(this.musicBus);
+      const len = ctx.sampleRate;
+      this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = this.noise.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    }
+    this.session();
+    // 'suspended' before the first touch, 'interrupted' after a call or a trip to another app (iOS)
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => { /* needs a touch: the next one retries */ });
+  }
+
+  // iPhones and iPads play Web Audio on the ringer channel, so the silent switch mutes the whole
+  // game. Asking for a 'playback' session, and keeping a silent looping <audio> element going,
+  // moves it to the media channel like any other game.
+  private keep?: HTMLAudioElement;
+  private session() {
+    try { const s = (navigator as any).audioSession; if (s && s.type !== 'playback') s.type = 'playback'; } catch { /* not supported */ }
+    try {
+      if (!this.keep) {
+        const rate = 8000, n = rate / 2, buf = new ArrayBuffer(44 + n), v = new DataView(buf);
+        const str = (o: number, t: string) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+        str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+        v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); str(36, 'data'); v.setUint32(40, n, true);
+        for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);   // 8-bit silence
+        const a = document.createElement('audio');
+        a.src = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+        a.loop = true; a.preload = 'auto'; a.setAttribute('playsinline', ''); a.setAttribute('x-webkit-airplay', 'deny');
+        (a as any).disableRemotePlayback = true;
+        this.keep = a;
+      }
+      if (this.keep.paused && !document.hidden) this.keep.play().catch(() => { /* needs a touch */ });
+    } catch { /* no audio element: Web Audio alone still works off silent */ }
+  }
+  /** the page went to the background: let go of the audio so nothing plays from a pocket */
+  sleep() { try { this.keep?.pause(); } catch { /* ignore */ } }
+  get running() { return !!this.ctx && this.ctx.state === 'running'; }
+
+  setMuted(m: boolean) {
+    this.muted = m;
+    if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, 0.02);
+  }
+
+  private tone(type: Osc, f0: number, f1: number, dur: number, vol: number, when = 0, bus?: AudioNode) {
+    const ctx = this.ctx; if (!ctx) return;
+    const t = ctx.currentTime + when;
+    const o = ctx.createOscillator(); o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(bus ?? this.sfxBus);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+
+  private hiss(dur: number, vol: number, f0: number, f1: number, when = 0, q = 1.2, type: BiquadFilterType = 'bandpass', bus?: AudioNode) {
+    const ctx = this.ctx; if (!ctx) return;
+    const t = ctx.currentTime + when;
+    const src = ctx.createBufferSource(); src.buffer = this.noise;
+    const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f); f.connect(g); g.connect(bus ?? this.sfxBus);
+    src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.02);
+  }
+
+  boing(pitch = 1) {
+    this.tone('sine', 180 * pitch, 620 * pitch, 0.16, 0.7);
+    this.tone('triangle', 360 * pitch, 900 * pitch, 0.12, 0.25);
+    this.tone('sine', 90, 50, 0.12, 0.6); // thump
+  }
+  boost(perfect = false) {
+    this.hiss(0.45, 0.9, 500, 3200, 0, 0.9);
+    this.tone('sawtooth', 70, 190, 0.35, 0.35);
+    this.tone('square', 220, 880, 0.18, 0.12);
+    if (perfect) [0, 0.06, 0.12].forEach((w, i) => this.tone('square', [784, 988, 1319][i], [784, 988, 1319][i], 0.12, 0.18, w));
+  }
+  coin(n = 0) {
+    const p = Math.pow(2, (n % 8) / 12);
+    this.tone('square', 988 * p, 988 * p, 0.06, 0.22);
+    this.tone('square', 1319 * p, 1319 * p, 0.16, 0.22, 0.06);
+  }
+  spring() {
+    this.tone('sine', 160, 1400, 0.45, 0.6);
+    this.tone('triangle', 320, 2000, 0.35, 0.2, 0.03);
+    this.hiss(0.2, 0.3, 2000, 6000, 0, 2);
+  }
+  crumble() { this.hiss(0.35, 0.7, 900, 200, 0, 0.7, 'lowpass'); this.tone('square', 120, 60, 0.15, 0.25); }
+  dive() {
+    this.tone('sawtooth', 110, 1760, 1.1, 0.35);
+    this.tone('square', 220, 3520, 1.1, 0.12);
+    this.hiss(1.2, 0.6, 300, 8000, 0, 0.6);
+    [0, 0.1, 0.2, 0.3, 0.4].forEach((w, i) => this.tone('square', 523 * Math.pow(2, i * 4 / 12), 523 * Math.pow(2, i * 4 / 12), 0.1, 0.16, w + 0.6));
+  }
+  bubble() { this.tone('sine', 220, 520, 0.35, 0.5); this.tone('sine', 330, 760, 0.3, 0.25, 0.05); this.hiss(0.25, 0.25, 600, 1600, 0, 3); }
+  snore() {
+    // a big rumbly pug snore, then a little whistle out, on top of the rocket blast
+    this.boost();
+    this.hiss(0.5, 0.7, 180, 120, 0, 4, 'bandpass');
+    this.tone('sawtooth', 70, 55, 0.5, 0.35);
+    this.tone('sine', 900, 1500, 0.35, 0.18, 0.55);
+  }
+  // the spin kick: a quick air swish, and a solid thwack when it lands
+  swish() { this.hiss(0.22, 0.55, 900, 5200, 0, 1.4); this.tone('sine', 520, 180, 0.16, 0.18); }
+  thwack() { this.tone('sine', 190, 55, 0.2, 0.9); this.tone('square', 420, 120, 0.09, 0.3); this.hiss(0.1, 0.6, 2600, 700, 0, 0.9); [988, 1319].forEach((f, i) => this.tone('triangle', f, f, 0.14, 0.22, 0.05 + i * 0.06)); }
+  // the fabric wall tearing open: a long ragged rip made of dozens of tiny snapping threads
+  rip() {
+    for (let i = 0; i < 26; i++) { const w = i * 0.028 + Math.random() * 0.02, f = 1500 + Math.random() * 3200; this.hiss(0.035 + Math.random() * 0.03, 0.5 + Math.random() * 0.35, f, f * 0.55, w, 2.2); }
+    this.hiss(0.85, 0.55, 3800, 500, 0, 0.7);
+    this.hiss(0.85, 0.4, 900, 180, 0.05, 0.8, 'lowpass');
+    this.tone('sawtooth', 95, 45, 0.8, 0.22, 0.05);
+  }
+  charge() { this.tone('sawtooth', 240, 1500, 0.42, 0.16); this.tone('sine', 480, 3000, 0.42, 0.1); }
+  laser() { this.tone('sawtooth', 2000, 140, 0.3, 0.42); this.tone('square', 1000, 70, 0.34, 0.2); this.hiss(0.3, 0.6, 5000, 500, 0, 0.8); this.tone('sine', 110, 40, 0.35, 0.7); }
+  ready() { this.tone('triangle', 880, 1320, 0.09, 0.12); }
+  pop() { this.tone('square', 900, 200, 0.06, 0.4); this.hiss(0.08, 0.5, 3000, 1000, 0, 1); }
+  magic() { [1047, 1319, 1568, 2093, 2637].forEach((f, i) => this.tone('triangle', f, f, 0.18, 0.2, i * 0.045)); this.hiss(0.4, 0.25, 6000, 9000, 0, 2, 'highpass'); }
+  // the Eye opens: a low swelling drone with a wavering theremin above it
+  eyeOpen() {
+    if (!this.ctx) return;
+    this.pad(73.4, 2.6, 0.5, 0, this.sfxBus); this.pad(110, 2.6, 0.3, 0.1, this.sfxBus);
+    this.theremin(440, 466, 2.2, 0.18, 0.3);
+  }
+  // caught in its gaze: a warped downward wobble
+  eyeCaught() { this.tone('sine', 880, 110, 0.9, 0.4); this.tone('triangle', 660, 82, 0.9, 0.25, 0.05); this.hiss(0.6, 0.3, 4000, 300, 0, 1.5); }
+  // stayed hidden: a soft, relieved chime
+  eyeHidden() { [587, 740, 880].forEach((f, i) => this.tone('sine', f, f, 0.35, 0.22, i * 0.09)); }
+  whoosh() { this.hiss(0.5, 0.5, 300, 2400, 0, 0.8); }
+  // ---- the lost things down the couch ----
+  /** a popcorn kernel going off */
+  kernel() { this.tone('square', 260, 1500, 0.05, 0.45); this.hiss(0.09, 0.7, 2400, 900, 0, 0.8); this.tone('sine', 700, 1100, 0.1, 0.25, 0.04); }
+  /** the fork: a springy steel twang, higher the nearer the tip */
+  twang(u = 0.5) { const f = 250 + u * 170; this.tone('triangle', f, f * 0.94, 0.55, 0.42); this.tone('sine', f * 2.01, f * 1.9, 0.4, 0.2); this.tone('square', f * 3, f * 2.9, 0.08, 0.07); }
+  clink() { this.tone('triangle', 2100, 2040, 0.12, 0.3); this.tone('sine', 3170, 3100, 0.09, 0.14, 0.01); }
+  /** the recliner footrest snapping up: a clunk and a spring */
+  clunk() { this.tone('square', 140, 70, 0.09, 0.35); this.hiss(0.06, 0.4, 900, 300, 0, 1); this.tone('triangle', 300, 900, 0.3, 0.3, 0.05); }
+  /** the rubber band: a low, wobbly thwung */
+  thwung(u = 0.5) { const f = 120 + u * 60; this.tone('sine', f, f * 1.5, 0.5, 0.45); this.tone('triangle', f * 2, f * 2.6, 0.35, 0.15); }
+  /** one tooth of the zipper going by */
+  zip(n = 0) { this.hiss(0.03, 0.22, 5000 + (n % 3) * 600, 3000, 0, 1.4); }
+  /** the quarter: it rings */
+  ring() { [1320, 1980, 2640].forEach((f, i) => this.tone('sine', f, f * 0.995, 0.9 - i * 0.2, 0.12, i * 0.01)); }
+  /** landing in a warm slipper: a soft flump */
+  flump() { this.tone('sine', 160, 90, 0.18, 0.35); this.hiss(0.12, 0.25, 600, 200, 0, 0.8); }
+  /** the spoon lets go */
+  fling() { this.tone('triangle', 1700, 1650, 0.16, 0.25); this.tone('sine', 190, 1500, 0.4, 0.5); this.hiss(0.3, 0.4, 900, 5000, 0, 1.2); }
+  /** one tooth of the comb: they climb a scale as she runs up */
+  pluck(n = 0) { const f = 392 * Math.pow(2, [0, 2, 4, 7, 9][n % 5] / 12) * (1 + Math.floor(n / 5) % 2); this.tone('triangle', f, f * 0.985, 0.11, 0.24); this.tone('square', f * 2, f * 2, 0.03, 0.05); }
+  /** the old remote: a burst of static and whatever was on. Channel 7 has one blip too many. */
+  channel(n = 2) {
+    this.hiss(0.16, 0.35, 2500, 7000, 0, 0.7);
+    const base = 330 * Math.pow(2, ((n * 5) % 12) / 12);
+    [0, 4, 7].forEach((st, i) => this.tone('square', base * Math.pow(2, st / 12), base * Math.pow(2, st / 12), 0.07, 0.1, 0.12 + i * 0.07));
+    if (n === 7) this.tone('sine', 1480, 1480, 0.1, 0.16, 0.42);
+  }
+  /** a ring of keys */
+  jingle() { [2637, 3136, 3520, 2794, 3951].forEach((f, i) => this.tone('triangle', f, f * 0.99, 0.12, 0.16, i * 0.045)); }
+  /** a dime or a quarter: brighter than a penny, and it rings */
+  silver(v = 10) { (v >= 25 ? [1568, 2093, 2637, 3136] : [1568, 2349]).forEach((f, i) => this.tone('triangle', f, f, 0.26, 0.2, i * 0.055)); this.tone('sine', 3136, 3136, 0.4, 0.08, 0.1); }
+  /** somebody humming four notes, a long way off. `up` carries it higher (a lost thing going home). */
+  private fourNotes(gap: number, len: number, vol: number, up: number, type: Osc) {
+    [54, 57, 55, 54].forEach((m, i) => { const f = 440 * Math.pow(2, (m - 69 + up) / 12); this.tone(type, f, f, len, vol, i * gap); this.tone('sine', f * 2, f * 2, len * 0.8, vol * 0.3, i * gap); });
+  }
+  homeHum() { this.fourNotes(0.38, 0.5, 0.3, 12, 'triangle'); this.hiss(1.6, 0.22, 500, 3800, 0, 0.6); [1319, 1568, 2093].forEach((f, i) => this.tone('triangle', f, f, 0.2, 0.12, i * 0.06)); }
+  /** the warm breath from below: a long soft rush of air, and the four notes underneath it */
+  breath() { this.hiss(2.7, 0.75, 140, 1300, 0, 0.5, 'lowpass'); this.hiss(2.0, 0.25, 700, 2600, 0.2, 0.7); this.fourNotes(0.55, 0.8, 0.42, 0, 'sine'); this.tone('sine', 62, 92, 2.3, 0.4); }
+  /** the Finder's lamp finding you: no bang, a soft swell that sinks */
+  lamp() { this.tone('sine', 392, 196, 0.7, 0.4); this.tone('triangle', 587, 294, 0.6, 0.16, 0.03); this.hiss(0.6, 0.3, 1800, 300, 0, 0.6, 'lowpass'); }
+  /** the lamp narrowing on you */
+  lampAim() { this.tone('sine', 220, 330, 0.4, 0.16); this.tone('triangle', 440, 660, 0.4, 0.07); }
+  squelch() { this.tone('sine', 320, 80, 0.26, 0.5); this.hiss(0.22, 0.4, 600, 180, 0, 3); this.tone('square', 140, 90, 0.08, 0.12, 0.1); }
+  /** the flying punch going out */
+  punch() { this.hiss(0.2, 0.6, 500, 4400, 0, 1.1); this.tone('sine', 260, 720, 0.15, 0.22); }
+  clack() { this.tone('square', 1300, 900, 0.035, 0.3); this.tone('square', 1100, 800, 0.035, 0.3, 0.07); this.hiss(0.05, 0.3, 3000, 2000, 0, 1); }
+  blip(f = 660) { this.tone('sine', f, f * 1.18, 0.09, 0.16); this.tone('triangle', f * 2, f * 2, 0.05, 0.05, 0.02); }
+  /** round 7: George. Two short barks, the second a little higher */
+  woof(when = 0) { for (const [w, f] of [[0, 300], [0.17, 340]] as const) { this.tone('sawtooth', f, f * 0.55, 0.1, 0.3, when + w); this.tone('square', f * 0.5, f * 0.3, 0.09, 0.16, when + w); this.hiss(0.08, 0.3, 1400, 500, when + w, 1.2); } }
+  /** round 6: the long way down */
+  fall() { this.tone('sine', 920, 150, 0.6, 0.26); this.tone('triangle', 1380, 220, 0.6, 0.08); }
+  /** round 9: the note a fresh seat plays as a run builds (k = times the base pitch) */
+  note(k = 1) { const f = 523.25 * k; this.tone('triangle', f, f, 0.22, 0.13); this.tone('sine', f * 2, f * 2, 0.12, 0.05, 0.01); }
+  rollLost() { this.tone('triangle', 392, 196, 0.28, 0.14); }
+  hup() { this.tone('sine', 520, 880, 0.09, 0.2); this.hiss(0.07, 0.25, 1800, 3600, 0, 1); }
+  click() { this.tone('square', 660, 990, 0.06, 0.2); }
+  buy() { [523, 659, 784, 1047].forEach((f, i) => this.tone('square', f, f, 0.12, 0.2, i * 0.07)); }
+  milestone() { [659, 784, 988, 1319].forEach((f, i) => this.tone('triangle', f, f, 0.18, 0.35, i * 0.08)); }
+  gameOver() {
+    this.tone('sawtooth', 520, 70, 0.9, 0.4);
+    this.tone('square', 260, 40, 0.9, 0.15, 0.05);
+    this.hiss(0.6, 0.4, 3000, 200, 0.05, 0.6, 'lowpass');
+  }
+
+  // ---- music: a bouncy 132 bpm loop, sixteenth-note scheduler ----
+  startMusic(intensity: number) {
+    this.intensity = intensity;
+    if (!this.ctx || this.musicOn) return;
+    this.musicOn = true;
+    this.nextNote = this.ctx.currentTime + 0.05;
+    this.step = 0;
+    const tick = () => {
+      if (!this.ctx || !this.musicOn) return;
+      // after a stall (phone locked, tab in the background) pick up from now, not with a burst of late notes
+      if (this.nextNote < this.ctx.currentTime - 0.25) this.nextNote = this.ctx.currentTime + 0.05;
+      while (this.ctx.state === 'running' && this.nextNote < this.ctx.currentTime + 0.12) {
+        this.playStep(this.step, this.nextNote - this.ctx.currentTime);
+        this.nextNote += 60 / (this.style === 'weird' ? 92 + 14 * this.lift : 132) / 4;
+        this.step = (this.step + 1) % 64;
+      }
+      this.timer = window.setTimeout(tick, 25);
+    };
+    tick();
+  }
+  setIntensity(i: number) { this.intensity = i; }
+  /** round 7: how far up the couch the climb is, 0 at the bottom to 1 at the top. The same tune, a little quicker and fuller the higher it goes. */
+  lift = 0;
+  stopMusic() { this.musicOn = false; if (this.timer) clearTimeout(this.timer); }
+
+  // slow-attack pad voice: two detuned oscillators through a lowpass
+  private pad(f: number, dur: number, vol: number, when: number, bus: AudioNode) {
+    const ctx = this.ctx!; const t = ctx.currentTime + when;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + dur * 0.35); g.gain.linearRampToValueAtTime(0, t + dur);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(500, t); lp.frequency.linearRampToValueAtTime(1100, t + dur * 0.5); lp.frequency.linearRampToValueAtTime(400, t + dur);
+    for (const [type, det] of [['sawtooth', -7], ['triangle', 6]] as const) {
+      const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = det;
+      o.connect(lp); o.start(t); o.stop(t + dur + 0.05);
+    }
+    lp.connect(g); g.connect(bus);
+  }
+  // a theremin-ish lead: sine with vibrato and a glide into the note
+  private theremin(f0: number, f1: number, dur: number, vol: number, when: number) {
+    const ctx = this.ctx!; const t = ctx.currentTime + when;
+    const o = ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + 0.12);
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 5.5;
+    const lg = ctx.createGain(); lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f1 * 0.012, t + dur * 0.6);
+    lfo.connect(lg); lg.connect(o.frequency);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.08); g.gain.setValueAtTime(vol, t + dur * 0.7); g.gain.linearRampToValueAtTime(0, t + dur);
+    o.connect(g); g.connect(this.musicBus); g.connect(this.echo!);
+    o.start(t); lfo.start(t); o.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
+  }
+
+  // ---- "Up to No Good": a slow, mysterious loop in D minor with a creeping bass ----
+  private playWeird(s: number, when: number) {
+    const bar = Math.floor(s / 16) % 4, st = s % 16;
+    const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
+    const bus = this.musicBus, full = this.intensity > 0.5;
+    // Dm - Bb - Gm - A (the A major chord gives it that sly, sneaking feel)
+    const roots = [50, 46, 43, 45];
+    const chords = [[0, 3, 7, 10], [0, 4, 7, 11], [0, 3, 7, 10], [0, 4, 7, 10]];
+    const r = roots[bar], ch = chords[bar];
+    if (st === 0) for (const iv of ch.slice(0, 3)) this.pad(midi(r + 12 + iv), 2.7, 0.05, when, bus);
+    // creeping bass: root, octave, a chromatic step up into the next bar
+    const bassPat: Record<number, number> = { 0: 0, 3: 0, 6: 12, 8: 7, 11: 0, 14: bar === 3 ? 4 : 1 };
+    if (bassPat[st] !== undefined) this.tone(full ? 'square' : 'triangle', midi(r - 12 + bassPat[st]), midi(r - 12 + bassPat[st]), 0.22, full ? 0.16 : 0.22, when, bus);
+    // music-box arpeggio into the echo
+    const arp = [0, 2, 1, 3, 2, 1, 3, 2];
+    if (st % 2 === 0) {
+      const n = r + 24 + ch[arp[(st / 2) % 8]] + (st === 12 ? 12 : 0);
+      this.tone('triangle', midi(n), midi(n), 0.16, full ? 0.11 : 0.09, when, bus);
+      this.tone('sine', midi(n + 12), midi(n + 12), 0.1, 0.04, when, this.echo);
+    }
+    if (full && this.lift > 0.04 && st % 2 === 1) this.hiss(0.02, 0.05 + 0.07 * Math.min(1, this.lift * 2), 8000, 7000, when, 1, 'highpass', bus);   // a shaker joins in
+    if (full && this.lift > 0.2 && st % 4 === 0) { const n = r + 36 + ch[arp[(st / 4) % 8] % 3]; this.tone('sine', midi(n), midi(n), 0.2, 0.05, when, this.echo); }   // the music box, an octave up
+    if (full && this.lift > 0.5 && st === 8) this.pad(midi(r + 19), 1.6, 0.035, when, bus);   // a held fifth over the top
+    if (full) {
+      // soft heartbeat kick, a dry tick on the offbeats, a rattle now and then
+      if (st === 0 || st === 3 || st === 8) this.tone('sine', 110, 38, 0.22, st === 3 ? 0.45 : 0.8, when, bus);
+      if (st === 4 || st === 12) this.hiss(0.09, 0.3, 2400, 1600, when, 4, 'bandpass', bus);
+      if (st % 4 === 2) this.hiss(0.03, 0.14, 7000, 6000, when, 1, 'highpass', bus);
+      if (st === 14 && bar % 2 === 1) for (let k = 0; k < 4; k++) this.hiss(0.025, 0.1, 5000, 4000, when + k * 0.03, 2, 'bandpass', bus);
+      // theremin melody, answered by the echo
+      const mel: Record<number, [number, number]> = bar === 0 ? { 0: [74, 1.0], 6: [77, 0.5], 10: [76, 0.9] }
+        : bar === 1 ? { 2: [74, 0.6], 8: [70, 1.2] }
+        : bar === 2 ? { 0: [67, 0.5], 4: [70, 0.5], 8: [74, 0.5], 12: [79, 0.9] }
+        : { 4: [76, 0.5], 8: [73, 1.4] };
+      if (mel[st]) { const [n, d] = mel[st]; this.theremin(midi(n - 1), midi(n), d, 0.09, when); }
+    }
+  }
+
+  private playStep(s: number, when: number) {
+    if (this.style === 'weird') return this.playWeird(s, when);
+    const bar = Math.floor(s / 16) % 4;
+    const st = s % 16;
+    // I - V - vi - IV in C
+    const roots = [48, 55, 57, 53];
+    const chords = [[0, 4, 7, 12], [0, 4, 7, 11], [0, 3, 7, 12], [0, 4, 7, 9]];
+    const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
+    const bus = this.musicBus;
+    const full = this.intensity > 0.5;
+    // kick on beats, snare-ish clap on 2 and 4
+    if (st % 4 === 0) this.tone('sine', 150, 42, 0.18, full ? 0.9 : 0.5, when, bus);
+    if (full && (st === 4 || st === 12)) this.hiss(0.14, 0.45, 1800, 900, when, 0.8, 'bandpass', bus);
+    if (st % 2 === 1) this.hiss(0.04, full ? 0.22 : 0.1, 9000, 7000, when, 1, 'highpass', bus);
+    // bouncy octave bass
+    if (st % 2 === 0) {
+      const n = roots[bar] - 12 + (st % 4 === 2 ? 12 : 0);
+      this.tone('square', midi(n), midi(n), 0.11, 0.22, when, bus);
+    }
+    // sparkly arpeggio
+    const ch = chords[bar];
+    const n = roots[bar] + 12 + ch[st % 4] + (st >= 8 ? 12 : 0);
+    this.tone('triangle', midi(n), midi(n), 0.1, full ? 0.2 : 0.14, when, bus);
+    // lead hook on play
+    if (full && bar % 2 === 0 && [0, 3, 6, 10, 12].includes(st)) {
+      const lead = [72, 76, 79, 76, 74][[0, 3, 6, 10, 12].indexOf(st)] + (bar === 2 ? -3 : 0);
+      this.tone('square', midi(lead), midi(lead), 0.16, 0.12, when, bus);
+    }
+  }
+}

@@ -1,0 +1,7 @@
+node_modules/
+dist/
+site/
+# made by "npm run embed" from public/*.glb at every build
+src/bob_glb.ts
+src/cast_glb.ts
+src/crop_glb.ts

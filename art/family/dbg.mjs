@@ -1,0 +1,15 @@
+import { createRequire } from 'module'; const { chromium } = createRequire(import.meta.url)('playwright');
+import fs from 'fs'; import path from 'path';
+const root = path.resolve('.');
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const p = await b.newPage({ viewport: { width: 900, height: 700 } });
+p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('console', (m) => console.log('console:', m.text()));
+await p.route('https://cdn.jsdelivr.net/npm/**', (r) => { const u = new URL(r.request().url()); const m = u.pathname.match(/^\/npm\/([^@]+)@[^/]+\/(.*)$/); r.fulfill({ path: path.join(root, 'node_modules', m[1], m[2]), contentType: 'text/javascript' }); });
+await p.route('https://fonts.**', (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+await p.route('http://local/**', (r) => { const u = new URL(r.request().url()); const f = path.join(root, 'studio', u.pathname.replace(/^\//, '') || 'index.html');
+  if (f.endsWith('index.html')) return r.fulfill({ body: '<!doctype html><html><head><meta charset="utf-8"></head><body>' + fs.readFileSync(f, 'utf8') + '</body></html>', contentType: 'text/html' });
+  r.fulfill({ path: f, contentType: 'text/javascript' }); });
+await p.goto('http://local/index.html'); await p.waitForFunction(() => window.studioReady, null, { timeout: 120000 });
+const log = await p.evaluate((w) => { const log = []; const c = window.studio.build(w, {}, { budget: 30000, simplify: window.studio.simplify(), log }); return { log, h: c.height_m, tris: c.tris }; }, process.argv[2]);
+console.log(JSON.stringify(log));
+await b.close();

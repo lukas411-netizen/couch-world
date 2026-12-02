@@ -1,0 +1,84 @@
+// Round 6: SOMEBODY IS FEELING AROUND DOWN THE BACK OF THE COUCH. A great big hand comes down from above, fingers
+// first, groping for the remote. Touch it and it closes round you ("Got it!"), hauls you a long way up, has a look,
+// and lets go ("That's not the remote."). Dad's hand in his flannel cuff; when Dad is the one down the couch it is Mom's.
+// Built from plain shapes, palm toward the camera, fingers pointing down. It lives on the hero layer so its fingers can
+// close in front of whoever it has hold of.
+import * as THREE from 'three';
+
+export interface Hand {
+  g: THREE.Group;
+  /** curl 0 (open, feeling about) to 1 (a loose fist); t is the clock for the wiggle */
+  pose(curl: number, t: number): void;
+  setWho(who: 'dad' | 'mom'): void;
+}
+
+function plaid(a: string, b: string, c: string) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d')!;
+  x.fillStyle = a; x.fillRect(0, 0, 64, 64);
+  x.globalAlpha = 0.55; x.fillStyle = b; x.fillRect(0, 0, 22, 64); x.fillRect(0, 0, 64, 22);
+  x.globalAlpha = 0.5; x.fillStyle = c; x.fillRect(40, 0, 5, 64); x.fillRect(0, 40, 64, 5);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+export function makeHand(): Hand {
+  const g = new THREE.Group();
+  const skin = new THREE.MeshStandardMaterial({ color: 0xb06c46, roughness: 0.95 });
+  const crease = new THREE.MeshStandardMaterial({ color: 0x7e452a, roughness: 0.95 });
+  const tex = plaid('#b3322c', '#5a1612', '#f1e2c4'); tex.repeat.set(3, 9);
+  const sleeveM = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 });
+  const cuffM = new THREE.MeshStandardMaterial({ map: (() => { const t = tex.clone(); t.needsUpdate = true; t.repeat.set(3, 0.7); return t; })(), roughness: 0.95, color: 0xd8d0c8 });
+  const gold = new THREE.MeshStandardMaterial({ color: 0xe6b84a, metalness: 0.85, roughness: 0.3, emissive: 0x3a2800, emissiveIntensity: 0.5 });
+  const btnM = new THREE.MeshStandardMaterial({ color: 0xf3ead8, roughness: 0.5 });
+
+  // the palm: a soft slab, a little wider at the knuckles
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), skin); palm.scale.set(1.12, 1.0, 0.36); palm.position.y = 0.1; g.add(palm);
+  const heel = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), skin); heel.scale.set(0.42, 0.56, 0.2); heel.position.set(-0.5, 0.3, 0.2); g.add(heel);   // the pad under the thumb
+  for (const [x, y, r] of [[0.1, 0.05, 0.55], [0.05, -0.3, 0.5]] as const) {   // two creases, so it reads as a palm
+    const c = new THREE.Mesh(new THREE.TorusGeometry(r, 0.018, 5, 18, 1.5), crease); c.position.set(x, y, 0.35); c.rotation.z = 2.4; c.scale.z = 0.4; g.add(c);
+  }
+  // wrist, cuff and the sleeve going up out of sight
+  const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.72, 0.9, 18), skin); wrist.scale.z = 0.5; wrist.position.y = 1.2; g.add(wrist);
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.86, 0.62, 22), cuffM); cuff.scale.z = 0.62; cuff.position.y = 1.85; g.add(cuff);
+  const button = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.04, 12), btnM); button.rotation.x = Math.PI / 2; button.position.set(0.3, 1.8, 0.55); g.add(button);
+  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 0.98, 26, 22, 1, true), sleeveM); sleeve.scale.z = 0.62; sleeve.position.y = 2.1 + 13; g.add(sleeve);
+  const bangle = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.07, 8, 28), gold); bangle.rotation.x = Math.PI / 2; bangle.scale.z = 0.55; bangle.position.y = 1.3; bangle.visible = false; g.add(bangle);
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.62, 26, 18), skin); arm.scale.z = 0.55; arm.position.y = 1.6 + 13; arm.visible = false; g.add(arm);
+
+  // four fingers hanging from the bottom of the palm, two joints each, and a thumb out to the side
+  interface Finger { a: THREE.Group; b: THREE.Group; ph: number; len: number }
+  const fingers: Finger[] = [];
+  const mk = (x: number, len: number, r: number, ph: number) => {
+    const a = new THREE.Group(); a.position.set(x, -0.72, 0.02);
+    const s1 = new THREE.Mesh(new THREE.CapsuleGeometry(r, len * 0.5, 6, 12), skin); s1.position.y = -len * 0.25 - r * 0.3; a.add(s1);
+    const b = new THREE.Group(); b.position.y = -len * 0.5 - r * 0.6; a.add(b);
+    const s2 = new THREE.Mesh(new THREE.CapsuleGeometry(r * 0.92, len * 0.42, 6, 12), skin); s2.position.y = -len * 0.21 - r * 0.2; b.add(s2);
+    const k = new THREE.Mesh(new THREE.TorusGeometry(r * 0.96, 0.016, 5, 14, Math.PI), crease); k.rotation.x = Math.PI / 2; k.rotation.z = 0; k.position.set(0, 0.02, 0); b.add(k);
+    g.add(a); const f = { a, b, ph, len }; fingers.push(f); return f;
+  };
+  mk(-0.78, 1.0, 0.23, 0.0); mk(-0.27, 1.2, 0.245, 1.3); const ringF = mk(0.26, 1.12, 0.24, 2.4); mk(0.76, 0.86, 0.21, 3.6);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.255, 0.045, 8, 20), gold); ring.rotation.x = Math.PI / 2; ring.position.y = -0.2; ringF.a.add(ring);
+  const thumbA = new THREE.Group(); thumbA.position.set(-0.98, 0.3, 0.1); thumbA.rotation.z = -0.9; g.add(thumbA);
+  const t1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.27, 0.5, 6, 12), skin); t1.position.y = -0.36; thumbA.add(t1);
+  const thumbB = new THREE.Group(); thumbB.position.y = -0.72; thumbA.add(thumbB);
+  const t2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.36, 6, 12), skin); t2.position.y = -0.3; thumbB.add(t2);
+
+  g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.frustumCulled = false; });
+  return {
+    g,
+    pose(curl, t) {
+      for (const f of fingers) {
+        const wig = (1 - curl) * (0.22 + 0.2 * Math.sin(t * 5.2 + f.ph) + 0.1 * Math.sin(t * 8.3 + f.ph * 2));
+        f.a.rotation.x = -(wig + curl * 1.25); f.b.rotation.x = -(wig * 0.9 + curl * 1.45);
+        f.a.rotation.z = (1 - curl) * Math.sin(t * 2.1 + f.ph) * 0.05;
+      }
+      thumbA.rotation.z = -0.9 + curl * 0.35 + (1 - curl) * Math.sin(t * 3.1) * 0.12; thumbA.rotation.x = -curl * 0.9;
+      thumbB.rotation.x = -curl * 0.9 - (1 - curl) * 0.15;
+    },
+    setWho(who) {
+      const mom = who === 'mom';
+      sleeve.visible = cuff.visible = button.visible = !mom; bangle.visible = arm.visible = mom; ring.visible = true;
+      skin.color.set(mom ? 0xc08260 : 0xb06c46); crease.color.set(mom ? 0x8e5438 : 0x7e452a);
+      g.scale.set(mom ? 0.84 : 1, mom ? 0.92 : 1, 1);
+    },
+  };
+}

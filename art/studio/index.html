@@ -1,0 +1,333 @@
+<title>Jet Set Art Studio</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@500;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: one-screen tool. Turntable stage fills the screen; controls dock at the bottom on phones and as a right-hand panel on wide screens. One deliberate dark "photo studio at night" look. */
+:root {
+  --ground: #15131c;      /* stage + page */
+  --panel: #1e1b28;       /* control panel */
+  --line: #2f2a3d;
+  --ink: #ece6f6;
+  --ink-soft: #a59cb8;
+  --chip: #282334;
+  --ember: #ff9a3c;       /* rocket-flame orange, the one accent */
+  --display: 'Bricolage Grotesque', 'Arial Narrow', system-ui, sans-serif;
+  --body: 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body { background: var(--ground); color: var(--ink); font-family: var(--body); overflow: hidden; }
+#app { height: 100%; display: grid; grid-template-rows: 1fr auto; }
+@media (min-width: 900px) { #app { grid-template-rows: 1fr; grid-template-columns: 1fr 360px; } }
+#stage { position: relative; min-height: 0; min-width: 0; }
+#stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.hud { position: absolute; inset: 0 0 auto 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; pointer-events: none;
+  padding: 14px max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); }
+.brand { font: 800 22px/1 var(--display); letter-spacing: -0.01em; }
+.brand small { display: block; margin-top: 4px; font: 600 11px var(--body); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-soft); }
+.stats { font: 500 11px var(--mono); color: var(--ink-soft); text-align: right; line-height: 1.6; background: rgba(21,19,28,.6); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; font-variant-numeric: tabular-nums; }
+#busy { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font: 800 16px var(--display); color: var(--ink); background: rgba(21,19,28,.75); border: 1px solid var(--line); padding: 10px 16px; border-radius: 999px; }
+.hint { position: absolute; left: max(16px, env(safe-area-inset-left, 0px)); bottom: 12px; font-size: 12px; color: var(--ink-soft); pointer-events: none; }
+#panel { background: var(--panel); border-top: 1px solid var(--line); display: flex; flex-direction: column; max-height: 48vh; min-height: 0; }
+@media (min-width: 900px) { #panel { max-height: none; border-top: 0; border-left: 1px solid var(--line); } }
+.cast { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 12px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px)); border-bottom: 1px solid var(--line); }
+.cast button { font: 700 13px var(--body); color: var(--ink-soft); background: var(--chip); border: 1px solid var(--line); border-radius: 10px; padding: 9px 4px; cursor: pointer; }
+.cast button[aria-pressed="true"] { color: var(--ground); background: var(--ink); border-color: var(--ink); }
+.tabs { display: flex; gap: 4px; padding: 8px max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); }
+.tabs button { flex: 1; font: 700 12px var(--body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 2px; cursor: pointer; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ember); }
+.pane { overflow-y: auto; min-height: 0; flex: 1; padding-block: 14px 20px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.stack { display: flex; flex-direction: column; gap: 16px; }
+.label { font: 700 11px var(--body); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); margin: 0 0 8px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font: 600 13px var(--body); color: var(--ink); background: var(--chip); border: 1px solid var(--line); border-radius: 999px; padding: 8px 13px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--ember); color: #1b1208; border-color: var(--ember); }
+.colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.color { display: flex; align-items: center; gap: 8px; font: 600 13px var(--body); color: var(--ink); background: var(--chip); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
+.color input { width: 30px; height: 30px; border: 0; border-radius: 50%; padding: 0; background: none; cursor: pointer; flex: none; }
+.slider { display: grid; grid-template-columns: 96px 1fr 38px; align-items: center; gap: 10px; font: 600 13px var(--body); }
+.slider output { font: 500 12px var(--mono); color: var(--ink-soft); text-align: right; }
+input[type=range] { width: 100%; accent-color: var(--ember); }
+.note { font-size: 13px; line-height: 1.5; color: var(--ink-soft); margin: 0; max-width: 60ch; }
+.btn { font: 700 14px var(--body); color: #1b1208; background: var(--ember); border: 0; border-radius: 12px; padding: 11px 16px; cursor: pointer; }
+.btn.ghost { color: var(--ink); background: var(--chip); border: 1px solid var(--line); }
+textarea { width: 100%; min-height: 70px; font: 500 11px var(--mono); color: var(--ink); background: var(--ground); border: 1px solid var(--line); border-radius: 10px; padding: 8px; resize: vertical; }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
+</style>
+
+<div id="app">
+  <div id="stage">
+    <div class="hud">
+      <div class="brand">Art Studio<small>Up to No Good · cast v1</small></div>
+      <div class="stats" id="stats">–</div>
+    </div>
+    <div id="busy">Sculpting…</div>
+    <div class="hint">Drag to turn · pinch or scroll to zoom</div>
+  </div>
+  <div id="panel">
+    <div class="cast" role="group" aria-label="Character">
+      <button id="c-keira" data-who="keira" aria-pressed="true">Keira</button>
+      <button id="c-mila" data-who="mila" aria-pressed="false">Mila</button>
+      <button id="c-george" data-who="george" aria-pressed="false">George</button>
+      <button id="c-odd" data-who="odd" aria-pressed="false">Mr Odd</button>
+      <button id="c-dot" data-who="dot" aria-pressed="false">Dot</button>
+      <button id="c-opal" data-who="opal" aria-pressed="false">Opal</button>
+      <button id="c-proof" data-who="proof" aria-pressed="false">Ambrose</button>
+      <button id="c-wren" data-who="wren" aria-pressed="false">Wren</button>
+      <button id="c-all" data-who="all" aria-pressed="false">All three</button>
+    </div>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="t-moves" data-pane="moves" aria-selected="true">Moves</button>
+      <button role="tab" id="t-look" data-pane="look" aria-selected="false">Look</button>
+      <button role="tab" id="t-light" data-pane="light" aria-selected="false">Light</button>
+      <button role="tab" id="t-send" data-pane="send" aria-selected="false">Send</button>
+    </div>
+    <div class="pane" id="pane-moves">
+      <div class="stack">
+        <div><p class="label">Play a move</p><div class="row" id="moves"></div></div>
+        <div><p class="label">Rocket shoes</p><div class="row"><button class="chip" id="flames" aria-pressed="false">Flames on</button><button class="chip" id="spin" aria-pressed="true">Turntable</button></div></div>
+        <p class="note">These are the moves the game plays. Boost lights the shoes automatically.</p>
+      </div>
+    </div>
+    <div class="pane" id="pane-look" hidden>
+      <div class="stack">
+        <div><p class="label">View</p><div class="row"><button class="chip" id="zoomface">Zoom to face</button><button class="chip" id="zoombody">Whole body</button></div></div>
+        <div><p class="label">Colours</p><div class="colors" id="colors"></div></div>
+        <div id="shape"></div>
+        <div><button class="btn ghost" id="reset">Reset to my first pick</button></div>
+        <p class="note">Every change re-sculpts the model, which takes a few seconds. Sliders in the middle are how the character looks now.</p>
+      </div>
+    </div>
+    <div class="pane" id="pane-light" hidden>
+      <div class="stack">
+        <div><p class="label">Backdrop</p><div class="row" id="backdrops"></div></div>
+        <div><p class="label">Detail</p><div class="row"><button class="chip" id="d-game" aria-pressed="true">Game ready</button><button class="chip" id="d-full" aria-pressed="false">Full detail</button></div></div>
+        <p class="note">Game ready is the exact model the game loads, trimmed to fit a phone. Full detail shows everything the sculpt has.</p>
+      </div>
+    </div>
+    <div class="pane" id="pane-send" hidden>
+      <div class="stack">
+        <p class="note">Like a change? Copy these settings and paste them to Claude in the chat. Claude re-exports the model and the game picks it up.</p>
+        <textarea id="out" readonly aria-label="Settings for Claude"></textarea>
+        <div class="row"><button class="btn" id="copy">Copy settings for Claude</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { build, LOOKS } from './characters.js';
+
+let simplify = null;
+try {
+  const m = await import('https://cdn.jsdelivr.net/npm/meshoptimizer@0.22.0/meshopt_simplifier.module.js');
+  await m.MeshoptSimplifier.ready;
+  m.MeshoptSimplifier.useExperimentalFeatures = true;
+  // with colours given, the trim also protects painted edges (stripes, masks, hems) instead of smearing them
+  simplify = (idx, P, target, C) => (C ? m.MeshoptSimplifier.simplifyWithAttributes(idx, P, 3, C, 3, [0.6, 0.6, 0.6], null, target, 0.01) : m.MeshoptSimplifier.simplify(idx, P, 3, target, 0.01))[0];
+} catch (e) { simplify = null; }
+
+const $ = (id) => document.getElementById(id);
+const stage = $('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const pm = new THREE.PMREMGenerator(renderer);
+scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 60);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.enablePan = false; controls.minDistance = 0.4; controls.maxDistance = 8;
+const key = new THREE.DirectionalLight('#fff3e4', 2.2); key.position.set(2, 4, 3); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -2, right: 2, top: 2.5, bottom: -1 }); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.01;
+const rim = new THREE.DirectionalLight('#9fc0ff', 1.2); rim.position.set(-3, 2.5, -3);
+const fill = new THREE.HemisphereLight('#fff6ec', '#8a7468', 0.7); // closer to the house's warm room light
+scene.add(key, rim, fill);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(4, 72).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#cfd2da', roughness: 0.95 }));
+floor.receiveShadow = true; scene.add(floor);
+
+const BACKDROPS = {
+  studio: { label: 'Studio grey', bg: '#8f99ab', floor: '#cfd2da', key: '#fff3e4', ki: 2.2, rim: '#9fc0ff', ri: 1.2, env: 0.75, fog: null },
+  dusk: { label: 'Strange dusk', bg: '#2a2340', floor: '#3a3352', key: '#ffd2a6', ki: 2.0, rim: '#6fe0d2', ri: 2.2, env: 0.45, fog: '#2a2340' },
+  moon: { label: 'Moonlit', bg: '#0f1626', floor: '#1d2638', key: '#b9cff5', ki: 1.6, rim: '#ff9a3c', ri: 1.6, env: 0.35, fog: '#0f1626' },
+  day: { label: 'Daylight', bg: '#bfd8ef', floor: '#e6e2d8', key: '#fff8ec', ki: 2.6, rim: '#ffffff', ri: 0.8, env: 0.9, fog: null },
+};
+let backdrop = 'dusk';
+function applyBackdrop() {
+  const b = BACKDROPS[backdrop];
+  scene.background = new THREE.Color(b.bg); floor.material.color.set(b.floor);
+  key.color.set(b.key); key.intensity = b.ki; rim.color.set(b.rim); rim.intensity = b.ri; scene.environmentIntensity = b.env;
+  scene.fog = b.fog ? new THREE.Fog(b.fog, 4, 11) : null;
+  document.querySelectorAll('#backdrops .chip').forEach((c) => c.setAttribute('aria-pressed', c.dataset.b === backdrop));
+}
+for (const [k, b] of Object.entries(BACKDROPS)) {
+  const c = document.createElement('button'); c.className = 'chip'; c.dataset.b = k; c.id = 'bd-' + k; c.textContent = b.label;
+  c.onclick = () => { backdrop = k; applyBackdrop(); }; $('backdrops').append(c);
+}
+
+// ---- state ----
+let who = 'keira', detail = 'game', flamesOn = false, spin = true;
+const overrides = { keira: {}, mila: {}, george: {}, dad: {}, mom: {} };
+let actors = []; // { who, root, mixer, actions, flames, clipNames }
+let current = null;
+const clock = new THREE.Clock();
+
+const COLOR_LABELS = {
+  skin: 'Skin', hair: 'Hair', hairHi: 'Hair shine', shirt: 'T-shirt', shirtTrim: 'Shirt trim', shorts: 'Shorts', shoe: 'Shoes', shoeSole: 'Soles', shoeStripe: 'Shoe stripe', jet: 'Rocket glow', eye: 'Eyes', blush: 'Cheeks', lip: 'Mouth', brow: 'Brows',
+  shadesFrame: 'Shades frame', shadesLens: 'Shades lenses', fur: 'Fur', belly: 'Belly', mask: 'Face mask', tongue: 'Tongue', boot: 'Boots',
+};
+const FACE = [['faceW', 'Face width', 0.85, 1.15], ['jawW', 'Jaw and cheeks', 0.6, 1.1], ['faceLen', 'Face length', 0.8, 1.1], ['chin', 'Chin', 0.6, 1.3], ['eyeSize', 'Eye size', 0.7, 1.5], ['eyeGap', 'Eyes apart', 0.8, 1.25], ['eyeY', 'Eyes up or down', -1, 1], ['browY', 'Brows up or down', -1, 1], ['browTilt', 'Brow tilt', -1, 1], ['nose', 'Nose', 0, 1.5], ['mouthW', 'Mouth width', 0.6, 1.5], ['smile', 'Smile', -1, 1.5], ['blush', 'Cheek blush', 0, 1.5], ['soft', 'Soft face light', 0, 1.25]];
+const SHAPES = { keira: [...FACE, ['hairLen', 'Hair length', 0, 1], ['hairCover', 'Hair over face', 0, 1], ['frontLocks', 'Front locks', 0, 1]], mila: [...FACE, ['hairLen', 'Hair length', 0, 1], ['hairCover', 'Hair over face', -0.6, 1], ['hairBulk', 'Hair fullness', 0, 1], ['shades', 'Sunglasses', 0, 1]], dad: FACE, mom: FACE, odd: FACE, dot: FACE, opal: FACE, proof: FACE, wren: FACE, george: [] };
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function rebuild() {
+  $('busy').hidden = false; await sleep(30);
+  for (const a of actors) scene.remove(a.root);
+  actors = [];
+  const list = who === 'all' ? ['keira', 'mila', 'george'] : who === 'cast' ? ['keira', 'wren', 'dot', 'odd', 'opal', 'proof', 'mila'] : [who];
+  const xs = who === 'all' ? [-0.38, 0.2, 0.72] : who === 'cast' ? [-1.55, -1.1, -0.6, -0.1, 0.36, 0.9, 1.5] : [0];
+  let tris = 0;
+  list.forEach((w, i) => {
+    const c = build(w, overrides[w], { budget: detail === 'game' ? 30000 : 0, simplify });
+    tris += c.tris;
+    c.root.position.x = xs[i];
+    c.root.traverse((o) => { if (o.isMesh) { o.castShadow = !o.name.includes('flame'); o.receiveShadow = true; } });
+    scene.add(c.root);
+    const mixer = new THREE.AnimationMixer(c.root);
+    const actions = {};
+    for (const clip of c.clips) { const a = mixer.clipAction(clip); if (['crouch', 'land', 'jump', 'flip', 'cartwheel'].includes(clip.name)) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } actions[clip.name] = a; }
+    const idle = w === 'george' && who === 'all' ? 'nap' : w === 'mila' && who === 'all' ? 'splits' : 'idle';
+    actions[idle].play();
+    const flames = []; c.root.traverse((o) => { if (o.isBone && o.name.startsWith('Flame_')) flames.push(o); });
+    actors.push({ who: w, root: c.root, mixer, actions, playing: idle, flames, height: c.height_m, clipNames: c.clips.map((x) => x.name) });
+  });
+  current = actors[0];
+  const h = Math.max(...actors.map((a) => a.height));
+  if (!rebuild.framed || rebuild.framedFor !== who) {
+    const dist = who === 'all' ? 3.4 : who === 'george' ? 1.35 : 2.9;
+    const ty = who === 'george' ? 0.22 : h * 0.55;
+    camera.position.set(dist * 0.32, ty + 0.15, dist); controls.target.set(who === 'all' ? 0.15 : 0, ty, 0);
+    rebuild.framed = true; rebuild.framedFor = who;
+  }
+  $('stats').innerHTML = `${list.map((w) => { const a = actors.find((x) => x.who === w); return `${w} ${a.height.toFixed(2)} m`; }).join('<br>')}<br>${Math.round(tris).toLocaleString()} triangles${detail === 'game' && !simplify ? '<br>trim unavailable here' : ''}`;
+  renderMoves(); renderLook(); renderOut();
+  $('busy').hidden = true;
+}
+
+function play(name) {
+  for (const a of actors) {
+    const next = a.actions[name] || a.actions.idle;
+    const prev = a.actions[a.playing];
+    if (prev && prev !== next) prev.fadeOut(0.15);
+    next.reset().setEffectiveWeight(1).fadeIn(0.15).play();
+    a.playing = next === a.actions[name] ? name : 'idle';
+  }
+  document.querySelectorAll('#moves .chip').forEach((c) => c.setAttribute('aria-pressed', c.dataset.m === name));
+}
+const MOVE_LABELS = { idle: 'Idle', crouch: 'Crouch', jump: 'Jump', boost: 'Boost', fall: 'Fall', land: 'Land', wave: 'Wave', flip: 'Flip', cheer: 'Cheer', splits: 'Splits', cartwheel: 'Cartwheel', nap: 'Nap' };
+function renderMoves() {
+  const names = [...new Set(actors.flatMap((a) => a.clipNames))];
+  $('moves').innerHTML = '';
+  for (const n of names) {
+    const c = document.createElement('button'); c.className = 'chip'; c.dataset.m = n; c.id = 'm-' + n; c.textContent = MOVE_LABELS[n] || n;
+    c.setAttribute('aria-pressed', current && current.playing === n); c.onclick = () => play(n); $('moves').append(c);
+  }
+}
+let timer = 0;
+const queueRebuild = () => { clearTimeout(timer); timer = setTimeout(rebuild, 350); };
+function renderLook() {
+  const w = who === 'all' || who === 'cast' ? 'keira' : who;
+  overrides[w] ||= {};
+  const look = { ...LOOKS[w], ...overrides[w] };
+  $('colors').innerHTML = '';
+  for (const [k, v] of Object.entries(look)) {
+    if (typeof v !== 'string' || !v.startsWith('#') || !COLOR_LABELS[k]) continue;
+    const lab = document.createElement('label'); lab.className = 'color';
+    const inp = document.createElement('input'); inp.type = 'color'; inp.value = v; inp.id = `col-${w}-${k}`;
+    inp.onchange = () => { overrides[w][k] = inp.value; queueRebuild(); };
+    lab.append(inp, COLOR_LABELS[k]); $('colors').append(lab);
+  }
+  $('shape').innerHTML = '';
+  if ((SHAPES[w] || []).length) { const p = document.createElement('p'); p.className = 'label'; p.textContent = 'Shape'; $('shape').append(p); }
+  for (const [k, label, mn, mx] of SHAPES[w] || []) {
+    const row = document.createElement('div'); row.className = 'slider';
+    const id = `sh-${w}-${k}`;
+    row.innerHTML = `<label for="${id}">${label}</label><input type="range" id="${id}" min="${mn}" max="${mx}" step="0.05" value="${look[k] ?? 1}"><output>${(+(look[k] ?? 1)).toFixed(2)}</output>`;
+    const inp = row.querySelector('input'), out = row.querySelector('output');
+    inp.oninput = () => { out.textContent = (+inp.value).toFixed(2); };
+    inp.onchange = () => { overrides[w][k] = +inp.value; queueRebuild(); };
+    $('shape').append(row);
+  }
+  if (who === 'all') { const p = document.createElement('p'); p.className = 'note'; p.textContent = 'Showing Keira’s colours. Pick one character to change theirs.'; $('shape').append(p); }
+}
+function renderOut() {
+  const o = {}; for (const [w, v] of Object.entries(overrides)) if (Object.keys(v).length) o[w] = v;
+  $('out').value = Object.keys(o).length ? 'Art Studio settings: ' + JSON.stringify(o) : 'No changes yet. Change a colour or slider in Look, then copy.';
+}
+
+// ---- wiring ----
+document.querySelectorAll('.cast button').forEach((b) => b.onclick = () => {
+  who = b.dataset.who; document.querySelectorAll('.cast button').forEach((x) => x.setAttribute('aria-pressed', x === b)); rebuild();
+});
+document.querySelectorAll('.tabs button').forEach((t) => t.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach((x) => x.setAttribute('aria-selected', x === t));
+  for (const p of ['moves', 'look', 'light', 'send']) $('pane-' + p).hidden = p !== t.dataset.pane;
+  if (t.dataset.pane === 'send') renderOut();
+});
+$('flames').onclick = () => { flamesOn = !flamesOn; $('flames').setAttribute('aria-pressed', flamesOn); };
+$('spin').onclick = () => { spin = !spin; $('spin').setAttribute('aria-pressed', spin); };
+$('d-game').onclick = () => { detail = 'game'; $('d-game').setAttribute('aria-pressed', true); $('d-full').setAttribute('aria-pressed', false); rebuild(); };
+$('d-full').onclick = () => { detail = 'full'; $('d-full').setAttribute('aria-pressed', true); $('d-game').setAttribute('aria-pressed', false); rebuild(); };
+const lookAt = (face) => { const a = actors[0]; if (!a) return; spin = false; $('spin')?.setAttribute('aria-pressed', false); const h = a.height, y = face ? h * 0.875 : h * 0.55, d = face ? (innerWidth < 600 ? 1.0 : 0.72) : 2.9; camera.position.set(d * 0.14, y + (face ? 0.02 : 0.15), d); controls.target.set(0, y, 0); controls.update(); };
+$('zoomface').onclick = () => lookAt(true); $('zoombody').onclick = () => lookAt(false);
+$('reset').onclick = () => { const w = who === 'all' ? 'keira' : who; overrides[w] = {}; rebuild(); };
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('out').value); $('copy').textContent = 'Copied'; } catch { $('out').select(); $('copy').textContent = 'Selected, copy it'; }
+  setTimeout(() => { $('copy').textContent = 'Copy settings for Claude'; }, 1600);
+};
+
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (reduce) { spin = false; $('spin').setAttribute('aria-pressed', false); }
+
+function tick() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+  for (const a of actors) {
+    a.mixer.update(dt);
+    const burn = flamesOn || a.playing === 'boost' ? 1.2 + Math.sin(t * 40) * 0.12 + Math.random() * 0.1 : 0.001;
+    for (const f of a.flames) f.scale.set(Math.max(0.001, Math.min(1, burn)), burn, Math.max(0.001, Math.min(1, burn)));
+    // lift off the floor while the shoes burn, so the flames show
+    const lift = burn > 0.01 ? (a.who === 'george' ? 0.2 : 0.32) : 0;
+    a.root.position.y += (lift - a.root.position.y) * Math.min(1, dt * 6);
+  }
+  if (spin) { const r = Math.hypot(camera.position.x - controls.target.x, camera.position.z - controls.target.z); const ang = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z) + dt * 0.25; camera.position.x = controls.target.x + Math.sin(ang) * r; camera.position.z = controls.target.z + Math.cos(ang) * r; }
+  controls.update();
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+
+// hooks for Claude's render + export scripts
+window.studio = {
+  THREE, scene, camera, controls, renderer, build, get actors() { return actors; }, play, rebuild,
+  async set(o) { if (o.overrides) Object.assign(overrides, o.overrides); if (o.who) who = o.who; if (o.detail) detail = o.detail; if (o.backdrop) { backdrop = o.backdrop; applyBackdrop(); } if (o.spin !== undefined) spin = o.spin; if (o.flames !== undefined) flamesOn = o.flames; rebuild.framed = false; await rebuild(); },
+  simplify: () => simplify,
+};
+applyBackdrop();
+resize();
+await rebuild();
+tick();
+window.studioReady = true;
+</script>

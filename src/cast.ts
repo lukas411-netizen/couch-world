@@ -1,0 +1,464 @@
+// The Up to No Good cast (Keira, Mila, George) as rigged GLBs from the 3D art studio.
+// Same interface the game drives for Bob and the code-built stand-ins.
+//
+// Model contract (from the studio): feet at origin, facing +Z, metres; top node carries
+// extras.height_m (true height); bone Root = squash; Flame_* bones scale the jet cones
+// (rest 1, ~0.001 off); Eye_L / Eye_R blink by scale-y; clips idle crouch jump boost fall
+// land wave flip cheer, plus splits + cartwheel (Mila) and nap (George).
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { unpackModel } from './unpack';
+import type { Pose } from './bob';
+
+// One shared scale for the whole cast, so Mila stays shorter than Keira and George
+// stays pug-sized: Keira (1.314 m) becomes 1.6 game units, like the stand-ins.
+export const CAST_SCALE = 1.6 / 1.314;
+/** the flail after a fork or spoon launch: how long (s), how fast the arms go round (rad/s), how far she rocks over (rad) */
+/** how silly Dad looks in the air (0 = as tidy as everybody else) */
+export const DAD_WOBBLE = 1;
+export const FLAIL = { dur: 0.95, speed: 17, roll: 0.45 };
+const ONCE = ['crouch', 'jump', 'land', 'flip', 'cartwheel', 'wave'];
+const loader = new GLTFLoader();
+
+export class CastHero {
+  root = new THREE.Group();
+  nodes: Record<string, THREE.Object3D> = {};
+  mixer!: THREE.AnimationMixer;
+  actions: Record<string, THREE.AnimationAction> = {};
+  flames: THREE.Object3D[] = [];
+  eyes: THREE.Object3D[] = [];
+  flameLight = new THREE.PointLight(0xff9a3c, 0, 4, 2);
+  name = '';
+  height = 1;
+  pose: Pose = 'idle';
+  private clip = 'idle';     // the clip actually playing (idle may become splits or nap)
+
+  squash = 0; squashV = 0;
+  thrust = 0; lean = 0; spin = 0; twirl = 0; idle = true; showRockets = true; time = Math.random() * 5;
+  cartwheel = 0;     // set to 1 by the game: plays the cartwheel clip once
+  cartDir = 1;       // +1 wheels to the right (as animated), -1 mirrors it to wheel left
+  model?: THREE.Object3D;
+  private baseY = 0; private punched = false;   // where the model sits when nothing is moving it (Keira stands a little taller)
+  splits = false;    // Mila on the title cloud
+  napping = false;   // George on the title cloud
+  // Air pose, layered over the clips while bouncing: the game feeds vertical speed and the
+  // body answers like a real jump (reach up on take-off, tuck at the top, reach down and
+  // float the arms on the way down, fold into the cushion on landing).
+  airVy: number | null = null;
+  private airW = 0; private landT = 9; private a = { arm: 1.2, armX: 0, elbow: 0, thigh: 0, knee: 0, splay: 0, spine: 0, head: 0 };
+  private q = new THREE.Quaternion(); private e = new THREE.Euler();
+  private hipY0: number | null = null; private hipWrote = NaN;
+  landed() { this.landT = 0; }
+  soft = false;                    // gentle bouncing on the title couch: small, loose versions of the air poses
+  crouchOv: number | null = null;  // set by the title bounce: how deep in the cushion she is (0..1), instead of the landing timer
+  /** 0..1: how folded into the cushion she is right now */
+  get crouch() { return this.landT < 0.055 ? this.landT / 0.055 : Math.exp(-(this.landT - 0.055) * 10); }
+
+  static async load(url: string): Promise<CastHero> {
+    const bin = atob(url.slice(url.indexOf(',') + 1));
+    const buf = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+    const gltf = await loader.parseAsync(buf.buffer, './');
+    unpackModel(gltf.scene);
+    const h = new CastHero();
+    h.setup(gltf.scene, gltf.animations);
+    return h;
+  }
+
+  private setup(scene: THREE.Object3D, anims: THREE.AnimationClip[]) {
+    scene.traverse((o) => {
+      if (o.name) this.nodes[o.name] = o;
+      if (/^Flame_/.test(o.name) && (o as any).isBone) this.flames.push(o);
+      if (/^Eye_[LR]$/.test(o.name)) this.eyes.push(o);
+      if (o.userData?.height_m) { this.height = Number(o.userData.height_m); this.name = o.name; }
+      if ((o as THREE.Mesh).isMesh) o.frustumCulled = false;
+    });
+    scene.scale.setScalar(CAST_SCALE); this.model = scene;
+    this.root.add(scene);
+    this.flameLight.position.set(0, 0.1, 0);
+    this.root.add(this.flameLight);
+    this.mixer = new THREE.AnimationMixer(scene);
+    for (const c of anims) {
+      const a = this.mixer.clipAction(c);
+      if (ONCE.includes(c.name)) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
+      this.actions[c.name] = a;
+    }
+    this.actions.idle?.play();
+  }
+
+  setPalette(_id: string) { /* the cast keeps their own outfits */ }
+
+  // Mila's sunglasses, fixed to her head bone so they follow every animation.
+  // (Until the art studio bakes them into her model.)
+  addSunglasses() {
+    const head = this.nodes.Head;
+    if (!head || head.getObjectByName('shades')) return;
+    const g = new THREE.Group(); g.name = 'shades';
+    const W = 0.058, H = 0.042, r = 0.014;
+    const shape = (w: number, h: number, rr: number) => {
+      const sh = new THREE.Shape();
+      sh.moveTo(-w / 2 + rr, -h / 2); sh.lineTo(w / 2 - rr, -h / 2); sh.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + rr);
+      sh.lineTo(w / 2, h / 2 - rr * 0.4); sh.quadraticCurveTo(w / 2, h / 2, w / 2 - rr, h / 2);
+      sh.lineTo(-w / 2 + rr, h / 2); sh.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - rr * 0.4);
+      sh.lineTo(-w / 2, -h / 2 + rr); sh.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + rr, -h / 2);
+      return sh;
+    };
+    const frameM = new THREE.MeshPhysicalMaterial({ color: 0xff5f9e, roughness: 0.35, clearcoat: 1 });
+    const lensM = new THREE.MeshPhysicalMaterial({ color: 0x1a1030, roughness: 0.05, metalness: 0.2, clearcoat: 1, iridescence: 1, iridescenceIOR: 1.6, sheen: 0.5, sheenColor: new THREE.Color(0xb48cff) });
+    const frameG = new THREE.ExtrudeGeometry(shape(W + 0.012, H + 0.012, r + 0.004), { depth: 0.006, bevelEnabled: false });
+    const lensG = new THREE.ExtrudeGeometry(shape(W, H, r), { depth: 0.004, bevelEnabled: false });
+    for (const sx of [-1, 1]) {
+      const f = new THREE.Mesh(frameG, frameM); f.position.set(sx * 0.036, 0.052, 0.108); f.scale.x = sx;
+      const l = new THREE.Mesh(lensG, lensM); l.position.set(sx * 0.036, 0.052, 0.112); l.scale.x = sx;
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.007, 0.1), frameM); arm.position.set(sx * 0.071, 0.058, 0.062); arm.rotation.y = sx * 0.12;
+      g.add(f, l, arm);
+    }
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.006, 0.005), frameM); bridge.position.set(0, 0.064, 0.112);
+    g.add(bridge);
+    g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.frustumCulled = false; });
+    head.add(g);
+  }
+
+  /** Their builds, set on the bones every frame: Keira thin with long legs, Mila a compact gymnast. */
+  private build() {
+    const n = this.nodes, set = (b: string, x: number, y: number, z: number) => { n[b]?.scale.set(x, y, z); };
+    if (this.name === 'Keira') {
+      for (const sd of ['L', 'R']) { set('UpperLeg_' + sd, 0.88, 1.12, 0.88); set('Foot_' + sd, 1 / 0.88, 1 / 1.12, 1 / 0.88); set('UpperArm_' + sd, 0.9, 1.05, 0.9); set('Hand_' + sd, 1 / 0.9, 1 / 1.05, 1 / 0.9); }
+      set('Spine', 0.93, 1, 0.93); set('Neck', 1 / 0.93, 1, 1 / 0.93);
+      this.baseY = 0.57 * 0.12 * CAST_SCALE;
+      if (this.model && !this.punched) this.model.position.y = this.baseY;
+    } else if (this.name === 'Mila') {
+      for (const sd of ['L', 'R']) { set('UpperLeg_' + sd, 1.1, 1, 1.1); set('Foot_' + sd, 1 / 1.1, 1, 1 / 1.1); }
+      set('Chest', 1.08, 1, 1.05); set('Neck', 1 / 1.08, 1, 1 / 1.05);
+    }
+  }
+
+  private bend(name: string, x: number, y: number, z: number, w: number) {
+    const b = this.nodes[name]; if (!b) return;
+    b.quaternion.slerp(this.q.setFromEuler(this.e.set(x, y, z)), w);
+  }
+
+  private airLayer(dt: number) {
+    this.landT += dt;
+    const on = this.airVy !== null && (this.pose === 'jump' || this.pose === 'fall' || this.pose === 'land') && this.clip !== 'cartwheel';
+    this.airW += ((on ? 1 : 0) - this.airW) * Math.min(1, dt * 12);
+    const hips = this.nodes.Hips;
+    if (hips) {
+      if (this.hipY0 === null) this.hipY0 = hips.position.y;
+      if (hips.position.y === this.hipWrote) hips.position.y = this.hipY0;   // no clip moved it: undo last frame's drop
+      this.hipWrote = NaN;
+    }
+    if (this.airW < 0.01 || this.airVy === null) return;
+    const u = THREE.MathUtils.clamp(this.airVy / 15.5, -1.3, 1.4);
+    const cl = THREE.MathUtils.clamp, ss = (x: number) => { x = cl(x, 0, 1); return x * x * (3 - 2 * x); };
+    const r = ss((u - 0.15) / 0.55), f = ss((-u - 0.15) / 0.6), top = ss(1 - Math.abs(u) / 0.6);
+    const c = this.crouchOv ?? this.crouch;
+    // The camera looks straight at her, so the pose has to read as a silhouette:
+    // going up = one long line, arms overhead; top = knees tucked up and out, arms wide;
+    // coming down = arms floating up in a V, legs reaching; landing = folded, arms down.
+    // Keira is exact: a pencil going up, a small neat tuck with level arms, feet together.
+    // Mila is a gymnast: a snappy high tuck at the top, arms flung up, loose and springy coming down.
+    const neat = this.name === 'Keira' || this.name === 'Mom';
+    const flap = neat || this.name === 'Dad' ? 0 : Math.sin(this.time * 13) * 0.12 * f;
+    const T = neat ? {
+      arm: (2.95 * r + 2.55 * top + 0.7 * f) * (1 - c) + 0.3 * c,
+      armX: 0.3 * c,
+      elbow: 0.05 * top + 0.3 * c,
+      thigh: (0.95 * top + 0.08 * f) * (1 - c) + 1.1 * c,
+      knee: (1.7 * top + 0.12 * f) * (1 - c) + 1.95 * c,
+      splay: 0.04 * top + 0.12 * c,
+      spine: 0.08 * top + 0.3 * c,
+      head: -0.22 * r + 0.2 * f - 0.1 * c,
+    } : {
+      arm: (2.6 * r + 2.25 * top + (2.3 + flap) * f) * (1 - c) + 0.5 * c,
+      armX: (-0.25 * top - 0.15 * f) * (1 - c) + 0.55 * c,
+      elbow: 0.2 * r + 0.25 * top + 0.4 * f + 0.45 * c,
+      thigh: (1.15 * top + 0.3 * f) * (1 - c) + 1.3 * c,
+      knee: (1.9 * top + 0.45 * f) * (1 - c) + 2.2 * c,
+      splay: (0.16 * top + 0.12 * f) * (1 - c) + 0.3 * c,   // a tight gymnast's tuck at the top (no more splits)
+      spine: 0.15 * top + 0.45 * c,
+      head: -0.35 * r + 0.3 * f - 0.18 * c,
+    };
+    if (this.soft) {
+      // just bouncing on the sofa: arms swing up as she rises and float down after her, knees
+      // soft in the air and giving into the cushion, head following the bounce
+      // (arm 0 = hanging straight down, 1.57 = level)
+      const k = neat ? 1 : 1.35, sway = Math.sin(this.time * (neat ? 1.3 : 2.1)) * (neat ? 0.03 : 0.07);
+      T.arm = 0.22 + ((0.2 * r + 0.55 * top + 0.3 * f) * k) * (1 - c) + 0.12 * c + sway;
+      T.armX = (0.25 * r - 0.3 * f) * (1 - c) + 0.35 * c;        // arms swing forward going up, drift back coming down
+      T.elbow = 0.35 + 0.25 * top + 0.35 * c;
+      T.thigh = k * (0.4 * top + 0.12 * f) * (1 - c) + 0.85 * c;
+      T.knee = k * (0.8 * top + 0.22 * f) * (1 - c) + 1.5 * c;
+      T.splay = 0.05 + (neat ? 0 : 0.06 * top) + 0.24 * c;   // knees out as she sinks in, so the bend reads from the front
+      T.spine = 0.03 * top + 0.14 * c;
+      T.head = -0.12 * r + 0.1 * f + 0.06 * c;
+    }
+    const A = this.a, fast = Math.min(1, dt * (this.soft ? 14 : c > 0.3 ? 45 : 20)), slow = Math.min(1, dt * (this.soft ? 8 : c > 0.3 ? 35 : 13));   // arms trail the body
+    A.thigh += (T.thigh - A.thigh) * fast; A.knee += (T.knee - A.knee) * fast; A.spine += (T.spine - A.spine) * fast; A.splay += (T.splay - A.splay) * fast;
+    A.arm += (T.arm - A.arm) * slow; A.armX += (T.armX - A.armX) * slow; A.elbow += (T.elbow - A.elbow) * slow; A.head += (T.head - A.head) * slow;
+    const w = this.airW;
+    // Dad (Luke 2026-12-01: "more wobbly and flailing, a bit silly"): nothing he does is tidy. Arms windmill out of step,
+    // elbows flap, knees go their own way, and his whole top half wobbles like a jelly on a plate. DAD_WOBBLE tunes it.
+    const g = this.name === 'Dad' && !this.soft ? DAD_WOBBLE * (1 - c * 0.6) : 0, t = this.time;
+    // round 10 (Luke: "he always appears to be leaning backwards... get him wobbling sideways and forwards too... laughing at
+    // him not with him"): every bounce Dad goes a different wrong way. He is dragged up bent double with his legs left
+    // behind, or tips over sideways with one leg stuck out, or goes belly first; at the top he hangs there floundering;
+    // he comes down pedalling; and every take-off sets his whole body ringing like a jelly. The head arrives late.
+    let legBack = 0, bendFwd = 0, pedal = 0, stick = 0, hd = 0;
+    if (g > 0) {
+      if (this.dadVy <= 0 && this.airVy > 5) { this.dadN++; this.dadSide = Math.random() < 0.7 ? -this.dadSide : this.dadSide; this.dadStyle = this.dadStyle !== 3 && this.dadN > 2 && Math.random() < 0.17 ? 3 : (this.dadStyle % 3 + 1 + (Math.random() < 0.3 ? 1 : 0)) % 3; this.dadRing = 0; }
+      this.dadVy = this.airVy; this.dadRing += dt;
+      const ring = Math.exp(-2.4 * this.dadRing), st = this.dadStyle, sd = this.dadSide;
+      // round 11 (Luke: "maybe dad lands on his back or something the odd time"): style 3, about one bounce in six, he tips
+      // over backwards at the top, comes down flat on his back with his legs in the air, and the cushion throws him up again
+      const pT = st === 3 ? -0.3 * (top + f) + 0.1 * Math.sin(t * 3.1) : (st === 1 ? 0.12 * r : st === 2 ? 0.62 * r + 0.5 * top + 0.32 * f : 0.55 * r + 0.1 * top - 0.34 * f) + 0.14 * Math.sin(t * 3.1) + 0.3 * ring * Math.sin(this.dadRing * 12);
+      const rT = st === 3 ? sd * (0.2 * r + 0.75 * top + 1.3 * f) + 0.1 * Math.sin(t * 4.3) : sd * (st === 1 ? 0.3 * r + 0.62 * top + 0.4 * f : 0.1 + 0.22 * top) + 0.16 * Math.sin(t * 4.3 + 1) + 0.34 * ring * Math.sin(this.dadRing * 10 + 1.3) * sd;
+      const k = Math.min(1, dt * 9);
+      const gg = st === 3 ? 1 : g; this.dadPitch += (gg * pT * w - this.dadPitch) * k; this.dadRoll += (gg * rT * w - this.dadRoll) * k;
+      legBack = st === 3 ? -(0.5 * top + 0.75 * f) * g : st === 1 ? 0 : (1.05 * r + 0.35 * top) * g; bendFwd = (st === 3 ? 0.25 * f : st === 1 ? 0.1 : 0.5 * r + 0.25 * top) * g; pedal = (st === 3 ? 0.9 : 0.2 + 0.75 * f) * g; stick = st === 1 ? (0.5 * top + 0.4 * f + 0.25 * r) * g * sd : 0;
+      hd = -this.dadRoll * 0.7;
+    } else { this.dadPitch *= Math.max(0, 1 - dt * 12); this.dadRoll *= Math.max(0, 1 - dt * 12); this.dadVy = 0; }
+    for (const [sd, s, tuck] of [['L', 1, 1], ['R', -1, neat ? 1 : 0.8]] as const) {
+      const th = A.thigh * (c > 0.3 || this.soft ? 1 : tuck), kn = A.knee * (c > 0.3 || this.soft ? 1 : tuck);
+      const ph = s > 0 ? 0 : 1.9;
+      this.bend('UpperArm_' + sd, A.armX + g * 0.4 * Math.sin(t * 7.3 + ph), 0, s * (A.arm + g * (0.55 * Math.sin(t * 9.1 + ph) - 0.2)), w);
+      this.bend('LowerArm_' + sd, -A.elbow * 0.5, 0, s * (A.elbow * 0.8 + g * 0.6 * (0.5 + 0.5 * Math.sin(t * 12.7 + ph * 1.3))), w);
+      this.bend('Hand_' + sd, 0, 0, g * 0.5 * Math.sin(t * 15 + ph), w);
+      this.bend('UpperLeg_' + sd, -th + legBack - (g * 0.3 + pedal * 0.7) * Math.sin(t * (8.2 + pedal * 9) + ph * 1.6), s * A.splay * 1.2, s * (A.splay + g * (0.22 + 0.12 * Math.sin(t * 6.1 + ph))) + (s * stick > 0 ? stick * 1.1 : stick * 0.15), w);
+      this.bend('LowerLeg_' + sd, kn + legBack * 0.9 + (g * 0.35 + pedal * 0.6) * (0.5 + 0.5 * Math.sin(t * (10.3 + pedal * 9) + ph * 2)), 0, 0, w);
+      this.bend('Foot_' + sd, 0.55 * r * (1 - c) - (kn - th) * c, 0, g * 0.3 * Math.sin(t * 11 + ph), w);
+    }
+    this.bend('Spine', A.spine + bendFwd, 0, g * 0.16 * Math.sin(t * 5.3) - hd * 0.4, w); this.bend('Chest', A.spine * 0.5 + bendFwd * 0.4, g * 0.12 * Math.sin(t * 4.1), g * 0.1 * Math.sin(t * 6.7 + 1), w);
+    this.bend('Neck', 0, 0, hd * 0.5, w); this.bend('Head', (g > 0 ? A.head * 0.3 - bendFwd * 0.8 : A.head) + g * 0.12 * Math.sin(t * 8.9), g * 0.15 * Math.sin(t * 3.7), g * 0.2 * Math.sin(t * 6.1 + 2) + hd, w);
+    // folded on the cushion: drop the hips so the feet stay planted
+    if (hips && c > 0.01) { hips.position.y -= w * c * (0.29 * (1 - Math.cos(A.thigh)) + 0.28 * (1 - Math.cos(A.knee - A.thigh))); this.hipWrote = hips.position.y; }
+  }
+
+  // ---- the spin kick: one leg whips out level while the whole body turns on the spot ----
+  kickT = 9; kickDur = 0.42; kickDir = 1; kickTurns = 1; private kickYaw = 0;
+  spinKick(dir: number, turns = 1, dur = 0.42) { this.kickT = 0; this.kickDir = dir < 0 ? -1 : 1; this.kickTurns = turns; this.kickDur = dur; }
+  private kickLayer(dt: number) {
+    this.kickT += dt;
+    const u = this.kickT / this.kickDur;
+    if (u > 1.3) { this.kickYaw = 0; return; }
+    const cl = THREE.MathUtils.clamp, ss = (x: number) => { x = cl(x, 0, 1); return x * x * (3 - 2 * x); };
+    const w = ss(u / 0.07) * (1 - ss((u - 0.85) / 0.45));   // the pose is on in a couple of frames
+    const e = 1 - Math.pow(1 - cl(u, 0, 1), 2.2);   // the turn starts fast and eases out
+    this.kickYaw = this.kickDir * this.kickTurns * Math.PI * 2 * (u >= 1 ? 0 : e);
+    const snap = ss(u / 0.1);   // the leg is out almost at once, then holds through the turn
+    // kicking leg (left) straight out to the side, the other knee tucked up tight
+    this.bend('UpperLeg_L', -0.1, 0, 1.5 * snap, w); this.bend('LowerLeg_L', 0.05, 0, 0, w); this.bend('Foot_L', -0.5, 0, 0, w);
+    this.bend('UpperLeg_R', -1.25, 0, -0.1, w); this.bend('LowerLeg_R', 2.0, 0, 0, w); this.bend('Foot_R', 0.4, 0, 0, w);
+    // arms: one flung out for balance, one tucked in as a guard
+    this.bend('UpperArm_L', 0.2, 0, 1.0, w); this.bend('LowerArm_L', -0.6, 0, 0.9, w);
+    this.bend('UpperArm_R', 0, 0, -1.75, w); this.bend('LowerArm_R', 0, 0, -0.1, w);
+    this.bend('Spine', 0.05, 0, -0.28, w); this.bend('Chest', 0, 0, -0.12, w); this.bend('Head', 0, 0, 0.2, w);
+  }
+
+  // ---- hanging on: both hands up on something that is pulling her along (a lost thing going home) ----
+  hang = 0;          // the game holds this at 1 while she is being carried
+  private hangW = 0;
+  private hangLayer(dt: number) {
+    this.hangW += (this.hang - this.hangW) * Math.min(1, dt * 14);
+    const w = this.hangW; if (w < 0.01) return;
+    const sw = Math.sin(this.time * 5.2) * 0.16, sw2 = Math.sin(this.time * 5.2 + 1.1) * 0.12, tr = -this.lean * 0.35;
+    for (const [sd, s] of [['L', 1], ['R', -1]] as const) {
+      this.bend('UpperArm_' + sd, 0.08, 0, s * 2.92, w); this.bend('LowerArm_' + sd, 0, 0, s * 0.14, w); this.bend('Hand_' + sd, 0, 0, 0, w);
+      // legs trail behind and kick a little, like a kid on a rope swing
+      this.bend('UpperLeg_' + sd, -0.12 + (s > 0 ? sw : sw2), 0, s * 0.05 + tr, w); this.bend('LowerLeg_' + sd, 0.35 + (s > 0 ? sw2 : sw) * 0.8, 0, 0, w); this.bend('Foot_' + sd, 0.5, 0, 0, w);
+    }
+    this.bend('Spine', -0.06, 0, tr * 0.4, w); this.bend('Chest', -0.05, 0, 0, w); this.bend('Head', -0.42, 0, 0, w);
+  }
+
+  // ---- Mila's power move. Playthrough round 4 (Luke: "Mila's punch becomes a sideways somersault kick"): she rolls once
+  // sideways through the air, knees tucked, and comes out of it with one leg kicked straight out the way she is going.
+  // (Still called flyPunch: the game calls it by that name.)
+  punchT = 9; punchDur = 0.32; punchDir = 1; private punchW = 0; private punchRoll = 0;
+  flyPunch(dir: number, dur = 0.32) { this.punchT = 0; this.punchDir = dir < 0 ? -1 : 1; this.punchDur = dur; }
+  private punchLayer(dt: number) {
+    this.punchT += dt;
+    const u = this.punchT / this.punchDur;
+    if (u > 1.5) { this.punchW = 0; this.punchRoll = 0; return; }
+    const cl = THREE.MathUtils.clamp, ss = (x: number) => { x = cl(x, 0, 1); return x * x * (3 - 2 * x); };
+    const w = this.punchW = ss(u / 0.08) * (1 - ss((u - 1.0) / 0.45));
+    const r = ss(u / 0.78); this.punchRoll = r * Math.PI * 2;            // one whole turn, fast in the middle
+    const tuck = Math.sin(Math.PI * cl(u / 0.72, 0, 1)), out = ss((u - 0.5) / 0.28);   // knees in for the roll, then the kick
+    const lead = this.punchDir > 0 ? 'L' : 'R', back = this.punchDir > 0 ? 'R' : 'L', s = this.punchDir > 0 ? 1 : -1;
+    this.bend('UpperLeg_' + lead, -1.1 * tuck * (1 - out), 0, s * 1.5 * out, w); this.bend('LowerLeg_' + lead, 1.7 * tuck * (1 - out), 0, 0, w); this.bend('Foot_' + lead, -0.5 * out, 0, 0, w);
+    this.bend('UpperLeg_' + back, -1.2 * tuck - 0.5 * out, 0, -s * 0.1, w); this.bend('LowerLeg_' + back, 1.9 * tuck + 1.2 * out, 0, 0, w); this.bend('Foot_' + back, 0.4, 0, 0, w);
+    this.bend('UpperArm_' + lead, 0.3 * tuck, 0, s * (0.5 + 0.6 * out), w); this.bend('LowerArm_' + lead, -0.9 * tuck, 0, s * 0.4, w);
+    this.bend('UpperArm_' + back, 0.3 * tuck, 0, -s * (0.6 + 1.0 * out), w); this.bend('LowerArm_' + back, -0.9 * tuck, 0, -s * 0.2, w);
+    this.bend('Spine', 0.25 * tuck, 0, -s * 0.25 * out, w); this.bend('Chest', 0.12 * tuck, 0, -s * 0.1 * out, w); this.bend('Head', 0.2 * tuck, 0, s * 0.15 * out, w);
+  }
+
+
+  // ---- sitting on the couch (the standalone's title scene). 'dad' is sunk right into it: slid down, knees wide, head
+  // tipped back a little, one arm along his leg and the other holding a can. 'mom' sits up straight and neat, hands in her lap.
+  // 'kid' sits on the edge with her legs swinging (the story). The game puts the hips where the cushion is.
+  seat: '' | 'dad' | 'mom' | 'kid' = '';
+  sip = 0;            // 0..1: Dad's can hand comes up to his mouth
+  lookAt = 0;         // head turn while seated, radians (+ = to her left, the viewer's right)
+  eyeShut: number | null = null;   // hold the eyelids here (1 open .. 0.1 shut) instead of blinking
+  private seatLayer() {
+    const k = this.seat; if (!k) return;
+    const br = Math.sin(this.time * 1.4) * 0.5 + 0.5, w = 1;
+    if (k === 'dad') {
+      const s = this.sip;
+      this.bend('Hips', -0.66, 0, 0, w);                    // slid right down and lying back into the cushion
+      this.bend('Spine', 0.26 + br * 0.012, 0, 0, w); this.bend('Chest', 0.2, 0, 0, w);
+      this.bend('Neck', 0.16, 0, 0, w); this.bend('Head', 0.06 + s * -0.3, this.lookAt, 0.07, w);
+      this.bend('UpperLeg_L', -0.86, 0, 0.36, w); this.bend('LowerLeg_L', 1.42, 0, 0, w); this.bend('Foot_L', 0.1, 0.3, 0, w);
+      this.bend('UpperLeg_R', -0.86, 0, -0.36, w); this.bend('LowerLeg_R', 1.42, 0, 0, w); this.bend('Foot_R', 0.1, -0.3, 0, w);
+      // his left arm lies along the arm of the couch; his right hand holds the can on his knee, and comes up for a sip
+      this.bend('UpperArm_L', -0.38, 0, 0.12, w); this.bend('LowerArm_L', -0.85, -0.5, 0, w); this.bend('Hand_L', 0, 0, 0, w);
+      this.bend('UpperArm_R', -0.5 - 0.75 * s, 0, -0.2 - 0.1 * s, w); this.bend('LowerArm_R', -0.75 - 1.35 * s, 0, 0.25 * s, w); this.bend('Hand_R', 0, 0, 0, w);
+    } else if (k === 'mom') {
+      this.bend('Hips', -0.06, 0, 0, w);
+      this.bend('Spine', 0.03 + br * 0.015, 0, 0, w); this.bend('Chest', 0.0, 0, 0, w);
+      this.bend('Neck', 0, 0, 0, w); this.bend('Head', -0.1, this.lookAt, Math.sin(this.time * 0.7) * 0.05, w);
+      this.bend('UpperLeg_L', -1.5, -0.1, -0.03, w); this.bend('LowerLeg_L', 1.62, 0, 0, w); this.bend('Foot_L', -0.1, 0, 0, w);
+      this.bend('UpperLeg_R', -1.5, 0.1, 0.03, w); this.bend('LowerLeg_R', 1.62, 0, 0, w); this.bend('Foot_R', -0.1, 0, 0, w);
+      for (const [sd, sg] of [['L', 1], ['R', -1]] as const) {
+        this.bend('UpperArm_' + sd, -0.42, 0, sg * 0.2, w); this.bend('LowerArm_' + sd, -1.0, sg * -0.75, 0, w); this.bend('Hand_' + sd, 0, 0, 0, w);
+      }
+    } else {
+      const sw = Math.sin(this.time * 3.1) * 0.22;
+      this.bend('Hips', -0.05, 0, 0, w); this.bend('Spine', 0.05, 0, 0, w); this.bend('Head', -0.05, this.lookAt, 0, w);
+      this.bend('UpperLeg_L', -1.45, 0, 0, w); this.bend('LowerLeg_L', 1.3 + sw, 0, 0, w);
+      this.bend('UpperLeg_R', -1.45, 0, 0, w); this.bend('LowerLeg_R', 1.3 - sw, 0, 0, w);
+      for (const [sd, sg] of [['L', 1], ['R', -1]] as const) { this.bend('UpperArm_' + sd, 0.25, 0, sg * 0.32, w); this.bend('LowerArm_' + sd, -0.1, 0, 0, w); }
+    }
+  }
+
+  // ---- Mom's twirl: arms flung wide, skirt out, two quick turns on the spot. Wider than a kick, and it lasts longer.
+  twirlT = 9; twirlDur = 0.5; private twirlYaw = 0;
+  twirlOut(dir: number, dur = 0.5) { this.twirlT = 0; this.twirlDur = dur; this.kickDir = dir < 0 ? -1 : 1; }
+  private twirlLayer(dt: number) {
+    this.twirlT += dt;
+    const u = this.twirlT / this.twirlDur;
+    if (u > 1.3) { this.twirlYaw = 0; return; }
+    const cl = THREE.MathUtils.clamp, ss = (x: number) => { x = cl(x, 0, 1); return x * x * (3 - 2 * x); };
+    const w = ss(u / 0.08) * (1 - ss((u - 0.85) / 0.45));
+    const e = 1 - Math.pow(1 - cl(u, 0, 1), 1.8);
+    this.twirlYaw = this.kickDir * 2 * Math.PI * 2 * (u >= 1 ? 0 : e);
+    for (const [sd, s] of [['L', 1], ['R', -1]] as const) {
+      this.bend('UpperArm_' + sd, 0, 0, s * 1.5, w); this.bend('LowerArm_' + sd, 0, 0, s * 0.12, w);
+      this.bend('UpperLeg_' + sd, s > 0 ? -0.1 : -0.55, 0, s * 0.06, w); this.bend('LowerLeg_' + sd, s > 0 ? 0.05 : 1.15, 0, 0, w); this.bend('Foot_' + sd, 0.6, 0, 0, w);
+    }
+    this.bend('Spine', -0.08, 0, 0, w); this.bend('Head', -0.18, 0, 0, w);
+  }
+
+  // ---- flung by the fork or the spoon (Luke 2026-12-01: "send you flailing a bit"): arms windmill, legs bicycle and the
+  // whole body rocks over toward the way she is flying, then she gets herself back together on the way down.
+  // FLAIL holds the numbers so the feel is easy to tune.
+  flailT = 9; flailDur = 0.9; flailDir = 1; private flailRoll = 0;
+  /** Dad is coming down flat on his back (main.ts plays the thump) */
+  get flopped() { return this.dadStyle === 3 && Math.abs(this.dadRoll) > 0.8; }
+  private dadVy = 0; private dadN = 0; private dadSide = 1; private dadStyle = 0; private dadRing = 9; private dadPitch = 0; private dadRoll = 0;
+  flailOut(dir: number, dur = FLAIL.dur) { this.flailT = 0; this.flailDur = dur; this.flailDir = dir < 0 ? -1 : 1; }
+  private flailLayer(dt: number) {
+    this.flailT += dt;
+    const u = this.flailT / this.flailDur;
+    if (u > 1.2) { this.flailRoll = 0; return; }
+    const cl = THREE.MathUtils.clamp, ss = (x: number) => { x = cl(x, 0, 1); return x * x * (3 - 2 * x); };
+    const w = ss(u / 0.06) * (1 - ss((u - 0.7) / 0.45)), t = this.flailT, F = FLAIL.speed;
+    for (const [sd, s] of [['L', 1], ['R', -1]] as const) {
+      const ph = t * F + (s > 0 ? 0 : Math.PI);                      // the arms go round out of step, like a windmill
+      this.bend('UpperArm_' + sd, 1.1 * Math.cos(ph), 0, s * (1.7 + 0.9 * Math.sin(ph)), w);
+      this.bend('LowerArm_' + sd, -0.5 - 0.45 * Math.sin(ph * 1.3), 0, s * 0.3, w);
+      const lg = t * F * 0.85 + (s > 0 ? 0 : Math.PI);               // legs pedal at nothing
+      this.bend('UpperLeg_' + sd, -0.55 - 0.55 * Math.sin(lg), 0, s * 0.18, w);
+      this.bend('LowerLeg_' + sd, 0.8 + 0.7 * (0.5 + 0.5 * Math.cos(lg)), 0, 0, w);
+      this.bend('Foot_' + sd, 0.3, 0, 0, w);
+    }
+    this.bend('Spine', -0.15, 0, 0.12 * Math.sin(t * 9), w); this.bend('Head', -0.25 + 0.15 * Math.sin(t * 11), 0.2 * Math.sin(t * 7), 0, w);
+    // the body rocks over the way she is flying and wobbles; it is all back to upright by the time she comes down
+    this.flailRoll = -this.flailDir * (FLAIL.roll + 0.22 * Math.sin(t * 10)) * w;
+  }
+
+  // ---- Dad's cannonball: knees up, arms round them, and down he comes.
+  tuck = 0;          // the game holds this at 1 while he is dropping
+  private tuckW = 0;
+  private tuckLayer(dt: number) {
+    this.tuckW += (this.tuck - this.tuckW) * Math.min(1, dt * 18);
+    const w = this.tuckW; if (w < 0.01) return;
+    for (const [sd, s] of [['L', 1], ['R', -1]] as const) {
+      this.bend('UpperLeg_' + sd, -1.75, 0, s * 0.16, w); this.bend('LowerLeg_' + sd, 2.2, 0, 0, w); this.bend('Foot_' + sd, 0.2, 0, 0, w);
+      this.bend('UpperArm_' + sd, -1.0, 0, s * 0.5, w); this.bend('LowerArm_' + sd, -1.2, s * -0.6, 0, w);
+    }
+    this.bend('Spine', 0.4, 0, 0, w); this.bend('Chest', 0.25, 0, 0, w); this.bend('Head', 0.25, 0, 0, w);
+  }
+
+  private crossTo(name: string, fade = 0.15) {
+    const next = this.actions[name];
+    if (!next || this.clip === name) return;
+    const prev = this.actions[this.clip];
+    next.reset().setEffectiveWeight(1).play();
+    if (prev && prev !== next) prev.crossFadeTo(next, fade, false);
+    this.clip = name;
+  }
+
+  private idleClip() {
+    if (this.splits && this.actions.splits) return 'splits';
+    if (this.napping && this.actions.nap) return 'nap';
+    return 'idle';
+  }
+
+  play(name: Pose, fade = 0.15) {
+    if (this.pose === name && name !== 'idle') return;
+    this.pose = name;
+    this.crossTo(name === 'idle' ? this.idleClip() : name, fade);
+  }
+
+  busy(name: Pose) { const a = this.actions[name]; return this.pose === name && !!a && a.isRunning(); }
+  kick(amount: number) { this.squashV -= amount; }
+
+  update(dt: number) {
+    this.time += dt;
+    if (this.pose === 'idle') this.crossTo(this.idleClip(), 0.3);
+    if (this.cartwheel > 0 && this.actions.cartwheel) { this.cartwheel = 0; this.clip = ''; this.crossTo('cartwheel', 0.08); if (this.model) this.model.scale.x = CAST_SCALE * (this.cartDir < 0 ? -1 : 1); }
+    else if (this.clip === 'cartwheel' && !this.actions.cartwheel.isRunning()) { this.crossTo(this.pose === 'idle' ? this.idleClip() : this.pose, 0.15); if (this.model) this.model.scale.x = CAST_SCALE; }
+    this.mixer.update(dt);
+    this.airLayer(dt);
+    this.kickLayer(dt);
+    this.hangLayer(dt);
+    this.punchLayer(dt);
+    this.twirlLayer(dt);
+    this.flailLayer(dt);
+    this.tuckLayer(dt);
+    this.seatLayer();
+    this.build();
+
+    const k = 260, damp = 14;
+    this.squashV += (-k * this.squash - damp * this.squashV) * dt;
+    this.squash += this.squashV * dt;
+    const sq = THREE.MathUtils.clamp(this.squash, -0.4, 0.55);
+    this.nodes.Root?.scale.set(1 - sq * 0.4, 1 + sq, 1 - sq * 0.4);
+    const pw = this.punchW;
+    if (pw > 0.001 && this.model) {
+      // the sideways roll turns about her middle, not her feet, so the model is shifted to keep her where she was
+      const a = -this.punchDir * this.punchRoll + -this.lean * 0.3 * (1 - pw), b = this.twirl * (1 - pw);
+      this.root.rotation.order = 'ZYX'; this.root.rotation.set(0, b, a);
+      const hc = 0.5 * this.height * CAST_SCALE, sa = Math.sin(a), ca = Math.cos(a);
+      this.model.position.x = hc * sa; this.model.position.y = this.baseY + hc * (ca - 1); this.model.position.z = 0;
+      this.punched = true;
+    } else {
+      if (this.punched && this.model) { this.model.position.x = 0; this.model.position.z = 0; this.model.position.y = this.baseY; this.punched = false; }
+      this.root.rotation.order = 'XYZ';
+      this.root.rotation.set(this.spin + this.dadPitch, this.twirl + this.kickYaw + this.twirlYaw, -this.lean * 0.3 + this.flailRoll + this.dadRoll);
+    }
+
+    // blink every few seconds (George, napping, keeps them shut)
+    if (this.eyeShut !== null) { const shut = (this.time % 4.7) < 0.14; for (const e of this.eyes) e.scale.y = shut ? 0.1 : this.eyeShut; }
+    else if (this.clip !== 'nap') { const shut = (this.time % 3.9) < 0.12; for (const e of this.eyes) e.scale.y = shut ? 0.1 : 1; }
+
+    const on = this.showRockets && this.thrust > 0.03;
+    const f = THREE.MathUtils.clamp(this.thrust, 0, 1.3);
+    for (const fl of this.flames) {
+      const s = on ? Math.max(0.001, f * 1.4 * (0.8 + Math.random() * 0.45)) : 0.001;
+      fl.scale.set(on ? 0.7 + f * 0.4 : 0.001, s, on ? 0.7 + f * 0.4 : 0.001);
+    }
+    this.flameLight.intensity = on ? f * 5 : 0;
+    this.thrust = Math.max(0, this.thrust - dt * 2.2);
+  }
+}
