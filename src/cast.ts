@@ -418,6 +418,17 @@ export class CastHero {
 
   busy(name: Pose) { const a = this.actions[name]; return this.pose === name && !!a && a.isRunning(); }
   kick(amount: number) { this.squashV -= amount; }
+  /** round 14: Dad's big sneeze, 1 when it goes off, runs down to 0: head and chest snap forward, eyes screwed shut, back */
+  sneeze = 0;
+  private sneezeLayer(dt: number) {
+    if (this.sneeze <= 0) return;
+    const u = 1 - this.sneeze;                       // 0 .. 1 through the sneeze (0.45 s)
+    this.sneeze = Math.max(0, this.sneeze - dt / 0.45);
+    const w = u < 0.12 ? -0.5 * (u / 0.12) : u < 0.3 ? -0.5 + 1.5 * ((u - 0.12) / 0.18) : 1 - (u - 0.3) / 0.7;   // a breath back, then the snap
+    const head = this.nodes.Head, chest = this.nodes.Chest, neck = this.nodes.Neck;
+    if (head) head.rotation.x += 0.55 * w; if (neck) neck.rotation.x += 0.25 * w; if (chest) chest.rotation.x += 0.3 * w;
+    for (const e of this.eyes) e.scale.y = Math.min(e.scale.y, w > 0.2 ? 0.1 : 1);
+  }
 
   update(dt: number) {
     this.time += dt;
@@ -432,6 +443,7 @@ export class CastHero {
     this.twirlLayer(dt);
     this.flailLayer(dt);
     this.tuckLayer(dt);
+    this.sneezeLayer(dt);
     this.seatLayer();
     this.build();
 

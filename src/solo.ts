@@ -32,17 +32,35 @@ export interface Member {
   color: number[];       // sparkle colours for the move
 }
 export const FAMILY: Member[] = [
-  { id: 'iris', name: 'Iris', move: 'Spin kick', feel: 'Neat and exact', steer: 10, grip: 10, bounce: 1, fall: 1, reach: 1.7, moveTime: 0.24, scale: 1, need: '', color: [0xc8b4ff, 0xffffff, 0xffe9a8] },
-  { id: 'lulu', name: 'Lulu', move: 'Somersault kick', feel: 'Quick and springy', steer: 11.5, grip: 14, bounce: 1.03, fall: 1, reach: 1.7, moveTime: 0.28, scale: 1, need: '', color: [0x7fffe0, 0xffffff, 0xffe9a8] },
+  { id: 'iris', name: 'Iris', move: 'Spin kick', feel: 'Neat and exact', steer: 10, grip: 10, bounce: 1, fall: 1, reach: 1.7, moveTime: 0.24, scale: 1, need: 'Climb to The Crumb Layer', color: [0xc8b4ff, 0xffffff, 0xffe9a8] },
+  { id: 'lulu', name: 'Lulu', move: 'Somersault kick', feel: 'Quick and springy', steer: 11.5, grip: 14, bounce: 1.03, fall: 1, reach: 1.7, moveTime: 0.28, scale: 1, need: 'Climb to Sock Country', color: [0x7fffe0, 0xffffff, 0xffe9a8] },
   { id: 'george', name: 'George', move: 'Zoomies', feel: 'Fast, and one extra hop in the air', steer: 13, grip: 16, bounce: 1, fall: 1, reach: 1.45, moveTime: 0.22, scale: 2.3, need: 'Climb to The Springs', color: [0xffc66b, 0xffffff, 0xf2a4b8] },
-  { id: 'mom', name: 'Mom', move: 'Twirl', feel: 'Floats down, and a wide twirl', steer: 9.5, grip: 9, bounce: 1, fall: 0.62, reach: 2.35, moveTime: 0.42, scale: 0.9, need: 'Climb to The Coin Seam', color: [0xffd27a, 0xffffff, 0xff9fb8] },
-  { id: 'dad', name: 'Dad', move: 'Cannonball', feel: 'Heavy. Big bounces', steer: 9, grip: 5.5, bounce: 1.07, fall: 1, reach: 1.9, moveTime: 0.2, scale: 0.86, need: 'Bring Dad his remote', color: [0xff8a5a, 0xffffff, 0xffe14a] },
+  { id: 'mom', name: 'Mom', move: 'Twirl', feel: 'Floats down, and a wide twirl', steer: 9.5, grip: 9, bounce: 1, fall: 0.62, reach: 2.35, moveTime: 0.42, scale: 0.9, need: 'Climb to Channel 13', color: [0xffd27a, 0xffffff, 0xff9fb8] },
+  { id: 'dad', name: 'Dad', move: 'Big sneeze', feel: 'Heavy. Big bounces', steer: 9, grip: 5.5, bounce: 1.07, fall: 1, reach: 2.2, moveTime: 0.3, scale: 0.86, need: '', color: [0xff8a5a, 0xffffff, 0xffe14a] },
 ];
 export const GEORGE_M = 100, MOM_M = 230, REMOTE_M = 300;
-/** who can be played: George from The Springs, Mom from The Coin Seam, Dad once his remote is in the box */
+// Round 14 (Luke: "making dad the main character... the kids make him go and get it"): Dad plays from the very start.
+// The others are the ones you earn: Iris at The Crumb Layer, Lulu at Sock Country, Mom last, at Channel 13.
+export const IRIS_M = 50, LULU_M = 160, MOM14_M = 400;
+/** the height each one joins at (for the picker) */
+export const JOIN_M: Record<FamId, number> = { iris: IRIS_M, lulu: LULU_M, george: 0, mom: MOM14_M, dad: 0 };
+// Anybody who played before round 14 already had both girls (and Mom from 230 m): they keep them. Decided once, on the
+// first start of round 14, and kept (save `old14.v1`, new, never rename).
+let OLD: boolean | null = null;
+export function oldPlayer(best: number) {
+  if (OLD !== null) return OLD;
+  try {
+    const v = localStorage.getItem('old14.v1');
+    if (v === '1' || v === '0') OLD = v === '1';
+    else { OLD = best > 0 || boxLoad().length > 0 || Number(localStorage.getItem('ung_runs') || 0) > 0; localStorage.setItem('old14.v1', OLD ? '1' : '0'); }
+  } catch { OLD = best > 0; }
+  return OLD;
+}
+/** who can be played: Dad always; Iris, Lulu and Mom as the climb gets higher (players from before round 14 keep the girls) */
 export function unlocked(best: number): Record<FamId, boolean> {
   let all = false; try { all = new URLSearchParams(location.search).has('all'); } catch { /* no page */ }
-  return { iris: true, lulu: true, george: false, mom: all || best >= MOM_M, dad: all || boxLoad().includes('remote') };
+  const old = oldPlayer(best);
+  return { iris: all || old || best >= IRIS_M, lulu: all || old || best >= LULU_M, george: false, mom: all || best >= (old ? MOM_M : MOM14_M), dad: true };
 }
 
 // ---------------------------------------------------------------- ten floors, a goal on each

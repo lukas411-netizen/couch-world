@@ -10,7 +10,11 @@
 export type Who = 'dad' | 'mom' | 'iris' | 'lulu' | 'geo' | 'me';
 export type Line = [Who, string];
 export interface Scene { id: string; when: (c: Ctx) => boolean; lines: Line[] }
-export interface Ctx { me: 'dad' | 'mom' | 'iris' | 'lulu'; m: number; best: boolean; find: string; remote: boolean; daily: boolean }
+export interface Ctx {
+  me: 'dad' | 'mom' | 'iris' | 'lulu'; m: number; best: boolean; find: string; remote: boolean; daily: boolean;
+  /** round 14: the climb before this one (0 = none), where this one and the last one ended, the best before this climb */
+  last?: number; floor?: string; lastFloor?: string; top?: number;
+}
 
 const kid = (c: Ctx) => c.me === 'iris' || c.me === 'lulu';
 const short = (c: Ctx) => c.m < 40, mid = (c: Ctx) => c.m >= 40 && c.m < 600, long = (c: Ctx) => c.m >= 600;
@@ -84,6 +88,88 @@ export const IDLE: Scene[] = [
   { id: 'tea', when: () => true, lines: [['mom', 'Would anybody like a cup of tea?'], ['dad', 'Is there pop?'], ['mom', 'There is tea, dear.']] },
   { id: 'free', when: () => true, lines: [['iris', 'Why was the couch free?'], ['dad', 'People are generous.'], ['mom', 'People are suspicious, dear.']] },
 ];
+
+// ---------------------------------------------------------------- round 14 (Luke: "the part that's addictive is seeing
+// what funny stuff dad or the kids will say after the run"). New lines come with new heights, the family remembers your
+// last climb, the others join in as they unlock, Dad stops for breath on the way up, and every line heard goes in the book.
+
+/** the first time your best passes a height, the family has something new to say about it (and only then) */
+export interface Height extends Scene { at: number }
+export const HEIGHTS: Height[] = [
+  { id: 'h-25', at: 25, when: () => true, lines: [['lulu', 'Dad got all the way up to {m} metres!'], ['dad', "That's further than the fridge."], ['mom', 'The fridge is ten steps, dear.']] },
+  { id: 'h-50', at: 50, when: () => true, lines: [['iris', 'There are crumbs in there the size of houses.'], ['dad', 'From my toast.'], ['mom', 'You were told. No toast on the couch.']] },
+  { id: 'h-100', at: 100, when: () => true, lines: [['dad', 'There are springs down there.'], ['dad', 'BIG ones.'], ['lulu', 'Can I bounce on them?'], ['mom', 'No.'], ['dad', 'Yes.']] },
+  { id: 'h-160', at: 160, when: () => true, lines: [['dad', 'I found a whole country of socks.'], ['mom', 'Ours?'], ['dad', 'Some of them were waving.']] },
+  { id: 'h-230', at: 230, when: () => true, lines: [['dad', 'There is MONEY down there.'], ['iris', 'How much?'], ['dad', 'Forty cents and a button.'], ['mom', 'That button is mine.']] },
+  { id: 'h-300', at: 300, when: () => true, lines: [['iris', 'Three hundred metres, Dad.'], ['dad', 'Is that more than a football field?'], ['iris', 'Three football fields.'], ['dad', '...I need a sandwich.']] },
+  { id: 'h-400', at: 400, when: () => true, lines: [['dad', 'Somebody is watching TV in there.'], ['mom', 'Who?'], ['dad', "The same show I watch. They're further ahead."]] },
+  { id: 'h-550', at: 550, when: () => true, lines: [['dad', 'I saw the back of the couch.'], ['lulu', 'What was there?'], ['dad', 'More couch.']] },
+  { id: 'h-750', at: 750, when: () => true, lines: [['dad', 'Did you know this couch folds out into a bed?'], ['mom', 'It does not.'], ['dad', 'It does in there.']] },
+  { id: 'h-1000', at: 1000, when: () => true, lines: [['lulu', 'A THOUSAND metres!'], ['dad', 'It got dark up there.'], ['dad', 'I was not scared.'], ['mom', 'He was scared.']] },
+  { id: 'h-1500', at: 1500, when: () => true, lines: [['dad', "There's stuffing up there like clouds."], ['iris', "Clouds are water, Dad."], ['dad', 'These were stuffing.']] },
+  { id: 'h-2000', at: 2000, when: () => true, lines: [['dad', 'Two thousand metres. I want that on my headstone.'], ['mom', 'Morbid, dear.'], ['dad', 'Okay. On a mug.']] },
+  { id: 'h-3000', at: 3000, when: () => true, lines: [['dad', "I found a coin from before I was born."], ['iris', 'What year?'], ['dad', "I didn't look. I was busy falling."]] },
+  { id: 'h-4000', at: 4000, when: () => true, lines: [['mom', 'Four thousand metres. That is higher than our street.'], ['dad', 'Our street is flat.'], ['mom', 'Then it is VERY much higher.']] },
+  { id: 'h-5000', at: 5000, when: () => true, lines: [['dad', 'Halfway.'], ['lulu', 'Halfway to what?'], ['dad', 'I was hoping you knew.']] },
+  { id: 'h-7000', at: 7000, when: () => true, lines: [['dad', "I've been in this couch longer than I've been at work this week."], ['mom', 'That is not difficult, dear.']] },
+  { id: 'h-9000', at: 9000, when: () => true, lines: [['dad', 'I can smell outside.'], ['iris', 'What does it smell like?'], ['dad', 'Freedom. And a little bit like the dog.']] },
+];
+/** the height scene to play after this climb: the highest one passed for the first time */
+export function heightScene(prevBest: number, m: number): Height | null {
+  let out: Height | null = null; for (const h of HEIGHTS) if (prevBest < h.at && m >= h.at) out = h; return out;
+}
+
+/** the others join in when they unlock (Luke: "fine, WE'LL go") */
+export const OPENED: Record<string, Scene> = {
+  iris: { id: 'u-iris', when: () => true, lines: [['iris', "Fine. I'll go in next time."], ['dad', 'Thank you.'], ['iris', 'For science. Not for the remote.']] },
+  lulu: { id: 'u-lulu', when: () => true, lines: [['lulu', "Fine! WE'LL go!"], ['dad', 'Finally.'], ['mom', 'Say thank you, dear.'], ['dad', '...Thank you.']] },
+  mom: { id: 'u-mom', when: () => true, lines: [['mom', 'Honestly. I shall go myself.'], ['dad', 'You will?'], ['mom', 'Somebody in this family has to find that remote.']] },
+};
+
+/** the family remembers your last climb */
+export const CALLBACK: Scene[] = [
+  { id: 'c-same', when: (c) => !!c.last && !!c.floor && c.floor === c.lastFloor && c.m < (c.top ?? 0), lines: [['lulu', '{floor} AGAIN?'], ['me', 'It keeps happening.'], ['dad', 'That floor has it in for us.']] },
+  { id: 'c-same2', when: (c) => !!c.last && !!c.floor && c.floor === c.lastFloor && c.m >= 40, lines: [['iris', 'You fell in {floor} last time too.'], ['me', 'I know.'], ['iris', "I'm writing it down."]] },
+  { id: 'c-better', when: (c) => !!c.last && c.m >= c.last! * 1.6 && c.m - c.last! >= 40, lines: [['mom', 'That is much better than last time, darling.'], ['me', 'Last time was {last} metres.'], ['dad', 'We do not talk about last time.']] },
+  { id: 'c-worse', when: (c) => !!c.last && c.last! >= 60 && c.m <= c.last! * 0.4, lines: [['iris', 'Last time you did {last} metres.'], ['me', 'Last time I was warmed up.'], ['lulu', 'Last time you were BETTER.']] },
+  { id: 'c-dad-worse', when: (c) => c.me === 'dad' && !!c.last && c.last! >= 40 && c.m <= c.last! * 0.5, lines: [['lulu', 'Dad, you did better last time.'], ['dad', 'Last time I had a sandwich first.']] },
+  { id: 'c-close', when: (c) => !!c.last && c.m >= 30 && Math.abs(c.m - c.last!) <= 5, lines: [['iris', '{m} metres. Last time {last}.'], ['dad', 'So... the same.'], ['iris', 'Almost exactly the same.'], ['dad', 'Consistent.']] },
+];
+
+/** a breather on the way up, every few floors: whoever is climbing sits on a seat, gets their breath back, says one thing */
+export const PIT: Record<'dad' | 'mom' | 'iris' | 'lulu', string[]> = {
+  dad: ["Hoo. Okay. Just resting my eyes.", 'Is this a crumb? Is this MY crumb?', "Tell your mother I'm fine.", 'My knees are making the couch noise.',
+    'Two more floors. Then a nap.', 'Who keeps putting floors in here?', "I'm comfortable. ...I'm not comfortable.", 'I can see a raisin. I am not eating the raisin.',
+    'If I had the remote I could change this channel.', 'Smells like 1974 in here.', 'This is further than the mailbox.', 'I should have stretched.',
+    'Nobody tell the kids I sat down.', 'I think I found my old car keys. No. Pretzel.', 'Back in my day couches went DOWN.'],
+  mom: ['A lady pauses. She does not stop.', 'Goodness. Dusty.', 'Somebody really ought to vacuum.', 'My hair is holding up beautifully.', 'One moment. Composure.'],
+  iris: ['Altitude: considerable.', 'I need to take a note.', 'Fascinating. Lint, in layers.', 'Breathing. Then climbing.'],
+  lulu: ['Ta-da! Okay. Breathing.', "I'm not tired. I'm DONE being tired.", 'Watch me do a handstand. No. Later.', 'Wheeee. Phew.'],
+};
+
+/** every scene and line there is, for the quotes book, with a hint for the ones not heard yet */
+export interface Entry { id: string; lines: Line[]; hint: string; who: Who }
+export function allEntries(): Entry[] {
+  const hintFor = (s: Scene): string => {
+    const id = s.id;
+    if (id.startsWith('d-')) return 'Climb as Dad'; if (id.startsWith('m-')) return 'Climb as Mom';
+    if (id.startsWith('l-')) return 'Climb as Lulu'; if (id.startsWith('i-')) return 'Climb as Iris';
+    if (id.startsWith('k-')) return 'Climb as one of the girls'; if (id.startsWith('c-')) return 'Climb again, they remember';
+    if (id === 'a-daily') return "Climb today's couch"; if (id.startsWith('a-')) return 'Climb as anybody';
+    return 'Sit on the start screen a while';
+  };
+  const out: Entry[] = [];
+  for (const h of HEIGHTS) out.push({ id: h.id, lines: h.lines.map(([w, t]) => [w, t.replace('{m}', h.at.toLocaleString())] as Line), hint: `Climb to ${h.at.toLocaleString()} m`, who: 'dad' });
+  for (const [k, sc] of Object.entries(OPENED)) out.push({ id: sc.id, lines: sc.lines, hint: k === 'mom' ? 'Unlock Mom' : `Unlock ${k === 'iris' ? 'Iris' : 'Lulu'}`, who: k as Who });
+  for (const sc of AFTER) out.push({ id: sc.id, lines: sc.lines, hint: hintFor(sc), who: sc.lines[0][0] });
+  for (const sc of CALLBACK) out.push({ id: sc.id, lines: sc.lines, hint: hintFor(sc), who: sc.lines[0][0] });
+  for (const sc of IDLE) out.push({ id: 'idle-' + sc.id, lines: sc.lines, hint: hintFor(sc), who: sc.lines[0][0] });
+  for (const [k, ls] of Object.entries(PIT)) ls.forEach((t, i) => out.push({ id: `p-${k}-${i}`, lines: [[k as Who, t]], hint: `A breather, climbing as ${k === 'dad' ? 'Dad' : k === 'mom' ? 'Mom' : k === 'iris' ? 'Iris' : 'Lulu'}`, who: k as Who }));
+  return out;
+}
+// the book's save (round 14, new, never rename): quotes.v1, every entry id heard
+export function heardLoad(): Set<string> { try { const a = JSON.parse(localStorage.getItem('quotes.v1') || '[]'); return new Set(Array.isArray(a) ? a.filter((x) => typeof x === 'string') : []); } catch { return new Set(); } }
+export function heardAdd(id: string): boolean { const s = heardLoad(); if (s.has(id)) return false; s.add(id); try { localStorage.setItem('quotes.v1', JSON.stringify([...s])); } catch { /* storage blocked */ } return true; }
 
 /** pick a scene that fits, not one of the last few heard */
 const heard: string[] = [];

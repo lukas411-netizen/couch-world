@@ -31,7 +31,8 @@ import { Book, ENTRIES as BOOK_ENTRIES, bookId } from './book';
 const BOOK_TOTAL = BOOK_ENTRIES.length;
 import { seeded, daySeed, checkIn, finish as finishDaily, streakNow, loadDaily, today as dayKey } from './daily';
 import { Level, Platform, PLAT_H, CATCH, Hazard, Power, Bolt, setWeirdPlatforms, makePeeper, makeMoth, makeSnapper, makeLantern, makePower, makePlatform, makePenny, SNAP_CYCLE, SNAP_OPEN } from './world';
-import { SOLO, boxAdd, boxLoad, FAMILY, unlocked, FLOORS, floorAt, goalsLoad, goalsStore, goalsDone, settingsLoad, settingsStore, GEORGE_M, MOM_M, REMOTE_M } from './solo';
+import * as clash from './clash';
+import { SOLO, boxAdd, boxLoad, FAMILY, unlocked, FLOORS, floorAt, goalsLoad, goalsStore, goalsDone, settingsLoad, settingsStore, GEORGE_M, MOM_M, REMOTE_M, JOIN_M, oldPlayer } from './solo';
 import type { GoalKind, Member } from './solo';
 import * as meta from './meta';
 import * as pull from './pull';
@@ -304,11 +305,52 @@ let kickCD = 0, kickT = 0, kickHits = 0;
 let combo = 0, comboT = 0, bestCombo = 0;
 const COMBO_TIME = 3.5;
 const mult = () => (BDAY && !SOLO ? 1 + combo : 1);   // the standalone has no combo (Luke 2026-12-01)
+// ---- ROUND 14: PIT STOPS (Luke: "dad takes a rest and says a few funny things then keeps going. like a pit stop").
+// On every third floor (from The Springs) the next plain seat he lands on, he sits down on it, gets his breath back and
+// says one thing. The climb holds still meanwhile. A tap goes on at once; otherwise he gets up by himself.
+const PIT_FLOORS = [2, 5, 8, 11, 14, 17, 20, 23, 26];
+let pit: null | { t: number; dur: number; x: number; top: number; i: number } = null, pitDue = false, pitSeen = new Set<number>();
+function pitReset() { pit = null; pitDue = false; pitSeen = new Set(); }
+function pitLine(): [string, string] {
+  const id = meId() as 'dad' | 'mom' | 'iris' | 'lulu', ls = banter.PIT[id] ?? banter.PIT.dad, heard = banter.heardLoad();
+  const fresh = ls.map((t, i) => i).filter((i) => !heard.has(`p-${id}-${i}`));
+  const i = fresh.length ? fresh[Math.floor(Math.random() * fresh.length)] : Math.floor(Math.random() * ls.length);
+  return [`p-${id}-${i}`, ls[i]];
+}
+function pitStart(top: number) {
+  pitDue = false; const h = bob as CastHero, idx = Math.max(0, kids.indexOf(bob as Buddy));
+  const [id, line] = pitLine(); const isNew = banter.heardAdd(id);
+  pit = { t: 0, dur: THREE.MathUtils.clamp(1.6 + line.length * 0.055, 2.4, 3.6), x: B.x, top, i: idx };
+  h.settle(); h.seat = 'kid'; h.eyeShut = 0.7; h.play('idle', 0.15);
+  h.root.position.y = top - (hipH[idx] ?? 0.8) * bob.root.scale.y + 0.04;
+  audio.flump(); audio.pant();
+  particles.emit(B.x, top + 0.05, 0.2, 10, { color: [0xd9c3a0, 0xf2e6cf], speed: 1.6, up: 1, size: 0.1, life: 0.5, grow: 1 });
+  const p = toScreen(B.x, top + 2.3); p.x = THREE.MathUtils.clamp(p.x, 125, VW() - 125);
+  const el = popText(ui.pops, line, p.x, p.y, 'say talk pit ' + ['iris', 'lulu', 'geo', 'mom', 'dad'][idx]); el.style.setProperty('--d', pit.dur.toFixed(2) + 's'); keepClear(el);
+  (pit as any).el = el;
+  if (isNew) { const n = popText(ui.pops, 'NEW QUOTE', p.x, p.y - 46, 'pitnew'); setTimeout(() => n.remove(), 1600); }
+  const tip = popText(ui.pops, 'tap to go on', VW() / 2, window.innerHeight - 90, 'pittap'); (pit as any).tip = tip;
+}
+function pitEnd() {
+  if (!pit) return; const h = bob as CastHero;
+  (pit as any).el?.remove(); (pit as any).tip?.remove();
+  h.seat = ''; h.eyeShut = null; h.settle(); h.play('jump', 0.05); bob.kick(-6);
+  pit = null; audio.spring(); refill();
+}
+function pitStep(dt: number) {
+  if (!pit) return; pit.t += dt;
+  const h = bob as CastHero;
+  h.update(dt);
+  // he breathes: the chest rises and falls, and now and then he wipes his brow (a little lean)
+  h.lean = Math.sin(pit.t * 3.2) * 0.05;
+  if (pit.t >= pit.dur) pitEnd();
+}
 function refill() { B.boostReady = true; airMove = 1; if (BDAY) { for (let i = 0; i < charges.length; i++) charges[i] = MAX_CHARGES[i]; pugCharge = 1; } }
 function kick() {
+  if (pit && state === 'play' && !paused) { if (pit.t > 0.35) pitEnd(); return; }   // round 14: a tap gets him up off a pit stop
   if (state !== 'play' || paused || kickCD > 0 || B.rush > 0 || hold) return;
   const who = me(), id = meId();
-  if (id === 'dad') return cannonball();
+  if (id === 'dad') return sneeze();
   kickCD = Math.max(KICK_CD, who.moveTime + 0.1); kickT = who.moveTime; kickHits = 0; kickR = who.reach;
   const dir = Math.abs(B.vx) > 0.4 ? Math.sign(B.vx) : cartDir; cartDir = dir;
   bob.spin = 0; B.spinV = 0; bob.play(B.vy > 0 ? 'jump' : 'fall', 0.04);   // drop any somersault: the kick starts upright
@@ -340,7 +382,7 @@ function kickHit(h: Hazard) {
   const hy = hazY(h);
   // it flies off the way it was hit
   h.fly = Math.sign(h.x - B.x || (cartDir || 1)) * 9;
-  const word = { iris: 'POW!', lulu: 'WHAM!', george: 'WOOF!', mom: 'SWISH!', dad: 'KA-THUMP!' }[meId()];
+  const word = { iris: 'POW!', lulu: 'WHAM!', george: 'WOOF!', mom: 'SWISH!', dad: 'BLESS YOU!' }[meId()];
   pop(kickHits > 1 ? 'DOUBLE ' + word : word, 'boing', toScreen(h.x, hy + 0.7));
   goal(h.kind === 'sock' ? 'sock' : 'kick'); if (h.kind === 'sock') goal('kick');
   collect(h.rare === 'golden' ? 25 : h.rare === 'ghost' ? 15 : SOLO ? run.kickPay + (h.kind === 'sock' ? run.sockPay : 0) : 5, true);
@@ -639,7 +681,7 @@ const TIPS: Record<string, string> = {
 // the same tips, in the words of whoever is playing: Keira kicks, Mila punches
 if (SOLO) TIPS.comb = 'Touch it to run up the teeth.';
 function tip(id: string) { return TIPS[id]; }   // playthrough round 4: Mila kicks too now (a sideways somersault kick)
-const moveWord = () => (SOLO ? ({ iris: 'kick', lulu: 'kick', george: 'zoom', mom: 'twirl', dad: 'cannonball' } as Record<string, string>)[meId()] : 'kick');
+const moveWord = () => (SOLO ? ({ iris: 'kick', lulu: 'kick', george: 'zoom', mom: 'twirl', dad: 'sneeze' } as Record<string, string>)[meId()] : 'kick');
 function setWallet() { ui.wallet.textContent = String(save.bolts); }
 function show(el: HTMLElement, on: boolean) { el.classList.toggle('hidden', !on); }
 function vibrate(ms: number) { try { navigator.vibrate?.(ms); } catch { /* not supported */ } }
@@ -963,7 +1005,7 @@ function play(who?: number, daily?: boolean, now = false) {
     kids.forEach((k, i) => { k.root.visible = i === who; });
     bob.root.scale.setScalar(me().scale); bob.root.position.set(0, run.base, 0);
     B.y = run.base; startCloud.position.set(0, run.base - 0.62, 0); startCloud.visible = true;
-    camBlend = 0; camBlendTarget = 0; camY = camTargetY = run.base + 3.5; runGoals = []; openAtStart = canList(); askDone = false;
+    camBlend = 0; camBlendTarget = 0; camY = camTargetY = run.base + 3.5; runGoals = []; openAtStart = canList(); askDone = false; sneezeN = 0; pitReset();
     stageShown = meta.stageAt(run.startM); twistReset();
     if (run.startM > 0) setTimeout(() => pop(zoneOf(run.startM).name.toUpperCase(), 'zone', { x: VW() / 2, y: window.innerHeight * 0.3 }), 500);
     if (dailyRun) setTimeout(() => pop("TODAY'S COUCH", 'zone', { x: VW() / 2, y: window.innerHeight * 0.3 }), 500);
@@ -1057,14 +1099,26 @@ function groundPound() {
   audio.whoosh(); vibrate(20);
 }
 
-// Dad's move (standalone): knees up and down he comes. Whatever is under him is flattened, the seat he lands on throws
-// him higher than any bounce, and the thump knocks away everything near where he lands. Once per jump.
-function cannonball() {
-  if (state !== 'play' || paused || airMove <= 0 || B.rush > 0 || hold) return;
-  airMove = 0; pound = true; kickR = me().reach;
-  B.vy = Math.min(B.vy, 0) - 24; B.float = 0;
-  bob.spin = 0; B.spinV = 0; bob.play('fall', 0.05); bob.kick(-6); (bob as any).tuck = 1;
-  pop('CANNONBALL!', 'boost'); audio.whoosh(); vibrate(20); show(ui.hint, false);
+// Dad's move (round 14, Luke: "the cannonball thing isn't really working... a funny move and maybe he says something"):
+// THE BIG SNEEZE. A tap and Dad sneezes, a huge one: his head snaps forward, a cloud of couch dust blows out, and anything
+// near him is blown away ("BLESS YOU!"). The first sneeze of a jump kicks him back up a little, the way a big sneeze
+// would. He has dust up his nose for the whole climb, so he can sneeze as often as you like.
+const SNEEZE_WORDS = ['AH-CHOO!', 'AAH-CHOO!', 'HA-CHOO!', 'AH... AH... CHOO!', 'ACHOO!', 'Ah-CHOO! Sorry.', 'HUP-CHOO!', "CHOO! 'Scuse me."];
+let sneezeN = 0;
+function sneeze() {
+  if (state !== 'play' || paused || B.rush > 0 || hold) return;
+  const who = me();
+  kickCD = Math.max(KICK_CD, who.moveTime + 0.1); kickT = who.moveTime; kickHits = 0; kickR = who.reach;
+  const dir = Math.abs(B.vx) > 0.4 ? Math.sign(B.vx) : cartDir; cartDir = dir;
+  bob.spin = 0; B.spinV = 0; pound = false; (bob as any).tuck = 0;
+  (bob as any).sneeze = 1;   // cast.ts: the head and shoulders snap forward and come back
+  if (airMove > 0 && B.vy < 7) { airMove = 0; B.vy = Math.max(B.vy, 0) * 0.3 + 7.5; bob.kick(-5); }
+  const w = sneezeN < 2 ? SNEEZE_WORDS[sneezeN] : SNEEZE_WORDS[Math.floor(Math.random() * SNEEZE_WORDS.length)]; sneezeN++;
+  pop(w, 'boost', toScreen(B.x, B.y + 2.0)); audio.sneeze(); vibrate(18);
+  // the dust cloud blows out in front of him (toward the camera) and to both sides
+  particles.emit(B.x, B.y + 1.15, 0.5, 26, { color: [0xf2e6cf, 0xd9c3a0, 0xffffff], speed: 5.5, up: 0.6, size: 0.16, life: 0.55, grow: 1.6, spread: 1.4 });
+  spellT = 0.2; spellRing.position.set(B.x, B.y + 0.9, 0.1);
+  show(ui.hint, false); setKickUi();
 }
 
 function tag(i: number) {
@@ -1222,6 +1276,7 @@ function land(p: Platform) {
   refill(); setTeamUi();
   p.bounce = 1;
   if (p.look) meet(LOOK_PAGE[p.look]);
+  if (SOLO && pitDue && state === 'play' && !pound && !hold && B.rush <= 0 && B.hurt <= 0 && p.type === 'normal' && !p.look && !(bob as any).flopped) pitStart(top);
   if (pound) {
     // George's ground pound lands: a mega bounce, and crumbly platforms are smashed to bits
     pound = false; (bob as any).tuck = 0;
@@ -1849,6 +1904,88 @@ function readers(dad: CastHero, on: boolean) {
     return g;
   });
 }
+// ---- round 14: Dad's ridiculous outfits have their own bits. Placed in the studio's own coordinates (metres, Dad stands
+// at the origin facing +z) and carried onto the bone they ride on, so they sit where his body is, whatever the pose.
+function onBone(h: CastHero, bone: string, name: string, on: boolean, make: () => THREE.Object3D, at: [number, number, number]) {
+  const b = h.nodes?.[bone]; if (!b) return;
+  let o = b.getObjectByName(name);
+  if (!o && on) {
+    o = make(); o.name = name;
+    // the studio point in the bone's own space: the inverse of the bone's bind matrix, from the skinned mesh
+    let sk: THREE.Skeleton | null = null; h.root.traverse((m) => { if (!sk && (m as THREE.SkinnedMesh).isSkinnedMesh) sk = (m as THREE.SkinnedMesh).skeleton; });
+    const bi = sk ? (sk as THREE.Skeleton).bones.indexOf(b as THREE.Bone) : -1;
+    const v = new THREE.Vector3(...at); if (sk && bi >= 0) v.applyMatrix4((sk as THREE.Skeleton).boneInverses[bi]);
+    o.position.copy(v);
+    o.traverse((c) => { if ((c as THREE.Mesh).isMesh) { c.frustumCulled = false; c.castShadow = true; } c.layers.mask = b.layers.mask; });
+    b.add(o);
+  }
+  if (o) o.visible = on;
+}
+const kitM = (c: number, r = 0.6, metal = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: metal });
+function numberTex(txt: string, fg: string, edge: string) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256; const g = c.getContext('2d')!;
+  g.font = '900 170px Arial Black, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 18; g.strokeStyle = edge; g.strokeText(txt, 128, 136); g.fillStyle = fg; g.fillText(txt, 128, 136);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function dadKit(dad: CastHero, fit: string) {
+  const fb = fit === 'dad-football', beach = fit === 'dad-beach', wed = fit === 'dad-wedding', ski = fit === 'dad-ski';
+  // the trucker hat comes off for the helmet; the shirt buttons are hidden on the jersey
+  for (const k of ['Dad_cap', 'Dad_capfront', 'Dad_cappeak', 'Dad_cappatch']) { const o = dad.nodes[k] ?? dad.root.getObjectByName(k); if (o) o.visible = !fb; }
+  { const o = dad.nodes['Dad_buttons'] ?? dad.root.getObjectByName('Dad_buttons'); if (o) o.visible = !fb && !ski; }
+  { const o = dad.root.getObjectByName('Dad_cuffs'); if (o) o.visible = !beach && !fb; }
+  { const o = dad.root.getObjectByName('Dad_cappatch'); if (o) o.visible = !fb && !wed && !ski; }
+  // FOOTBALL: an old gold helmet with a maroon stripe and a grey face mask, big shoulder pads, number 74 front and back
+  onBone(dad, 'Head', 'k-helmet', fb, () => {
+    const g = new THREE.Group(), gold = kitM(0xd9a62e, 0.28, 0.35), mar = kitM(0x7a1f2b, 0.5), grey = kitM(0x9aa0a8, 0.35, 0.6);
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.152, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.6), gold); shell.scale.set(1, 1.02, 1.1); g.add(shell);
+    const stripe = new THREE.Mesh(new THREE.SphereGeometry(0.1535, 8, 20, -0.12, 0.24, 0, Math.PI * 0.6), mar); stripe.scale.set(1, 1.02, 1.1); stripe.rotation.y = 0; g.add(stripe);
+    // the face opening: the shell is cut away in front of the face by a dark visor-shaped ring
+    for (const [y, r] of [[-0.06, 0.13], [-0.1, 0.122]] as const) { const bar = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0065, 6, 24, Math.PI * 0.62), grey); bar.rotation.set(Math.PI / 2, 0, Math.PI * 0.19 + Math.PI); bar.position.set(0, y, 0.03); bar.scale.set(1, 1.25, 1); g.add(bar); }
+    const mid = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.07, 6), grey); mid.position.set(0, -0.08, 0.183); g.add(mid);
+    for (const sx of [-1, 1]) { const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.012, 16), mar); ear.rotation.z = Math.PI / 2; ear.position.set(sx * 0.15, -0.02, 0.0); g.add(ear); }
+    return g;
+  }, [0, 1.545, 0.005]);
+  onBone(dad, 'Chest', 'k-pads', fb, () => {
+    const g = new THREE.Group(), mar = kitM(0x7a1f2b, 0.75), num = numberTex('74', '#f4efe2', '#d9a62e');
+    for (const sx of [-1, 1]) { const pad = new THREE.Mesh(new THREE.SphereGeometry(0.1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), mar); pad.scale.set(0.95, 0.55, 1.2); pad.position.set(sx * 0.14, -0.035, 0); pad.rotation.z = -sx * 0.32; g.add(pad); }
+    for (const z of [1, -1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.16), new THREE.MeshStandardMaterial({ map: num, transparent: true, roughness: 0.8, depthWrite: false })); p.position.set(0, -0.1, z * 0.152); if (z < 0) p.rotation.y = Math.PI; g.add(p); }
+    return g;
+  }, [0, 1.33, -0.01]);
+  // BEACH: big white shades
+  onBone(dad, 'Head', 'k-shades', beach, () => {
+    const g = new THREE.Group(), fr = kitM(0xf4f1ea, 0.3), lens = new THREE.MeshStandardMaterial({ color: 0x1b2a33, roughness: 0.08, metalness: 0.5 });
+    for (const sx of [-1, 1]) { const l = new THREE.Mesh(new THREE.CircleGeometry(0.036, 20), lens); l.scale.y = 0.78; l.position.set(sx * 0.042, 0, 0.004); g.add(l);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.007, 6, 22), fr); rim.scale.y = 0.78; rim.position.set(sx * 0.042, 0, 0.003); g.add(rim);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.007, 0.11), fr); arm.position.set(sx * 0.08, 0.005, -0.05); g.add(arm); }
+    const br = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.006, 0.006), fr); br.position.set(0, 0.008, 0.003); g.add(br);
+    return g;
+  }, [0, 1.52, 0.126]);
+  // BEACH: a red speedo with a white side stripe (the jeans become bare legs)
+  onBone(dad, 'Hips', 'k-speedo', beach, () => {
+    const g = new THREE.Group(), red = kitM(0xd8432f, 0.45), wh = kitM(0xf4f1ea, 0.5);
+    const sp = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.3), red); sp.scale.set(0.162, 0.13, 0.124); g.add(sp);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(1, 0.06, 6, 32), wh); band.rotation.x = Math.PI / 2; band.scale.set(0.163, 0.125, 0.1); band.position.y = -0.006; g.add(band);
+    return g;
+  }, [0, 0.965, 0.004]);
+  // WEDDING 1975: a ruffled shirt front, a huge velvet bow tie, a carnation
+  onBone(dad, 'Chest', 'k-wed', wed, () => {
+    const g = new THREE.Group(), white = kitM(0xfbf8f0, 0.7), vel = kitM(0x7a2440, 0.55);
+    for (let i = 0; i < 5; i++) { const r = new THREE.Mesh(new THREE.SphereGeometry(0.034 - i * 0.002, 14, 8), white); r.scale.set(1.25, 0.42, 0.5); r.position.set(0, -i * 0.034, -i * 0.006); g.add(r); }
+    for (const sx of [-1, 1]) { const w = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.075, 4), vel); w.rotation.z = sx * Math.PI / 2; w.scale.set(1, 1, 0.45); w.position.set(sx * 0.04, 0.035, 0.012); g.add(w); }
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 8), vel); knot.position.set(0, 0.035, 0.02); g.add(knot);
+    const fl = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), kitM(0xd8344a, 0.6)); fl.position.set(0.105, -0.03, -0.012); fl.scale.set(1, 1, 0.6); g.add(fl);
+    const lf = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 6), kitM(0x3f7a3a, 0.6)); lf.scale.set(1.4, 0.5, 0.5); lf.position.set(0.09, -0.05, -0.016); g.add(lf);
+    return g;
+  }, [0, 1.335, 0.115]);
+  // SKI TRIP '86: goggles pushed up on the hat
+  onBone(dad, 'Head', 'k-goggles', ski, () => {
+    const g = new THREE.Group(), band = kitM(0x2b2b33, 0.6), lens = new THREE.MeshStandardMaterial({ color: 0xff9a3c, roughness: 0.05, metalness: 0.7, emissive: 0x552200 });
+    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.132, 0.011, 6, 40), band); strap.rotation.x = Math.PI / 2 - 0.2; strap.scale.set(1, 1.05, 1); g.add(strap);
+    const lz = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.08, 4, 12), lens); lz.rotation.z = Math.PI / 2; lz.scale.set(1, 1, 0.5); lz.position.set(0, 0.012, 0.135); lz.rotation.x = -0.35; g.add(lz);
+    return g;
+  }, [0, 1.6, -0.005]);
+}
 const NECK = { y: -0.115, z: 0.0, r: 0.068 };
 function pearls(mom: CastHero, on: boolean) {
   addOn(mom, 'pearls', on, () => {
@@ -1865,7 +2002,9 @@ function applyRewards() {
   for (const w of [0, 1, 3, 4] as spot.Who[]) dress(w, full);   // round 11: what each of them has on is picked in the Spotlight
 }
 // ================================================================ round 11: what everybody has on (spot.ts FITS and EXTRAS)
-const PAINTABLE = /_(shirt|sleeves|shorts|shoes|shoetrim|dress|belt|plaid|cap|capfront|cappeak)$/;
+const PAINTABLE = /_(shirt|sleeves|shorts|shoes|shoetrim|dress|belt|plaid|cap|capfront|cappeak|sockband|placket|pockets|flaps|collar|cuffs)$/;
+// round 14: Dad's shirt has a collar, placket and pockets, his jeans have cuffs: they wear what the shirt and jeans wear
+const PART_AS: Record<string, string> = { placket: 'shirt', pockets: 'shirt', flaps: 'shirt', collar: 'shirt', cuffs: 'shorts' };
 /** one model part in new colours. A plain colour keeps the part's own shading (folds, seams, the check's dark lines);
  *  stripes run round the body; a hue turns the part's own colours round the wheel (Dad's check stays a check) */
 function paint(m: THREE.Mesh, p: spot.Paint | { hue: number; sat?: number; light?: number }) {
@@ -1879,6 +2018,27 @@ function paint(m: THREE.Mesh, p: spot.Paint | { hue: number; sat?: number; light
     t.setHex(p.stripes[0]); t2.setHex(p.stripes[1]);
   } else if (typeof p === 'number') t.setHex(p);
   const pos = m.geometry.getAttribute('position');
+  if (typeof p === 'object' && ('solid' in p || 'print' in p || 'band' in p)) {
+    // round 14: flat colour, a loud print, or two colours split at a height
+    y0 = 1e9; y1 = -1e9; for (let i = 0; i < pos.count; i++) { y0 = Math.min(y0, pos.getY(i)); y1 = Math.max(y1, pos.getY(i)); }
+    const cs = 'solid' in p ? [p.solid] : 'print' in p ? p.print : p.band, cc = cs.map((h) => new THREE.Color(h));
+    const hash = (x: number, y: number, z: number) => { const v = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return v - Math.floor(v); };
+    for (let i = 0; i < a.count; i++) {
+      let k = 0;
+      if ('print' in p) {
+        // big hibiscus-sized blooms: a cell grid on the body, a flower in some cells, its centre the second colour
+        const S2 = 0.055, x = pos.getX(i) / S2, y = pos.getY(i) / S2, z = pos.getZ(i) / S2, ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+        const hv = hash(ix, iy, iz), fx = x - ix - 0.5, fy = y - iy - 0.5, fz = z - iz - 0.5, d = Math.hypot(fx, fy, fz);
+        const petals = 0.36 + 0.08 * Math.cos(Math.atan2(fy, fx) * 5);
+        k = hv < 0.62 && d < petals ? (d < 0.12 ? 1 : 2) : 0;
+        if (k === 2 && hv < 0.3) k = 1;
+      } else if ('band' in p) k = (pos.getY(i) - y0) / Math.max(1e-4, y1 - y0) >= p.at ? 0 : 1;
+      c.copy(cc[k] ?? cc[0]);
+      if ('band' in p && k === 1) { /* skin: no cloth shading */ } else c.multiplyScalar(THREE.MathUtils.clamp(0.94 + (lum(i) / mean - 1) * 0.15, 0.85, 1.06));
+      a.setXYZ(i, c.r, c.g, c.b);
+    }
+    a.needsUpdate = true; return;
+  }
   for (let i = 0; i < a.count; i++) {
     c.setRGB(o[i * n], o[i * n + 1], o[i * n + 2]);
     if (typeof p === 'number') c.copy(t).multiplyScalar(THREE.MathUtils.clamp(lum(i) / mean, 0.62, 1.3));
@@ -1897,13 +2057,13 @@ function dress(w: spot.Who, full = meta.jarsFull()) {
       const m = o as THREE.Mesh; if (!m.isMesh || !o.name.startsWith(pre + '_') || !PAINTABLE.test(o.name)) return;
       const a = m.geometry.getAttribute('color') as THREE.BufferAttribute; if (!a) return;
       const orig = keep(origCol, a), n = a.itemSize; for (let i = 0; i < a.count; i++) a.setXYZ(i, orig[i * n], orig[i * n + 1], orig[i * n + 2]); a.needsUpdate = true;
-      const part = o.name.slice(pre.length + 1), p = on.fit.parts[part]; if (p !== undefined) paint(m, p);
+      const part = o.name.slice(pre.length + 1), p = on.fit.parts[part] ?? on.fit.parts[PART_AS[part]]; if (p !== undefined) paint(m, p);
     });
     const x = on.extras;
     if (w === 0) { glasses(h, 'specs', x.has('specs'), SPECS, 0x3b2a20); pencil(h, x.has('pencil')); }
     if (w === 1) { ponytail(h, x.has('pony')); for (const k of ['Mila_shades', 'Mila_lenses']) { const o = h.nodes[k]; if (o) o.visible = x.has('shades'); } }
     if (w === 3) { hairUp(h, x.has('bun')); pearls(h, x.has('pearls')); }
-    if (w === 4) readers(h, x.has('readers'));
+    if (w === 4) { readers(h, x.has('readers') && on.fit.id !== 'dad-beach'); dadKit(h, on.fit.id); }
   } catch (e) { console.warn('dress', e); }
 }
 const SPECS = { y: 0.045, z: 0.118, r: 0.027, x: 0.033 };
@@ -2504,7 +2664,7 @@ function talk(i: number, text: string, ms: number) {
   const p = toScreen(v.x + (i === 4 ? -0.2 : 0), v.y + up, v.z);
   p.x = THREE.MathUtils.clamp(p.x, 125, VW() - 125); p.y = Math.max(70, p.y);
   const el = popText(ui.pops, text, p.x, p.y, 'say talk ' + ['iris', 'lulu', 'geo', 'mom', 'dad'][i]);
-  el.style.animationDuration = (ms / 1000).toFixed(2) + 's';
+  el.style.setProperty('--d', (ms / 1000).toFixed(2) + 's');
   keepClear(el); BT.els.push(el);
   setTimeout(() => { el.remove(); BT.els = BT.els.filter((e) => e !== el); }, ms);
   if (i === 2) audio.woof(); else audio.blip(i === 4 ? 180 : i === 3 ? 330 : i === 0 ? 520 : 620);
@@ -2512,11 +2672,13 @@ function talk(i: number, text: string, ms: number) {
   fam.pickT = Math.max(fam.pickT, ms / 1000 * 0.8); fam.pickX = v.x;
 }
 /** say a scene, line after line. Returns how long it takes, in ms */
-function playScene(sc: banter.Scene, c: banter.Ctx, meI: number, ok: () => boolean) {
+function playScene(sc: banter.Scene, c: banter.Ctx, meI: number, ok: () => boolean, bookId = sc.id) {
   banterStop();
+  // round 14: every scene heard goes in the quotes book (the NEW tag shows on the ticket's book button)
+  if (banter.heardAdd(bookId)) R14.newQuotes++;
   let t = 0;
   for (const [w, raw] of sc.lines) {
-    const text = raw.replace('{m}', c.m.toLocaleString()).replace('{find}', c.find);
+    const text = raw.replace('{m}', c.m.toLocaleString()).replace('{find}', c.find).replace('{floor}', c.floor ?? '').replace('{last}', (c.last ?? 0).toLocaleString());
     const i = w === 'me' ? meI : WHO_I[w];
     const ms = THREE.MathUtils.clamp(1500 + text.length * 50, 1900, 3600);
     BT.q.push(window.setTimeout(() => { if (ok()) talk(i, text, ms); }, t));
@@ -2531,9 +2693,17 @@ function banterCtx(m: number, best: boolean): banter.Ctx {
   return { me, m, best, find: f ? (FIND_NAMES[f] ?? '') : '', remote: boxLoad().includes('remote'), daily: !!dailyRun };
 }
 /** after a climb that ended on the couch: a scene, and the ticket waits for it */
-function banterAfter(m: number, best: boolean) {
+const R14 = { newQuotes: 0 };
+function banterAfter(m: number, best: boolean, last = 0, prevBest = 0, opened: number[] = []) {
   if (!SOLO || !room) return 0;
-  const c = banterCtx(m, best), sc = banter.pick(banter.AFTER, c); if (!sc) return 0;
+  const c = banterCtx(m, best);
+  c.last = last; c.top = prevBest; c.floor = FLOORS[floorAt(m)].name; c.lastFloor = last > 0 ? FLOORS[floorAt(last)].name : '';
+  // round 14: the most special thing first. Somebody new joins in; a new height has its own new lines; the family remembers
+  // your last climb; otherwise the usual
+  const op = opened.map((k) => banter.OPENED[FAMILY[k]?.id]).filter(Boolean)[0];
+  const hs = banter.heightScene(prevBest, m);
+  const cb = last > 0 && Math.random() < 0.45 ? banter.pick(banter.CALLBACK, c) : null;
+  const sc = op ?? hs ?? cb ?? banter.pick(banter.AFTER, c); if (!sc) return 0;
   return playScene(sc, c, Math.max(0, kids.indexOf(bob as Buddy)), () => (state === 'over' || state === 'out') && !ui.over.classList.contains('shown'));
 }
 /** the start screen: when nobody has touched anything for a while, they talk among themselves */
@@ -2543,7 +2713,7 @@ function banterIdle(dt: number) {
   BT.idleT -= dt; if (BT.idleT > 0) return;
   BT.idleT = 20 + Math.random() * 12;
   const c = banterCtx(save.best, false), sc = banter.pick(banter.IDLE, c);
-  if (sc) playScene(sc, c, 0, () => state === 'title' && inRoom && !SP.on && !sheetUp && !jump);
+  if (sc) playScene(sc, c, 0, () => state === 'title' && inRoom && !SP.on && !sheetUp && !jump, 'idle-' + sc.id);
 }
 function say(text: string, x: number, y: number, z = 0, top = 215) {
   // round 7: a bubble never sits under the floor card at the top
@@ -2881,7 +3051,7 @@ function gameOver() {
   }   // coming up out of the couch is not a game over
   audio.setIntensity(0);
   const score = Math.floor(maxY * METERS);
-  const isBest = score > save.best, bestBefore = save.best;
+  const isBest = score > save.best, bestBefore = save.best, lastBefore = SOLO ? pull.lastFall() : 0;
   if (SOLO && isBest && score >= 100 && bestBefore >= 30) fam.bestSay = score;
   // the house may have spent pennies since this page loaded: re-read the wallet first
   if (SOLO) {
@@ -2916,7 +3086,8 @@ function gameOver() {
     }));
   } catch { /* storage blocked */ }
   // round 11: after a fall the family has their say first; the ticket comes when they are done (or at a tap)
-  const talkMs = SOLO && outro?.spit ? banterAfter(score, isBest && score > 0) : 0;
+  const opened14 = SOLO ? canList().map((c, k) => (c && !openAtStart[k] ? k : -1)).filter((k) => k >= 0) : [];
+  const talkMs = SOLO && outro?.spit ? banterAfter(score, isBest && score > 0, dailyRun ? 0 : lastBefore, bestBefore, opened14) : 0;
   ticketT = window.setTimeout(showTicket, outro?.spit ? Math.max(350, talkMs + 150) : 900);
 }
 let ticketT = 0;
@@ -3074,7 +3245,7 @@ onBack(backOnce);
 
 let cartDir = 1;
 let heroSel = 0;
-try { const h = localStorage.getItem(K('ung_hero')); heroSel = SOLO ? Math.max(0, FAMILY.findIndex((f) => f.id === h)) : h === 'mila' ? 1 : 0; } catch { /* storage blocked */ }
+try { const h = localStorage.getItem(K('ung_hero')); heroSel = SOLO ? (FAMILY.findIndex((f) => f.id === h) >= 0 ? FAMILY.findIndex((f) => f.id === h) : 4) : h === 'mila' ? 1 : 0; /* round 14: Dad first */ } catch { /* storage blocked */ }
 // who can be played (standalone): George from The Springs, Mom from The Coin Seam, Dad when his remote is in the box
 function canList() { const u = unlocked(save.best); return FAMILY.map((f) => u[f.id]); }
 function canPlay(i: number) { return !SOLO || !!canList()[i]; }
@@ -3097,7 +3268,7 @@ const famLine = document.getElementById('famLine');
 function pickFam(i: number, greet = true) {
   const f = FAMILY[i]; if (!f) return;
   const ok = canPlay(i);
-  if (famLine) famLine.innerHTML = ok ? `<b>${f.move}.</b> ${f.feel}.` : `<b>${f.name}:</b> ${f.need} <i>(${i === 3 ? MOM_M + ' m' : 'floor 6'})</i>`;
+  if (famLine) famLine.innerHTML = ok ? `<b>${f.move}.</b> ${f.feel}.` : `<b>${f.name}:</b> ${f.need} <i>(${i === 3 && oldPlayer(save.best) ? MOM_M : JOIN_M[f.id]} m)</i>`;
   if (!ok) { if (greet) { audio.blip(220); const el = document.querySelector<HTMLElement>(`.fam[data-i="${i}"]`); if (el) { el.classList.remove('no'); void el.offsetWidth; el.classList.add('no'); } } return; }
   heroSel = i;
   try { localStorage.setItem(K('ung_hero'), f.id); } catch { /* storage blocked */ }
@@ -3121,9 +3292,9 @@ function buildPicker() {
     who.appendChild(b);
   });
   // round 11: the fifth snapshot is the Spotlight (outfits and the workshop)
-  if (SOLO) { const sb = document.createElement('button'); sb.className = 'fam spotfam'; sb.style.setProperty('--r', '4deg'); sb.setAttribute('aria-label', 'The Spotlight: outfits and upgrades');
-    sb.innerHTML = '<i></i><b>Spotlight</b><span id="spotDot" class="dot hidden"></span>'; sb.onclick = () => openSpot('looks'); who.appendChild(sb); }
-  if (!canPlay(heroSel)) heroSel = 0;
+  if (SOLO) { const sb = document.createElement('button'); sb.className = 'fam spotfam'; sb.style.setProperty('--r', '4deg'); sb.setAttribute('aria-label', 'The Catwalk: outfits and upgrades');
+    sb.innerHTML = '<i></i><b>Catwalk</b><span id="spotDot" class="dot hidden"></span>'; sb.onclick = () => openSpot('looks'); who.appendChild(sb); }
+  if (!canPlay(heroSel)) heroSel = SOLO ? 4 : 0;
   pickFam(heroSel, false);
 }
 // where a height sits along the climb: each named stretch gets an equal share of the bar
@@ -3198,7 +3369,7 @@ function setHome() {
     : nz ? `${nz.m - best} m to <b>${nz.name}</b>` : SOLO && best < END_M ? `${END_M - best} m to <b>the way out</b>` : `Past <b>${zoneOf(best).name}</b>, nobody knows`;
   if (SOLO) {
     const set = (id: string, t: string) => { const el = document.getElementById(id); if (el) el.textContent = t; };
-    set('floorsN', goalsDone(goals) + '/' + FLOORS.length); set('boxN', meta.jarsFull().size + '/' + meta.JARS.length); set('shopN', String(meta.pennies()));
+    set('floorsN', goalsDone(goals) + '/' + FLOORS.length); set('quotesN', String(banter.heardLoad().size)); set('boxN', meta.jarsFull().size + '/' + meta.JARS.length); set('shopN', String(meta.pennies()));
     { const any = spot.somethingToBuy(); show($('shopDot'), meta.UPGRADES.some((u) => { const p = meta.upPrice(u.id); return p > 0 && p <= meta.pennies(); })); const sd = document.getElementById('spotDot'); if (sd) show(sd, any); }
     setLiftUi(); setAsk(); setCal(); setNote();
   }
@@ -3219,7 +3390,7 @@ if (BDAY) {
 const sheetEl = document.getElementById('sheet');
 let sheetUp = '';
 function closeSheet() { if (!sheetEl || !sheetUp) return; sheetUp = ''; show(sheetEl, true); show(sheetEl, false); if (state === 'title') show(ui.menu, true); }
-function openSheet(kind: 'floors' | 'box' | 'settings' | 'grown' | 'shop' | 'secrets') {
+function openSheet(kind: 'floors' | 'box' | 'settings' | 'grown' | 'shop' | 'secrets' | 'quotes') {
   if (!sheetEl) return;
   audio.unlock(); audio.click();
   sheetUp = kind; sheetEl.dataset.kind = kind;
@@ -3237,6 +3408,22 @@ function openSheet(kind: 'floors' | 'box' | 'settings' | 'grown' | 'shop' | 'sec
         + (sights.has(i) ? `<small class="sg">${pull.SIGHTS[i][0]}. ${pull.SIGHTS[i][1]}</small>` : i <= top ? '<small class="sg unseen">One sight here, not seen yet.</small>' : '') + `</span>` + (done ? '<em>DONE</em>' : seen && i <= top && f.need > 1 ? `<em class="n">${Math.floor(goals[i])}/${f.need}</em>` : '');
       body.appendChild(d);
     }
+  } else if (kind === 'quotes') {
+    // round 14: the quotes book. Every line the family has said, and a blank for each one still to hear
+    const all = banter.allEntries(), heard = banter.heardLoad(), got = all.filter((e) => heard.has(e.id)).length;
+    const NAME: Record<string, string> = { dad: 'DAD', mom: 'MOM', iris: 'IRIS', lulu: 'LULU', geo: 'GEORGE', me: '' };
+    const meName = (e: banter.Entry) => (e.id.startsWith('i-') ? 'IRIS' : e.id.startsWith('l-') ? 'LULU' : e.id.startsWith('m-') ? 'MOM' : e.id.startsWith('d-') ? 'DAD' : 'YOU');
+    title.textContent = 'Quotes'; count.textContent = `${got} of ${all.length}`;
+    const lede = document.createElement('p'); lede.className = 'lede'; lede.textContent = 'Everything the family has said. Climb higher to hear more.'; body.appendChild(lede);
+    const order = [...all.filter((e) => heard.has(e.id)), ...all.filter((e) => !heard.has(e.id))];
+    order.forEach((e, k) => {
+      const has = heard.has(e.id), d = document.createElement('div'); d.className = 'qrow' + (has ? '' : ' unk');
+      const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      d.innerHTML = `<span class="no">${k + 1}</span><span class="tx">` + (has
+        ? e.lines.map(([w, t]) => `<p><b>${w === 'me' ? meName(e) : NAME[w]}</b>${esc(t.replace('{m}', '...').replace('{find}', 'something').replace('{floor}', 'That floor').replace('{last}', '...'))}</p>`).join('')
+        : `<p>? ? ?</p><small>${e.hint}</small>`) + '</span>';
+      body.appendChild(d);
+    });
   } else if (kind === 'secrets') {
     const got = pull.secretsFound();
     title.textContent = 'Nobody Tells You'; count.textContent = `${got.size} of ${pull.SECRETS.length}`;
@@ -3322,7 +3509,7 @@ function applySettings() {
 if (SOLO) {
   document.documentElement.classList.add('solo');
   applySettings();
-  for (const [id, kind] of [['floorsBtn', 'floors'], ['boxBtn', 'box'], ['gearBtn', 'settings']] as const) { const b = document.getElementById(id); if (b) { show(b, true); b.onclick = () => openSheet(kind); } }
+  for (const [id, kind] of [['floorsBtn', 'floors'], ['boxBtn', 'box'], ['gearBtn', 'settings'], ['quotesBtn', 'quotes']] as const) { const b = document.getElementById(id); if (b) { show(b, true); b.onclick = () => openSheet(kind); } }
   document.getElementById('bookBtn')?.style.setProperty('display', 'none');
   { const b = document.getElementById('shopBtn'); if (b) { show(b, true); b.onclick = () => openSpot('shop'); } }   // round 11: the pennies open the Workshop in the Spotlight   // round 5: the Book is a row in the Jars sheet
   const lb = document.getElementById('liftBtn'); if (lb) lb.onclick = () => { const st = meta.liftStops(save.best); liftSel = st[(st.indexOf(liftNow()) + 1) % st.length]; audio.click(); setLiftUi(); };
@@ -3546,6 +3733,7 @@ function autopilotStep() {
 function step(dt: number) {
   if (state === 'intro') { introStage?.update(dt, introPlayer!); introPlayer?.update(dt); return; }
   time += dt;
+  if (pit) { if (state === 'play') { pitStep(dt); return; } pit = null; }   // round 14: the climb holds still while he gets his breath back
   if (state === 'jumpin') jumpStep(dt);
   if (outro) outroStep(dt);
   if (state === 'title' || state === 'skins' || state === 'jumpin' || roomish()) {
@@ -3565,6 +3753,9 @@ function step(dt: number) {
       // Mila goes higher, never quite on the beat, and throws in a flip when she's the one picked.
       for (let i = 0; i < 2; i++) {
         if (i === busy || (SP.on && i === SP.who)) continue;
+        // round 14: in the Catwalk the girls sit down to watch (bouncing, they stood right behind Dad's head)
+        if (SOLO && SP.on) { const k = kids[i] as CastHero; k.seat = 'kid'; k.soft = false; k.airVy = null; k.crouchOv = null; k.spin = 0; if (k.pose !== 'idle') k.play('idle', 0.2); k.root.position.set(SPOT.kids[i].x, ROOM_Y + SEAT_Y + 0.07 - hipH[i], SPOT.kids[i].z + 0.12); (k as any).sat14 = true; continue; }
+        if ((kids[i] as any).sat14) { (kids[i] as any).sat14 = false; (kids[i] as CastHero).seat = ''; }
         const t = hop[i], k = kids[i] as any, sel = i === heroSel;
         k.soft = true;
         if (k.pose !== 'jump') k.play('jump', 0.3);
@@ -3803,7 +3994,7 @@ function step(dt: number) {
 
   bob.update(dt);
   if (BDAY && (state === 'title' || state === 'skins' || state === 'jumpin' || roomish())) {
-    for (const [i, k] of kids.entries()) { if (k !== bob) k.update(dt); if (i < 2 && !(jump && jump.who === i) && !(outro && outro.who === i) && !(SP.on && SP.who === i)) k.root.position.set(TITLE_X[i], B.y + TITLE_Y[i] + (hop[i]?.y ?? 0), TITLE_Z[i] + (titleZ[i] ?? 0) * (SOLO ? 0.5 : 1)); }
+    for (const [i, k] of kids.entries()) { if (k !== bob) k.update(dt); if (i < 2 && !(jump && jump.who === i) && !(outro && outro.who === i) && !(SP.on && SP.who === i) && !(k as any).sat14) k.root.position.set(TITLE_X[i], B.y + TITLE_Y[i] + (hop[i]?.y ?? 0), TITLE_Z[i] + (titleZ[i] ?? 0) * (SOLO ? 0.5 : 1)); }
     pug.update(dt); pug.root.position.set(PUG_TITLE.x, B.y + PUG_TITLE.y, PUG_TITLE.z);
   } else {
     // Landing: she stays folded on the cushion for a few hundredths of a second, then
@@ -4024,6 +4215,7 @@ function updateCamera(dt: number) {
     couchWall.mat.color.copy(z.color);
     if (SOLO) lookStep(dt, alt, z.index);
     if (z.index !== zoneIdx) {
+      if (SOLO && state === 'play' && z.index > zoneIdx && PIT_FLOORS.includes(z.index) && !pitSeen.has(z.index) && alt < END_M - 300) { pitSeen.add(z.index); pitDue = true; }
       // round 6: one card per floor, not two. A floor with its goal still open gets the card with the goal on it; a finished one just its name
       const open = SOLO && state === 'play' && goals[z.index] < FLOORS[z.index].need;
       if (z.index > zoneIdx && state === 'play' && !open) pop(z.name.toUpperCase(), 'zone', { x: VW() / 2, y: window.innerHeight * 0.3 });
@@ -4243,6 +4435,18 @@ function warm() {
   (window as any).__r6 = { H, hand, tv13, tv, get hitStop() { return hitStop; } };
   (window as any).__r8 = { H, get B() { return B; }, shareCard, LM, lmPut, lmReset, fam, get camY() { return camY; } };
   (window as any).__r11 = { SP, SPC, openSpot, closeSpot, dress, stageCam, get camera() { return camera; } };
+  let couchSolid: clash.Solid | null = null;
+  // round 14: the clash check (tools/solo14/clash.cjs). Everybody in the room as they are drawn right now, against the couch.
+  const clashNow = (pose: string, DEEP = 0.05) => {
+    if (!room) return [];
+    if (!couchSolid) { const sy = room.couch.scale.y; if (couchSY) room.couch.scale.y = couchSY; couchSolid = clash.solidOf(room.couch); room.couch.scale.y = sy; }
+    const out: any[] = [];
+    for (const i of [0, 1, 3, 4]) { const k = kids[i] as CastHero; if (!k?.root.visible || !k.root.parent) continue;
+      const r = clash.check(['iris', 'lulu', '', 'mom', 'dad'][i], pose, k.root, couchSolid, DEEP);
+      out.push({ ...r, seat: k.seat, hipsOverSeat: +(r.hipsY - (ROOM_Y + SEAT_Y)).toFixed(3), feetOverFloor: +(r.feetY - ROOM_Y).toFixed(3) }); }
+    return out;
+  };
+  (window as any).__r14 = { clash: clashNow, get solid() { return couchSolid && { n: couchSolid.n, full: couchSolid.cells.reduce((a: number, b: number) => a + b, 0) }; }, get pit() { return pit; }, arm() { pitDue = true; }, pitEnd, sneeze, kick, openSheet, banterAfter, get B() { return B; }, get state() { return state; } };
   (window as any).__r9 = { trail, wind, R9, R10, run, fam, poke, secret, newBest, closeCall, sightsStep, pop, toast, get flickObj() { return flick; }, get lastMark() { return lastMark; }, frame0: () => room!.frames[0], get flick() { return flick; }, spots() { const v = new THREE.Vector3(), at = (o: THREE.Object3D, dy = 0) => { o.getWorldPosition(v); return toScreen(v.x, v.y + dy, v.z); }; const d = kids[4] as any; return { dad: at(d.nodes?.Head ?? d.root, d.nodes?.Head ? 0.05 : 1.1), george: at(kids[2].root, 0.16), picture: at(room!.frames[0], -0.35), mom: at((kids[3] as any).nodes?.Head ?? kids[3].root, (kids[3] as any).nodes?.Head ? 0.05 : 1.0) }; }, sim(secs: number) { const t0 = time; let seen = state === 'play', topT = time, top = maxY, stuck = false; while (time - t0 < secs) { step(STEP); step(STEP); updateCamera(STEP * 2); if (maxY > top + 0.5) { top = maxY; topT = time; } if (time - topT > 25) { stuck = true; break; } if (state === 'play') seen = true; else if (seen && state !== 'launch' && state !== 'dive') break; } if (stuck) return { m: Math.floor(maxY * METERS), t: time - t0, state: 'STUCK', wind: 0, last: level.platforms.filter((q) => !q.broken && Math.abs(q.y - B.y) < 9).map((q) => `${q.type}${(q as any).spare ? '*' : ''}${q.look ? ':' + q.look : ''}(${q.x.toFixed(1)},${(q.y - maxY).toFixed(1)},w${q.w.toFixed(1)})`).concat(level.combs.map((c) => `comb(${c.x.toFixed(1)},${(c.y - maxY).toFixed(1)})`), [`B(${B.x.toFixed(1)},${(B.y - maxY).toFixed(1)})`]) }; return { m: Math.floor(maxY * METERS), t: time - t0, state, wind: wind.env, saves: R9.saves, roll: R9.rollMax, last: trail.filter((e) => e.t > time - 5).map((e) => e.tag + '@' + (time - e.t).toFixed(1)) }; } };
   (window as any).__r7 = { GEO, startSpit, get outro() { return outro; } };
   (window as any).__game = { tiltOn: () => { tiltAsked = true; enableTilt(); }, get tilt() { return tilt; }, scenery, book, get daily() { return dailyRun; }, camera, gaze, curse, tag, get combo() { return combo; }, charges, hz: { makePeeper, makeMoth, makeSnapper, makeLantern, makeSockWorm, makeLolly, makeBall, makeTeeth, makeComb, makeKeys, makePower }, scene, get state() { return state; }, get kids() { return kids; }, play, boost, kick, audio, get kickCD() { return kickCD; }, B, openSkins, gameOver, startDive, level, collectPower, land, get catching() { return catching; }, STAGE, renderer, get hold() { return hold; }, get ride() { return ride; }, get camY() { return camY; }, get maxY() { return maxY; }, get runBolts() { return runBolts; }, particles };
