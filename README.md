@@ -3,7 +3,7 @@
 A family climbs down the back of a free couch they found on the curb and has to climb back out.
 A vertical jumper for tablets and phones. Three.js + TypeScript, built with Vite.
 
-- Test link: https://lukas411-netizen.github.io/couch-world/ (every push to `main` rebuilds it, see `.github/workflows/pages.yml`)
+- Test link: https://lukas411-netizen.github.io/couch-world/ (every push to `main` rebuilds the `gh-pages` branch, see `.github/workflows/pages.yml`; never edit gh-pages by hand)
 - Build by hand: `npm ci`, then `VITE_SOLO=1 npm run build`. The game page is `dist/keira.html`
   (the workflow copies it to the site root as `index.html`, with `dist/assets/` minus `workshop-*`).
 - Code map and what each round built: `README_SOLO.md`. Handoff for a new Claude thread: `HANDOFF.md`.
