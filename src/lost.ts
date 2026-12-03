@@ -34,23 +34,42 @@ function brick(w: number, h: number, d: number, c: number, studs: number) {
   }
   return g;
 }
+// round 17 (Luke: "total redo of the lego guy. maybe just a block of lego with legs and arms walking around like a
+// zombie"): one big toy brick, studs on top, a glazed face on the front, stiff little legs and both arms held straight
+// out in front. He shuffles, stops, sways, and shuffles on.
 export function makeBrickMan(p: Platform): Hazard {
   const m = new THREE.Group(); const body = new THREE.Group(); m.add(body);
-  const ci = Math.floor(Math.random() * BRICK.length);
+  const ci = Math.floor(Math.random() * BRICK.length), c = BRICK[ci];
+  const blk = brick(0.62, 0.46, 0.38, c, 4); blk.position.y = 0.02; body.add(blk);
+  // the face: one eye bigger than the other, heavy lids, a slack open mouth
+  const F = 0.2;
+  for (const [sx, r] of [[-0.12, 0.062], [0.11, 0.048]] as [number, number][]) {
+    const w = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), WHITE); w.position.set(sx, 0.08, F); w.scale.z = 0.45; body.add(w);
+    const pu = new THREE.Mesh(new THREE.SphereGeometry(r * 0.42, 10, 8), BLACK); pu.position.set(sx + (sx < 0 ? -r * 0.25 : r * 0.3), 0.08 - r * 0.2, F + r * 0.3); pu.scale.z = 0.5; body.add(pu);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(r * 2.3, r * 0.9, 0.03), mat(c, { roughness: 0.16, clearcoat: 1 })); lid.position.set(sx, 0.08 + r * 0.55, F + 0.012); lid.rotation.z = sx < 0 ? 0.12 : -0.2; body.add(lid);
+  }
+  const mouth = new THREE.Mesh(new RoundedBoxGeometry(0.16, 0.09, 0.03, 2, 0.02), BLACK); mouth.position.set(0.01, -0.09, F); mouth.rotation.z = -0.1; body.add(mouth);
+  const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.03, 0.02), WHITE); tooth.position.set(-0.03, -0.06, F + 0.012); body.add(tooth);
+  // stiff little legs with flat feet, in a darker plastic
+  const legM = mat(0x2a2d36, { roughness: 0.2, clearcoat: 1 });
   const legs: THREE.Object3D[] = [];
-  for (const s of [-1, 1]) { const l = brick(0.2, 0.22, 0.3, BRICK[(ci + 1) % 4], 1); l.position.set(s * 0.12, -0.34, 0); body.add(l); legs.push(l); }
-  const torso = brick(0.5, 0.3, 0.32, BRICK[ci], 4); torso.position.y = -0.06; body.add(torso);
-  const head = brick(0.36, 0.28, 0.3, BRICK[2] === BRICK[ci] ? 0xf7f1e3 : BRICK[2], 2); head.position.y = 0.24; body.add(head);
-  face(head, 0.02, 0.15, 0.085, 0.05);
-  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.025, 0.02), BLACK); mouth.position.set(0, -0.08, 0.155); head.add(mouth);
+  for (const s of [-1, 1]) {
+    const piv = new THREE.Group(); piv.position.set(s * 0.15, -0.21, 0);
+    const l = new THREE.Mesh(new RoundedBoxGeometry(0.16, 0.2, 0.2, 2, 0.03), legM); l.position.y = -0.1; piv.add(l);
+    const f = new THREE.Mesh(new RoundedBoxGeometry(0.18, 0.06, 0.26, 2, 0.025), legM); f.position.set(0, -0.2, 0.03); piv.add(f);
+    body.add(piv); legs.push(piv);
+  }
+  // arms held straight out (they turn to point the way he walks), little C-shaped toy hands
   const arms: THREE.Object3D[] = [];
   for (const s of [-1, 1]) {
-    const a = new THREE.Group(); a.position.set(s * 0.29, 0.04, 0);
-    const b = brick(0.12, 0.26, 0.16, BRICK[ci], 1); b.position.y = -0.1; a.add(b); a.rotation.z = s * 0.35; body.add(a); arms.push(a);
+    const piv = new THREE.Group(); piv.position.set(s * 0.36, -0.03, 0);
+    const a = new THREE.Mesh(new RoundedBoxGeometry(0.11, 0.3, 0.12, 2, 0.03), mat(c, { roughness: 0.16, clearcoat: 1 })); a.position.y = -0.15; piv.add(a);
+    const hnd = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.022, 6, 12, Math.PI * 1.4), mat(c === 0xf5c531 ? 0xf7f1e3 : 0xf5c531, { roughness: 0.2, clearcoat: 1 })); hnd.position.y = -0.33; hnd.rotation.set(Math.PI / 2, 0, Math.PI * 0.8); piv.add(hnd);
+    body.add(piv); arms.push(piv);
   }
   const x = p.x, y = p.y + 0.17 + 0.46;
   m.position.set(x, y, 0.15);
-  return { kind: 'brick', x, y, vx: (Math.random() < 0.5 ? -1 : 1) * 0.7, m, alive: true, t: Math.random() * 5, range: [-1, 1], plat: p, parts: { body, legL: legs[0], legR: legs[1], armL: arms[0], armR: arms[1], head } };
+  return { kind: 'brick', x, y, vx: (Math.random() < 0.5 ? -1 : 1) * 0.42, m, alive: true, t: Math.random() * 5, range: [-1, 1], plat: p, parts: { body, legL: legs[0], legR: legs[1], armL: arms[0], armR: arms[1], head: blk } };
 }
 
 // ---------- Crumb: a lump of old toast with skinny legs, running through the air ----------
@@ -118,16 +137,22 @@ export function updateLost(h: Hazard, dt: number): boolean {
       if (pl.broken || !pl.alive) { h.alive = false; return true; }
       // marches from one end of his seat to the other, stiff-legged
       const half = Math.max(0.05, pl.w / 2 - 0.3);
-      let off = h.x - pl.x + h.vx * dt;
+      let off = h.x - pl.x + ((h.t % 4.3) < 3.2 ? h.vx * dt : 0);   // round 17: stops now and then
       if (off > half) { off = half; h.vx = -Math.abs(h.vx); }
       if (off < -half) { off = -half; h.vx = Math.abs(h.vx); }
       h.x = pl.x + off; h.y = pl.y + 0.17 + 0.46;
     }
-    const s = Math.sin(h.t * 9);
-    P.legL.position.y = -0.34 + Math.max(0, s) * 0.07; P.legR.position.y = -0.34 + Math.max(0, -s) * 0.07;
-    P.armL.rotation.x = s * 0.7; P.armR.rotation.x = -s * 0.7;
-    P.body.rotation.z = s * 0.07; P.body.rotation.y += ((h.vx > 0 ? 0.55 : -0.55) - P.body.rotation.y) * Math.min(1, dt * 8);
-    h.m.position.set(h.x, h.y + Math.abs(s) * 0.03, 0.15);
+    // a zombie shuffle: 3.2 s of slow stiff steps, then 1.1 s standing still, swaying, arms bobbing
+    const cyc = h.t % 4.3, going = cyc < 3.2;
+    const dir = Math.sign(h.vx) || 1, s = going ? Math.sin(h.t * 4.6) : 0, sway = Math.sin(h.t * 2.1);
+    P.legL.rotation.x = s * 0.45; P.legR.rotation.x = -s * 0.45;
+    P.legL.position.y = -0.21 + Math.max(0, s) * 0.03; P.legR.position.y = -0.21 + Math.max(0, -s) * 0.03;
+    // arms straight out in front, bobbing a little out of step with each other; he turns side-on to the way he goes
+    P.armL.rotation.x = -Math.PI / 2 + 0.1 + Math.sin(h.t * 3.1) * 0.12; P.armR.rotation.x = -Math.PI / 2 + 0.1 + Math.sin(h.t * 3.1 + 1.7) * 0.12;
+    P.body.rotation.z = (going ? s * 0.06 : sway * 0.09);
+    P.body.rotation.x = 0.08;
+    P.body.rotation.y += (dir * 0.62 - P.body.rotation.y) * Math.min(1, dt * 4);
+    h.m.position.set(h.x, h.y + Math.abs(s) * 0.035, 0.15);
     return true;
   }
   if (h.kind === 'crumb' || h.kind === 'crayon') {

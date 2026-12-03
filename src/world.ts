@@ -601,12 +601,17 @@ export class Level {
       const kn = this.knobs?.(h * 2) ?? null;
       // round 11 (Luke: "slow the overall pace down... time to think"): in the standalone the seats sit further apart, so a
       // bounce lands where you meant it to, with a short crowded stretch now and then (every 120 to 200 m, about 20 m long)
-      const crowd = !SOLO || warm || (h >= this.crowdAt && h < this.crowdAt + 10);
+      const crowd = !SOLO || (h >= this.crowdAt && h < this.crowdAt + 10);
       if (SOLO && h >= this.crowdAt + 10) this.crowdAt = h + 60 + R() * 40;
-      let gap = crowd ? 1.6 + d * 1.0 + R() * 0.5 + (kn?.gapAdd ?? 0)   // 3.25 at most: a normal bounce (3.75 high) always makes it
-        : 2.0 + d * 0.75 + R() * 0.35 + (kn?.gapAdd ?? 0);   // never more than the old widest (3.1)
+      // round 17 (Luke: "sometimes at least in the beginning theres like 10 platforms stacked. they should be spread out a
+      // bit more"): the busy stretches and the first 100 m start wider apart, and the calm stretches are as roomy at 0 m
+      // as at 500 m. Never past 3.2, so a normal bounce (3.75 high) always makes it.
+      let gap = !SOLO ? 1.6 + d * 1.0 + R() * 0.5 + (kn?.gapAdd ?? 0)
+        : crowd ? 2.05 + d * 0.8 + R() * 0.35 + (kn?.gapAdd ?? 0)
+        : 2.6 + d * 0.25 + R() * 0.35 + (kn?.gapAdd ?? 0);
+      gap = Math.min(gap, 3.2);
       let w = (THREE.MathUtils.lerp(1.6, 1.1, d) + R() * 0.25) * (kn?.narrow ?? 1) * (warm ? 1.18 : 1);
-      if (warm) gap = Math.min(gap, 1.95);
+      if (warm) gap = SOLO ? 2.3 + R() * 0.3 : Math.min(gap, 1.95);   // round 17: the kinder start is roomy too, just a bit closer
       if (!crowd) w *= 1.1;   // round 11: further apart, so a little wider: the same climb, just calmer   // slim enough that three sit side by side with air between
       let type: PType = 'normal';
       let look: Look | undefined, side = R() < 0.5 ? -1 : 1;

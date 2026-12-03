@@ -714,7 +714,7 @@ function toast(msg: string, kicker = '', ms = 2200) {
 // the first time you meet something, one line on what to do about it
 const TIPS: Record<string, string> = {
   peeper: 'Bounce on its head, or kick it.', moth: 'Bounce on it, or kick it away.',
-  flytrap: 'Bounce on it when it is zipped shut. Or kick it.', brick: 'He marches along his seat. Kick him off it.',
+  flytrap: 'Bounce on it when it is zipped shut. Or kick it.', brick: 'He shuffles along his seat, arms out. Kick him off it.',
   crumb: 'Bounce on it, or kick it.', crayon: 'He zigzags. Time your kick.', lantern: 'Grab the glowing lure for pennies. Dodge the fish.',
   golden: 'Catch it for 25 pennies!', ghost: 'Catch it for 15 pennies!', eye: 'Keep moving! He sends lost things back down.',
   sockworm: 'Slow and woolly. Bounce on it, or kick it.', lolly: 'Sticky! Kick it off the seat, or keep off it.', ball: 'It rolls from wall to wall. Bounce on it, or kick it.',
