@@ -96,7 +96,7 @@ export const LOOKS = {
   // The standalone Couch World family (2026-12-01). Dad: beard, trucker hat, plaid shirt, jeans, grey work socks.
   dad: {
     skin: '#e6b998', blush: '#dd9a86', hair: '#3a2a20', hairHi: '#5a4232',
-    shirt: '#a8392e', shirtTrim: '#a8392e', plaid: '#5c1a1c', shirtHem: 0.645, hem: 0.115, shorts: '#3d5878', belly: 0.6,
+    shirt: '#a8392e', shirtTrim: '#a8392e', plaid: '#5c1a1c', shirtHem: 0.705, hem: 0.115, shorts: '#34496b', belly: 0.6, fit: 1, jeans: 1,
     trucker: '#27405e', truckerFront: '#efe7d3', truckerPatch: '#d9892b', beard: 1,
     socks: '#8f9296', sockToe: '#efe9dc', sockBand: '#b3352b',
     shoe: '#8f9296', shoeSole: '#8f9296', shoeStripe: '#8f9296', jet: '#ff9a3c',
@@ -421,30 +421,41 @@ function girlParts(who, look, F) {
       color: (p) => mix(greyC, greyHi, 0.5 + 0.5 * Math.sin(p[0] * 300)) });
     // grey hair showing under the cap, round the sides and back
     parts.push({ name: 'hair', h: 0.0062, ne: 0.002, colorHex: look.hair, bone: 'Head', mat: { name: 'hair', rough: 0.6, sheen: 0.5, sheenRough: 0.45, sheenColor: '#cfc8c0' },
-      ops: [{ add: ell(Hd([0, 1.185, -0.018]), [0.114 * rh, 0.085 * rh, 0.116 * rh]) },
+      ops: [{ add: look.trucker ? field((p) => evalPart({ ops: skinOps.filter((op) => op.bone === 'Head') }, p) - 0.0055, Hd([0, 1.17, 0]), 0.16 * rh) : ell(Hd([0, 1.185, -0.018]), [0.114 * rh, 0.085 * rh, 0.116 * rh]) },
         { sub: ell(Hd([0, 1.128, 0.118]), [0.083 * rh, 0.125 * rh, 0.1 * rh]), k: 0.02 },
-        { and: half([0, -1, 0], -Hd([0, 1.135, 0])[1]), k: 0.012 },
+        // round 14: under the trucker hat the hair runs down the back of the head to the nape (it stopped at the ears: bald from behind)
+        look.trucker ? { and: field((p) => Hd([0, 1.135, 0])[1] + (Hd([0, 1.05, 0])[1] - Hd([0, 1.135, 0])[1]) * Math.min(1, Math.max(0, (Hd([0, 0, 0.02])[2] - p[2]) / 0.11)) - p[1], [0, 0, 0], 0), k: 0.012 }
+          : { and: half([0, -1, 0], -Hd([0, 1.135, 0])[1]), k: 0.012 },
         // soft curls at the sides and a bun at the back, for a lady under a cap
         ...(look.curls ? [[0.1, 1.165, 0.012, 0.036], [-0.1, 1.165, 0.012, 0.036], [0.108, 1.118, -0.004, 0.04], [-0.108, 1.118, -0.004, 0.04], [0.096, 1.078, -0.02, 0.034], [-0.096, 1.078, -0.02, 0.034], [0, 1.12, -0.118, 0.052]].map(([x, y, z, r]) => ({ add: sphere(Hd([x, y, z]), r * rh), k: 0.012 })) : [])] });
     if (look.trucker) {
-      // trucker hat: a tall foam front panel, a rounded mesh back, a long curved bill, a button on top
-      const tc = look.trucker, rimY = Hd([0, 1.236, 0])[1];
-      const crown = [{ add: ell(Hd([0, 1.262, -0.012]), [0.124 * rh, 0.094 * rh, 0.132 * rh]) },
-        { add: ell(Hd([0, 1.288, 0.05]), [0.104 * rh, 0.082 * rh, 0.082 * rh], [-8, 0, 0]), k: 0.035 },
-        { and: half([0, -1, 0], -rimY), k: 0.004 }];
-      parts.push({ name: 'cap', h: 0.0052, ne: 0.0024, bone: 'Head', colorHex: tc, ops: [...crown, { add: sphere(Hd([0, 1.362, -0.006]), 0.0105 * rh), k: 0.004 }],
-        mat: { name: 'cap', rough: 0.9, sheen: 0.3, sheenRough: 0.6, sheenColor: tint(tc) } });
-      const fz = Hd([0, 0, 0.022])[2];
-      parts.push({ name: 'capfront', h: 0.004, ne: 0.002, bone: 'Head', colorHex: look.truckerFront, displace: (p, d) => d - 0.0022,
-        ops: [...crown, { and: field((p) => Math.max(fz - p[2] + Math.abs(p[0]) * 0.55, rimY + 0.006 - p[1]), [0, 0, 0], 0), k: 0.003 }],
-        mat: { name: 'capfront', rough: 0.85, sheen: 0.3, sheenRough: 0.6, sheenColor: '#ffffff' } });
-      const capFront = parts[parts.length - 1], ph = project(capFront, Hd([0, 1.298, 0.4]), [0, 0, -1]);
-      if (ph && look.truckerPatch) parts.push({ name: 'cappatch', h: 0.0016, bone: 'Head', colorHex: look.truckerPatch, mat: { name: 'cappatch', rough: 0.6 },
-        ops: [{ add: plate([ph.p[0], ph.p[1], ph.p[2] + 0.0006], [0.03 * rh, 0.019 * rh, 0.0022], 0.007 * rh, [-12, 0, 0], 0.001) }] });
-      parts.push({ name: 'cappeak', h: 0.0034, ne: 0.002, bone: 'Head', colorHex: tc, mat: { name: 'cappeak', rough: 0.8, sheen: 0.3, sheenRough: 0.6, sheenColor: tint(tc) },
-        ops: [{ add: ell(Hd([0, 1.246, 0.132]), [0.098 * rh, 0.03 * rh, 0.098 * rh], [10, 0, 0]) },
-          { sub: ell(Hd([0, 1.205, 0.13]), [0.2 * rh, 0.046 * rh, 0.2 * rh], [10, 0, 0]), k: 0.003 },
-          { and: half([0, 0, -1], -Hd([0, 0, 0.055])[2]), k: 0.004 }] });
+      // trucker hat (round 14, Luke: "more put together and less like a balloon on his head"): the crown is fitted to the
+      // skull and sits down over the back of the head, the rim slopes from the brow to the nape, a firm foam front with a
+      // centre seam, a mesh back, a flatter, shorter bill that meets the brow, and a small button on top
+      const tc = look.trucker, rimY = Hd([0, 1.222, 0])[1];
+      const zF = Hd([0, 0, 0.11])[2], zB = Hd([0, 0, -0.12])[2], yF = Hd([0, 1.212, 0])[1], yB = Hd([0, 1.148, 0])[1];
+      const rimAt = (z) => yB + (yF - yB) * Math.min(1.15, Math.max(-0.1, (z - zB) / (zF - zB)));
+      const crown = [{ add: ell(Hd([0, 1.192, -0.006]), [0.1245 * rh, 0.1205 * rh, 0.1295 * rh]) },
+        { add: ell(Hd([0, 1.226, 0.046]), [0.108 * rh, 0.088 * rh, 0.088 * rh], [-6, 0, 0]), k: 0.02 },
+        { and: field((p) => rimAt(p[2]) - p[1], [0, 0, 0], 0), k: 0.003 }];
+      const meshC = hex(tc), meshD = meshC.map((v) => v * 0.78);
+      parts.push({ name: 'cap', h: 0.0042, ne: 0.002, bone: 'Head', ops: [...crown, { add: sphere(Hd([0, 1.313, -0.006]), 0.0078 * rh), k: 0.002 }],
+        // the mesh back: a fine dark grid, and six panel seams running up to the button
+        color: (p) => { const a = Math.atan2(p[0], p[2] + 0.01); const seam = Math.abs(Math.sin(a * 3)) < 0.06; const g = Math.abs(Math.sin(p[0] * 520)) > 0.86 || Math.abs(Math.sin(p[1] * 520)) > 0.86; return seam ? meshD.map((v) => v * 0.85) : g ? meshD : meshC; },
+        mat: { name: 'cap', rough: 0.82, sheen: 0.3, sheenRough: 0.6, sheenColor: tint(tc) } });
+      const fz = Hd([0, 0, 0.03])[2];
+      const frC = hex(look.truckerFront), frS = frC.map((v) => v * 0.86);
+      parts.push({ name: 'capfront', h: 0.0034, ne: 0.0018, bone: 'Head', displace: (p, d) => d - 0.0016,
+        ops: [...crown, { and: field((p) => Math.max(fz - p[2] + Math.abs(p[0]) * 0.5, rimAt(p[2]) + 0.004 - p[1]), [0, 0, 0], 0), k: 0.002 }],
+        color: (p) => (Math.abs(p[0]) < 0.0022 ? frS : frC),
+        mat: { name: 'capfront', rough: 0.8, sheen: 0.3, sheenRough: 0.6, sheenColor: '#ffffff' } });
+      const capFront = parts[parts.length - 1], ph = project(capFront, Hd([0, 1.258, 0.4]), [0, 0, -1]);
+      if (ph && look.truckerPatch) parts.push({ name: 'cappatch', h: 0.0014, bone: 'Head', colorHex: look.truckerPatch, mat: { name: 'cappatch', rough: 0.55 },
+        ops: [{ add: plate([ph.p[0], ph.p[1], ph.p[2] + 0.0005], [0.026 * rh, 0.016 * rh, 0.0018], 0.006 * rh, [-14, 0, 0], 0.001) }] });
+      parts.push({ name: 'cappeak', h: 0.003, ne: 0.0016, bone: 'Head', colorHex: tc, mat: { name: 'cappeak', rough: 0.75, sheen: 0.3, sheenRough: 0.6, sheenColor: tint(tc) },
+        ops: [{ add: ell(Hd([0, 1.205, 0.122]), [0.092 * rh, 0.024 * rh, 0.09 * rh], [9, 0, 0]) },
+          { sub: ell(Hd([0, 1.171, 0.12]), [0.2 * rh, 0.038 * rh, 0.2 * rh], [9, 0, 0]), k: 0.002 },
+          { and: half([0, 0, -1], -Hd([0, 0, 0.07])[2]), k: 0.003 }] });
     } else {
     // flat cap: a soft squashed crown and a short peak
     const capC = hex(look.cap), capD = look.capPeak ? hex(look.capPeak) : capC.map((v) => v * 0.72);
@@ -493,19 +504,19 @@ function girlParts(who, look, F) {
   sh(cone(S([-0.13, 0.997, -0.006]), S([0.13, 0.997, -0.006]), 0.046 * rb), 'Chest', 0.06);
   sh(ell(S([0, 0.80, 0]), [0.114 * rb * (look.waist ?? 1), 0.1 * rb, 0.082 * rb * (look.waist ?? 1)]), 'Spine', 0.07);
   if (look.bust) for (const s of [1, -1]) sh(ell(S([s * 0.05, 0.915, 0.044]), [0.05 * rb, 0.036, 0.046 * rb]), 'Chest', 0.045);
-  sh(ell(S([0, 0.715, 0.0]), [0.147 * rb, 0.085 * rb, 0.104 * rb]), 'Hips', 0.06);
-  { const sl = look.sleeve ?? 1; for (const [s, L] of [[1, 'L'], [-1, 'R']]) sh(cone(S([s * 0.135, 0.993, -0.006]), S([s * lerp(0.135, 0.17, sl), lerp(0.993, 0.872, sl), -0.01]), 0.053 * rb, lerp(0.05, 0.047, sl) * rb), 'UpperArm_' + L, 0.035); }
+  sh(ell(S([0, 0.715, 0.0]), [(look.fit ? 0.135 : 0.147) * rb, 0.085 * rb, 0.104 * rb]), 'Hips', 0.06);
+  { const sl = look.sleeve ?? 1; for (const [s, L] of [[1, 'L'], [-1, 'R']]) sh(cone(S([s * 0.135, 0.993, -0.006]), S([s * lerp(0.135, 0.17, sl), lerp(0.993, 0.872, sl), -0.01]), 0.053 * rb, lerp(0.05, 0.047, sl) * rb), 'UpperArm_' + L, look.fit ? 0.02 : 0.035); }
   if (F.grown && !look.dress) for (const [s, L] of [[1, 'L'], [-1, 'R']]) {
     sh(cone(S([s * 0.17, 0.872, -0.01]), S([s * 0.172, 0.80, -0.012]), 0.047 * rb, 0.04 * rb), 'UpperArm_' + L, 0.02);
     sh(cone(S([s * 0.172, 0.80, -0.012]), S([s * 0.1845, 0.662, -0.001]), 0.04 * rb, 0.031 * rb), 'LowerArm_' + L, 0.02);
   }
-  if (look.belly) sh(ell(S([0, 0.79, 0.016]), [0.27 * look.belly, 0.25 * look.belly, 0.235 * look.belly]), 'Spine', 0.06); // a big round middle
+  if (look.belly) sh(look.fit ? ell(S([0, 0.79, 0.03]), [0.2 * look.belly, 0.25 * look.belly, 0.235 * look.belly]) : ell(S([0, 0.79, 0.016]), [0.27 * look.belly, 0.25 * look.belly, 0.235 * look.belly]), 'Spine', look.fit ? 0.045 : 0.06); // a big round middle (round 13 'fit': forward, not out into the sleeves)
   shirtOps.push({ and: half([0, -1, 0], -S([0, look.shirtHem ?? 0.70, 0])[1]), k: 0.012 });
   { const nk = look.dress ? 1.22 : 1; shirtOps.push({ sub: ell(S([0, 1.05, 0.016]), [0.058 * rb * nk, 0.05 * rb * nk, 0.062 * rb * nk]), k: 0.012 }); }
   const trimC = C(look.shirtTrim), shirtC = C(look.shirt);
   const neckC = S([0, 1.035, 0.016]);
   const shirt = {
-    name: 'shirt', h: 0.0062 / q, ne: 0.003, ops: shirtOps, blend: 0.03,
+    name: 'shirt', h: 0.0062 / q, ne: 0.003, ops: shirtOps, blend: look.fit ? 0.014 : 0.03,
     // cloth glow tinted with the cloth's own colour: a white sheen washed the clothes out to grey under the house lights
     mat: { name: 'shirt', rough: 0.88, sheen: 0.3, sheenRough: 0.6, sheenColor: tint(look.shirt) },
   };
@@ -521,11 +532,14 @@ function girlParts(who, look, F) {
   } else if (F.grown) {
     shirt.colorHex = look.shirt;
     if (look.plaid) {
-      // check shirt: dark bands across and down, cut as their own thin layer so the edges are clean
-      const per = 0.07 * rb, band = (v) => (Math.abs((((v / per) % 1) + 1) % 1 - 0.5) - 0.13) * per;
-      parts.push({ name: 'plaid', h: 0.0042 / q, ne: 0.0024, blend: 0.03, colorHex: look.plaid, displace: (p, d) => d - 0.002,
-        ops: [...shirtOps, { and: field((p) => Math.min(band(p[1]), band(p[0] + per * 0.5)), [0, 0, 0], 0), k: 0.002 }],
-        mat: { name: 'plaid', rough: 0.9, sheen: 0.25, sheenRough: 0.6, sheenColor: tint(look.plaid) } });
+      // check shirt: dark bands across and down, cut as their own thin layer so the edges are clean. Round 14 (Luke: "a little
+      // more quality"): a finer check, the layer lies flatter on the cloth (it stood up like a cage), and where the bands
+      // cross the cloth is darker again, the way woven flannel looks
+      const per = 0.062 * rb, band = (v) => (Math.abs((((v / per) % 1) + 1) % 1 - 0.5) - 0.17) * per;
+      const pl = hex(look.plaid), pl2 = pl.map((v) => v * 0.62);
+      look._plaidPaint = (p) => { const a = band(p[1]) < 0, b = band(p[0] + per * 0.5) < 0; return a && b ? pl2 : a || b ? pl : hex(look.shirt); };
+      // the check is woven into the shirt itself now (painted on a finer shirt), so it can never stand up off the cloth
+      shirt.color = look._plaidPaint; shirt.h = 0.0034 / q; shirt.share = 11000;
     }
   } else {
     const hemY = S([0, 0.893, 0])[1];
@@ -570,6 +584,30 @@ function girlParts(who, look, F) {
     };
   }
   parts.push(shirt);
+  if (F.grown && look.plaid && look._plaidPaint) {
+    // round 14: a proper work shirt. A turned-down collar, a button placket down the front, two flap pockets on the chest.
+    const paintP = look._plaidPaint, sC = hex(look.shirt);
+    const lay = (name, region, out, h = 0.0034) => parts.push({ name, h: h / q, ne: 0.0018, blend: look.fit ? 0.014 : 0.03, displace: (p, d) => d - out,
+      ops: [...shirtOps, { and: field(region, [0, 0, 0], 0), k: 0.0015 }], color: paintP,
+      mat: { name, rough: 0.9, sheen: 0.3, sheenRough: 0.6, sheenColor: tint(look.shirt) } });
+    const front = (p) => 0.03 - p[2];
+    lay('placket', (p) => Math.max(Math.abs(p[0]) - 0.0125 * rb, front(p)), 0.0024);
+    const pkY0 = S([0, 0.872, 0])[1], pkY1 = S([0, 0.935, 0])[1], fl0 = S([0, 0.918, 0])[1], px0 = 0.034 * rb, px1 = 0.092 * rb;
+    lay('pockets', (p) => Math.max(px0 - Math.abs(p[0]), Math.abs(p[0]) - px1, pkY0 - p[1], p[1] - pkY1, front(p)), 0.002);
+    const lay2 = (name, region, out, dk) => { lay(name, region, out); const prt = parts[parts.length - 1]; prt.color = (p) => paintP(p).map((v) => v * dk(p)); };
+    lay2('flaps', (p) => Math.max(px0 - 0.003 - Math.abs(p[0]), Math.abs(p[0]) - px1 - 0.003, fl0 - p[1] + Math.abs(Math.abs(p[0]) - (px0 + px1) / 2) * 0.25, p[1] - pkY1 - 0.003, front(p)), 0.0036,
+      (p) => 0.92 - 0.3 * smooth(fl0 + 0.012, fl0 - 0.002, p[1] - Math.abs(Math.abs(p[0]) - (px0 + px1) / 2) * 0.25));
+    // the collar: a band round the neck and two points laid down on the chest
+    const cOps = [{ add: torus(S([0, 1.03, 0.012]), 0.065 * rb, 0.0062 * rb, [16, 0, 0]), bone: 'Chest' }];
+    const shirtPart = parts.find((x) => x.name === 'shirt');
+    for (const sx of [1, -1]) { const hit = project(shirtPart, S([sx * 0.034, 1.0, 0.5]), [0, 0, -1]);
+      if (hit) cOps.push({ add: plate([hit.p[0], hit.p[1], hit.p[2] + 0.003], [0.026 * rb, 0.02 * rb, 0.0028], 0.006, [-28, sx * 8, sx * -34]), bone: 'Chest', k: 0.006 }); }
+    parts.push({ name: 'collar', h: 0.0032 / q, ne: 0.0018, ops: cOps, color: () => sC, mat: { name: 'collar', rough: 0.9, sheen: 0.3, sheenRough: 0.6, sheenColor: tint(look.shirt) } });
+    const bOps = [];
+    for (const y of [0.975, 0.91, 0.845, 0.78, 0.725]) { const hit = project(shirtPart, S([0, y, 0.6]), [0, 0, -1]); if (hit) bOps.push({ add: ell([hit.p[0], hit.p[1], hit.p[2] + 0.0035], [0.0072, 0.0072, 0.0032]), bone: y > 0.88 ? 'Chest' : y > 0.76 ? 'Spine' : 'Hips' }); }
+    for (const sx of [1, -1]) { const hit = project(shirtPart, S([sx * (px0 + px1) / 2 / S([1, 0, 0])[0], 0.918, 0.6]), [0, 0, -1]); if (hit) bOps.push({ add: ell([hit.p[0], hit.p[1] - 0.004, hit.p[2] + 0.0045], [0.006, 0.006, 0.003]), bone: 'Chest' }); }
+    if (bOps.length) parts.push({ name: 'buttons', h: 0.0018, ops: bOps, colorHex: '#e9e0cc', mat: { name: 'buttons', rough: 0.3, coat: 0.6, coatRough: 0.3 } });
+  }
 
   // ---- shorts ----
   const shortsOps = [
@@ -582,14 +620,43 @@ function girlParts(who, look, F) {
   if (F.grown && !look.dress) for (const [s, L] of [[1, 'L'], [-1, 'R']]) {
     shortsOps.splice(3, 0, { add: cone(S([s * 0.072, 0.50, 0.004]), S([s * 0.062, 0.37, 0.008]), 0.064 * rb, 0.05 * rb), bone: 'UpperLeg_' + L, k: 0.02 },
       { add: cone(S([s * 0.062, 0.37, 0.008]), S([s * 0.058, 0.08, -0.003]), 0.05 * rb, 0.042 * rb), bone: 'LowerLeg_' + L, k: 0.02 });
+    // round 13 (Luke: "holes in the back of his pants"): the calf under the jeans bulged out through the back of the
+    // leg. The jeans get a calf of their own, a little roomier than the leg inside, and a fuller knee.
+    if (look.jeans) { const lw = (look.legW ?? 1) * rb;
+      shortsOps.splice(3, 0, { add: ell(S([s * 0.06, 0.25, -0.012]), [0.037 * lw + 0.012, 0.12 * lw, 0.036 * lw + 0.014]), bone: 'LowerLeg_' + L, k: 0.04 },
+        { add: sphere(S([s * 0.062, 0.37, 0.004]), 0.053 * rb), bone: 'LowerLeg_' + L, k: 0.03 }); }
   }
   parts.push({ name: 'shorts', h: 0.007 / q, ne: 0.003, ops: shortsOps, colorHex: look.shorts, blend: 0.025,
     mat: { name: 'shorts', rough: 0.85, sheen: 0.25, sheenRough: 0.6, sheenColor: tint(look.shorts) },
     color: (p) => {
       const c = hex(look.shorts);
       const hem = F.grown ? 0 : smooth(S([0, 0.53, 0])[1], S([0, 0.515, 0])[1], p[1]);
-      return mix(c, c.map((v) => v * 0.72), hem * 0.6);
+      let out = mix(c, c.map((v) => v * 0.72), hem * 0.6);
+      if (look.jeans) {
+        // plain jeans from behind: two back pockets with a stitch line, a seam down the middle and down each side
+        const y = p[1], ax = Math.abs(p[0]), dk = c.map((v) => v * 0.7), st = [0.86, 0.66, 0.36];
+        const py0 = S([0, 0.6, 0])[1], py1 = S([0, 0.69, 0])[1], px0 = S([0.025, 0, 0])[0], px1 = S([0.105, 0, 0])[0];
+        if (p[2] < -0.02 && y > py0 - 0.01 && y < py1 && ax > px0 && ax < px1) {
+          const e = Math.min(ax - px0, px1 - ax, y - py0 + 0.01 * (1 - Math.abs((ax - (px0 + px1) / 2) / ((px1 - px0) / 2))), py1 - y);
+          out = e < 0.006 ? dk : e < 0.010 ? mix(out, st, 0.3) : out.map((v) => v * 0.93);
+        }
+        if (p[2] < 0 && ax < 0.0045 && y > S([0, 0.6, 0])[1]) out = dk;                       // the seat seam
+        if (Math.abs(p[2] + 0.004) < 0.004 && ax > 0.11) out = mix(out, dk, 0.6);            // outside leg seams
+        if (Math.abs(p[2] + 0.004) < 0.0075 && Math.abs(p[2] + 0.004) > 0.0045 && ax > 0.11) out = mix(out, [0.78, 0.6, 0.3], 0.45);   // round 14: gold topstitch beside them
+        // round 14: the front pockets' curved openings, with the gold stitch line
+        if (p[2] > 0.02 && y > S([0, 0.6, 0])[1]) { const u = (y - S([0, 0.6, 0])[1]) / (S([0, 0.7, 0])[1] - S([0, 0.6, 0])[1]); const cx = S([0.1, 0, 0])[0] - 0.05 * Math.sqrt(Math.max(0, u));
+          const e = Math.abs(ax - cx); if (u < 1 && e < 0.0035) out = dk; else if (u < 1 && e < 0.0065 && ax < cx) out = mix(out, [0.78, 0.6, 0.3], 0.4); }
+      }
+      return out;
     } });
+
+  if (look.jeans && F.grown) {
+    // round 14: the jeans rolled up once at the ankle, the paler inside of the denim showing
+    const cuC = hex(look.shorts).map((v) => Math.min(1, v * 1.35 + 0.05)), cOps = [];
+    for (const [sx, L] of [[1, 'L'], [-1, 'R']]) cOps.push({ add: loft([{ c: S([sx * 0.0585, (look.hem ?? 0.085) + 0.042, -0.003]), ax: 0.047 * rb, az: 0.047 * rb }, { c: S([sx * 0.058, (look.hem ?? 0.085) + 0.001, -0.003]), ax: 0.047 * rb, az: 0.047 * rb }], 0.004), bone: 'LowerLeg_' + L });
+    parts.push({ name: 'cuffs', h: 0.0036 / q, ne: 0.002, ops: cOps, color: (p) => mix(cuC, hex(look.shorts), smooth(S([0, (look.hem ?? 0.085) + 0.03, 0])[1], S([0, (look.hem ?? 0.085) + 0.042, 0])[1], p[1]) * 0.5),
+      mat: { name: 'cuffs', rough: 0.85, sheen: 0.25, sheenRough: 0.6, sheenColor: tint(look.shorts) } });
+  }
 
   // ---- dress: a flared skirt from the waist to the knee, and a thin belt ----
   if (look.dress) {
@@ -1191,14 +1258,14 @@ export function build(who, lookOverrides = {}, opts = {}) {
   for (let it = 0; it < 30; it++) { const m = (lo + hi) / 2; if (ratioFor(m) + small > budget) hi = m; else lo = m; }
   const ratio = budget && total > budget ? lo : 1;
   // people: a fixed share of the budget per part, so faces, eyes and clothes edges all keep enough to look clean up close
-  const SHARE = { head: 6000, skin: 1300, arms: 2600, eyes: 800, eyeshine: 300, features: 600, hair: 10500, trim: 2600, shirt: 2600, shorts: 800, shoes: 1300, soles: 1800, shoetrim: 500, sleeves: 2600, emblem: 500, nozzles: 252, jets: 80, teeth: 300, shades: 2200, lenses: 700, apron: 2600, cap: 1500, moustache: 700, coat: 3200, kerchief: 700, buttons: 200, cappeak: 400, hood: 3000, beard: 1500, dress: 2600, belt: 300, capfront: 700, plaid: 9000, sockband: 200 };
-  const shareSum = parts.reduce((s, p2, i) => s + Math.min(SHARE[p2.name] || 0, raws[i].idx.length / 3), 0);
+  const SHARE = { head: 6000, skin: 1300, arms: 2600, eyes: 800, eyeshine: 300, features: 600, hair: 10500, trim: 2600, shirt: 2600, shorts: 800, shoes: 1300, soles: 1800, shoetrim: 500, sleeves: 2600, emblem: 500, nozzles: 252, jets: 80, teeth: 300, shades: 2200, lenses: 700, apron: 2600, cap: 1500, moustache: 700, coat: 3200, kerchief: 700, buttons: 320, cappeak: 400, hood: 3000, beard: 1500, dress: 2600, belt: 300, capfront: 700, plaid: 9000, sockband: 200, placket: 700, pockets: 600, flaps: 600, collar: 900, cuffs: 500 };
+  const shareSum = parts.reduce((s, p2, i) => s + Math.min(p2.share ?? SHARE[p2.name] ?? 0, raws[i].idx.length / 3), 0);
   const shareScale = budget ? Math.min(1, budget / shareSum) : 1;
   for (const [pi, part] of parts.entries()) {
     const rt = raws[pi].idx.length / 3;
     const r = Math.min(1, ratio * (PRI[part.name] || 1));
     let target = r < 1 && rt > 1500 ? Math.round(rt * r) : 0;
-    if (budget && !isPug) { const want = Math.round((SHARE[part.name] || 0) * shareScale); target = want && rt > want * 1.1 ? want : 0; }
+    if (budget && !isPug) { const want = Math.round((part.share ?? SHARE[part.name] ?? 0) * shareScale); target = want && rt > want * 1.1 ? want : 0; }
     const g = partGeometry(part, sk.index, raws[pi], opts.simplify, target);
     if (!g.index || g.index.count === 0) continue;
     tris += g.index.count / 3;
