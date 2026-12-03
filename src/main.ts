@@ -1050,7 +1050,7 @@ function play(who?: number, daily?: boolean, now = false) {
     kids.forEach((k, i) => { k.root.visible = i === who; });
     bob.root.scale.setScalar(me().scale); bob.root.position.set(0, run.base, 0);
     B.y = run.base; startCloud.position.set(0, run.base - 0.62, 0); startCloud.visible = true;
-    camBlend = 0; camBlendTarget = 0; camY = camTargetY = run.base + 3.5; runGoals = []; openAtStart = canList(); askDone = false; sneezeN = 0; pitReset();
+    camBlend = 0; camBlendTarget = 0; camY = camTargetY = run.base + 3.5; runGoals = []; openAtStart = canList(); askDone = false; sneezeN = 0; cheesy = 0; puffN = 0; pitReset();
     stageShown = meta.stageAt(run.startM); twistReset();
     if (run.startM > 0) setTimeout(() => pop(zoneOf(run.startM).name.toUpperCase(), 'zone', { x: VW() / 2, y: window.innerHeight * 0.3 }), 500);
     if (dailyRun) setTimeout(() => pop("TODAY'S COUCH", 'zone', { x: VW() / 2, y: window.innerHeight * 0.3 }), 500);
@@ -1317,6 +1317,7 @@ function land(p: Platform) {
   if (SOLO && state === 'play') { if (top < R10.lastTop - 0.8 && top < camY - halfH + CLOSE_BAND) closeCall(p); R10.lastTop = top; }
   B.y = top;
   B.vy = BOUNCE * (SOLO ? me().bounce * run.bounce : 1);
+  if (SOLO) cheesyBounce(top);
   justLanded = true;
   refill(); setTeamUi();
   p.bounce = 1;
@@ -3766,6 +3767,7 @@ function hazardsAndPowers(dt: number) {
 
 function collectPower(p: Power) {
   flash(); vibrate(40);
+  if (p.kind === 'puff') { eatPuff(p); return; }
   if (p.kind === 'magnet') { audio.buy(); B.magnet = SOLO ? run.magnetT : MAGNET_TIME; pop('PENNY MAGNET!', 'perfect'); }
   else if (p.kind === 'home') {
     // a lost thing on its way home. Somebody upstairs has gone looking for it, so up it goes, and she goes with it.
@@ -3775,6 +3777,29 @@ function collectPower(p: Power) {
     audio.homeHum(); shake = 0.2;
   }
   else { audio.buy(); B.rush = RUSH_TIME; pop(BDAY ? 'WHOOSH!' : 'ROCKET RUSH!', 'super', { x: VW() / 2, y: window.innerHeight * 0.3 }); audio.dive(); shake = 0.3; }
+}
+
+// round 17: CHEESE PUFFS (Luke: "we also need cheese puffs"). Grab one out of the air: crunch, orange dust, and the next
+// three bounces go a good bit higher. Whoever eats it says something about it.
+let cheesy = 0, puffN = 0;
+const PUFF_LINES: Record<string, string[]> = {
+  dad: ['Cheese puff. Don\'t tell your mother.', 'Orange fingers. Worth it.', 'Found it in the couch. Still crunchy.', 'Dinner.', 'I don\'t know how old that was.'],
+  mom: ['Just the one.', 'Oh, that\'s dreadful. Lovely.', 'Nobody saw that.'],
+  iris: ['Protein.', 'Ten second rule.', 'Statistically still food.'],
+  lulu: ['CHEESE!', 'My fingers are orange!', 'Mmmmore.'],
+};
+function eatPuff(p: Power) {
+  cheesy = 3; vibrate(30); audio.crumble(); audio.buy(); meet('freshpuff');
+  pop('CHEESE PUFF!', 'perfect');
+  const ls = PUFF_LINES[meId()] ?? PUFF_LINES.dad, w = puffN < ls.length ? ls[puffN] : ls[Math.floor(Math.random() * ls.length)]; puffN++;
+  setTimeout(() => { const q = toScreen(B.x, B.y + 2.2); keepClear(popText(ui.pops, w, THREE.MathUtils.clamp(q.x, 90, VW() - 90), q.y, 'boost sneezew')); }, 380);
+  particles.emit(p.x, p.y, 0, 18, { color: [0xff8c1a, 0xffc060, 0xffe0a0], speed: 3.2, size: 0.07, life: 0.6 });
+}
+/** called as a bounce leaves a seat: a cheesy one goes higher and leaves a puff of orange dust */
+function cheesyBounce(top: number) {
+  if (cheesy <= 0) return;
+  cheesy--; B.vy *= 1.28; launchFx(0.6);
+  particles.emit(B.x, top + 0.1, 0.2, 16, { color: [0xff8c1a, 0xffc060, 0xffe0a0], speed: 2.6, up: 2, size: 0.09, life: 0.6, spread: 1.1 });
 }
 
 // The comb (a ladder) and Grandpa's car keys (not yet).

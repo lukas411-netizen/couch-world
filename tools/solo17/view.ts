@@ -18,3 +18,8 @@ const men: any[] = [];
   cam.position.set(0, 0.9, camZ); cam.lookAt(0, 0.5, 0); r.render(sc, cam);
 };
 (window as any).step = (dt: number) => { for (const h of men) { h.t += dt; updateLost(h, dt); } r.render(sc, cam); };
+import { makePower } from '../../src/world';
+(window as any).puffs = () => {
+  for (let i = 0; i < 2; i++) { const pw = makePower('puff', i ? 0.9 : -0.9, 0.9); pw.m.getObjectByName('wob')!.rotation.y = i ? 0.5 : -0.3; sc.add(pw.m); }
+  cam.position.set(0, 0.9, 4); cam.lookAt(0, 0.7, 0); r.render(sc, cam);
+};

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { makeFurniture, FindDef, pickFind, makeFindMesh, FINDS, KEY_M, SPECIAL } from './couch';
 import { makeBrickMan, makeCrumb, makeCrayon, updateLost } from './lost';
-import { makeThing, updateThing, Look, makeComb, makeZipper, Comb, COMB_STEP, makeKeys, Keys, homeThing, HomeKind, HOME_KINDS, makeSockWorm, makeLolly, makeBall, makeTeeth, updateStuff } from './stuff';
+import { freshPuff, makeThing, updateThing, Look, makeComb, makeZipper, Comb, COMB_STEP, makeKeys, Keys, homeThing, HomeKind, HOME_KINDS, makeSockWorm, makeLolly, makeBall, makeTeeth, updateStuff } from './stuff';
 import { coinMesh, CoinValue } from './coins';
 
 export type PType = 'normal' | 'moving' | 'crumble' | 'spring' | 'star' | 'boostgap' | 'popcorn' | 'fork' | 'spoon' | 'bunny';
@@ -51,7 +51,7 @@ export interface Hazard {
   fly?: number;            // kicked: sideways speed as it sails off
 }
 // 'rocket' is Jet Set Go's. In Couch World the big boost is 'home': a lost thing that somebody has gone looking for.
-export type PowerKind = 'magnet' | 'rocket' | 'home';
+export type PowerKind = 'magnet' | 'rocket' | 'home' | 'puff';
 export interface Power { kind: PowerKind; x: number; y: number; m: THREE.Group; alive: boolean; t: number; home?: HomeKind }
 // something lost down the couch, to bring back to the house
 export interface Find { def: FindDef; x: number; y: number; m: THREE.Group; alive: boolean; t: number }
@@ -406,6 +406,13 @@ export function makePower(kind: PowerKind, x: number, y: number, home?: HomeKind
     m.position.set(x, y, 0);
     return { kind, x, y, m, alive: true, t: 0 };
   }
+  if (kind === 'puff') {
+    // round 17: a fresh cheese puff, turning slowly in the air
+    const wob = new THREE.Group(); wob.name = 'wob'; wob.add(freshPuff()); m.add(wob);
+    m.add(new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.022, 6, 32), glowRing));
+    m.position.set(x, y, 0);
+    return { kind, x, y, m, alive: true, t: 0 };
+  }
   if (kind === 'home') {
     // a lost thing on its way home: it glows, it hums, and it will not wait
     const it = homeThing(home ?? 'kite'); it.scale.setScalar(0.62); it.position.y = -((it.userData.cy as number) ?? 1) * 0.62; it.name = 'item';
@@ -509,7 +516,7 @@ export class Level {
     for (const c of this.combs) this.scene.remove(c.m);
     for (const k of this.keys) this.scene.remove(k.m);
     this.platforms = []; this.bolts = []; this.hazards = []; this.powers = []; this.finds = []; this.combs = []; this.keys = [];
-    this.topY = startY; this.sinceStar = 0; this.sinceFind = 8; this.keyOut = false; this.sinceThing = 2; this.sincePenny = 0; this.nextPenny = 6; this.crowdAt = startY + 50 + this.rand() * 30; this.deck = []; this.sinceHome = 0; this.nextHome = 60 + this.rand() * 60; this.sinceKeys = 0; this.nextKeys = 40 + this.rand() * 120;
+    this.topY = startY; this.sinceStar = 0; this.sinceFind = 8; this.keyOut = false; this.sinceThing = 2; this.sincePenny = 0; this.nextPenny = 6; this.crowdAt = startY + 50 + this.rand() * 30; this.deck = []; this.sinceHome = 0; this.nextHome = 60 + this.rand() * 60; this.sinceKeys = 0; this.nextKeys = 40 + this.rand() * 120; this.sincePuff = 0; this.nextPuff = 14 + this.rand() * 10;
     this.spots = []; this.bands = []; this.longGap = false; this.reachY = startY; this.placedSp.clear();
   }
 
@@ -532,7 +539,7 @@ export class Level {
   private longGap = false;
   private reachY = 0;        // the highest solid piece so far: the next one must be within MAX_STEP of it
   private sinceThing = 0;    // how far since the last lost thing stood in for a seat
-  private sincePenny = 0; private nextPenny = 8; private crowdAt = 70; private lastX = 0;   // round 11: the standalone's rare pennies
+  private sincePenny = 0; private nextPenny = 8; private crowdAt = 70; private lastX = 0; private sincePuff = 0; private nextPuff = 20;   // round 11: the standalone's rare pennies
   private sinceKeys = 0; private nextKeys = 0;    // Grandpa's car keys: every 650 to 1000 m
   private sinceHome = 0; private nextHome = 60;   // how far since the last lost thing going home, and when the next is due
   private deck: string[] = [];   // the lost things, shuffled: each turns up once before any comes round again
@@ -802,6 +809,17 @@ export class Level {
         if (this.sincePenny > this.nextPenny) {
           const sx = x + (R() < 0.5 ? -1 : 1) * (w / 2 + 0.9 + R() * 0.8), px = THREE.MathUtils.clamp(Math.abs(sx) > hw - 0.5 ? x - (sx - x) : sx, -hw + 0.5, hw - 0.5);
           if (this.tryBolt(px, y + 1.9 + R() * 0.9)) { this.sincePenny = 0; this.nextPenny = 14 + R() * 10; }
+        }
+      }
+      // round 17: a fresh cheese puff every 70 to 110 m (the first one by about 30 to 50 m), out over the air beside a seat
+      if (SOLO && this.weird) {
+        this.sincePuff += gap;
+        if (this.sincePuff > this.nextPuff) {
+          const sx = x + (R() < 0.5 ? -1 : 1) * (w / 2 + 0.8 + R() * 0.6), px = THREE.MathUtils.clamp(Math.abs(sx) > hw - 0.6 ? x - (sx - x) : sx, -hw + 0.6, hw - 0.6), py = y + 1.5 + R() * 0.6;
+          if (this.free(px, py, 0.5)) {
+            const pw = makePower('puff', px, py); this.powers.push(pw); this.scene.add(pw.m); this.claim(px, py, 0.5);
+            this.sincePuff = 0; this.nextPuff = 35 + R() * 20;
+          }
         }
       }
       // an arc of coins off to one side
