@@ -96,23 +96,25 @@ export const IDLE: Scene[] = [
 /** the first time your best passes a height, the family has something new to say about it (and only then) */
 export interface Height extends Scene { at: number }
 export const HEIGHTS: Height[] = [
-  { id: 'h-25', at: 25, when: () => true, lines: [['lulu', 'Dad got all the way up to {m} metres!'], ['dad', "That's further than the fridge."], ['mom', 'The fridge is ten steps, dear.']] },
-  { id: 'h-50', at: 50, when: () => true, lines: [['iris', 'There are crumbs in there the size of houses.'], ['dad', 'From my toast.'], ['mom', 'You were told. No toast on the couch.']] },
-  { id: 'h-100', at: 100, when: () => true, lines: [['dad', 'There are springs down there.'], ['dad', 'BIG ones.'], ['lulu', 'Can I bounce on them?'], ['mom', 'No.'], ['dad', 'Yes.']] },
-  { id: 'h-160', at: 160, when: () => true, lines: [['dad', 'I found a whole country of socks.'], ['mom', 'Ours?'], ['dad', 'Some of them were waving.']] },
-  { id: 'h-230', at: 230, when: () => true, lines: [['dad', 'There is MONEY down there.'], ['iris', 'How much?'], ['dad', 'Forty cents and a button.'], ['mom', 'That button is mine.']] },
-  { id: 'h-300', at: 300, when: () => true, lines: [['iris', 'Three hundred metres, Dad.'], ['dad', 'Is that more than a football field?'], ['iris', 'Three football fields.'], ['dad', '...I need a sandwich.']] },
-  { id: 'h-400', at: 400, when: () => true, lines: [['dad', 'Somebody is watching TV in there.'], ['mom', 'Who?'], ['dad', "The same show I watch. They're further ahead."]] },
-  { id: 'h-550', at: 550, when: () => true, lines: [['dad', 'I saw the back of the couch.'], ['lulu', 'What was there?'], ['dad', 'More couch.']] },
-  { id: 'h-750', at: 750, when: () => true, lines: [['dad', 'Did you know this couch folds out into a bed?'], ['mom', 'It does not.'], ['dad', 'It does in there.']] },
-  { id: 'h-1000', at: 1000, when: () => true, lines: [['lulu', 'A THOUSAND metres!'], ['dad', 'It got dark up there.'], ['dad', 'I was not scared.'], ['mom', 'He was scared.']] },
-  { id: 'h-1500', at: 1500, when: () => true, lines: [['dad', "There's stuffing up there like clouds."], ['iris', "Clouds are water, Dad."], ['dad', 'These were stuffing.']] },
-  { id: 'h-2000', at: 2000, when: () => true, lines: [['dad', 'Two thousand metres. I want that on my headstone.'], ['mom', 'Morbid, dear.'], ['dad', 'Okay. On a mug.']] },
-  { id: 'h-3000', at: 3000, when: () => true, lines: [['dad', "I found a coin from before I was born."], ['iris', 'What year?'], ['dad', "I didn't look. I was busy falling."]] },
-  { id: 'h-4000', at: 4000, when: () => true, lines: [['mom', 'Four thousand metres. That is higher than our street.'], ['dad', 'Our street is flat.'], ['mom', 'Then it is VERY much higher.']] },
-  { id: 'h-5000', at: 5000, when: () => true, lines: [['dad', 'Halfway.'], ['lulu', 'Halfway to what?'], ['dad', 'I was hoping you knew.']] },
-  { id: 'h-7000', at: 7000, when: () => true, lines: [['dad', "I've been in this couch longer than I've been at work this week."], ['mom', 'That is not difficult, dear.']] },
-  { id: 'h-9000', at: 9000, when: () => true, lines: [['dad', 'I can smell outside.'], ['iris', 'What does it smell like?'], ['dad', 'Freedom. And a little bit like the dog.']] },
+  // Luke 2026-12-02: rewritten to land like "I've seen things. / Did you find the remote? / ...I found a raisin."
+  // Big setup, flat little answer. Dad dazed, Mom dry.
+  { id: 'h-25', at: 25, when: () => true, lines: [['lulu', 'How was it?'], ['dad', "There's a fry down there."], ['iris', 'Just one?'], ['dad', 'There WAS one.']] },
+  { id: 'h-50', at: 50, when: () => true, lines: [['iris', "What's the Crumb Layer like?"], ['dad', 'Crumby.'], ['mom', "Don't."], ['dad', "I'm sorry. I've been through a lot."]] },
+  { id: 'h-100', at: 100, when: () => true, lines: [['dad', 'I hit a spring and my whole life flashed before my eyes.'], ['mom', 'And?'], ['dad', 'Mostly this couch.']] },
+  { id: 'h-160', at: 160, when: () => true, lines: [['dad', 'I found every sock we ever lost.'], ['mom', 'Where are they?'], ['dad', 'I left them there.'], ['dad', 'They looked happy.']] },
+  { id: 'h-230', at: 230, when: () => true, lines: [['dad', 'I found forty cents.'], ['iris', 'Where is it?'], ['dad', 'I spent it.'], ['mom', 'On what, dear?'], ['dad', "I don't want to talk about it."]] },
+  { id: 'h-300', at: 300, when: () => true, lines: [['lulu', "Dad, what's down there?"], ['dad', 'A lamp.'], ['lulu', 'A lamp?'], ['dad', 'It was ON, Lulu.']] },
+  { id: 'h-400', at: 400, when: () => true, lines: [['dad', 'I found a sandwich.'], ['mom', 'Whose?'], ['dad', 'Mine. From a Christmas party.'], ['iris', 'Which Christmas?'], ['dad', '...A good one.']] },
+  { id: 'h-550', at: 550, when: () => true, lines: [['mom', 'You were gone an hour, dear.'], ['dad', 'I had a little sit.'], ['mom', 'Inside the couch?'], ['dad', "It's very comfortable in there."]] },
+  { id: 'h-750', at: 750, when: () => true, lines: [['dad', 'I found a TV guide from 1998.'], ['iris', "What's a TV guide?"], ['dad', '...I need to sit down.'], ['mom', 'You are sitting down, dear.']] },
+  { id: 'h-1000', at: 1000, when: () => true, lines: [['lulu', 'A THOUSAND metres!'], ['dad', 'I was in there so long I missed supper.'], ['mom', 'It is three o\'clock, dear.'], ['dad', 'I missed A supper.']] },
+  { id: 'h-1500', at: 1500, when: () => true, lines: [['iris', 'What was at the top?'], ['dad', 'More couch.'], ['iris', 'And above that?'], ['dad', "I didn't look. I was busy screaming."]] },
+  { id: 'h-2000', at: 2000, when: () => true, lines: [['dad', 'I saw a light.'], ['mom', 'That was the lamp, dear.'], ['dad', 'I walked towards it.'], ['mom', 'You fell over it.']] },
+  { id: 'h-3000', at: 3000, when: () => true, lines: [['dad', "There's a whole other family living in there."], ['lulu', 'What are they like?'], ['dad', "Their dad's lost the remote."], ['dad', 'Poor guy.']] },
+  { id: 'h-4000', at: 4000, when: () => true, lines: [['mom', 'Did you find the remote, dear?'], ['dad', 'I found A remote.'], ['mom', 'Is it ours?'], ['dad', "It's for a garage door."], ['dad', "We don't have a garage."]] },
+  { id: 'h-5000', at: 5000, when: () => true, lines: [['dad', 'I left a note in there for whoever goes next.'], ['iris', 'What does it say?'], ['dad', '"Go back."']] },
+  { id: 'h-7000', at: 7000, when: () => true, lines: [['mom', 'Your boss telephoned, dear.'], ['dad', "Tell him I'm in the couch."], ['mom', 'I did.'], ['dad', 'And?'], ['mom', 'He said "again?"']] },
+  { id: 'h-9000', at: 9000, when: () => true, lines: [['dad', 'I could see daylight.'], ['iris', 'What was it like?'], ['dad', 'Bright.'], ['dad', 'So I came back.']] },
 ];
 /** the height scene to play after this climb: the highest one passed for the first time */
 export function heightScene(prevBest: number, m: number): Height | null {
@@ -121,30 +123,30 @@ export function heightScene(prevBest: number, m: number): Height | null {
 
 /** the others join in when they unlock (Luke: "fine, WE'LL go") */
 export const OPENED: Record<string, Scene> = {
-  iris: { id: 'u-iris', when: () => true, lines: [['iris', "Fine. I'll go in next time."], ['dad', 'Thank you.'], ['iris', 'For science. Not for the remote.']] },
-  lulu: { id: 'u-lulu', when: () => true, lines: [['lulu', "Fine! WE'LL go!"], ['dad', 'Finally.'], ['mom', 'Say thank you, dear.'], ['dad', '...Thank you.']] },
-  mom: { id: 'u-mom', when: () => true, lines: [['mom', 'Honestly. I shall go myself.'], ['dad', 'You will?'], ['mom', 'Somebody in this family has to find that remote.']] },
+  iris: { id: 'u-iris', when: () => true, lines: [['iris', "Fine. I'll go."], ['dad', 'Thank you, sweetheart.'], ['iris', 'Mostly so you stop talking about the raisin.']] },
+  lulu: { id: 'u-lulu', when: () => true, lines: [['lulu', "Fine! WE'LL go!"], ['dad', "You'll find the remote?"], ['lulu', "No. I'm going to do flips."], ['dad', "...That's fair."]] },
+  mom: { id: 'u-mom', when: () => true, lines: [['mom', 'Honestly. I shall go myself.'], ['dad', 'You?'], ['mom', 'Somebody has to come back with something other than a raisin.']] },
 };
 
 /** the family remembers your last climb */
 export const CALLBACK: Scene[] = [
-  { id: 'c-same', when: (c) => !!c.last && !!c.floor && c.floor === c.lastFloor && c.m < (c.top ?? 0), lines: [['lulu', '{floor} AGAIN?'], ['me', 'It keeps happening.'], ['dad', 'That floor has it in for us.']] },
-  { id: 'c-same2', when: (c) => !!c.last && !!c.floor && c.floor === c.lastFloor && c.m >= 40, lines: [['iris', 'You fell in {floor} last time too.'], ['me', 'I know.'], ['iris', "I'm writing it down."]] },
-  { id: 'c-better', when: (c) => !!c.last && c.m >= c.last! * 1.6 && c.m - c.last! >= 40, lines: [['mom', 'That is much better than last time, darling.'], ['me', 'Last time was {last} metres.'], ['dad', 'We do not talk about last time.']] },
-  { id: 'c-worse', when: (c) => !!c.last && c.last! >= 60 && c.m <= c.last! * 0.4, lines: [['iris', 'Last time you did {last} metres.'], ['me', 'Last time I was warmed up.'], ['lulu', 'Last time you were BETTER.']] },
-  { id: 'c-dad-worse', when: (c) => c.me === 'dad' && !!c.last && c.last! >= 40 && c.m <= c.last! * 0.5, lines: [['lulu', 'Dad, you did better last time.'], ['dad', 'Last time I had a sandwich first.']] },
-  { id: 'c-close', when: (c) => !!c.last && c.m >= 30 && Math.abs(c.m - c.last!) <= 5, lines: [['iris', '{m} metres. Last time {last}.'], ['dad', 'So... the same.'], ['iris', 'Almost exactly the same.'], ['dad', 'Consistent.']] },
+  { id: 'c-same', when: (c) => !!c.last && !!c.floor && c.floor === c.lastFloor && c.m < (c.top ?? 0), lines: [['lulu', '{floor} AGAIN?'], ['me', 'I like it there.'], ['iris', 'You FELL there.'], ['me', 'I like falling there.']] },
+  { id: 'c-same2', when: (c) => !!c.last && !!c.floor && c.floor === c.lastFloor && c.m >= 40, lines: [['iris', 'You fell in {floor} last time too.'], ['me', "It's a tradition now."], ['mom', 'We have quite enough traditions.']] },
+  { id: 'c-better', when: (c) => !!c.last && c.m >= c.last! * 1.6 && c.m - c.last! >= 40, lines: [['mom', 'Much better than last time.'], ['me', 'Last time was {last} metres.'], ['dad', 'We do not talk about last time.']] },
+  { id: 'c-worse', when: (c) => !!c.last && c.last! >= 60 && c.m <= c.last! * 0.4, lines: [['iris', 'Last time you did {last} metres.'], ['me', 'Last time I was younger.'], ['iris', 'It was four minutes ago.']] },
+  { id: 'c-dad-worse', when: (c) => c.me === 'dad' && !!c.last && c.last! >= 40 && c.m <= c.last! * 0.5, lines: [['lulu', 'Dad, you did better last time.'], ['dad', 'Last time I believed in myself.']] },
+  { id: 'c-close', when: (c) => !!c.last && c.m >= 30 && Math.abs(c.m - c.last!) <= 5, lines: [['iris', '{m} metres. Last time, {last}.'], ['dad', "That's called consistency."], ['mom', "That's called a rut, dear."]] },
 ];
 
 /** a breather on the way up, every few floors: whoever is climbing sits on a seat, gets their breath back, says one thing */
 export const PIT: Record<'dad' | 'mom' | 'iris' | 'lulu', string[]> = {
-  dad: ["Hoo. Okay. Just resting my eyes.", 'Is this a crumb? Is this MY crumb?', "Tell your mother I'm fine.", 'My knees are making the couch noise.',
-    'Two more floors. Then a nap.', 'Who keeps putting floors in here?', "I'm comfortable. ...I'm not comfortable.", 'I can see a raisin. I am not eating the raisin.',
-    'If I had the remote I could change this channel.', 'Smells like 1974 in here.', 'This is further than the mailbox.', 'I should have stretched.',
-    'Nobody tell the kids I sat down.', 'I think I found my old car keys. No. Pretzel.', 'Back in my day couches went DOWN.'],
-  mom: ['A lady pauses. She does not stop.', 'Goodness. Dusty.', 'Somebody really ought to vacuum.', 'My hair is holding up beautifully.', 'One moment. Composure.'],
-  iris: ['Altitude: considerable.', 'I need to take a note.', 'Fascinating. Lint, in layers.', 'Breathing. Then climbing.'],
-  lulu: ['Ta-da! Okay. Breathing.', "I'm not tired. I'm DONE being tired.", 'Watch me do a handstand. No. Later.', 'Wheeee. Phew.'],
+  dad: ['Just resting my eyes.', 'Found a raisin. Different raisin.', "Nobody tell your mother I sat down.", 'My knees just made the couch noise.',
+    "I'm not lost. I'm exploring.", 'Who keeps putting floors in here?', "If anybody asks, I'm still climbing.", 'Is this a crumb? Is this MY crumb?',
+    "I was told there'd be a remote.", 'Smells like 1974 in here.', 'This is further than the mailbox.', "I should've stretched. I should've done a lot of things.",
+    'Most exercise I\'ve had since the wedding.', 'Found my car keys. No. Pretzel.', 'Back in my day, couches went DOWN.'],
+  mom: ['A lady pauses. She does not stop.', 'Goodness. Somebody ought to vacuum.', 'My hair is holding up beautifully.', 'Is that a fry? Disgraceful.', "I've found your father's other sock."],
+  iris: ['Altitude: considerable.', 'Note to self: lint has layers.', "I'm not tired. I'm collecting data.", "I've named this crumb Gerald."],
+  lulu: ['Ta-da! Okay. Breathing.', "I'm not tired. I'm DONE being tired.", 'I did a flip. Nobody saw. AGAIN.', 'Wheeee. Phew.'],
 };
 
 /** every scene and line there is, for the quotes book, with a hint for the ones not heard yet */
