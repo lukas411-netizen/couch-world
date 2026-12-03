@@ -2695,16 +2695,24 @@ function banterCtx(m: number, best: boolean): banter.Ctx {
 }
 /** after a climb that ended on the couch: a scene, and the ticket waits for it */
 const R14 = { newQuotes: 0 };
+let lastWasNew = false, pendingHeight: banter.Height | null = null;
 function banterAfter(m: number, best: boolean, last = 0, prevBest = 0, opened: number[] = []) {
   if (!SOLO || !room) return 0;
   const c = banterCtx(m, best);
   c.last = last; c.top = prevBest; c.floor = FLOORS[floorAt(m)].name; c.lastFloor = last > 0 ? FLOORS[floorAt(last)].name : '';
   // round 14: the most special thing first. Somebody new joins in; a new height has its own new lines; the family remembers
   // your last climb; otherwise the usual
+  // Luke 2026-12-02 after round 14: "the comments were funnier before". The new lines were winning almost every climb
+  // (a new height nearly every early run), so the old lines lead again: a new line at most every other climb, callbacks rarer.
   const op = opened.map((k) => banter.OPENED[FAMILY[k]?.id]).filter(Boolean)[0];
   const hs = banter.heightScene(prevBest, m);
-  const cb = last > 0 && Math.random() < 0.45 ? banter.pick(banter.CALLBACK, c) : null;
-  const sc = op ?? hs ?? cb ?? banter.pick(banter.AFTER, c); if (!sc) return 0;
+  if (hs) pendingHeight = hs;
+  const newOk = !lastWasNew;
+  const cb = newOk && last > 0 && Math.random() < 0.15 ? banter.pick(banter.CALLBACK, c) : null;
+  const hNow = newOk ? pendingHeight : null;
+  const sc = op ?? hNow ?? cb ?? banter.pick(banter.AFTER, c); if (!sc) return 0;
+  if (sc === hNow) pendingHeight = null;
+  lastWasNew = sc === op || sc === hNow || sc === cb;
   return playScene(sc, c, Math.max(0, kids.indexOf(bob as Buddy)), () => (state === 'over' || state === 'out') && !ui.over.classList.contains('shown'));
 }
 /** the start screen: when nobody has touched anything for a while, they talk among themselves */
