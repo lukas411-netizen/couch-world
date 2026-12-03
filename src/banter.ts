@@ -23,6 +23,14 @@ const short = (c: Ctx) => c.m < 40, mid = (c: Ctx) => c.m >= 40 && c.m < 600, lo
 export const AFTER: Scene[] = [
   // ---- Dad went down the couch himself. He is never ready for it.
   { id: 'd-lint', when: (c) => c.me === 'dad', lines: [['mom', 'Welcome back, dear. You have lint in your beard.'], ['dad', "I've seen things."], ['lulu', 'Did you find the remote?'], ['dad', '...I found a raisin.']] },
+  // Luke 2026-12-03 picked these from a list of 30 ("hilarious")
+  { id: 'd-bunny', when: (c) => c.me === 'dad', lines: [['dad', 'I met a dust bunny.'], ['lulu', 'Was it nice?'], ['dad', 'It took my wallet.']] },
+  { id: 'd-button', when: (c) => c.me === 'dad', lines: [['mom', "There's a button stuck to your forehead, dear."], ['dad', 'Leave it.'], ['dad', "We've been through a lot together."]] },
+  { id: 'd-snacks', when: (c) => c.me === 'dad', lines: [['lulu', 'Can I go next?'], ['dad', 'Take snacks. And a flashlight.'], ['dad', 'And tell your mother I love her.'], ['mom', "I'm right here, dear."]] },
+  { id: 'd-song', when: (c) => c.me === 'dad', lines: [['iris', 'You were screaming.'], ['dad', 'That was singing.'], ['iris', 'The whole time?'], ['dad', 'It was a long song.']] },
+  { id: 'd-popcorn', when: (c) => c.me === 'dad', lines: [['lulu', 'Your hat is full of popcorn.'], ['dad', 'Is it buttered?'], ['lulu', 'Yes.'], ['dad', "That's supper."]] },
+  { id: 'd-feet', when: (c) => c.me === 'dad', lines: [['mom', 'Feet off the couch, dear.'], ['dad', 'I was just INSIDE the couch.'], ['mom', 'Feet off anyway.']] },
+  { id: 'd-bean', when: (c) => c.me === 'dad', lines: [['lulu', "What's in your pocket?"], ['dad', 'A lima bean.'], ['dad', "I'm keeping it."]] },
   { id: 'd-plan', when: (c) => c.me === 'dad', lines: [['iris', 'Dad, you went in head first.'], ['dad', 'That was the plan.'], ['mom', 'It was not the plan.']] },
   { id: 'd-again', when: (c) => c.me === 'dad', lines: [['lulu', 'Again! Do it again!'], ['dad', 'Give me a minute.'], ['dad', 'Or a week.']] },
   { id: 'd-flat', when: (c) => c.me === 'dad', lines: [['mom', 'Your pop has gone flat, dear.'], ['dad', 'Everything has gone flat.']] },
