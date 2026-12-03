@@ -150,3 +150,20 @@ on 2026-12-01 (same as game-next then). Plan doc: https://claude.ai/artifact/Qjj
   filled by rays), every skin and cloth point of everybody in every room pose checked against it; more than 5 cm inside
   the couch, hips off the seat or feet under the floor fails. Run it before anything goes on the test link. Debug hook
   window.__r14. Pictures: tools/solo14/look.cjs (PART=title,fits,play,quotes).
+- Round 15 (2026-12-03, test copy only; Luke: "go through the whole game and really nit pick it... visually cohesive and
+  easy to understand... the Catwalk UI is a mess... research good practices"). keira.html `<style id="r15">` is the last
+  word on the look: one kit (paper cards, tape-label buttons at least 44 px tall (--tap), the yellow ticket only for the
+  one big action, slab type for labels and numbers, typewriter for words, a red dot for "new"). START SCREEN: the Jars,
+  Floors and Quotes labels and the secrets note on the wall are one SCRAPBOOK button (#scrapBtn) whose sheet has four
+  tabs (main.ts SCRAP, scrapTabs; #sheetTabs); top right is just pennies and the cog (the pennies sat under the cog).
+  The pennies open the upgrades sheet (openSheet('shop'), with pictures); the Catwalk is clothes only (openSpot('shop')
+  redirects). Dad's ask tail now points at Dad (it was stuck inside a comment). Snapshots bigger on tablets. CATWALK
+  (spotPaint, stageCam): name at the top, the people down the left, outfit tiles as cards with a tick for what is on and a
+  price or jar count for what is not (no lock over the picture), the TV tray hidden (it stood across the star and Mom),
+  landscape screens put the drawer at the right edge and the star in the rest (stageCam `side`). FLOORS tab opens on
+  where you are (unreached floors fold into one row, `.frow.here`). TICKET: no climb ladder, no "you climbed to", no
+  "Next:" line, no "No pennies" row. CLIMB: the tape's next thing up is its picture and height; a soft warm light behind
+  the climber (backlight(), the player is the brightest thing on screen). Text: Dad's flannel jar says Big Sneeze, not
+  cannonball. Research used (Google building for kids, NN/g children's touch targets, Apple HIG games, Unity mobile UI,
+  Xbox contrast guideline, Game Developer visual confusion): targets 44 px plus, icons with every label, one look per
+  kind of button, fewer words, the hero brightest. Pictures: tools/solo15/audit.cjs (PART, W/H, SHOTS, PORT).

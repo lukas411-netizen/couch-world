@@ -776,6 +776,96 @@
   .fam.spotfam { filter:none !important; }
   .fam.spotfam .dot { position:absolute; right:-6px; top:-6px; width:14px; height:14px; border-radius:50%; background:var(--red); box-shadow:0 0 0 2px var(--card); }
 </style>
+<style id="r15">
+  /* ============ round 15 (Luke: "go through the whole game... visually cohesive and easy to understand").
+     One kit everywhere: paper cards, tape-label buttons at least 44 px tall, the yellow ticket for the one big action,
+     slab type for labels and numbers, typewriter type for words, a red dot for "something new". ============ */
+  :root { --tap:44px; }
+  /* ---- tape-label buttons: one size and one look on every screen ---- */
+  .tapeb, #sheetBack, #spBack, #quit, #home, #shareBtn { min-height:var(--tap) !important; padding:13px 14px 9px !important; font:400 16px/1 var(--type) !important; display:inline-flex !important; align-items:center; gap:7px; box-sizing:border-box; }
+  .tapeb svg, #scrapBtn svg { display:block !important; width:20px; height:20px; flex:none; fill:none; stroke:var(--ink); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  /* ---- start screen: Scrapbook top left; pennies and settings top right; nothing else at the top ---- */
+  .solo #corner { top:calc(var(--safe-top) + 10px); }
+  .solo #boxBtn, .solo #floorsBtn, .solo #quotesBtn { display:none !important; }
+  #scrapBtn { transform:rotate(-2deg); }
+  .solo #shopBtn { position:fixed; top:calc(var(--safe-top) + 10px); right:calc(66px + var(--safe-r)); left:auto; transform:rotate(2deg); font:400 18px/1 var(--slab) !important; }
+  .solo #shopBtn .nut { width:20px; height:20px; }
+  #shopDot { right:-6px; top:-6px; width:14px; height:14px; }
+  .solo #gearBtn { top:calc(var(--safe-top) + 10px); width:var(--tap); height:var(--tap); }
+  /* the four family snapshots, and the Catwalk set a little apart: it is a place, not a person */
+  .fam.spotfam { margin-left:10px; }
+  .fam.spotfam b { color:var(--red); }
+  @media (min-width: 420px) and (min-height: 700px) { .fam { width:70px; } .fam i { width:62px; height:62px; } .fam b { font-size:16px; } }
+  .sheet:has(#sheetTabs:not(.hidden)) #sheetCount { display:none; }
+  /* ---- Dad's ask: the tail points at Dad ---- */
+  #askCard::after { left:var(--tail, 22px); }
+  /* ---- the Scrapbook tabs ---- */
+  #sheetTabs { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin:0 0 10px; }
+  #sheetTabs.hidden { display:none !important; }
+  .stab { all:unset; cursor:pointer; box-sizing:border-box; min-height:60px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:6px 2px 5px; border-radius:6px; background:rgba(35,26,26,.06); color:rgba(35,26,26,.6); text-align:center; }
+  .stab svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .stab b { font:400 13px/1 var(--slab); letter-spacing:.02em; } .stab small { font:400 11.5px/1 var(--type); }
+  .stab.sel { background:var(--tick); color:var(--tickink); box-shadow:0 2px 0 rgba(0,0,0,.25); }
+  .sheet h3 { font-size:21px !important; }
+  /* the floors: where you are now is marked */
+  .frow.here { background:rgba(242,193,78,.22); border-radius:6px; }
+  .frow.here .no { background:var(--tick); color:var(--tickink); }
+  .frow.more .no { background:none; color:rgba(35,26,26,.5); border:1.5px dashed rgba(35,26,26,.45); box-shadow:none; line-height:35px; }
+  .frow em.here { color:var(--tickink); border-color:var(--tickink); background:var(--tick); transform:rotate(-4deg); }
+  /* upgrades: a picture for each */
+  .shoprow .ic { flex:none; width:44px; height:44px; } .shoprow .ic svg { width:100%; height:100%; display:block; }
+  .shoprow button { min-height:var(--tap); min-width:84px; font-size:18px; }
+  .srow { min-height:60px; }
+  /* ---- in the climb: the next thing up is a picture and a height ---- */
+  #nextUp { height:30px; font:400 15px/1 var(--slab); gap:6px; }
+  #nextUp img, #nextUp svg { width:24px; height:24px; }
+  #pauseBtn { width:var(--tap); height:var(--tap); line-height:var(--tap); }
+  /* ---- the ticket: how far, how close, what you got. One bar, not two ---- */
+  #overLadder, #overZone, #overNext { display:none !important; }
+  #home, #shareBtn { font-size:18px !important; }
+  /* ---- pause ---- */
+  #quit { font-size:18px !important; }
+
+  /* ============ the Catwalk, rebuilt (Luke: "a mess of stuff"): the star stands alone in the light, full height,
+     nothing in front of them. Name at the top, who's who down the left, the clothes in one tidy drawer. ============ */
+  #spot .sp-tabs, #spot .sp-what { display:none !important; }
+  #spot .sp-top { align-items:flex-start; left:calc(12px + var(--safe-l)); right:calc(12px + var(--safe-r)); }
+  #spBack { min-height:var(--tap); padding:14px 14px 10px; }
+  #spName { position:static; transform:rotate(-1.5deg); margin-top:2px; padding:6px 16px 6px; max-width:52%; overflow:hidden; text-overflow:ellipsis; }
+  #spName b { font-size:24px; } #spName small { font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sp-pen { min-height:var(--tap); box-sizing:border-box; font:400 18px/1 var(--slab); padding:12px 12px 8px; }
+  #spot .sp-pen .nut { width:20px; height:20px; }
+  #spWho { position:absolute; left:calc(10px + var(--safe-l)); top:calc(var(--safe-top) + 74px); display:flex; flex-direction:column; gap:12px; margin:0; pointer-events:auto; z-index:2; }
+  .sp-p { width:58px; height:auto; padding:4px 4px 1px; box-sizing:border-box; transform:rotate(-3deg); }
+  .sp-p i { width:50px; height:50px; }
+  .sp-p b { display:block; text-align:center; font:400 13px/18px var(--mark); color:#1d2a6b; }
+  .sp-p:not(.sel) { filter:brightness(.82); }
+  .sp-p.sel { transform:translateX(6px) scale(1.12) rotate(-2deg); box-shadow:0 0 0 3px var(--tick), 0 5px 9px rgba(0,0,0,.45); }
+  @media (max-height: 760px) { .sp-p i { width:40px; height:40px; } .sp-p { width:48px; } #spWho { gap:8px; } }
+  #spDrawer { padding:12px 10px 10px; border-radius:8px; }
+  #spBody { min-height:0; }
+  .sp-fits { gap:8px; }
+  .sp-fit, .sp-x { display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:3px; min-height:96px; padding:7px 3px 6px; border-radius:10px; background:#f2e9d6; box-shadow:0 2px 0 rgba(0,0,0,.16); }
+  .sp-fit .pic svg { width:50px; height:50px; box-shadow:none; }
+  .sp-fit b, .sp-x b { margin-top:0; min-height:0; font:400 12px/1.15 var(--type); }
+  .sp-fit.sel, .sp-x.sel { background:#fff4cf; box-shadow:0 0 0 3px var(--tick), 0 2px 0 rgba(0,0,0,.16); }
+  .sp-fit.sel svg { box-shadow:none; transform:none; }
+  .sp-fit.locked .pic svg, .sp-x.locked .pic svg { filter:none !important; opacity:.85; }
+  .sp-fit.locked, .sp-x.locked { background:#ece3cf; }
+  .sp-fit em.on, .sp-x em.on { position:absolute; right:-5px; top:-5px; width:24px; height:24px; border-radius:50%; background:var(--tick); box-shadow:0 2px 0 rgba(0,0,0,.3); display:grid; place-items:center; }
+  .sp-fit em.on svg, .sp-x em.on svg { width:15px; height:15px; fill:none; stroke:var(--tickink); stroke-width:3.4; stroke-linecap:round; stroke-linejoin:round; box-shadow:none; border-radius:0; margin:0; background:none; padding:0; }
+  .sp-ex { justify-content:flex-start; gap:8px; margin-top:8px; padding-top:8px; }
+  .sp-x { width:calc((100% - 24px) / 4); flex:none; }
+  .sp-x .pic svg { width:50px; height:50px; padding:10px; border-radius:50%; background:#e7dcc3; box-shadow:none; }
+  .sp-x.sel .pic svg { background:var(--tick); box-shadow:none; }
+  /* the Catwalk on a landscape screen (laptop touchscreen, tablet on its side): the clothes drawer stands at the right edge,
+     the star in the light fills the rest, the people down the left edge of the screen */
+  @media (min-aspect-ratio: 11/10) {
+    #spot .sp-top { left:calc(50% - 50vw + 14px); right:calc(50% - 50vw + 14px); }
+    #spWho { left:calc(50% - 50vw + 16px); top:calc(var(--safe-top) + 86px); }
+    #spDrawer { left:auto; right:calc(50% - 50vw + 16px); transform:none; width:min(400px, 40vw); top:calc(var(--safe-top) + 70px); bottom:auto; max-height:calc(100% - var(--safe-top) - var(--safe-bot) - 86px); overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; }
+  }
+</style>
 </head>
 <body data-edition="bday">
 <script>if (/[?&]from=house\b/.test(location.search)) document.documentElement.classList.add("fromhouse");</script>
@@ -795,6 +885,7 @@
     <button id="soundBtn" class="cbtn" aria-label="Sound">
       <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="white"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M17 9l5 6M22 9l-5 6"/></svg>
     </button>
+    <button id="scrapBtn" class="tapeb hidden" aria-label="The scrapbook: jars, floors, quotes and secrets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h11.5a2 2 0 0 1 2 2V21H7a2 2 0 0 1-2-2zM5 18.5a2 2 0 0 1 2-2h11.5"/><path d="M9 7.5h6"/></svg>Scrapbook</button>
     <button id="boxBtn" class="tapeb hidden" aria-label="The find jars">Jars <b id="boxN">0</b></button>
     <button id="floorsBtn" class="tapeb hidden" aria-label="The floors">Floors <b id="floorsN">0/10</b></button>
     <button id="quotesBtn" class="tapeb hidden" aria-label="The quotes book: every line the family has said">Quotes <b id="quotesN">0</b></button>
@@ -878,16 +969,16 @@
 <div id="sheet" class="sheet hidden">
   <div class="panel">
     <div class="top"><button id="sheetBack">Back</button><h3 id="sheetTitle"></h3><span id="sheetCount"></span></div>
+    <div id="sheetTabs" class="hidden"></div>
     <div id="sheetBody"></div>
   </div>
 </div>
 <div id="spot" class="hidden" data-tab="looks">
   <div id="spVig"></div>
   <div id="spStage" aria-label="Drag to turn them round"></div>
-  <div class="sp-top"><button id="spBack">Back</button><span class="sp-pen"><span class="nut"></span><b id="spPen">0</b></span></div>
-  <div id="spName"></div>
+  <div class="sp-top"><button id="spBack">Back</button><div id="spName"></div><span class="sp-pen"><span class="nut"></span><b id="spPen">0</b></span></div>
+  <div id="spWho"></div>
   <div id="spDrawer">
-    <div id="spWho"></div>
     <div class="sp-tabs"><button data-t="looks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5a2 2 0 1 1 2-2M12 6.5V8L2.8 15.2c-.9.7-.4 2 .7 2h17c1.1 0 1.6-1.3.7-2L12 8"/></svg>Looks</button><button data-t="shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 3.5a4.5 4.5 0 0 0-4.3 5.8L3.6 15.9a2 2 0 0 0 2.8 2.8l6.6-6.6a4.5 4.5 0 0 0 5.8-4.3l-2.6 2.6-2.6-.6-.6-2.6z"/></svg>Workshop<i class="dot hidden"></i></button></div>
     <div id="spBody"></div>
   </div>

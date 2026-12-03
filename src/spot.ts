@@ -108,4 +108,6 @@ export function somethingToBuy() {
   return meta.UPGRADES.some((u) => { const c = meta.upPrice(u.id); return c > 0 && c <= p; })
     || [...FITS, ...EXTRAS].some((x) => x.price && !bought().has(x.id) && x.price <= p);
 }
+/** round 15: the Catwalk is clothes only, so its dot is only for clothes you can afford */
+export function clothesToBuy() { const p = meta.pennies(); return [...FITS, ...EXTRAS].some((x) => x.price && !bought().has(x.id) && x.price <= p); }
 export const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');

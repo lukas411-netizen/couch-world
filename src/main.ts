@@ -1626,6 +1626,7 @@ function showRecap(score: number, isBest: boolean, prevBest: number) {
     rows.appendChild(d); return d;
   };
   const pr = row('<span class="nut"></span>', runBolts > 0 ? `${runBolts} ${runBolts === 1 ? "penny" : "pennies"}` : 'No pennies this time', SOLO ? `In the penny jar: ${meta.pennies()}` + (run.extra > 1 && runBolts > 0 ? ' (one in ten extra, from Dad)' : '') : BDAY ? '' : `Your jar holds ${save.bolts}`);
+  if (SOLO && runBolts <= 0) { pr.remove(); i--; }   // round 15: a row that says nothing happened is just more to read
   if (runBolts > 0) countUp(pr.querySelector('b')!, runBolts, (n) => `${n} ${n === 1 ? "penny" : "pennies"}`, 1300, 600);
   if (BDAY && runFinds.length) {
     const uniq = [...new Set(runFinds)];
@@ -2217,7 +2218,8 @@ function canSpot() { return SOLO && !!room && state === 'title' && inRoom && kid
 function openSpot(tab: 'looks' | 'shop' = 'looks') {
   if (!canSpot() || SP.on || SP.busy || !spotEl) return;
   stageBuild(); audio.unlock();
-  SP.busy = true; SP.tab = tab; fadeEl?.classList.add('on'); audio.click(); banterStop();
+  if (tab === 'shop') { openSheet('shop'); return; }   // round 15: upgrades live in the penny jar sheet, the Catwalk is clothes only
+  SP.busy = true; SP.tab = 'looks'; fadeEl?.classList.add('on'); audio.click(); banterStop();
   setTimeout(() => {
     SP.busy = false; if (state !== 'title') { fadeEl?.classList.remove('on'); return; }
     closeSheet();
@@ -2266,18 +2268,21 @@ const STAR_H = [1.66, 1.42, 0.5, 1.92, 1.96];
  *  Workshop drawer it leans over to the tray */
 function stageCam(pos: THREE.Vector3, look: THREE.Vector3) {
   const th = Math.tan(THREE.MathUtils.degToRad(FOV / 2)), asp = camera.aspect, H = STAR_H[SP.who] ?? 1.5;
-  const drawer = spotEl ? Math.min(0.62, ($('spDrawer').offsetHeight + 8) / Math.max(1, window.innerHeight)) : 0.46;
-  const free = 1 - drawer - 0.1;                                    // share of the screen left above the drawer, under the top bar
+  // round 15: on a landscape screen the drawer stands at the right edge, so the star gets the full height, moved left
+  const side = window.innerWidth > window.innerHeight * 1.1, dW = side && spotEl ? $('spDrawer').offsetWidth + 16 : 0;
+  const drawer = side ? 0.02 : spotEl ? Math.min(0.62, ($('spDrawer').offsetHeight + 8) / Math.max(1, window.innerHeight)) : 0.46;
+  const free = 1 - drawer - 0.13;                                   // share of the screen left above the drawer, under the top bar and the name
   const shop = SP.tab === 'shop' ? 1 : 0;
   // what has to fit: the star (and on the Workshop drawer the tray beside them)
-  const wantH = (shop ? (asp > 1 ? H * 1.1 : 1.15) : H * 1.18) / free, wantW = shop ? 1.5 : 1.25;
+  const wantH = (shop ? (asp > 1 ? H * 1.1 : 1.15) : H * 1.24) / free, wantW = shop ? 1.5 : 1.25;
   const d = Math.max(wantH / (2 * th), wantW / (2 * th * asp));
   const span = 2 * d * th, cx = shop ? TRAY_P.x - 0.28 : STAGE_P.x;
   const mid = shop ? (asp > 1 ? H * 0.5 : 0.7) : H * 0.52;
   // the middle of what we want sits in the middle of the free space: (0.1 + free/2) from the top
-  const yLook = mid - (0.5 - (0.1 + free / 2)) * span;
+  const yLook = mid - (0.5 - (0.13 + free / 2)) * span;
   const z0 = shop ? TRAY_P.z : STAGE_P.z;
-  pos.set(cx, ROOM_Y + yLook + (shop ? 0.6 : 0.35), z0 + d); look.set(cx, ROOM_Y + yLook, z0);
+  const sx = side ? (dW / 2 / Math.max(1, window.innerWidth)) * span * asp : 0;   // the star sits in the middle of what the drawer leaves
+  pos.set(cx + sx, ROOM_Y + yLook + (shop ? 0.6 : 0.35), z0 + d); look.set(cx + sx, ROOM_Y + yLook, z0);
 }
 const LINES: Record<number, string[]> = {
   0: ['Very nice, Iris.', 'Smart.', 'Oh, I like that.'], 1: ['Ta-da!', 'Lulu. Stop spinning.', 'Look at you!'],
@@ -2328,6 +2333,7 @@ function shirtSvg(f: spot.Fit) {
     + `<circle cx="20" cy="20" r="19" fill="${striped ? '#e9dcc0' : b}"/>`
     + `<path d="M14 8l-7 4 3 6 4-2v15h12V16l4 2 3-6-7-4c-1 2-3 3-6 3s-5-1-6-3z" fill="${fill}" stroke="rgba(0,0,0,.35)" stroke-width="1.1" stroke-linejoin="round"/></svg>`;
 }
+const TICK = '<em class="on" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></em>';
 const LOCK = '<svg class="lk" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1.5v11h-13V10zm2.2 0h5.6V7a2.8 2.8 0 0 0-5.6 0z"/></svg>';
 const UP_ICON: Record<meta.UpId, string> = {
   spring: '<svg viewBox="0 0 40 40"><path d="M10 33h20M12 29c0-3 16-1 16-4s-16-1-16-4 16-1 16-4-16-1-16-4 16-1 16-4M10 8h20" fill="none" stroke="#a8602e" stroke-width="3" stroke-linecap="round"/></svg>',
@@ -2339,9 +2345,10 @@ function spotPaint() {
   if (!spotEl) return;
   const full = meta.jarsFull(), w = SP.who, f = FAMILY[w], on = spot.wearing(w, full), n = meta.boxCounts();
   $('spPen').textContent = String(meta.pennies());
-  $('spName').innerHTML = `<b>${f.name}</b><small>${SP.tab === 'looks' ? on.fit.name : 'The Workshop'}</small>`;
+  $('spName').innerHTML = `<b>${f.name}</b><small>${on.fit.name}</small>`;
+  if (SP.tray) SP.tray.visible = false;   // round 15: the TV tray stood in front of Mom and across the star
   spotEl.dataset.tab = SP.tab;
-  requestAnimationFrame(() => { const dh = $('spDrawer').offsetHeight + 8; spotEl.style.setProperty('--drawer', dh + 'px'); $('spStage').style.bottom = dh + 'px'; });
+  requestAnimationFrame(() => { const side = window.innerWidth > window.innerHeight * 1.1, dh = side ? 0 : $('spDrawer').offsetHeight + 8; spotEl.style.setProperty('--drawer', dh + 'px'); $('spStage').style.bottom = dh + 'px'; });
   spotEl.querySelectorAll<HTMLElement>('.sp-tabs button').forEach((b) => b.classList.toggle('sel', b.dataset.t === SP.tab));
   const dot = spotEl.querySelector('.sp-tabs .dot') as HTMLElement | null;
   if (dot) show(dot, meta.UPGRADES.some((u) => { const p = meta.upPrice(u.id); return p > 0 && p <= meta.pennies(); }));
@@ -2350,7 +2357,7 @@ function spotPaint() {
   for (const i of [0, 1, 3, 4] as spot.Who[]) {
     if (!canPlay(i)) continue;
     const b = document.createElement('button'); b.className = 'sp-p' + (i === w ? ' sel' : ''); b.setAttribute('aria-label', FAMILY[i].name);
-    b.innerHTML = `<i style="background-image:url(${faces[i] ?? ''})"></i>`; b.onclick = () => spotWho(i); ppl.appendChild(b);
+    b.innerHTML = `<i style="background-image:url(${faces[i] ?? ''})"></i><b>${FAMILY[i].name}</b>`; b.onclick = () => spotWho(i); ppl.appendChild(b);
   }
   const body = $('spBody'); body.innerHTML = '';
   if (SP.tab === 'looks') {
@@ -2359,10 +2366,10 @@ function spotPaint() {
       const has = spot.owns(fit, full), b = document.createElement('button');
       b.className = 'sp-fit' + (fit.id === on.fit.id ? ' sel' : '') + (has ? '' : ' locked') + (!has && fit.price && fit.price > meta.pennies() ? ' dear' : '');
       b.setAttribute('aria-label', fit.name + (has ? '' : fit.price ? `, ${fit.price} pennies` : ', from a full jar'));
-      let tag = '';
+      let tag = fit.id === on.fit.id ? TICK : '';
       if (!has && fit.price) tag = `<em class="pr"><span class="nut"></span>${fit.price}</em>`;
       else if (!has && fit.jar) { const jar = meta.JARS.find((j) => j.id === fit.jar)!, fl = meta.jarFill(jar, n), pic = book.pic(Object.keys(jar.need)[0]); tag = `<em class="jr">${pic ? `<img src="${pic}" alt="">` : ''}${fl.got}/${fl.all}</em>`; }
-      b.innerHTML = shirtSvg(fit) + (has ? '' : LOCK) + `<b>${fit.name}</b>` + tag;
+      b.innerHTML = `<span class="pic">${shirtSvg(fit)}</span><b>${fit.name}</b>` + tag;
       b.onclick = () => tapFit(fit, b); row.appendChild(b);
     }
     const ex = spot.EXTRAS.filter((x) => x.who === w);
@@ -2372,10 +2379,10 @@ function spotPaint() {
         const has = spot.owns(e, full), wear = on.extras.has(e.id), b = document.createElement('button');
         b.className = 'sp-x' + (wear ? ' sel' : '') + (has ? '' : ' locked') + (!has && e.price && e.price > meta.pennies() ? ' dear' : '');
         b.setAttribute('aria-label', e.name + (has ? (wear ? ', on' : ', off') : ''));
-        let tag = '';
+        let tag = wear ? TICK : '';
         if (!has && e.price) tag = `<em class="pr"><span class="nut"></span>${e.price}</em>`;
         else if (!has && e.jar) { const jar = meta.JARS.find((j) => j.id === e.jar)!, fl = meta.jarFill(jar, n), pic = book.pic(Object.keys(jar.need)[0]); tag = `<em class="jr">${pic ? `<img src="${pic}" alt="">` : ''}${fl.got}/${fl.all}</em>`; }
-        b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${e.icon}"/></svg>${has ? '' : LOCK}<b>${e.name}</b>${tag}`;
+        b.innerHTML = `<span class="pic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${e.icon}"/></svg></span><b>${e.name}</b>${tag}`;
         b.onclick = () => tapExtra(e, b); r2.appendChild(b);
       }
     }
@@ -2445,7 +2452,7 @@ function stagePulse(dt: number) {
 }
 if (spotEl) {
   $('spBack').onclick = () => closeSpot();
-  spotEl.querySelectorAll<HTMLElement>('.sp-tabs button').forEach((b) => { b.onclick = () => { if (SP.tab === b.dataset.t) return; audio.click(); SP.tab = b.dataset.t as 'looks' | 'shop'; spotPaint(); }; });
+  // round 15: no tabs any more (the upgrades are in the penny jar sheet)
   // drag on the stage to spin them round
   const zone = $('spStage');
   zone.addEventListener('pointerdown', (e) => { SP.drag = e.pointerId; SP.dragX = e.clientX; SP.dragT = performance.now(); SP.vel = 0; zone.setPointerCapture?.(e.pointerId); });
@@ -3408,10 +3415,11 @@ function setAsk() {
 function askStep() {
   if (!askEl) return;
   const on = SOLO && state === 'title' && inRoom && !sheetUp && !SP.on && !!kids[4];
-  show(askEl, on); if (calEl) show(calEl, on); if (noteEl) show(noteEl, on); if (!on) return;
+  show(askEl, on); if (calEl) show(calEl, on); if (noteEl) show(noteEl, false); if (!on) return;
   const head = (kids[4] as CastHero).nodes?.Head; if (!head) return;
   const w = head.getWorldPosition(new THREE.Vector3()), p = toScreen(w.x + 0.05, w.y + 0.32, w.z);
-  askEl.style.left = '8px'; askEl.style.top = (p.y - 6) + 'px'; if (calEl && Math.abs(calTop - (p.y - 14)) > 10) { calTop = p.y - 14; calEl.style.top = calTop.toFixed(0) + 'px'; if (noteEl) noteEl.style.top = (calTop - 132).toFixed(0) + 'px'; }   // hung on the wall: it does not jiggle with Dad askEl.style.setProperty('--tail', Math.max(14, p.x - 18) + 'px');
+  askEl.style.left = '8px'; askEl.style.top = (p.y - 6) + 'px'; if (calEl && Math.abs(calTop - (p.y - 14)) > 10) { calTop = p.y - 14; calEl.style.top = calTop.toFixed(0) + 'px'; if (noteEl) noteEl.style.top = (calTop - 132).toFixed(0) + 'px'; }   // hung on the wall: it does not jiggle with Dad
+  askEl.style.setProperty('--tail', Math.min(120, Math.max(14, p.x - 18)) + 'px');
 }
 setPlaying(() => (heroIdxSafe() === 1 ? 'mila' : 'keira'));
 function setHome() {
@@ -3424,7 +3432,7 @@ function setHome() {
   if (SOLO) {
     const set = (id: string, t: string) => { const el = document.getElementById(id); if (el) el.textContent = t; };
     set('floorsN', (GOALS_OFF ? (save.best > 0 ? floorAt(save.best) + 1 : 0) : goalsDone(goals)) + '/' + FLOORS.length); set('quotesN', String(banter.heardLoad().size)); set('boxN', meta.jarsFull().size + '/' + meta.JARS.length); set('shopN', String(meta.pennies()));
-    { const any = spot.somethingToBuy(); show($('shopDot'), meta.UPGRADES.some((u) => { const p = meta.upPrice(u.id); return p > 0 && p <= meta.pennies(); })); const sd = document.getElementById('spotDot'); if (sd) show(sd, any); }
+    { const any = spot.clothesToBuy(); show($('shopDot'), meta.UPGRADES.some((u) => { const p = meta.upPrice(u.id); return p > 0 && p <= meta.pennies(); })); const sd = document.getElementById('spotDot'); if (sd) show(sd, any); }
     setLiftUi(); setAsk(); setCal(); setNote();
   }
   const bar = document.getElementById('bookBar'); if (bar) bar.style.width = (book.found / BOOK_TOTAL * 100).toFixed(0) + '%';
@@ -3443,23 +3451,48 @@ if (BDAY) {
 // ---- the standalone's three sheets: the floors, the Lost and Found box, and Settings (one panel, three faces)
 const sheetEl = document.getElementById('sheet');
 let sheetUp = '';
+type ScrapKind = 'box' | 'floors' | 'quotes' | 'secrets';
+let scrapLast: ScrapKind = 'box';
+const SCRAP: { k: ScrapKind; name: string; icon: string }[] = [
+  { k: 'box', name: 'Jars', icon: '<path d="M8 3.5h8M7.5 6h9l.5 2.5c1.3.9 2 2.2 2 3.7V19a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6.8c0-1.5.7-2.8 2-3.7z"/><path d="M5 13h14"/>' },
+  { k: 'floors', name: 'Floors', icon: '<path d="M7 2.5v19M17 2.5v19M7 6.5h10M7 11.5h10M7 16.5h10"/>' },
+  { k: 'quotes', name: 'Quotes', icon: '<path d="M4 5.5h16v10H11l-4.5 4v-4H4z"/>' },
+  { k: 'secrets', name: 'Secrets', icon: '<path d="M9.2 9a3 3 0 1 1 4.3 2.7c-.9.4-1.5 1.2-1.5 2.2v.6"/><path d="M12 18.4v.1"/>' },
+];
+function scrapTabs(kind: string) {
+  const el = document.getElementById('sheetTabs'); if (!el) return;
+  const on = SCRAP.some((t) => t.k === kind); show(el, on); if (!on) return;
+  scrapLast = kind as ScrapKind;
+  const cnt: Record<ScrapKind, string> = { box: `${meta.jarsFull().size}/${meta.JARS.length}`, floors: `${save.best > 0 ? floorAt(save.best) + 1 : 0}/${FLOORS.length}`, quotes: String(banter.heardLoad().size), secrets: `${pull.secretsFound().size}/${pull.SECRETS.length}` };
+  el.innerHTML = '';
+  for (const t of SCRAP) {
+    const b = document.createElement('button'); b.className = 'stab' + (t.k === kind ? ' sel' : ''); b.setAttribute('aria-label', t.name);
+    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${t.icon}</svg><b>${t.name}</b><small>${cnt[t.k]}</small>`;
+    b.onclick = () => { if (t.k !== sheetUp) openSheet(t.k); };
+    el.appendChild(b);
+  }
+}
 function closeSheet() { if (!sheetEl || !sheetUp) return; sheetUp = ''; show(sheetEl, true); show(sheetEl, false); if (state === 'title') show(ui.menu, true); }
 function openSheet(kind: 'floors' | 'box' | 'settings' | 'grown' | 'shop' | 'secrets' | 'quotes') {
   if (!sheetEl) return;
   audio.unlock(); audio.click();
   sheetUp = kind; sheetEl.dataset.kind = kind;
   const body = $('sheetBody'), title = $('sheetTitle'), count = $('sheetCount'); body.innerHTML = ''; body.scrollTop = 0;
+  scrapTabs(kind);
   if (kind === 'floors') {
     const sights = pull.sightsSeen();
-    title.textContent = 'The Floors'; count.textContent = `${GOALS_OFF ? `${save.best > 0 ? floorAt(save.best) + 1 : 0} of ${FLOORS.length} floors` : `${goalsDone(goals)} of ${FLOORS.length} goals`} · ${sights.size} of ${pull.SIGHTS.length} sights`;
+    title.textContent = 'Scrapbook'; count.textContent = `${GOALS_OFF ? `${save.best > 0 ? floorAt(save.best) + 1 : 0} of ${FLOORS.length} floors` : `${goalsDone(goals)} of ${FLOORS.length} goals`} · ${sights.size} of ${pull.SIGHTS.length} sights`;
     const top = floorAt(save.best);
-    for (let i = FLOORS.length - 1; i >= 0; i--) {
+    // round 15: the floors nobody has reached fold into one row, so the list opens on where you are, not on 13 rows of "? ? ?"
+    const hidden = FLOORS.length - 1 - (top + 1);
+    if (hidden > 0) { const d = document.createElement('div'); d.className = 'frow dark more'; d.innerHTML = `<span class="no">?</span><span class="tx"><b>${hidden} more floors</b><small>All the way up to the way out, ${END_M.toLocaleString()} m.</small></span>`; body.appendChild(d); }
+    for (let i = Math.min(FLOORS.length - 1, top + 1); i >= 0; i--) {
       const f = FLOORS[i], seen = i <= top + 1, done = GOALS_OFF ? false : goals[i] >= f.need, d = document.createElement('div');
-      d.className = 'frow' + (done ? ' done' : '') + (i > top ? ' ahead' : '') + (seen ? '' : ' dark');
+      d.className = 'frow' + (done ? ' done' : '') + (i > top ? ' ahead' : '') + (seen ? '' : ' dark') + (i === top && save.best > 0 ? ' here' : '');
       const pct = Math.round(Math.min(1, goals[i] / f.need) * 100);
       d.innerHTML = `<span class="no">${i + 1}</span><span class="tx"><b>${seen ? f.name : '? ? ?'}</b><small>${seen ? (GOALS_OFF ? `${i > top ? 'Starts at' : 'From'} ${f.m.toLocaleString()} m.` : (i > top ? `Starts at ${f.m} m. ` : '') + f.goal) : 'Nobody has been up this far.'}</small>`
         + (!GOALS_OFF && seen && !done && f.need > 1 && i <= top ? `<i class="bar"><u style="width:${pct}%"></u></i>` : '')
-        + (sights.has(i) ? `<small class="sg">${pull.SIGHTS[i][0]}. ${pull.SIGHTS[i][1]}</small>` : i <= top ? '<small class="sg unseen">One sight here, not seen yet.</small>' : '') + `</span>` + (done ? '<em>DONE</em>' : GOALS_OFF ? (i <= top ? '<em>BEEN</em>' : '') : seen && i <= top && f.need > 1 ? `<em class="n">${Math.floor(goals[i])}/${f.need}</em>` : '');
+        + (sights.has(i) ? `<small class="sg">${pull.SIGHTS[i][0]}. ${pull.SIGHTS[i][1]}</small>` : '') + `</span>` + (done ? '<em>DONE</em>' : GOALS_OFF ? (i === top && save.best > 0 ? `<em class="here">${save.best.toLocaleString()} m</em>` : i < top ? '<em>BEEN</em>' : '') : seen && i <= top && f.need > 1 ? `<em class="n">${Math.floor(goals[i])}/${f.need}</em>` : '');
       body.appendChild(d);
     }
   } else if (kind === 'quotes') {
@@ -3467,7 +3500,7 @@ function openSheet(kind: 'floors' | 'box' | 'settings' | 'grown' | 'shop' | 'sec
     const all = banter.allEntries(), heard = banter.heardLoad(), got = all.filter((e) => heard.has(e.id)).length;
     const NAME: Record<string, string> = { dad: 'DAD', mom: 'MOM', iris: 'IRIS', lulu: 'LULU', geo: 'GEORGE', me: '' };
     const meName = (e: banter.Entry) => (e.id.startsWith('i-') ? 'IRIS' : e.id.startsWith('l-') ? 'LULU' : e.id.startsWith('m-') ? 'MOM' : e.id.startsWith('d-') ? 'DAD' : 'YOU');
-    title.textContent = 'Quotes'; count.textContent = `${got} of ${all.length}`;
+    title.textContent = 'Scrapbook'; count.textContent = `${got} of ${all.length}`;
     const lede = document.createElement('p'); lede.className = 'lede'; lede.textContent = 'Everything the family has said. Climb higher to hear more.'; body.appendChild(lede);
     const order = [...all.filter((e) => heard.has(e.id)), ...all.filter((e) => !heard.has(e.id))];
     order.forEach((e, k) => {
@@ -3480,15 +3513,15 @@ function openSheet(kind: 'floors' | 'box' | 'settings' | 'grown' | 'shop' | 'sec
     });
   } else if (kind === 'secrets') {
     const got = pull.secretsFound();
-    title.textContent = 'Nobody Tells You'; count.textContent = `${got.size} of ${pull.SECRETS.length}`;
-    const lede = document.createElement('p'); lede.className = 'lede'; lede.textContent = `Thirteen things the couch does that nobody tells you about. Each one found is worth ${pull.SECRET_PAY} pennies.`; body.appendChild(lede);
+    title.textContent = 'Scrapbook'; count.textContent = `${got.size} of ${pull.SECRETS.length}`;
+    const lede = document.createElement('p'); lede.className = 'lede'; lede.textContent = `${pull.SECRETS.length} things the couch does that nobody tells you. Each one is worth ${pull.SECRET_PAY} pennies.`; body.appendChild(lede);
     pull.SECRETS.forEach((sec, k) => {
       const has = got.has(sec.id), d = document.createElement('div'); d.className = 'secrow' + (has ? '' : ' unk');
       d.innerHTML = `<span class="no">${has ? k + 1 : '?'}</span><span class="tx"><b>${has ? sec.name : sec.hint}</b>${has ? `<small>${sec.what}</small>` : ''}</span>` + (has ? '<em>FOUND</em>' : '');
       body.appendChild(d);
     });
   } else if (kind === 'shop') {
-    title.textContent = 'The Penny Jar'; count.textContent = '';
+    title.textContent = 'Upgrades'; count.textContent = '';
     const head = document.createElement('div'); head.className = 'shophead'; body.appendChild(head);
     const paint = () => {
       head.innerHTML = `<span class="nut"></span>${meta.pennies()}`;
@@ -3497,7 +3530,7 @@ function openSheet(kind: 'floors' | 'box' | 'settings' | 'grown' | 'shop' | 'sec
         const lv = meta.upLevel(u.id), price = meta.upPrice(u.id), d = document.createElement('div'); d.className = 'shoprow';
         const pips = u.prices.length > 1 ? `<span class="pips">${u.prices.map((_, k) => `<i class="${k < lv ? 'on' : ''}"></i>`).join('')}</span>` : '';
         const sub = u.id === 'lift' && lv ? (save.best >= 500 ? 'Pick where to start, just above JUMP IN' : 'Reach 500 m to open the first stop') : u.what;
-        d.innerHTML = `<span class="tx"><b>${u.name}</b><small>${sub}</small>${pips}</span>`;
+        d.innerHTML = `<span class="ic">${UP_ICON[u.id]}</span><span class="tx"><b>${u.name}</b><small>${sub}</small>${pips}</span>`;
         const b = document.createElement('button');
         if (!price) { b.className = 'max'; b.textContent = u.prices.length > 1 ? 'MAX' : 'OWNED'; }
         else { b.className = price <= meta.pennies() ? '' : 'no'; b.innerHTML = `<span class="nut"></span>${price}`; b.setAttribute('aria-label', `Buy ${u.name} for ${price} pennies`); }
@@ -3513,7 +3546,7 @@ function openSheet(kind: 'floors' | 'box' | 'settings' | 'grown' | 'shop' | 'sec
   } else if (kind === 'box') {
     const box = boxLoad(), n: Record<string, number> = {}; for (const id of box) n[id] = (n[id] || 0) + 1;
     const full = meta.jarsFull(n);
-    title.textContent = 'The Jars'; count.textContent = `${full.size} of ${meta.JARS.length} full`;
+    title.textContent = 'Scrapbook'; count.textContent = `${full.size} of ${meta.JARS.length} full`;
     // every find belongs in somebody's jar; a full jar changes something in the living room
     const order = [...meta.JARS].sort((a, b) => Number(full.has(a.id)) - Number(full.has(b.id)));
     for (const j of order) {
@@ -3563,9 +3596,11 @@ function applySettings() {
 if (SOLO) {
   document.documentElement.classList.add('solo');
   applySettings();
-  for (const [id, kind] of [['floorsBtn', 'floors'], ['boxBtn', 'box'], ['gearBtn', 'settings'], ['quotesBtn', 'quotes']] as const) { const b = document.getElementById(id); if (b) { show(b, true); b.onclick = () => openSheet(kind); } }
+  // round 15: the jars, floors, quotes and secrets are four tabs of one Scrapbook (one button instead of four labels and a note)
+  { const g = document.getElementById('gearBtn'); if (g) { show(g, true); g.onclick = () => openSheet('settings'); } }
+  { const sb = document.getElementById('scrapBtn'); if (sb) { show(sb, true); sb.onclick = () => openSheet(scrapLast); } }
   document.getElementById('bookBtn')?.style.setProperty('display', 'none');
-  { const b = document.getElementById('shopBtn'); if (b) { show(b, true); b.onclick = () => openSpot('shop'); } }   // round 11: the pennies open the Workshop in the Spotlight   // round 5: the Book is a row in the Jars sheet
+  { const b = document.getElementById('shopBtn'); if (b) { show(b, true); b.onclick = () => openSheet('shop'); } }   // round 11: the pennies open the Workshop in the Spotlight   // round 5: the Book is a row in the Jars sheet
   const lb = document.getElementById('liftBtn'); if (lb) lb.onclick = () => { const st = meta.liftStops(save.best); liftSel = st[(st.indexOf(liftNow()) + 1) % st.length]; audio.click(); setLiftUi(); };
   const back = document.getElementById('sheetBack'); if (back) back.onclick = () => { audio.click(); if (sheetUp === 'grown') openSheet('settings'); else closeSheet(); };
   ui.soundBtn.style.display = 'none';
@@ -4062,6 +4097,7 @@ function step(dt: number) {
     }
     if (pit) { (bob as any).airVy = null; } else {   // round 14: sitting out a pit stop, he stays where he sat
     bob.root.position.set(B.x, B.y + dy, B.z);
+    if (SOLO) backlight(B.y + dy);
     (bob as any).airVy = state === 'play' ? (hold?.kind === 'comb' ? 11 : hold ? -2 : landT < 0.055 ? 0 : B.vy) : state === 'dive' && BDAY ? 13 : null; }
   }
   if (BDAY) updateRide(dt);
@@ -4318,7 +4354,7 @@ function tapeUpdate() {
   if (key === upShown) return;
   upShown = key;
   nextEl.style.display = next ? '' : 'none';
-  if (next) { nextEl.innerHTML = `${next.pic}<span>${next.name} ${next.m}+</span>`; nextEl.classList.remove('flip'); void nextEl.offsetWidth; nextEl.classList.add('flip'); }
+  if (next) { nextEl.innerHTML = `${next.pic}<span>${next.m} m</span>`; nextEl.setAttribute('aria-label', `${next.name} from ${next.m} m`); nextEl.classList.remove('flip'); void nextEl.offsetWidth; nextEl.classList.add('flip'); }
 }
 
 let tagHint = false;
@@ -4389,6 +4425,22 @@ let last = performance.now();
 const STEP = 1 / 120;
 const DBG_PEN = params.has('pen');
 const PACE = params.has('pace') ? Number(params.get('pace')) : 0.86;
+// round 15 (readability: the player is the brightest thing on the screen): a soft warm light behind whoever climbs, so a
+// red flannel never melts into a dark red floor. Only in the climb, never in the living room.
+let glowS: THREE.Sprite | null = null;
+function backlight(y: number) {
+  if (!glowS) {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!;
+    const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,238,205,0.85)'); r.addColorStop(0.45, 'rgba(255,226,180,0.35)'); r.addColorStop(1, 'rgba(255,220,170,0)');
+    g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+    glowS = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, opacity: 0.5 }));
+    glowS.renderOrder = -1; scene.add(glowS);
+  }
+  const on = state === 'play' || state === 'dive' && !inRoom;
+  glowS.visible = on && !pit; if (!on) return;
+  const h = (STAR_H[Math.max(0, kids.indexOf(bob as Buddy))] ?? 1.5) * bob.root.scale.y;
+  glowS.position.set(B.x, y + h * 0.5, B.z - 0.3); glowS.scale.setScalar(h * 2.1);
+}
 function frame(now: number) {
   requestAnimationFrame(frame);
   let dt = Math.min(0.1, (now - last) / 1000);
