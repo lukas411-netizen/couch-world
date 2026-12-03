@@ -98,15 +98,16 @@ export interface Height extends Scene { at: number }
 export const HEIGHTS: Height[] = [
   // Luke 2026-12-02: rewritten to land like "I've seen things. / Did you find the remote? / ...I found a raisin."
   // Big setup, flat little answer. Dad dazed, Mom dry.
+  // round 15: the floors stretched, so the lines about a floor (crumbs, springs, socks, coins) moved to that floor's new height; ids kept
   { id: 'h-25', at: 25, when: () => true, lines: [['lulu', 'How was it?'], ['dad', "There's a fry down there."], ['iris', 'Just one?'], ['dad', 'There WAS one.']] },
-  { id: 'h-50', at: 50, when: () => true, lines: [['iris', "What's the Crumb Layer like?"], ['dad', 'Crumby.'], ['mom', "Don't."], ['dad', "I'm sorry. I've been through a lot."]] },
-  { id: 'h-100', at: 100, when: () => true, lines: [['dad', 'I hit a spring and my whole life flashed before my eyes.'], ['mom', 'And?'], ['dad', 'Mostly this couch.']] },
-  { id: 'h-160', at: 160, when: () => true, lines: [['dad', 'I found every sock we ever lost.'], ['mom', 'Where are they?'], ['dad', 'I left them there.'], ['dad', 'They looked happy.']] },
-  { id: 'h-230', at: 230, when: () => true, lines: [['dad', 'I found forty cents.'], ['iris', 'Where is it?'], ['dad', 'I spent it.'], ['mom', 'On what, dear?'], ['dad', "I don't want to talk about it."]] },
-  { id: 'h-300', at: 300, when: () => true, lines: [['lulu', "Dad, what's down there?"], ['dad', 'A lamp.'], ['lulu', 'A lamp?'], ['dad', 'It was ON, Lulu.']] },
-  { id: 'h-400', at: 400, when: () => true, lines: [['dad', 'I found a sandwich.'], ['mom', 'Whose?'], ['dad', 'Mine. From a Christmas party.'], ['iris', 'Which Christmas?'], ['dad', '...A good one.']] },
-  { id: 'h-550', at: 550, when: () => true, lines: [['mom', 'You were gone an hour, dear.'], ['dad', 'I had a little sit.'], ['mom', 'Inside the couch?'], ['dad', "It's very comfortable in there."]] },
-  { id: 'h-750', at: 750, when: () => true, lines: [['dad', 'I found a TV guide from 1998.'], ['iris', "What's a TV guide?"], ['dad', '...I need to sit down.'], ['mom', 'You are sitting down, dear.']] },
+  { id: 'h-300', at: 60, when: () => true, lines: [['lulu', "Dad, what's down there?"], ['dad', 'A lamp.'], ['lulu', 'A lamp?'], ['dad', 'It was ON, Lulu.']] },
+  { id: 'h-50', at: 150, when: () => true, lines: [['iris', "What's the Crumb Layer like?"], ['dad', 'Crumby.'], ['mom', "Don't."], ['dad', "I'm sorry. I've been through a lot."]] },
+  { id: 'h-400', at: 220, when: () => true, lines: [['dad', 'I found a sandwich.'], ['mom', 'Whose?'], ['dad', 'Mine. From a Christmas party.'], ['iris', 'Which Christmas?'], ['dad', '...A good one.']] },
+  { id: 'h-100', at: 300, when: () => true, lines: [['dad', 'I hit a spring and my whole life flashed before my eyes.'], ['mom', 'And?'], ['dad', 'Mostly this couch.']] },
+  { id: 'h-550', at: 400, when: () => true, lines: [['mom', 'You were gone an hour, dear.'], ['dad', 'I had a little sit.'], ['mom', 'Inside the couch?'], ['dad', "It's very comfortable in there."]] },
+  { id: 'h-160', at: 500, when: () => true, lines: [['dad', 'I found every sock we ever lost.'], ['mom', 'Where are they?'], ['dad', 'I left them there.'], ['dad', 'They looked happy.']] },
+  { id: 'h-230', at: 700, when: () => true, lines: [['dad', 'I found forty cents.'], ['iris', 'Where is it?'], ['dad', 'I spent it.'], ['mom', 'On what, dear?'], ['dad', "I don't want to talk about it."]] },
+  { id: 'h-750', at: 850, when: () => true, lines: [['dad', 'I found a TV guide from 1998.'], ['iris', "What's a TV guide?"], ['dad', '...I need to sit down.'], ['mom', 'You are sitting down, dear.']] },
   { id: 'h-1000', at: 1000, when: () => true, lines: [['lulu', 'A THOUSAND metres!'], ['dad', 'I was in there so long I missed supper.'], ['mom', 'It is three o\'clock, dear.'], ['dad', 'I missed A supper.']] },
   { id: 'h-1500', at: 1500, when: () => true, lines: [['iris', 'What was at the top?'], ['dad', 'More couch.'], ['iris', 'And above that?'], ['dad', "I didn't look. I was busy screaming."]] },
   { id: 'h-2000', at: 2000, when: () => true, lines: [['dad', 'I saw a light.'], ['mom', 'That was the lamp, dear.'], ['dad', 'I walked towards it.'], ['mom', 'You fell over it.']] },
