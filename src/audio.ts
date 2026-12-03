@@ -172,6 +172,14 @@ export class Audio {
   // stayed hidden: a soft, relieved chime
   eyeHidden() { [587, 740, 880].forEach((f, i) => this.tone('sine', f, f, 0.35, 0.22, i * 0.09)); }
   whoosh() { this.hiss(0.5, 0.5, 300, 2400, 0, 0.8); }
+  /** round 14: a breather on the way up: three puffs out */
+  pant() { for (let i = 0; i < 3; i++) this.hiss(0.16, 0.32, 900, 500, i * 0.32, 1.2, 'lowpass'); this.tone('sine', 140, 110, 0.5, 0.15, 0.1); }
+  /** round 14: Dad's big sneeze. A rising breath in ("aah"), then the burst ("CHOO"), then a little sniff */
+  sneeze() {
+    this.tone('sawtooth', 210, 330, 0.16, 0.1); this.tone('sine', 420, 640, 0.16, 0.16); this.hiss(0.16, 0.22, 700, 1500, 0, 2.5);
+    this.hiss(0.26, 0.95, 4200, 1300, 0.15, 0.9); this.tone('square', 260, 110, 0.12, 0.22, 0.15); this.tone('sine', 150, 70, 0.2, 0.4, 0.15);
+    this.hiss(0.07, 0.25, 2600, 3400, 0.5, 3);
+  }
   // ---- the lost things down the couch ----
   /** a popcorn kernel going off */
   kernel() { this.tone('square', 260, 1500, 0.05, 0.45); this.hiss(0.09, 0.7, 2400, 900, 0, 0.8); this.tone('sine', 700, 1100, 0.1, 0.25, 0.04); }

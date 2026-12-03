@@ -116,3 +116,37 @@ on 2026-12-01 (same as game-next then). Plan doc: https://claude.ai/artifact/Qjj
   scene; a tap skips. talk() puts a bubble over the speaker's head ('say talk' pops last as long as the line needs).
   DAD (Luke: lands on his back the odd time): cast.ts dadStyle 3, about one bounce in six after the third: he rolls over
   flat and lands with a thump and a puff (main.ts land, CastHero.flopped). Tests tools/solo11.
+- Round 13 (2026-12-02, test copy only; Luke's notes on Dad, the dive and the ticket). DAD'S MODEL (art/studio
+  characters.js, look flags `fit` and `jeans`, re-exported to public/cast/dad.glb with art/family/slim.py): a fitted
+  shirt (belly goes forward, not out into the sleeves; sharper skin weights, so raised arms no longer pull "wings"), a
+  straight hem at 0.705 above the jeans (it used to run down between the legs like a swimsuit), and plain jeans (own calf
+  and knee so the leg no longer pokes through the back, two back pockets and seams painted in). WOBBLE: DAD_WOBBLE 0.62,
+  smaller ring, slower and smaller pedalling, a big pedal one bounce in three (cast.ts). FLOATING DAD FIX: Dad's tip and
+  roll froze when the air ended (cast.ts airLayer); now they settle, and after a fall Mom and Dad drop back into their
+  own seat (main.ts outroStep, CastHero.settle). DIVE (main.ts jumpStep): a sitter stands up first, hop onto the seat,
+  turn to face the back, over head first, down into the crack; each player has a clip plane (setupClip/clipAt) that hides
+  what is inside the couch, and their own place along the crack (crackX). WAY BACK OUT: shoots straight up out of the
+  crack at full size, then the arc (a fall turns one tumble about the middle). TICKET: at most four rows (all rows have a
+  data-p), and #recap scrolls inside itself so AGAIN and home are always on screen. Tests: tools/solo13 (dive, spit,
+  recap, air; SHOTS sets the picture folder).
+- Round 14 (2026-12-02, test copy only; Luke: "make Dad the main character", pit stops, a quotes book, ridiculous outfits,
+  a new tap move, a better everyday Dad, a general fix for clashes). DAD FIRST: solo.ts unlocked(): Dad from the start,
+  Iris at 50 m, Lulu at 160 m, Mom at 400 m (JOIN_M); anybody who played before round 14 keeps both girls and Mom at
+  230 m (save `old14.v1`, decided once on first start). The story ends with the kids making Dad go in (intro_family.ts
+  beats stare/chant/sigh). THE BIG SNEEZE replaces the cannonball (main.ts sneeze(), cast.ts sneezeLayer, audio.sneeze):
+  every tap blows things away ("BLESS YOU!"), the first one of a jump lifts him a little. PIT STOPS (main.ts PIT_FLOORS,
+  pitStart/pitStep/pitEnd): on floors 3, 6, 9... the next plain seat he lands on, he sits, pants and says a line
+  (banter.PIT); the climb holds still in step(); a tap goes on. BANTER (banter.ts): HEIGHTS (new lines the first time
+  your best passes 25, 50, 100 ... 9,000 m), OPENED (the girls and Mom join in), CALLBACK (the family remembers the last
+  climb: gameOver reads pull.lastFall() before it is overwritten). QUOTES BOOK: tape button "Quotes" on the start screen,
+  openSheet('quotes'); every scene and pit line heard is saved in `quotes.v1` (new, never rename); unheard ones show
+  "? ? ?" and a hint. The Spotlight's button is now "Catwalk" (the girls sit and watch now). DAD'S OUTFITS (spot.ts):
+  Old Football Gear, Beach Day, Wedding 1975, Ski Trip '86, with their bits made in main.ts dadKit()/onBone() (helmet,
+  number 74, shades, speedo, ruffles and bow tie, goggles); new paints {solid}, {print}, {band}. DAD'S MODEL
+  (art/studio/characters.js): trucker hat fitted to the skull (no more balloon), hair to the nape under it, the check
+  woven into the shirt (finer, no raised layer), collar, placket, buttons and flap pockets, darker jeans with gold
+  topstitch, front pockets and rolled cuffs. Parts placket/pockets/flaps/collar wear what the shirt wears, cuffs what
+  the jeans wear (main.ts PART_AS). CLASH CHECK (src/clash.ts, tools/solo14/clash.cjs): the couch made solid (a 2 cm grid
+  filled by rays), every skin and cloth point of everybody in every room pose checked against it; more than 5 cm inside
+  the couch, hips off the seat or feet under the floor fails. Run it before anything goes on the test link. Debug hook
+  window.__r14. Pictures: tools/solo14/look.cjs (PART=title,fits,play,quotes).
