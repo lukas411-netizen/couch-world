@@ -149,6 +149,38 @@ export const PIT: Record<'dad' | 'mom' | 'iris' | 'lulu', string[]> = {
   lulu: ['Ta-da! Okay. Breathing.', "I'm not tired. I'm DONE being tired.", 'I did a flip. Nobody saw. AGAIN.', 'Wheeee. Phew.'],
 };
 
+/** Luke 2026-12-02: "every time you clear a floor maybe a fade in to a scene, more of a close up like the living room scene
+ *  but in the game. Really make it fun." Dad sits down in the new floor and the family shouts down the crack at him.
+ *  Index = the floor he has just climbed into. Anybody but Dad speaking is upstairs in the living room. */
+export const FLOOR_SCENES: Record<number, Line[]> = {
+  1: [['lulu', 'DAD! ARE YOU OKAY?'], ['dad', "I'M FINE!"], ['dad', "...I'm sitting on a cracker."]],
+  2: [['mom', 'What is that noise, dear?'], ['dad', 'Springs!'], ['mom', 'And the other noise?'], ['dad', '...Also me.']],
+  3: [['dad', 'Honey! I found my good socks!'], ['mom', 'You do not have good socks, dear.'], ['dad', '...I found socks.']],
+  4: [['dad', "I'M RICH!"], ['iris', 'How rich?'], ['dad', 'Thirty-five cents!'], ['mom', 'Do not spend it all in one couch.']],
+  5: [['lulu', 'Is the remote there?'], ['dad', 'I can hear it.'], ['lulu', "What's it saying?"], ['dad', "...It's on mute."]],
+  6: [['dad', "There's a TV in here!"], ['mom', 'What is on?'], ['dad', 'Golf.'], ['dad', 'Even in here. Golf.']],
+  7: [['mom', 'Where are you now, dear?'], ['dad', 'Behind the couch!'], ['mom', 'I am looking behind the couch.'], ['dad', '...Other behind.']],
+  8: [['dad', "There's a bed in here!"], ['mom', 'Do NOT lie down.'], ['dad', '...'], ['dad', 'Too late.']],
+  9: [['dad', "It's dark."], ['iris', 'Are you scared?'], ['dad', 'No.'], ['dad', '...Leave the hall light on.']],
+  10: [['lulu', "What's it like in there?"], ['dad', 'Soft. Like a cloud.'], ['dad', 'A cloud that smells like feet.']],
+  11: [['dad', "I can't see a thing!"], ['mom', 'Take your hat off your eyes, dear.'], ['dad', "...Still can't."]],
+  12: [['iris', "Don't pull any threads, Dad."], ['dad', 'Why not?'], ['dad', '...Never mind why not.']],
+  13: [['dad', "There's a penny here from 1962!"], ['iris', 'That could be valuable.'], ['dad', "...It's a penny."]],
+  14: [['dad', 'OW.'], ['mom', 'Language, dear.'], ['dad', 'I said OW.'], ['mom', 'It was the tone.']],
+  15: [['dad', "There's a draught in here."], ['mom', 'I told you to bring a sweater.'], ['dad', 'Into the COUCH?']],
+  16: [['lulu', "What's in there?"], ['dad', 'Buttons. Hundreds.'], ['dad', "So THAT'S why my shirts don't close."]],
+  17: [['dad', "I'm halfway!"], ['mom', 'Supper is in ten minutes.'], ['dad', '...Save me a plate.']],
+  18: [['iris', 'What do you see?'], ['dad', 'Mountains. Made of crumbs.'], ['iris', 'Crumbs from what?'], ['dad', 'Thirty years of me.']],
+  19: [['dad', "There's a hundred remotes in here!"], ['lulu', 'Is ours there?'], ['dad', '...They all look the same, Lulu.']],
+  20: [['dad', 'Who left a lamp on in here?'], ['mom', 'Not me, dear.'], ['dad', "It's been on since 1974."], ['mom', 'Then it was your mother.']],
+  21: [['dad', 'The couch is brown in here.'], ['iris', "It's brown out here."], ['dad', 'DIFFERENT brown.']],
+  22: [['mom', 'Are you nearly done, dear?'], ['dad', "Can't talk."], ['dad', 'Bouncing.']],
+  23: [['dad', 'AH-CHOO!'], ['mom', 'Bless you!'], ['dad', 'Thank you!'], ['dad', '...How did you hear that?']],
+  24: [['dad', 'I can see a seam.'], ['iris', "Don't touch it."], ['dad', "I'm not."], ['dad', '...I touched it.']],
+  25: [['lulu', "DAD! YOU'RE NEARLY OUT!"], ['dad', 'Out where?'], ['lulu', "We don't know!"], ['dad', '...Great.']],
+  26: [['mom', 'Did you find the remote, dear?'], ['dad', '...'], ['dad', 'I knew I forgot something.']],
+};
+
 /** every scene and line there is, for the quotes book, with a hint for the ones not heard yet */
 export interface Entry { id: string; lines: Line[]; hint: string; who: Who }
 export function allEntries(): Entry[] {
@@ -166,7 +198,8 @@ export function allEntries(): Entry[] {
   for (const sc of AFTER) out.push({ id: sc.id, lines: sc.lines, hint: hintFor(sc), who: sc.lines[0][0] });
   for (const sc of CALLBACK) out.push({ id: sc.id, lines: sc.lines, hint: hintFor(sc), who: sc.lines[0][0] });
   for (const sc of IDLE) out.push({ id: 'idle-' + sc.id, lines: sc.lines, hint: hintFor(sc), who: sc.lines[0][0] });
-  for (const [k, ls] of Object.entries(PIT)) ls.forEach((t, i) => out.push({ id: `p-${k}-${i}`, lines: [[k as Who, t]], hint: `A breather, climbing as ${k === 'dad' ? 'Dad' : k === 'mom' ? 'Mom' : k === 'iris' ? 'Iris' : 'Lulu'}`, who: k as Who }));
+  for (const [k, ls] of Object.entries(FLOOR_SCENES)) out.push({ id: `f-${k}`, lines: ls, hint: `Reach floor ${Number(k) + 1} as Dad`, who: 'dad' });
+  for (const [k, ls] of Object.entries(PIT)) ls.forEach((t, i) => out.push({ id: `p-${k}-${i}`, lines: [[k as Who, t]], hint: `Clear floors as ${k === 'dad' ? 'Dad' : k === 'mom' ? 'Mom' : k === 'iris' ? 'Iris' : 'Lulu'}`, who: k as Who }));
   return out;
 }
 // the book's save (round 14, new, never rename): quotes.v1, every entry id heard

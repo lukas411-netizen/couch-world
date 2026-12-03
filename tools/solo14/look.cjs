@@ -45,13 +45,18 @@ const PART = (process.env.PART || 'title').split(',');
     await page.evaluate(() => window.__r14.kick());
     await page.clock.runFor(120);
     await page.screenshot({ path: `${SH}/${tag}-sneeze.png` });
-    await page.evaluate(() => window.__r14.arm());
+    const F = +(process.env.FLOOR || 3);
+    await page.evaluate((f) => window.__r14.arm(f), F);
     for (let i = 0; i < 40 && !(await page.evaluate(() => !!window.__r14.pit)); i++) await page.clock.runFor(150);
-    await page.clock.runFor(600);
-    await page.screenshot({ path: `${SH}/${tag}-pit.png` });
-    console.log('pit:', await page.evaluate(() => JSON.stringify(window.__r14.pit && { t: window.__r14.pit.t, dur: window.__r14.pit.dur })));
-    await page.clock.runFor(4000);
-    console.log('after pit:', await page.evaluate(() => window.__r14.state + ' pit=' + !!window.__r14.pit));
+    await page.clock.runFor(700); await page.waitForTimeout(450);
+    const n = await page.evaluate(() => window.__r14.pit.lines.length);
+    for (let k = 0; k < n; k++) {
+      await page.screenshot({ path: `${SH}/${tag}-scene-${k + 1}.png` }); console.log(await page.evaluate(() => { const e = document.querySelector('#fsc .fs-me'), r = e.getBoundingClientRect(), f = document.getElementById('fsc').getBoundingClientRect(); return JSON.stringify({ top: e.style.top, left: e.style.left, r: [r.x, r.y, r.width, r.height], f: [f.x, f.y, f.width, f.height], cls: e.className }); }));
+      await page.evaluate(() => window.__r14.pitTap()); await page.clock.runFor(120); await page.waitForTimeout(400);
+    }
+    await page.clock.runFor(1500); await page.waitForTimeout(400);
+    await page.screenshot({ path: `${SH}/${tag}-scene-after.png` });
+    console.log('after scene:', await page.evaluate(() => window.__r14.state + ' pit=' + !!window.__r14.pit));
     console.log(errors.slice(0, 5).join('\n') || 'no errors');
     await browser.close();
   }
