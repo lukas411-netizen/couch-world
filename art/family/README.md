@@ -18,3 +18,6 @@ Dad's old look (rounds 13 to 15) is kept, in case Luke wants him back (Luke 2026
 - `dad-round15.glb` here is the exact model that shipped before round 16. To switch back: copy it over `public/cast/dad.glb`
   and rebuild (`VITE_SOLO=1 npm run build`). The boots, socks and rolled sleeves code in the game is harmless without them.
 - In the studio the same look is `dadClassic` (LOOKS in characters.js), so it can be tweaked and re-exported like any other.
+
+Luke 2026-12-03 (after seeing round 16): "Let's keep the old one". The game ships dad-round15.glb again. The round 16 Dad is kept as
+`dad-round16.glb` (studio look `dad`, flag r16); copy it over public/cast/dad.glb to try him again.
