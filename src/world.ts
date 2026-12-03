@@ -5,8 +5,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { makeFurniture, FindDef, pickFind, makeFindMesh, FINDS, KEY_M, SPECIAL } from './couch';
 import { makeBrickMan, makeCrumb, makeCrayon, updateLost } from './lost';
-import { makeThing, updateThing, Look, makeComb, makeZipper, Comb, COMB_STEP, makeKeys, Keys, homeThing, HomeKind, HOME_KINDS, makeSockWorm, makeLolly, makeBall, makeTeeth, updateStuff } from './stuff';
-import { coinMesh, CoinValue } from './coins';
+import { freshPuff, makeThing, updateThing, Look, makeComb, makeZipper, Comb, COMB_STEP, makeKeys, Keys, homeThing, HomeKind, HOME_KINDS, makeSockWorm, makeLolly, makeBall, makeTeeth, updateStuff } from './stuff';
+import { coinMesh, CoinValue, pennyAura, pennyShimmer } from './coins';
 
 export type PType = 'normal' | 'moving' | 'crumble' | 'spring' | 'star' | 'boostgap' | 'popcorn' | 'fork' | 'spoon' | 'bunny';
 
@@ -51,7 +51,7 @@ export interface Hazard {
   fly?: number;            // kicked: sideways speed as it sails off
 }
 // 'rocket' is Jet Set Go's. In Couch World the big boost is 'home': a lost thing that somebody has gone looking for.
-export type PowerKind = 'magnet' | 'rocket' | 'home';
+export type PowerKind = 'magnet' | 'rocket' | 'home' | 'puff';
 export interface Power { kind: PowerKind; x: number; y: number; m: THREE.Group; alive: boolean; t: number; home?: HomeKind }
 // something lost down the couch, to bring back to the house
 export interface Find { def: FindDef; x: number; y: number; m: THREE.Group; alive: boolean; t: number }
@@ -196,6 +196,7 @@ export function makePenny(x: number, y: number, v: CoinValue = 1): Bolt {
   const g = coinMesh(v);
   g.position.set(x, y, 0);
   if (SOLO && v === 1) g.scale.setScalar(1.3);   // round 11: a penny is rare now, so it is bigger and easy to spot
+  if (SOLO) pennyAura(g);
   return { x, y, m: g, alive: true, t: Math.random() * 6, v };
 }
 
@@ -406,6 +407,13 @@ export function makePower(kind: PowerKind, x: number, y: number, home?: HomeKind
     m.position.set(x, y, 0);
     return { kind, x, y, m, alive: true, t: 0 };
   }
+  if (kind === 'puff') {
+    // round 17: a fresh cheese puff, turning slowly in the air
+    const wob = new THREE.Group(); wob.name = 'wob'; wob.add(freshPuff()); m.add(wob);
+    m.add(new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.022, 6, 32), glowRing));
+    m.position.set(x, y, 0);
+    return { kind, x, y, m, alive: true, t: 0 };
+  }
   if (kind === 'home') {
     // a lost thing on its way home: it glows, it hums, and it will not wait
     const it = homeThing(home ?? 'kite'); it.scale.setScalar(0.62); it.position.y = -((it.userData.cy as number) ?? 1) * 0.62; it.name = 'item';
@@ -509,8 +517,16 @@ export class Level {
     for (const c of this.combs) this.scene.remove(c.m);
     for (const k of this.keys) this.scene.remove(k.m);
     this.platforms = []; this.bolts = []; this.hazards = []; this.powers = []; this.finds = []; this.combs = []; this.keys = [];
-    this.topY = startY; this.sinceStar = 0; this.sinceFind = 8; this.keyOut = false; this.sinceThing = 2; this.sincePenny = 0; this.nextPenny = 6; this.crowdAt = startY + 50 + this.rand() * 30; this.deck = []; this.sinceHome = 0; this.nextHome = 60 + this.rand() * 60; this.sinceKeys = 0; this.nextKeys = 40 + this.rand() * 120;
+    this.topY = startY; this.sinceStar = 0; this.sinceFind = 8; this.keyOut = false; this.sinceThing = 2; this.sincePenny = 0; this.nextPenny = 6; this.crowdAt = startY + 50 + this.rand() * 30; this.deck = []; this.sinceHome = 0; this.nextHome = 60 + this.rand() * 60; this.sinceKeys = 0; this.nextKeys = 40 + this.rand() * 120; this.sincePuff = 0; this.nextPuff = 14 + this.rand() * 10;
     this.spots = []; this.bands = []; this.longGap = false; this.reachY = startY; this.placedSp.clear();
+  }
+
+  /** round 17: back to a rest stop. Everything is cleared and the climb is built again from that one seat up. */
+  restartAt(x: number, y: number, w: number) {
+    this.reset(y);
+    const p = this.add('normal', x, y, w);
+    this.topY = y; this.reachY = y; this.lastX = x; this.claim(x, y + 0.75, 0.9);
+    return p;
   }
 
   add(type: PType, x: number, y: number, w: number, look?: Look, side = 1) {
@@ -532,7 +548,7 @@ export class Level {
   private longGap = false;
   private reachY = 0;        // the highest solid piece so far: the next one must be within MAX_STEP of it
   private sinceThing = 0;    // how far since the last lost thing stood in for a seat
-  private sincePenny = 0; private nextPenny = 8; private crowdAt = 70; private lastX = 0;   // round 11: the standalone's rare pennies
+  private sincePenny = 0; private nextPenny = 8; private crowdAt = 70; private lastX = 0; private sincePuff = 0; private nextPuff = 20;   // round 11: the standalone's rare pennies
   private sinceKeys = 0; private nextKeys = 0;    // Grandpa's car keys: every 650 to 1000 m
   private sinceHome = 0; private nextHome = 60;   // how far since the last lost thing going home, and when the next is due
   private deck: string[] = [];   // the lost things, shuffled: each turns up once before any comes round again
@@ -601,12 +617,17 @@ export class Level {
       const kn = this.knobs?.(h * 2) ?? null;
       // round 11 (Luke: "slow the overall pace down... time to think"): in the standalone the seats sit further apart, so a
       // bounce lands where you meant it to, with a short crowded stretch now and then (every 120 to 200 m, about 20 m long)
-      const crowd = !SOLO || warm || (h >= this.crowdAt && h < this.crowdAt + 10);
+      const crowd = !SOLO || (h >= this.crowdAt && h < this.crowdAt + 10);
       if (SOLO && h >= this.crowdAt + 10) this.crowdAt = h + 60 + R() * 40;
-      let gap = crowd ? 1.6 + d * 1.0 + R() * 0.5 + (kn?.gapAdd ?? 0)   // 3.25 at most: a normal bounce (3.75 high) always makes it
-        : 2.0 + d * 0.75 + R() * 0.35 + (kn?.gapAdd ?? 0);   // never more than the old widest (3.1)
+      // round 17 (Luke: "sometimes at least in the beginning theres like 10 platforms stacked. they should be spread out a
+      // bit more"): the busy stretches and the first 100 m start wider apart, and the calm stretches are as roomy at 0 m
+      // as at 500 m. Never past 3.2, so a normal bounce (3.75 high) always makes it.
+      let gap = !SOLO ? 1.6 + d * 1.0 + R() * 0.5 + (kn?.gapAdd ?? 0)
+        : crowd ? 2.05 + d * 0.8 + R() * 0.35 + (kn?.gapAdd ?? 0)
+        : 2.6 + d * 0.25 + R() * 0.35 + (kn?.gapAdd ?? 0);
+      gap = Math.min(gap, 3.2);
       let w = (THREE.MathUtils.lerp(1.6, 1.1, d) + R() * 0.25) * (kn?.narrow ?? 1) * (warm ? 1.18 : 1);
-      if (warm) gap = Math.min(gap, 1.95);
+      if (warm) gap = SOLO ? 2.3 + R() * 0.3 : Math.min(gap, 1.95);   // round 17: the kinder start is roomy too, just a bit closer
       if (!crowd) w *= 1.1;   // round 11: further apart, so a little wider: the same climb, just calmer   // slim enough that three sit side by side with air between
       let type: PType = 'normal';
       let look: Look | undefined, side = R() < 0.5 ? -1 : 1;
@@ -799,6 +820,17 @@ export class Level {
           if (this.tryBolt(px, y + 1.9 + R() * 0.9)) { this.sincePenny = 0; this.nextPenny = 14 + R() * 10; }
         }
       }
+      // round 17: a fresh cheese puff every 70 to 110 m (the first one by about 30 to 50 m), out over the air beside a seat
+      if (SOLO && this.weird) {
+        this.sincePuff += gap;
+        if (this.sincePuff > this.nextPuff) {
+          const sx = x + (R() < 0.5 ? -1 : 1) * (w / 2 + 0.8 + R() * 0.6), px = THREE.MathUtils.clamp(Math.abs(sx) > hw - 0.6 ? x - (sx - x) : sx, -hw + 0.6, hw - 0.6), py = y + 1.5 + R() * 0.6;
+          if (this.free(px, py, 0.5)) {
+            const pw = makePower('puff', px, py); this.powers.push(pw); this.scene.add(pw.m); this.claim(px, py, 0.5);
+            this.sincePuff = 0; this.nextPuff = 35 + R() * 20;
+          }
+        }
+      }
       // an arc of coins off to one side
       if (!SOLO && R() < 0.1) {
         const cx = THREE.MathUtils.clamp(x + (R() - 0.5) * 2, -hw + 0.5, hw - 0.5);
@@ -879,7 +911,10 @@ export class Level {
     }
     for (const b of this.bolts) {
       b.t += dt;
-      b.m.rotation.y = b.v === 1 ? b.t * 3.5 : Math.sin(b.t * 2.6) * 1.1;   // silver turns slowly from side to side, so the number is always readable
+      // silver turns slowly from side to side, so the number is always readable; round 17: so does the penny (spinning, it
+      // spent half its time edge-on and brown)
+      b.m.rotation.y = b.v === 1 && !SOLO ? b.t * 3.5 : Math.sin(b.t * 2.6) * (b.v === 1 ? 0.95 : 1.1);
+      if (SOLO) pennyShimmer(b.m, b.t);
       if (b.vx !== undefined) { b.m.position.x = b.x; b.m.position.y = b.y; }
       else b.m.position.y = b.y + Math.sin(b.t * 3) * 0.06;
     }

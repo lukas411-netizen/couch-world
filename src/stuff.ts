@@ -83,6 +83,33 @@ function puff(p: Platform, w: number) {
   }
 }
 
+// ------------------------------------------------------------------ round 17: a fresh cheese puff (a pickup)
+// Luke: "we also need cheese puffs". A fresh one, curly and bright, hangs in the air now and then. Grab it for a few
+// big cheesy bounces. (The stale one above is the seat that gives way.)
+const curlG = once(() => {
+  const g = new THREE.SphereGeometry(1, 30, 26);
+  const p = g.attributes.position as THREE.BufferAttribute, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const t = Math.abs(v.y); v.set(v.x * 0.17 * (1 - t * t * 0.25), v.y * 0.5, v.z * 0.17 * (1 - t * t * 0.25));   // a fat sausage
+    // knobbly all over, like the real thing
+    const n = 1 + Math.sin(v.y * 17 + v.x * 9) * Math.sin(v.z * 15 + v.y * 6) * 0.12 + Math.sin(v.y * 41 + v.z * 23) * 0.05;
+    const a = v.y * 2.5, r = 0.4 - v.x * n;   // bent round into a lazy C
+    p.setXYZ(i, Math.cos(a) * r - 0.4, Math.sin(a) * r, v.z * n);
+  }
+  g.computeVertexNormals(); return g;
+});
+const freshM = std(0xff8c1a, { roughness: 0.9, emissive: 0xa04200, emissiveIntensity: 0.55 });
+export function freshPuff() {
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(curlG(), freshM); m.rotation.z = -0.5; m.position.x = 0.2; g.add(m);
+  for (let k = 0; k < 9; k++) {
+    const s = new THREE.Mesh(ICO, puffDust); s.scale.setScalar(0.016 + (k % 3) * 0.005);
+    const a = (k / 8 - 0.5) * 1.8, r = 0.4 + 0.15 * ((k % 3) - 1) * 0.6; s.position.set(Math.cos(a) * r - 0.4, Math.sin(a) * r, 0.13 + (k % 2) * 0.02); m.add(s);
+  }
+  return g;
+}
+
 // ------------------------------------------------------------------ the fork: a springy diving board
 // Drawn as a real dinner fork seen from above: a rounded handle, a slim neck that flares into the head, four tines with
 // rounded tips that curve up a little at the end, every edge bevelled so the steel catches the light like the spoon's.

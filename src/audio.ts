@@ -110,6 +110,54 @@ export class Audio {
     src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.02);
   }
 
+  /** round 17: something like a voice. A buzz sung through two formants ("aah", "ooh", "uhh"), sliding from f0 to f1.
+   *  trem (Hz) roughens it into a growl, a burp or a snore; vib (0..1) is a singer's wobble that grows as the note goes on. */
+  private voice(f0: number, f1: number, dur: number, vol: number, when = 0, form: [number, number] = [800, 1250], trem = 0, vib = 0, fade = 0.12) {
+    const ctx = this.ctx; if (!ctx) return;
+    const t = ctx.currentTime + when;
+    const o = ctx.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
+    if (vib > 0) { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = 6.5; lg.gain.setValueAtTime(0.001, t); lg.gain.linearRampToValueAtTime(f0 * 0.06 * vib, t + dur); l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dur + 0.05); }
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.04, dur * 0.2));
+    g.gain.setValueAtTime(vol, t + Math.max(0.05, dur - fade)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    let out: AudioNode = g;
+    if (trem > 0) { const a = ctx.createGain(); a.gain.value = 0.55; const l = ctx.createOscillator(), lg = ctx.createGain(); l.type = 'square'; l.frequency.value = trem; lg.gain.value = 0.45; l.connect(lg); lg.connect(a.gain); l.start(t); l.stop(t + dur + 0.05); g.connect(a); out = a; }
+    for (const [i, f] of form.entries()) { const b = ctx.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 5; const fg = ctx.createGain(); fg.gain.value = i ? 0.7 : 1.4; o.connect(b); b.connect(fg); fg.connect(g); }
+    out.connect(this.sfxBus);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  // ---- round 17 (Luke: "some screams and funny sfx"). All made here, nothing loaded, a handful of nodes each.
+  /** going down the couch: a long falling yell. Dad low, Mom a startled "oh!", the girls higher */
+  scream(who = 'dad') {
+    if (who === 'mom') { this.voice(620, 760, 0.16, 0.3, 0, [500, 900]); this.voice(700, 330, 0.7, 0.28, 0.18, [500, 900], 0, 0.6, 0.5); return; }
+    const f = who === 'dad' ? 250 : who === 'iris' ? 520 : 610;
+    this.voice(f, f * 1.45, 0.12, 0.34, 0, [850, 1300]); this.voice(f * 1.45, f * 0.52, 1.05, 0.34, 0.11, [850, 1300], 0, 1, 0.8);
+  }
+  /** a short startled yelp (flung by something, or a near thing) */
+  yelp(who = 'dad') { const f = who === 'dad' ? 230 : who === 'mom' ? 480 : 560; this.voice(f, f * 1.7, 0.2, 0.26, 0, [700, 1500]); }
+  burp() { this.voice(92, 58, 0.5, 0.5, 0, [380, 820], 31); this.voice(140, 70, 0.32, 0.22, 0.05, [600, 1000], 43); this.tone('sine', 70, 45, 0.3, 0.3); }
+  oof() { this.voice(190, 95, 0.2, 0.42, 0, [420, 780]); this.tone('sine', 120, 45, 0.16, 0.5); this.hiss(0.14, 0.3, 500, 200, 0, 0.8, 'lowpass'); }
+  /** asleep on a seat: one breath in (a rattle) and a whistle out */
+  snoreZ() { this.voice(70, 62, 0.75, 0.3, 0, [300, 650], 24); this.hiss(0.75, 0.22, 260, 180, 0, 3); this.tone('sine', 1250, 760, 0.55, 0.07, 0.95); this.hiss(0.55, 0.1, 900, 500, 0.95, 2); }
+  /** waking with a start: a snort */
+  snort() { this.hiss(0.16, 0.5, 500, 1400, 0, 3); this.voice(120, 210, 0.16, 0.3, 0.02, [450, 1100], 38); }
+  /** a shaken can let go: crack, then a long rush of fizz */
+  fizz() { this.tone('square', 1900, 500, 0.04, 0.3); this.hiss(0.7, 0.55, 5200, 7600, 0.02, 0.8, 'highpass'); this.hiss(0.5, 0.3, 1800, 3200, 0.02, 1.5); this.tone('sine', 180, 520, 0.5, 0.2, 0.02); }
+  /** an empty can: a sad little spit */
+  pfft() { this.hiss(0.14, 0.3, 3200, 1500, 0, 1.2); this.tone('sine', 300, 180, 0.1, 0.12); }
+  /** the hat going round: three quick chops of air */
+  hatSpin() { for (let i = 0; i < 4; i++) this.hiss(0.07, 0.3, 1500 + i * 250, 3200, i * 0.085, 2); this.tone('sine', 420, 700, 0.3, 0.08); }
+  hatBack() { this.tone('sine', 300, 200, 0.07, 0.25); this.hiss(0.05, 0.25, 900, 500, 0, 1, 'lowpass'); }
+  /** jeans hauled up: denim, then a small strangled "hup" */
+  hike() { this.hiss(0.16, 0.45, 700, 3800, 0, 2.2); this.tone('triangle', 240, 620, 0.14, 0.14); this.voice(260, 420, 0.13, 0.26, 0.1, [600, 1600]); }
+  /** a cheese puff: two dry crunches */
+  crunch() { this.hiss(0.07, 0.6, 2600, 1200, 0, 1.4); this.hiss(0.09, 0.5, 2000, 800, 0.11, 1.2); this.tone('square', 180, 90, 0.05, 0.15); }
+  /** the brick zombie, close by: a low plastic moan */
+  groan() { this.voice(105, 78, 0.8, 0.16, 0, [330, 700], 0, 0.8, 0.4); }
+  /** a yawn and a stretch: up and over */
+  yawn() { this.voice(150, 250, 0.35, 0.2, 0, [600, 1000]); this.voice(250, 110, 0.7, 0.2, 0.33, [500, 900], 0, 0.5, 0.5); }
+
   boing(pitch = 1) {
     this.tone('sine', 180 * pitch, 620 * pitch, 0.16, 0.7);
     this.tone('triangle', 360 * pitch, 900 * pitch, 0.12, 0.25);
@@ -172,6 +220,14 @@ export class Audio {
   // stayed hidden: a soft, relieved chime
   eyeHidden() { [587, 740, 880].forEach((f, i) => this.tone('sine', f, f, 0.35, 0.22, i * 0.09)); }
   whoosh() { this.hiss(0.5, 0.5, 300, 2400, 0, 0.8); }
+  /** round 14: a breather on the way up: three puffs out */
+  pant() { for (let i = 0; i < 3; i++) this.hiss(0.16, 0.32, 900, 500, i * 0.32, 1.2, 'lowpass'); this.tone('sine', 140, 110, 0.5, 0.15, 0.1); }
+  /** round 14: Dad's big sneeze. A rising breath in ("aah"), then the burst ("CHOO"), then a little sniff */
+  sneeze() {
+    this.tone('sawtooth', 210, 330, 0.16, 0.1); this.tone('sine', 420, 640, 0.16, 0.16); this.hiss(0.16, 0.22, 700, 1500, 0, 2.5);
+    this.hiss(0.26, 0.95, 4200, 1300, 0.15, 0.9); this.tone('square', 260, 110, 0.12, 0.22, 0.15); this.tone('sine', 150, 70, 0.2, 0.4, 0.15);
+    this.hiss(0.07, 0.25, 2600, 3400, 0.5, 3);
+  }
   // ---- the lost things down the couch ----
   /** a popcorn kernel going off */
   kernel() { this.tone('square', 260, 1500, 0.05, 0.45); this.hiss(0.09, 0.7, 2400, 900, 0, 0.8); this.tone('sine', 700, 1100, 0.1, 0.25, 0.04); }

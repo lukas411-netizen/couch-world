@@ -8,7 +8,7 @@ import { makeBrickMan, makeCrumb, makeCrayon } from './lost';
 import { wisp, door, stairs, whale } from './weird';
 import { seamEye, lostPencil } from './couch';
 import { FINDS, dustClump } from './couch';
-import { makeZipper, makeThing, bunnyMesh, forkPic, makeComb, carKeys, homeThing, makeSockWorm, makeLolly, makeBall, makeTeeth } from './stuff';
+import { freshPuff, makeZipper, makeThing, bunnyMesh, forkPic, makeComb, carKeys, homeThing, makeSockWorm, makeLolly, makeBall, makeTeeth } from './stuff';
 import { overdueBook } from './weird';
 import { K } from './save';
 import { SOLO } from './solo';
@@ -25,7 +25,7 @@ export const ENTRIES: Entry[] = [
   { id: 'peeper', name: 'Lint Peeper', creature: true, where: 'Everywhere', text: 'A clump of lint with one big eye. It drifts after you and never blinks first. Not to be mixed up with a dust bunny.', make: () => makePeeper(0, 0, [0, 0]).m },
   { id: 'moth', name: 'Dust Moth', creature: true, where: 'Everywhere', text: 'Lost letters, mostly. The writing on their wings is what they said.', make: () => makeMoth(0, 0, [0, 0]).m },
   { id: 'flytrap', name: 'Snap Cushion', creature: true, where: 'Everywhere', text: 'A throw pillow with a zipper for a mouth. Zipped shut, it is only a pillow. Unzipped, it is hungry.', make: () => { const h = makeSnapper(fakePlat); h.parts!.top.rotation.x = -0.9; h.m.rotation.y = 0.25; return h.m; } },
-  { id: 'brick', name: 'Brick Man', creature: true, where: 'Everywhere', text: 'Built from toy bricks that went missing one at a time. He guards his seat and will not share it.', make: () => makeBrickMan(fakePlat).m },
+  { id: 'brick', name: 'Brick Man', creature: true, where: 'Everywhere', text: 'One toy brick that went down the cushions years ago and never stopped walking. Arms out. Eyes glazed. He wants your seat.', make: () => makeBrickMan(fakePlat).m },
   { id: 'crumb', name: 'Crumb', creature: true, where: 'Everywhere', text: 'A bit of toast from a breakfast long ago. It has been running ever since.', make: () => makeCrumb(0, 0, [0, 0]).m },
   { id: 'crayon', name: 'Crayon Guy', creature: true, where: 'Everywhere', text: 'He scribbles a zigzag through the air. Nobody has ever seen what he is drawing.', make: () => makeCrayon(0, 0, [0, 0]).m },
   { id: 'lantern', name: 'Lint Angler', creature: true, where: 'Above 180 m', text: 'A fish knitted from lint, with a button for an eye. The glowing lure gives pennies. The fish bites.', make: () => makeLantern(0, 0, [0, 0]).m },
@@ -51,6 +51,7 @@ export const ENTRIES: Entry[] = [
   { id: 'comb', name: 'The Comb', where: 'Above 54 m', text: 'Climb the teeth. There is a hair from everyone who ever lived here.', make: () => makeComb(0, 0, 2.2, 1).m },
   { id: 'oldremote', name: 'The Old Remote', where: 'Everywhere', text: 'From the TV before this one. Every button still works. Channel 7 has one dot too many.', make: thing('remote', 2.3) },
   { id: 'king', name: 'The Missing King', where: 'Above 60 m', text: 'Every deck in the house has fifty-one cards. This is the other one. It is always the king.', make: thing('card', 1.5, 'moving') },
+  { id: 'freshpuff', name: 'Fresh Cheese Puff', where: 'Everywhere', text: 'Grab one out of the air. Three big bounces. Orange fingers for a week.', make: freshPuff },
   { id: 'puff', name: 'Stale Cheese Puff', where: 'Above 120 m', text: 'It will hold you once. Orange fingers forever.', make: thing('puff', 1.3, 'crumble') },
   { id: 'tvdinner', name: 'TV Dinner, 1974', where: 'Above 72 m', text: 'Peas, mash and a brownie. Still warm. Nobody knows who is keeping it warm.', make: thing('tray', 2.5) },
   { id: 'carkeys', name: "Grandpa's Car Keys", where: 'Above 110 m', text: 'They jingle, drop a little change and slip away. Not yet, they say. Not yet.', make: carKeys },
