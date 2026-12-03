@@ -439,7 +439,11 @@ const goalPay = (i: number) => (SOLO ? 5 + 3 * i : 25 + 15 * i);
 let askDone = false;      // Dad's ask was finished on this climb
 const goals = SOLO ? goalsLoad() : [];
 let runGoals: number[] = [];       // floors whose goal was finished on this climb
+// Luke 2026-12-02: "eliminate the goals per floor. It's too much and I never look at the goals." The floors stay (names,
+// scenery, sights, scenes); nothing is counted on them any more. What was saved under cw.goals is left exactly as it is.
+const GOALS_OFF = SOLO;
 function goalSet(i: number, n: number) {
+  if (GOALS_OFF) return;
   const f = FLOORS[i]; if (!f || goals[i] >= f.need) return;
   goals[i] = Math.min(f.need, n);
   if (goals[i] < f.need) return;
@@ -1655,7 +1659,7 @@ function showRecap(score: number, isBest: boolean, prevBest: number) {
   if (cameOut()) nx.innerHTML = 'Next: <b>do it again</b> as somebody else.';
   else if (SOLO) {
     // the one next thing: the first goal still open on a floor already reached
-    const top = floorAt(Math.max(score, prevBest)), gi = FLOORS.findIndex((f, k) => k <= top && goals[k] < f.need);
+    const top = floorAt(Math.max(score, prevBest)), gi = GOALS_OFF ? -1 : FLOORS.findIndex((f, k) => k <= top && goals[k] < f.need);
     if (gi >= 0 && !(nz && nz.m - score <= 25)) nx.innerHTML = `Next: <b>${FLOORS[gi].goal}</b> ${gi === floorAt(score) ? 'on this floor' : 'in ' + FLOORS[gi].name}${FLOORS[gi].need > 1 ? ` (${Math.floor(goals[gi])}/${FLOORS[gi].need})` : ''}.`;
     // something the penny jar can buy right now beats everything else: that is the "one more time"
     const can = meta.UPGRADES.filter((u) => { const p = meta.upPrice(u.id); return p > 0 && p <= meta.pennies(); }).sort((a, b) => meta.upPrice(a.id) - meta.upPrice(b.id))[0];
@@ -2928,6 +2932,7 @@ function goalPic(kind: GoalKind) {
 }
 function bumpEl(el: HTMLElement | null) { if (!el) return; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
 function goalChip() {
+  if (GOALS_OFF) { if (goalEl) show(goalEl, false); return; }
   if (!SOLO || !goalEl) return;
   const i = floorAt(Math.max(0, B.y * METERS)), f = FLOORS[i], n = Math.min(f.need, Math.floor(goals[i])), done = n >= f.need;
   const key = i + ':' + n; if (key === goalKey) return;
@@ -3418,7 +3423,7 @@ function setHome() {
     : nz ? `${nz.m - best} m to <b>${nz.name}</b>` : SOLO && best < END_M ? `${END_M - best} m to <b>the way out</b>` : `Past <b>${zoneOf(best).name}</b>, nobody knows`;
   if (SOLO) {
     const set = (id: string, t: string) => { const el = document.getElementById(id); if (el) el.textContent = t; };
-    set('floorsN', goalsDone(goals) + '/' + FLOORS.length); set('quotesN', String(banter.heardLoad().size)); set('boxN', meta.jarsFull().size + '/' + meta.JARS.length); set('shopN', String(meta.pennies()));
+    set('floorsN', (GOALS_OFF ? (save.best > 0 ? floorAt(save.best) + 1 : 0) : goalsDone(goals)) + '/' + FLOORS.length); set('quotesN', String(banter.heardLoad().size)); set('boxN', meta.jarsFull().size + '/' + meta.JARS.length); set('shopN', String(meta.pennies()));
     { const any = spot.somethingToBuy(); show($('shopDot'), meta.UPGRADES.some((u) => { const p = meta.upPrice(u.id); return p > 0 && p <= meta.pennies(); })); const sd = document.getElementById('spotDot'); if (sd) show(sd, any); }
     setLiftUi(); setAsk(); setCal(); setNote();
   }
@@ -3446,15 +3451,15 @@ function openSheet(kind: 'floors' | 'box' | 'settings' | 'grown' | 'shop' | 'sec
   const body = $('sheetBody'), title = $('sheetTitle'), count = $('sheetCount'); body.innerHTML = ''; body.scrollTop = 0;
   if (kind === 'floors') {
     const sights = pull.sightsSeen();
-    title.textContent = 'The Floors'; count.textContent = `${goalsDone(goals)} of ${FLOORS.length} goals · ${sights.size} of ${pull.SIGHTS.length} sights`;
+    title.textContent = 'The Floors'; count.textContent = `${GOALS_OFF ? `${save.best > 0 ? floorAt(save.best) + 1 : 0} of ${FLOORS.length} floors` : `${goalsDone(goals)} of ${FLOORS.length} goals`} · ${sights.size} of ${pull.SIGHTS.length} sights`;
     const top = floorAt(save.best);
     for (let i = FLOORS.length - 1; i >= 0; i--) {
-      const f = FLOORS[i], seen = i <= top + 1, done = goals[i] >= f.need, d = document.createElement('div');
+      const f = FLOORS[i], seen = i <= top + 1, done = GOALS_OFF ? false : goals[i] >= f.need, d = document.createElement('div');
       d.className = 'frow' + (done ? ' done' : '') + (i > top ? ' ahead' : '') + (seen ? '' : ' dark');
       const pct = Math.round(Math.min(1, goals[i] / f.need) * 100);
-      d.innerHTML = `<span class="no">${i + 1}</span><span class="tx"><b>${seen ? f.name : '? ? ?'}</b><small>${seen ? (i > top ? `Starts at ${f.m} m. ` : '') + f.goal : 'Nobody has been up this far.'}</small>`
-        + (seen && !done && f.need > 1 && i <= top ? `<i class="bar"><u style="width:${pct}%"></u></i>` : '')
-        + (sights.has(i) ? `<small class="sg">${pull.SIGHTS[i][0]}. ${pull.SIGHTS[i][1]}</small>` : i <= top ? '<small class="sg unseen">One sight here, not seen yet.</small>' : '') + `</span>` + (done ? '<em>DONE</em>' : seen && i <= top && f.need > 1 ? `<em class="n">${Math.floor(goals[i])}/${f.need}</em>` : '');
+      d.innerHTML = `<span class="no">${i + 1}</span><span class="tx"><b>${seen ? f.name : '? ? ?'}</b><small>${seen ? (GOALS_OFF ? `${i > top ? 'Starts at' : 'From'} ${f.m.toLocaleString()} m.` : (i > top ? `Starts at ${f.m} m. ` : '') + f.goal) : 'Nobody has been up this far.'}</small>`
+        + (!GOALS_OFF && seen && !done && f.need > 1 && i <= top ? `<i class="bar"><u style="width:${pct}%"></u></i>` : '')
+        + (sights.has(i) ? `<small class="sg">${pull.SIGHTS[i][0]}. ${pull.SIGHTS[i][1]}</small>` : i <= top ? '<small class="sg unseen">One sight here, not seen yet.</small>' : '') + `</span>` + (done ? '<em>DONE</em>' : GOALS_OFF ? (i <= top ? '<em>BEEN</em>' : '') : seen && i <= top && f.need > 1 ? `<em class="n">${Math.floor(goals[i])}/${f.need}</em>` : '');
       body.appendChild(d);
     }
   } else if (kind === 'quotes') {
@@ -4273,7 +4278,7 @@ function updateCamera(dt: number) {
       if (SOLO && state === 'play' && z.index > zoneIdx && !pitSeen.has(z.index) && alt < END_M - 300 && meId() === 'dad' && !!banter.FLOOR_SCENES[z.index] && !banter.heardLoad().has('f-' + z.index)) {   // Luke: "way too frequent". Only the first time ever he reaches a floor
         pitSeen.add(z.index); pitDue = true; pitFloor = z.index; }
       // round 6: one card per floor, not two. A floor with its goal still open gets the card with the goal on it; a finished one just its name
-      const open = SOLO && state === 'play' && goals[z.index] < FLOORS[z.index].need;
+      const open = !GOALS_OFF && SOLO && state === 'play' && goals[z.index] < FLOORS[z.index].need;
       if (z.index > zoneIdx && state === 'play' && !open) pop(z.name.toUpperCase(), 'zone', { x: VW() / 2, y: window.innerHeight * 0.3 });
       if (open) { const f = FLOORS[z.index]; toast(f.goal + (f.need > 1 ? ` (${Math.floor(goals[z.index])}/${f.need})` : ''), `Floor ${z.index + 1}: ${f.name}`, 3200); }
       zoneIdx = z.index;
