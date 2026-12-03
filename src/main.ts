@@ -1883,7 +1883,7 @@ function meshes(h: CastHero, re: RegExp) { const out: THREE.Mesh[] = []; h.root.
 /** Dad's new flannel: the red check becomes a green-and-navy one (vertex colours, so no new texture) */
 function flannel(dad: CastHero, on: boolean) {
   const c = new THREE.Color(), hsl = { h: 0, s: 0, l: 0 };
-  for (const m of meshes(dad, /^Dad_(plaid|shirt)$/)) {
+  for (const m of meshes(dad, /^Dad_(plaid|shirt|rolls)$/)) {
     const a = m.geometry.getAttribute('color') as THREE.BufferAttribute; if (!a) continue;
     const o = keep(origCol, a), n = a.itemSize;
     for (let i = 0; i < a.count; i++) {
@@ -1981,6 +1981,8 @@ function dadKit(dad: CastHero, fit: string) {
   { const o = dad.nodes['Dad_buttons'] ?? dad.root.getObjectByName('Dad_buttons'); if (o) o.visible = !fb && !ski; }
   { const o = dad.root.getObjectByName('Dad_cuffs'); if (o) o.visible = !beach && !fb; }
   { const o = dad.root.getObjectByName('Dad_cappatch'); if (o) o.visible = !fb && !wed && !ski; }
+  // round 16: work boots come off at the beach (the socks are painted as bare feet)
+  for (const k of ['Dad_shoes', 'Dad_soles', 'Dad_bootcollar', 'Dad_laces']) { const o = dad.root.getObjectByName(k); if (o) o.visible = !beach; }
   // FOOTBALL: an old gold helmet with a maroon stripe and a grey face mask, big shoulder pads, number 74 front and back
   onBone(dad, 'Head', 'k-helmet', fb, () => {
     const g = new THREE.Group(), gold = kitM(0xd9a62e, 0.28, 0.35), mar = kitM(0x7a1f2b, 0.5), grey = kitM(0x9aa0a8, 0.35, 0.6);
@@ -2048,9 +2050,9 @@ function applyRewards() {
   for (const w of [0, 1, 3, 4] as spot.Who[]) dress(w, full);   // round 11: what each of them has on is picked in the Spotlight
 }
 // ================================================================ round 11: what everybody has on (spot.ts FITS and EXTRAS)
-const PAINTABLE = /_(shirt|sleeves|shorts|shoes|shoetrim|dress|belt|plaid|cap|capfront|cappeak|sockband|placket|pockets|flaps|collar|cuffs)$/;
+const PAINTABLE = /_(shirt|sleeves|shorts|shoes|shoetrim|dress|belt|plaid|cap|capfront|cappeak|sockband|socks|placket|pockets|flaps|collar|cuffs|rolls)$/;
 // round 14: Dad's shirt has a collar, placket and pockets, his jeans have cuffs: they wear what the shirt and jeans wear
-const PART_AS: Record<string, string> = { placket: 'shirt', pockets: 'shirt', flaps: 'shirt', collar: 'shirt', cuffs: 'shorts' };
+const PART_AS: Record<string, string> = { placket: 'shirt', pockets: 'shirt', flaps: 'shirt', collar: 'shirt', cuffs: 'shorts', rolls: 'shirt' };   // round 16: rolled sleeve ends
 /** one model part in new colours. A plain colour keeps the part's own shading (folds, seams, the check's dark lines);
  *  stripes run round the body; a hue turns the part's own colours round the wheel (Dad's check stays a check) */
 function paint(m: THREE.Mesh, p: spot.Paint | { hue: number; sat?: number; light?: number }) {
@@ -2080,7 +2082,7 @@ function paint(m: THREE.Mesh, p: spot.Paint | { hue: number; sat?: number; light
         if (k === 2 && hv < 0.3) k = 1;
       } else if ('band' in p) k = (pos.getY(i) - y0) / Math.max(1e-4, y1 - y0) >= p.at ? 0 : 1;
       c.copy(cc[k] ?? cc[0]);
-      if ('band' in p && k === 1) { /* skin: no cloth shading */ } else c.multiplyScalar(THREE.MathUtils.clamp(0.94 + (lum(i) / mean - 1) * 0.15, 0.85, 1.06));
+      if ('band' in p && k === 1) { /* skin: no cloth shading */ } else c.multiplyScalar(THREE.MathUtils.clamp(0.94 + (lum(i) / mean - 1) * ('solid' in p ? 0.05 : 0.15), 0.85, 1.06));   // round 16: a plain colour hides the check
       a.setXYZ(i, c.r, c.g, c.b);
     }
     a.needsUpdate = true; return;

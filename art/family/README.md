@@ -11,5 +11,10 @@ Sculpted in the Art Studio so they match the girls: same clay, same face dials, 
 - A picture: `node studio/studio_run.mjs '[{"who":"dad","out":"out/dad.png","stageOnly":true,"wait":900,"cam":[0.7,1.05,3.3],"look":[0,0.9,0]}]'`
   (add `"detail":"full"` for full detail).
 
-Dad: about 1.76 m, beard, trucker hat (navy, cream front, orange patch), red check shirt, jeans, grey work socks.
+Dad (round 16, look flag `r16`): about 1.71 m, trucker hat (navy, cream foam front, curved bill, stitched orange patch with a pine tree), short brown hair, sleepy lids, rosy nose, groomed beard and moustache, red woven check shirt with rolled sleeves over a grey tee, jeans rolled above wheat work boots, grey wool socks with red rings.
 Mom: about 1.63 m, long brunette hair, mustard dress with a belt, flats.
+
+Dad's old look (rounds 13 to 15) is kept, in case Luke wants him back (Luke 2026-12-03, "keep the old look just in case"):
+- `dad-round15.glb` here is the exact model that shipped before round 16. To switch back: copy it over `public/cast/dad.glb`
+  and rebuild (`VITE_SOLO=1 npm run build`). The boots, socks and rolled sleeves code in the game is harmless without them.
+- In the studio the same look is `dadClassic` (LOOKS in characters.js), so it can be tweaked and re-exported like any other.

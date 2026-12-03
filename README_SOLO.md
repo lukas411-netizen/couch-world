@@ -167,3 +167,20 @@ on 2026-12-01 (same as game-next then). Plan doc: https://claude.ai/artifact/Qjj
   cannonball. Research used (Google building for kids, NN/g children's touch targets, Apple HIG games, Unity mobile UI,
   Xbox contrast guideline, Game Developer visual confusion): targets 44 px plus, icons with every label, one look per
   kind of button, fewer words, the hero brightest. Pictures: tools/solo15/audit.cjs (PART, W/H, SHOTS, PORT).
+- Round 16 (2026-12-03, test copy only; Luke: "the dad seems a bit amateur... he's the main character so he's got to look
+  polished... go through each part of him"). DAD'S MODEL only (art/studio/characters.js, look flag `r16`; the girls and Mom
+  are untouched). HAT: a real trucker (a tall flat foam front, fitted panels, a fine mesh, a snap strap at the back, a curved
+  bill bent down at the sides with a green underside, a stitched orange patch with a navy pine tree). HAIR: a proper short
+  haircut under the hat (warm brown clumps, a soft fade at the neckline, stops where the beard starts). FACE: heavy sleepy
+  lids (part `lids`), a bigger rosy nose that keeps its own shading, ears, thicker brows, a groomed beard (soft clumps,
+  lighter at the chin, a clean cheek line, sideburns in front of the ear) and a moustache, a thicker neck. SHIRT: a finer
+  woven check with soft edges, sleeves rolled to mid-forearm (part `rolls`, wears what the shirt wears), a grey tee under
+  the open collar (part `tee`), a collar band all the way round. BODY: the belly grows out of the chest in one curve (no
+  ball under a shelf), sturdier forearms and bigger hands. JEANS: thicker legs, matte denim, a soft fade on the thighs and
+  knees, no gold side stripe, rolled once above the boots. SOCKS: grey ribbed wool with two red rings (part `socks`, a
+  whole foot inside, so the beach outfit paints it as bare feet; the old `sockband` part is gone). BOOTS: wheat work boots
+  (`shoes` = the leather, `soles`, `bootcollar`, `laces`), round toe cap with a stitched seam. Game (main.ts): PAINTABLE
+  adds socks and rolls, PART_AS rolls -> shirt, dadKit hides the boots for Beach Day; spot.ts outfits paint the socks.
+  Export: `cd art && node studio/studio_run.mjs '[{"export":"dad","out":"out/dad.glb","budget":40000}]' && python3
+  family/slim.py out/dad.glb ../public/cast/dad.glb` (needs `ln -s ../node_modules art/node_modules`). The studio has a
+  'fam' line-up (Dad, Mom, Iris, Lulu) for side-by-side pictures.
