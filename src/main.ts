@@ -4270,7 +4270,8 @@ function updateCamera(dt: number) {
     couchWall.mat.color.copy(z.color);
     if (SOLO) lookStep(dt, alt, z.index);
     if (z.index !== zoneIdx) {
-      if (SOLO && state === 'play' && z.index > zoneIdx && !pitSeen.has(z.index) && alt < END_M - 300) { pitSeen.add(z.index); pitDue = true; pitFloor = z.index; }
+      if (SOLO && state === 'play' && z.index > zoneIdx && !pitSeen.has(z.index) && alt < END_M - 300 && meId() === 'dad' && !!banter.FLOOR_SCENES[z.index] && !banter.heardLoad().has('f-' + z.index)) {   // Luke: "way too frequent". Only the first time ever he reaches a floor
+        pitSeen.add(z.index); pitDue = true; pitFloor = z.index; }
       // round 6: one card per floor, not two. A floor with its goal still open gets the card with the goal on it; a finished one just its name
       const open = SOLO && state === 'play' && goals[z.index] < FLOORS[z.index].need;
       if (z.index > zoneIdx && state === 'play' && !open) pop(z.name.toUpperCase(), 'zone', { x: VW() / 2, y: window.innerHeight * 0.3 });
