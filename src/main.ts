@@ -311,7 +311,21 @@ const mult = () => (BDAY && !SOLO ? 1 + combo : 1);   // the standalone has no c
 // room scene but in the game. Really make it fun." So: on the first plain seat of each new floor the screen fades, and comes
 // back close on whoever is climbing, sat down, with the family shouting down the crack. A tap moves it on; it fades back.
 type FsLine = [string, string];
-let pit: null | { t: number; x: number; top: number; i: number; lines: FsLine[]; li: number; lt: number; ld: number; cut: boolean; out: number; isNew: boolean; side: number } = null;
+let pit: null | { t: number; x: number; top: number; i: number; lines: FsLine[]; li: number; lt: number; ld: number; cut: boolean; out: number; isNew: boolean; side: number; nap: number; woke: boolean; zN: number; dream: boolean } = null;
+// ---- ROUND 17: REST STOPS (Luke: "instead of a cut scene he lands on a platform and stops bouncing. the camera zooms in on
+// him.. just a little rest.. maybe he takes a nap zzzzz.. then he's gotta do or say something funny and off he goes, cam
+// zooms out... there should be a point to it" -> "a pit stop being good for one restart at that position, just one").
+// Every 500 m the next plain seat is a rest stop: he sits, nods off, wakes with a snort, the family has its say (the old
+// floor banter, Luke: "I like some of the old pit stop banter too, the one about the cracker"), and he is off again. No
+// fade, no bars: the climb just holds its breath. That seat is then held as ONE restart: the next fall wakes him up on it.
+const REST_EVERY = Math.max(20, Number(params.get('rest')) || 500), NAP = 2.9;
+let restNext = REST_EVERY, cp: null | { x: number; y: number; w: number } = null, rst: null | { t: number; done: boolean } = null, pitZoom = 0;
+const pitCam = { x: 0, top: 0 };
+let cpEl: HTMLElement | null = null;
+function cpChip() {
+  if (!cpEl) { cpEl = document.createElement('div'); cpEl.id = 'cpChip'; cpEl.setAttribute('aria-label', 'One restart from your rest stop'); cpEl.innerHTML = '<svg viewBox="0 0 44 30" aria-hidden="true"><path d="M4 22c0-7 5-10 18-10s18 3 18 10c0 4-5 5-18 5S4 26 4 22z" fill="#fbf6ea" stroke="#3a2a1c" stroke-width="2.2"/><path d="M26 3h7l-7 7h7M14 6h5l-5 5h5" fill="none" stroke="#3a2a1c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'; document.body.appendChild(cpEl); }
+  cpEl.classList.toggle('on', !!cp && state === 'play');
+}
 let pitDue = false, pitFloor = 0, pitSeen = new Set<number>();
 const FS = { root: null as HTMLElement | null, black: null as unknown as HTMLElement, title: null as unknown as HTMLElement, up: null as unknown as HTMLElement, me: null as unknown as HTMLElement, tag: null as unknown as HTMLElement };
 function fsDom() {
@@ -321,30 +335,38 @@ function fsDom() {
   document.body.appendChild(r); FS.root = r;
   FS.black = r.querySelector('.fs-black')!; FS.title = r.querySelector('.fs-title')!; FS.up = r.querySelector('.fs-up')!; FS.me = r.querySelector('.fs-me')!; FS.tag = r.querySelector('.fs-new')!;
 }
-function pitReset() { pit = null; pitDue = false; pitSeen = new Set(); if (FS.root) FS.root.className = ''; }
+function pitReset() { pit = null; pitDue = false; pitSeen = new Set(); if (FS.root) FS.root.className = ''; cp = null; rst = null; pitZoom = 0; restNext = (Math.floor(run.startM / REST_EVERY) + 1) * REST_EVERY; cpChip(); }
 function pitLines(): { id: string; lines: FsLine[] } {
   const id = meId() as 'dad' | 'mom' | 'iris' | 'lulu', heard = banter.heardLoad();
   // Dad, the first time he sits in a floor: that floor's own scene. After that (and for the others) one line of their own
-  const sc = banter.FLOOR_SCENES[pitFloor];
-  if (id === 'dad' && sc && !heard.has('f-' + pitFloor)) return { id: 'f-' + pitFloor, lines: sc as FsLine[] };
+  // round 17: rest stops come every 500 m, not every floor, so the scene is the lowest floor's he has not heard yet
+  if (id === 'dad') for (let f = 1; f <= pitFloor; f++) { const sc = banter.FLOOR_SCENES[f]; if (sc && !heard.has('f-' + f)) return { id: 'f-' + f, lines: sc as FsLine[] }; }
   const ls = banter.PIT[id] ?? banter.PIT.dad;
   const fresh = ls.map((t, i) => i).filter((i) => !heard.has(`p-${id}-${i}`));
   const i = fresh.length ? fresh[Math.floor(Math.random() * fresh.length)] : Math.floor(Math.random() * ls.length);
   return { id: `p-${id}-${i}`, lines: [[id, ls[i]]] };
 }
 const FS_IN = 0.2, FS_UP = 0.42, PIT_Z = +(new URLSearchParams(location.search).get('pitz') ?? 0.3);
-function pitStart(top: number) {
+const DREAM: Record<string, string[]> = {
+  dad: ['I dreamt I fell.', 'Huh. Weird dream.', 'Not again.', 'I was falling. There was a raisin.', "I'm up. I'm up."],
+  mom: ['Goodness. I must have dozed.', 'What a peculiar dream.'], iris: ['That was a dream. Statistically.', 'Noted: do not do that again.'], lulu: ['I DREAMED I COULD FLY! ...Down.', 'Again! No. Not again.'],
+};
+function pitStart(top: number, p?: Platform, dream = false) {
   pitDue = false; fsDom(); const h = bob as CastHero, idx = Math.max(0, kids.indexOf(bob as Buddy));
-  const sc = pitLines(); const isNew = banter.heardAdd(sc.id); if (isNew) R14.newQuotes++;
-  pit = { t: 0, x: B.x, top, i: idx, lines: sc.lines, li: -1, lt: 0, ld: 0, cut: false, out: -1, isNew, side: B.x > 0 ? -1 : 1 };
+  let sc: { id: string; lines: FsLine[] }, isNew = false;
+  if (dream) { const ls = DREAM[meId()] ?? DREAM.dad; sc = { id: '', lines: [[meId(), ls[Math.floor(Math.random() * ls.length)]]] }; }
+  else { sc = pitLines(); isNew = banter.heardAdd(sc.id); if (isNew) R14.newQuotes++; }
+  pit = { t: 0, x: B.x, top, i: idx, lines: sc.lines, li: -1, lt: 0, ld: 0, cut: true, out: -1, isNew, side: B.x > 0 ? -1 : 1, nap: dream ? 1.5 : NAP, woke: false, zN: 0, dream };
+  pitCam.x = B.x; pitCam.top = top;
   h.settle(); h.seat = 'kid'; h.play('idle', 0.15); h.twirl = pit.side * 0.38;   // turned a little, so he reads as sitting
+  h.steady = 0; (h as any).flop = 0; h.eyeShut = dream ? 0.1 : 0.55;
   h.root.position.y = top - (hipH[idx] ?? 0.8) * bob.root.scale.y + 0.04;
   h.root.position.z = B.z + PIT_Z;   // sat at the front edge, so the knees hang over it and not through the cushion
-  audio.flump();
-  particles.emit(B.x, top + 0.05, 0.2, 10, { color: [0xd9c3a0, 0xf2e6cf], speed: 1.6, up: 1, size: 0.1, life: 0.5, grow: 1 });
-  FS.title.innerHTML = `<small>Floor ${pitFloor + 1}</small>${FLOORS[pitFloor]?.name ?? ''}`;
+  if (!dream) { audio.flump(); audio.yawn(); particles.emit(B.x, top + 0.05, 0.2, 10, { color: [0xd9c3a0, 0xf2e6cf], speed: 1.6, up: 1, size: 0.1, life: 0.5, grow: 1 }); }
+  // this seat is the one restart (a fall after a dream restart is a real fall)
+  if (!dream && p) { cp = { x: p.x, y: p.y, w: p.w }; cpChip(); }
   FS.up.classList.remove('on'); FS.me.classList.remove('on'); FS.tag.classList.remove('on');
-  FS.root!.className = 'on dark';
+  FS.root!.className = 'on live';
 }
 function pitSay() {
   if (!pit) return; const [w, text] = pit.lines[pit.li], mine = w === meId();
@@ -354,20 +376,21 @@ function pitSay() {
   if (mine) el.textContent = text; else { el.querySelector('b')!.textContent = ({ dad: 'Dad', mom: 'Mom', iris: 'Iris', lulu: 'Lulu', geo: 'George' } as any)[w] + ', upstairs'; el.querySelector('span')!.textContent = text; el.dataset.who = w; }
   el.classList.add('on');
   audio.blip(w === 'dad' ? 180 : w === 'mom' ? 330 : w === 'iris' ? 520 : 620);
-  if (mine) { (bob as CastHero).lean = 0.12; if (meId() === 'dad' && text.startsWith('AH-CHOO')) { (bob as any).sneeze = 1; audio.sneeze(); } }
+  if (mine) (bob as CastHero).lean = 0.12;
   if (pit.isNew && pit.li === pit.lines.length - 1) FS.tag.classList.add('on');
 }
 /** a tap: on to the next line, and after the last one, back to the climb */
 function pitTap() {
-  if (!pit || pit.out >= 0 || pit.t < FS_UP) return;
+  if (!pit || pit.out >= 0 || pit.t < 0.35) return;
+  if (!pit.woke) { pit.nap = Math.min(pit.nap, pit.t); return; }   // a tap wakes him
   if (pit.li < pit.lines.length - 1) { pit.li++; pitSay(); } else pitOut();
 }
-function pitOut() { if (!pit || pit.out >= 0) return; pit.out = 0; FS.root!.classList.add('dark'); FS.up.classList.remove('on'); FS.me.classList.remove('on'); FS.tag.classList.remove('on'); }
+function pitOut() { if (!pit || pit.out >= 0) return; pit.out = 0; FS.up.classList.remove('on'); FS.me.classList.remove('on'); FS.tag.classList.remove('on'); }
 function pitEnd() {
   if (!pit) return; const h = bob as CastHero;
   h.seat = ''; h.eyeShut = null; h.twirl = 0; h.lean = 0; h.settle(); h.play('jump', 0.05); bob.kick(-6);
-  pit = null; FS.root!.className = 'on'; setTimeout(() => { if (!pit && FS.root) FS.root.className = ''; }, 260);
-  audio.spring(); refill();
+  pit = null; FS.root!.className = '';
+  h.root.position.z = B.z; audio.spring(); refill(); launchFx(0.5);
 }
 function pitStep(dt: number) {
   if (!pit) return; pit.t += dt;
@@ -375,8 +398,23 @@ function pitStep(dt: number) {
   h.update(dt);
   h.lean += (Math.sin(pit.t * 3.2) * 0.04 - h.lean) * Math.min(1, dt * 5);   // he breathes; a line gives him a little nod
   if (pit.out >= 0) { pit.out += dt; if (pit.out >= FS_IN) pitEnd(); return; }
-  if (!pit.cut && pit.t >= FS_IN) { pit.cut = true; FS.root!.classList.remove('dark'); }
-  if (pit.cut && pit.li < 0 && pit.t >= FS_UP) { pit.li = 0; pitSay(); }
+  if (!pit.woke) {
+    // nodding off: the eyes go, the head drops, a z drifts up with every breath
+    const u = Math.min(1, pit.t / 0.7);
+    h.eyeShut = pit.dream ? 0.1 : 0.55 - 0.45 * u; h.lean = 0.1 + Math.sin(pit.t * 2.1) * 0.05;
+    const n = Math.floor((pit.t - 0.45) / 0.75);
+    if (pit.t > 0.45 && n >= pit.zN) {
+      pit.zN = n + 1; const q = toScreen(pit.x + pit.side * 0.25 + n * 0.12, pit.top + 1.75 + n * 0.14, 0.4);
+      pop(n % 3 === 2 ? 'Z' : 'z', 'zzz', q); if (n % 2 === 0) audio.snoreZ();
+    }
+    if (pit.t >= pit.nap) {
+      pit.woke = true; h.eyeShut = 1.25; h.lean = 0; bob.kick(7); audio.snort(); vibrate(20);
+      particles.emit(pit.x, pit.top + 1.5, 0.3, 6, { color: [0xffffff, 0xf2e6cf], speed: 1.4, up: 1.2, size: 0.05, life: 0.4 });
+      pit.t = Math.max(pit.t, 0); pit.lt = -0.45;
+    }
+    return;
+  }
+  if (pit.li < 0) { pit.lt += dt; if (pit.lt >= 0) { pit.li = 0; pitSay(); } return; }
   if (pit.li >= 0) {
     pit.lt += dt;
     // his own bubble sits over his head, wherever the close-up puts it
@@ -384,6 +422,7 @@ function pitStep(dt: number) {
     const q = toScreen(v.x, v.y + 0.34, v.z), off = (CW() - VW()) / 2;
     FS.me.style.left = THREE.MathUtils.clamp(q.x, 150 - off, VW() + off - 150) + 'px'; /* #fsc sits in the page column, as toScreen does */ FS.me.style.top = Math.max(window.innerHeight * 0.3, q.y) + 'px';
     if (pit.lt >= pit.ld + (pit.li === pit.lines.length - 1 ? 0.35 : 0)) { if (pit.li < pit.lines.length - 1) { pit.li++; pitSay(); } else pitOut(); }
+    if (h.eyeShut !== null && h.eyeShut > 1) h.eyeShut = Math.max(1, h.eyeShut - dt * 0.5);
   }
 }
 function refill() { B.boostReady = true; airMove = 1; if (BDAY) { for (let i = 0; i < charges.length; i++) charges[i] = MAX_CHARGES[i]; pugCharge = 1; } }
@@ -391,7 +430,7 @@ function kick() {
   if (pit && state === 'play' && !paused) { pitTap(); return; }   // round 14: a tap gets him up off a pit stop
   if (state !== 'play' || paused || kickCD > 0 || B.rush > 0 || hold) return;
   const who = me(), id = meId();
-  if (id === 'dad') return sneeze();
+  if (id === 'dad') return dadTap();
   kickCD = Math.max(KICK_CD, who.moveTime + 0.1); kickT = who.moveTime; kickHits = 0; kickR = who.reach;
   const dir = Math.abs(B.vx) > 0.4 ? Math.sign(B.vx) : cartDir; cartDir = dir;
   bob.spin = 0; B.spinV = 0; bob.play(B.vy > 0 ? 'jump' : 'fall', 0.04);   // drop any somersault: the kick starts upright
@@ -423,9 +462,8 @@ function kickHit(h: Hazard) {
   const hy = hazY(h);
   // it flies off the way it was hit
   h.fly = Math.sign(h.x - B.x || (cartDir || 1)) * 9;
-  const word = { iris: 'POW!', lulu: 'WHAM!', george: 'WOOF!', mom: 'SWISH!', dad: 'BLESS YOU!' }[meId()];
-  if (SOLO && meId() === 'dad' && kickHits === 1) { const q = toScreen(h.x, hy + 0.7); popText(ui.pops, 'BLESS YOU!', q.x, q.y, 'boing'); }
-  else pop(kickHits > 1 ? 'DOUBLE ' + word : word, 'boing', toScreen(h.x, hy + 0.7));
+  const word = { iris: 'POW!', lulu: 'WHAM!', george: 'WOOF!', mom: 'SWISH!', dad: DAD_HIT[dadMove] }[meId()];
+  pop(kickHits > 1 ? 'DOUBLE ' + word : word, 'boing', toScreen(h.x, hy + 0.7));
   goal(h.kind === 'sock' ? 'sock' : 'kick'); if (h.kind === 'sock') goal('kick');
   collect(h.rare === 'golden' ? 25 : h.rare === 'ghost' ? 15 : SOLO ? run.kickPay + (h.kind === 'sock' ? run.sockPay : 0) : 5, true);
   if (SOLO && h.kind === 'sock' && run.sockPay) pop('+' + run.sockPay, 'perfect', toScreen(h.x, hazY(h) + 1.2));
@@ -727,7 +765,7 @@ const TIPS: Record<string, string> = {
 // the same tips, in the words of whoever is playing: Keira kicks, Mila punches
 if (SOLO) TIPS.comb = 'Touch it to run up the teeth.';
 function tip(id: string) { return TIPS[id]; }   // playthrough round 4: Mila kicks too now (a sideways somersault kick)
-const moveWord = () => (SOLO ? ({ iris: 'kick', lulu: 'kick', george: 'zoom', mom: 'twirl', dad: 'sneeze' } as Record<string, string>)[meId()] : 'kick');
+const moveWord = () => (SOLO ? ({ iris: 'kick', lulu: 'kick', george: 'zoom', mom: 'twirl', dad: 'move' } as Record<string, string>)[meId()] : 'kick');
 function setWallet() { ui.wallet.textContent = String(save.bolts); }
 function show(el: HTMLElement, on: boolean) { el.classList.toggle('hidden', !on); }
 function vibrate(ms: number) { try { navigator.vibrate?.(ms); } catch { /* not supported */ } }
@@ -1051,7 +1089,7 @@ function play(who?: number, daily?: boolean, now = false) {
     kids.forEach((k, i) => { k.root.visible = i === who; });
     bob.root.scale.setScalar(me().scale); bob.root.position.set(0, run.base, 0);
     B.y = run.base; startCloud.position.set(0, run.base - 0.62, 0); startCloud.visible = true;
-    camBlend = 0; camBlendTarget = 0; camY = camTargetY = run.base + 3.5; runGoals = []; openAtStart = canList(); askDone = false; sneezeN = 0; cheesy = 0; puffN = 0; pitReset();
+    camBlend = 0; camBlendTarget = 0; camY = camTargetY = run.base + 3.5; runGoals = []; openAtStart = canList(); askDone = false; sneezeN = 0; r17Reset(); pitReset();
     stageShown = meta.stageAt(run.startM); twistReset();
     if (run.startM > 0) setTimeout(() => pop(zoneOf(run.startM).name.toUpperCase(), 'zone', { x: VW() / 2, y: window.innerHeight * 0.3 }), 500);
     if (dailyRun) setTimeout(() => pop("TODAY'S COUCH", 'zone', { x: VW() / 2, y: window.innerHeight * 0.3 }), 500);
@@ -1323,7 +1361,7 @@ function land(p: Platform) {
   refill(); setTeamUi();
   p.bounce = 1;
   if (p.look) meet(LOOK_PAGE[p.look]);
-  if (SOLO && pitDue && state === 'play' && !pound && !hold && B.rush <= 0 && B.hurt <= 0 && p.type === 'normal' && !p.look && !(bob as any).flopped) pitStart(top);
+  if (SOLO && pitDue && state === 'play' && !pound && !hold && B.rush <= 0 && B.hurt <= 0 && p.type === 'normal' && !p.look && !(bob as any).flopped) pitStart(top, p);
   if (pound) {
     // George's ground pound lands: a mega bounce, and crumbly platforms are smashed to bits
     pound = false; (bob as any).tuck = 0;
@@ -1338,7 +1376,7 @@ function land(p: Platform) {
     bob.kick(14); bob.play(SOLO ? 'jump' : 'flip', 0.05);
     shake = Math.max(shake, 0.45); vibrate(50); hitStop = 0.07; launchFx(0.8);
     audio.crumble(); audio.spring();
-    pop('KA-THUMP!', 'boing');
+    if (SOLO && meId() === 'dad') { pop('OOF!', 'boing'); audio.oof(); heroSayOnce('flop', FLOP_LINES, 0.35); } else pop('KA-THUMP!', 'boing');
     particles.emit(B.x, top, 0, 26, { color: [0xffc66b, 0x8a7a6a, 0xffffff], speed: 6, up: 2, size: 0.16, life: 0.6, grow: 1, spread: 2 });
     if (p.type === 'crumble') level.breakPlatform(p);
     if (p.type === 'popcorn') popKernel(p);
@@ -1647,7 +1685,7 @@ function showRecap(score: number, isBest: boolean, prevBest: number) {
     if (R9.sights.length) (row(String(R9.sights.length), R9.sights.length === 1 ? pull.SIGHTS[R9.sights[0]][0] : `${R9.sights.length} new sights`, (R9.sights.length === 1 ? pull.SIGHTS[R9.sights[0]][1] : R9.sights.slice(0, 3).map((k) => pull.SIGHTS[k][0]).join(', ') + (R9.sights.length > 3 ? ' and more' : '')) + ` · +${R9.sights.length * pull.SIGHT_PAY} pennies`, `Sights seen: ${pull.sightsSeen().size} of ${pull.SIGHTS.length}`)).dataset.p = '4';
     for (const j of runJars) { const jr = row('', j.name, j.perk, 'Jar full!'); jr.dataset.p = '8'; jr.querySelector('.ic')!.innerHTML = `<img class="mug" src="${jarPic(j)}" alt="">`; }
     justOpened = canList().map((c, k) => (c && !openAtStart[k] ? k : -1)).filter((k) => k >= 0);
-    for (const k of justOpened) { const nr = row('', FAMILY[k].name + ' can play now', FAMILY[k].move + '. ' + FAMILY[k].feel, 'New player'); nr.dataset.p = '9'; nr.querySelector('.ic')!.innerHTML = `<img class="mug" src="${faces[k]}" alt="">`; }
+    for (const k of justOpened) { const nr = row('', FAMILY[k].name + ' can play now', (k === 4 ? dadMoveName() : FAMILY[k].move) + '. ' + FAMILY[k].feel, 'New player'); nr.dataset.p = '9'; nr.querySelector('.ic')!.innerHTML = `<img class="mug" src="${faces[k]}" alt="">`; }
   }
   if (SOLO) {
     const said = homeLine(score, isBest);
@@ -1988,7 +2026,10 @@ function dadKit(dad: CastHero, fit: string) {
   // FOOTBALL: an old gold helmet with a maroon stripe and a grey face mask, big shoulder pads, number 74 front and back
   onBone(dad, 'Head', 'k-helmet', fb, () => {
     const g = new THREE.Group(), gold = kitM(0xd9a62e, 0.28, 0.35), mar = kitM(0x7a1f2b, 0.5), grey = kitM(0x9aa0a8, 0.35, 0.6);
-    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.152, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.6), gold); shell.scale.set(1, 1.02, 1.1); g.add(shell);
+    // round 17 (Luke: "is dads football helmet supposed to be backwards?"): it was a plain dome pulled down over his eyes.
+    // Now the crown stops at his brow and the sides and back come down round an open face, with the cage across it
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.152, 32, 12, 0, Math.PI * 2, 0, Math.PI * 0.4), gold); shell.scale.set(1, 1.02, 1.1); g.add(shell);
+    const sides = new THREE.Mesh(new THREE.SphereGeometry(0.152, 28, 10, Math.PI * 0.79, Math.PI * 1.42, Math.PI * 0.4, Math.PI * 0.28), gold); sides.scale.set(1, 1.02, 1.1); (sides.material as THREE.Material).side = THREE.DoubleSide; g.add(sides);
     const stripe = new THREE.Mesh(new THREE.SphereGeometry(0.1535, 8, 20, -0.12, 0.24, 0, Math.PI * 0.6), mar); stripe.scale.set(1, 1.02, 1.1); stripe.rotation.y = 0; g.add(stripe);
     // the face opening: the shell is cut away in front of the face by a dark visor-shaped ring
     for (const [y, r] of [[-0.06, 0.13], [-0.1, 0.122]] as const) { const bar = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0065, 6, 24, Math.PI * 0.62), grey); bar.rotation.set(Math.PI / 2, 0, Math.PI * 0.19 + Math.PI); bar.position.set(0, y, 0.03); bar.scale.set(1, 1.25, 1); g.add(bar); }
@@ -2388,6 +2429,17 @@ function spotPaint() {
         else if (!has && e.jar) { const jar = meta.JARS.find((j) => j.id === e.jar)!, fl = meta.jarFill(jar, n), pic = book.pic(Object.keys(jar.need)[0]); tag = `<em class="jr">${pic ? `<img src="${pic}" alt="">` : ''}${fl.got}/${fl.all}</em>`; }
         b.innerHTML = `<span class="pic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${e.icon}"/></svg></span><b>${e.name}</b>${tag}`;
         b.onclick = () => tapExtra(e, b); r2.appendChild(b);
+      }
+    }
+    if (w === 4) {
+      // round 17: Dad's tap move. All four are free to try for now (Luke picks the default; the rest get prices after)
+      const r3 = document.createElement('div'); r3.className = 'sp-ex sp-moves'; body.appendChild(r3);
+      for (const mv of DAD_MOVES) {
+        const b = document.createElement('button'), on2 = mv.id === dadMove; b.className = 'sp-x' + (on2 ? ' sel' : '');
+        b.setAttribute('aria-label', `${mv.name}. ${mv.what}.` + (on2 ? ' Picked.' : ''));
+        b.innerHTML = `<span class="pic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${mv.icon}"/></svg></span><b>${mv.name}</b>${on2 ? TICK : ''}`;
+        b.onclick = () => { setDadMove(mv.id); audio.click(); SP.hopT = 0; const h = kids[4] as CastHero; if (mv.id !== 'flop') h.move(mv.id, 0.9, 1); if (mv.id === 'rocket') audio.fizz(); else if (mv.id === 'hat') audio.hatSpin(); else if (mv.id === 'hike') audio.hike(); else audio.oof(); stageSay([mv.what + '.']); spotPaint(); };
+        r3.appendChild(b);
       }
     }
   } else {
@@ -3336,7 +3388,7 @@ const famLine = document.getElementById('famLine');
 function pickFam(i: number, greet = true) {
   const f = FAMILY[i]; if (!f) return;
   const ok = canPlay(i);
-  if (famLine) famLine.innerHTML = ok ? `<b>${f.move}.</b> ${f.feel}.` : `<b>${f.name}:</b> ${f.need} <i>(${i === 3 && oldPlayer(save.best) ? MOM_M : JOIN_M[f.id]} m)</i>`;
+  if (famLine) famLine.innerHTML = ok ? `<b>${i === 4 ? dadMoveName() : f.move}.</b> ${f.feel}.` : `<b>${f.name}:</b> ${f.need} <i>(${i === 3 && oldPlayer(save.best) ? MOM_M : JOIN_M[f.id]} m)</i>`;
   if (!ok) { if (greet) { audio.blip(220); const el = document.querySelector<HTMLElement>(`.fam[data-i="${i}"]`); if (el) { el.classList.remove('no'); void el.offsetWidth; el.classList.add('no'); } } return; }
   heroSel = i;
   try { localStorage.setItem(K('ung_hero'), f.id); } catch { /* storage blocked */ }
@@ -3360,8 +3412,8 @@ function buildPicker() {
     who.appendChild(b);
   });
   // round 11: the fifth snapshot is the Spotlight (outfits and the workshop)
-  if (SOLO) { const sb = document.createElement('button'); sb.className = 'fam spotfam'; sb.style.setProperty('--r', '4deg'); sb.setAttribute('aria-label', 'The Catwalk: outfits and upgrades');
-    sb.innerHTML = '<i></i><b>Catwalk</b><span id="spotDot" class="dot hidden"></span>'; sb.onclick = () => openSpot('looks'); who.appendChild(sb); }
+  if (SOLO) { const sb = document.createElement('button'); sb.className = 'fam spotfam'; sb.style.setProperty('--r', '4deg'); sb.setAttribute('aria-label', 'The Shop: outfits and moves');
+    sb.innerHTML = '<i></i><b>Shop</b><span id="spotDot" class="dot hidden"></span>'; sb.onclick = () => openSpot('looks'); who.appendChild(sb); }
   if (!canPlay(heroSel)) heroSel = SOLO ? 4 : 0;
   pickFam(heroSel, false);
 }
@@ -3694,7 +3746,7 @@ function hitHazard(h: Hazard) {
   if (B.hurt > 0) return;
   ev('hurt:' + h.kind); rollBreak();
   if (biting) h.t += SNAP_OPEN - (h.t % SNAP_CYCLE);   // the trap snaps shut on you
-  B.hurt = 1.2;
+  B.hurt = 1.2; if (SOLO) audio.yelp(meId());
   lastHurt = { kind: h.kind, rare: h.rare ?? '', t: time };
   runBites.push(h.rare ?? (h.kind === 'snapper' ? 'snapCushion' : h.kind === 'peeper' ? 'dustBunny' : h.kind === 'lantern' ? 'lintAngler' : h.kind));
   B.vy = -6; B.boostReady = false; perfectStreak = 0; pound = false; hold = null; (bob as any).tuck = 0; airMove = 0;
@@ -3780,27 +3832,203 @@ function collectPower(p: Power) {
   else { audio.buy(); B.rush = RUSH_TIME; pop(BDAY ? 'WHOOSH!' : 'ROCKET RUSH!', 'super', { x: VW() / 2, y: window.innerHeight * 0.3 }); audio.dive(); shake = 0.3; }
 }
 
-// round 17: CHEESE PUFFS (Luke: "we also need cheese puffs"). Grab one out of the air: crunch, orange dust, and the next
-// three bounces go a good bit higher. Whoever eats it says something about it.
-let cheesy = 0, puffN = 0;
+// ---- round 17: what the hero says out loud mid-climb: a speech bubble over his head (the tape labels are for the game's
+// own words, CHEESE PUFF!, OOF!; what Dad mutters is his)
+const HS = { el: null as HTMLElement | null, t: 0, said: {} as Record<string, number> };
+function heroSay(text: string, secs = 2.1, delay = 0) {
+  if (delay > 0) { setTimeout(() => { if (state === 'play' && !pit && !rst) heroSay(text, secs); }, delay * 1000); return; }
+  if (!HS.el) { HS.el = document.createElement('div'); HS.el.className = 'hsay'; ui.pops.appendChild(HS.el); }
+  HS.el.textContent = text; HS.el.classList.remove('on'); void HS.el.offsetWidth; HS.el.classList.add('on'); HS.t = secs;
+  audio.blip(meId() === 'dad' ? 180 : meId() === 'mom' ? 330 : meId() === 'iris' ? 520 : 620);
+}
+/** one of a short list: each line in order the first time round, then now and then (so a line never wears out) */
+function heroSayOnce(key: string, lines: string[], delay = 0, later = 0.3) {
+  const n = HS.said[key] ?? 0;
+  if (n >= lines.length && Math.random() > later) return;
+  HS.said[key] = n + 1; heroSay(n < lines.length ? lines[n] : lines[Math.floor(Math.random() * lines.length)], 2.1, delay);
+}
+function heroSayStep(dt: number) {
+  if (!HS.el || HS.t <= 0) return;
+  HS.t -= dt; if (HS.t <= 0 || state !== 'play') { HS.t = 0; HS.el.classList.remove('on'); return; }
+  const head = (bob as CastHero).nodes?.Head, v = new THREE.Vector3(); if (head) head.getWorldPosition(v); else v.set(B.x, B.y + 1.6, 0);
+  const q = toScreen(v.x, v.y + 0.42, v.z);
+  HS.el.style.left = THREE.MathUtils.clamp(q.x, 120, VW() - 120) + 'px'; HS.el.style.top = Math.max(120, q.y) + 'px';
+}
+
+// ---- round 17: CHEESE PUFFS (Luke: "cheese puffs appear in game periodically and they give you an energy boost. maybe dad
+// isnt so wobbly anymore he bounces harder and with purpose"). Grab one out of the air: crunch, and for PUFF_TIME seconds
+// every bounce goes higher, he steers sharper, and Dad stops flailing and goes up straight as a post, trailing orange dust.
+const PUFF_TIME = 9, PUFF_BOUNCE = 1.2;
+let puffT = 0;
 const PUFF_LINES: Record<string, string[]> = {
-  dad: ['Cheese puff. Don\'t tell your mother.', 'Orange fingers. Worth it.', 'Found it in the couch. Still crunchy.', 'Dinner.', 'I don\'t know how old that was.'],
-  mom: ['Just the one.', 'Oh, that\'s dreadful. Lovely.', 'Nobody saw that.'],
+  dad: ["Cheese puff. Don't tell your mother.", 'Orange fingers. Worth it.', 'Found it in the couch. Still crunchy.', 'Dinner.', "I don't know how old that was."],
+  mom: ['Just the one.', "Oh, that's dreadful. Lovely.", 'Nobody saw that.'],
   iris: ['Protein.', 'Ten second rule.', 'Statistically still food.'],
   lulu: ['CHEESE!', 'My fingers are orange!', 'Mmmmore.'],
 };
 function eatPuff(p: Power) {
-  cheesy = 3; vibrate(30); audio.crumble(); audio.buy(); meet('freshpuff');
+  puffT = PUFF_TIME; vibrate(30); audio.crunch(); audio.buy(); meet('freshpuff');
   pop('CHEESE PUFF!', 'perfect');
-  const ls = PUFF_LINES[meId()] ?? PUFF_LINES.dad, w = puffN < ls.length ? ls[puffN] : ls[Math.floor(Math.random() * ls.length)]; puffN++;
-  setTimeout(() => { const q = toScreen(B.x, B.y + 2.2); keepClear(popText(ui.pops, w, THREE.MathUtils.clamp(q.x, 90, VW() - 90), q.y, 'boost sneezew')); }, 380);
+  heroSayOnce('puff', PUFF_LINES[meId()] ?? PUFF_LINES.dad, 0.4);
   particles.emit(p.x, p.y, 0, 18, { color: [0xff8c1a, 0xffc060, 0xffe0a0], speed: 3.2, size: 0.07, life: 0.6 });
+  if (B.vy < 6) B.vy = Math.max(B.vy, 0) * 0.4 + 9;   // and a kick upward right now, so you feel it
+  launchFx(0.7);
 }
 /** called as a bounce leaves a seat: a cheesy one goes higher and leaves a puff of orange dust */
 function cheesyBounce(top: number) {
-  if (cheesy <= 0) return;
-  cheesy--; B.vy *= 1.28; launchFx(0.6);
-  particles.emit(B.x, top + 0.1, 0.2, 16, { color: [0xff8c1a, 0xffc060, 0xffe0a0], speed: 2.6, up: 2, size: 0.09, life: 0.6, spread: 1.1 });
+  if (puffT <= 0) return;
+  B.vy *= PUFF_BOUNCE; launchFx(0.6);
+  particles.emit(B.x, top + 0.1, 0.2, 14, { color: [0xff8c1a, 0xffc060, 0xffe0a0], speed: 2.6, up: 2, size: 0.09, life: 0.6, spread: 1.1 });
+}
+
+// ---- round 17: DAD'S MOVES (Luke: "dads sneeze isnt funny and doesnt really work. we need a new move for him" -> "i'd like
+// to see all of the dad moves. if theyre all good then we pick one for default and the others are bought in the store").
+// All four are built and all four are free to try in the Shop for now:
+//   POP ROCKET  he shakes his can of pop and rides the fizz up (once a jump). Then he burps.
+//   BELLY FLOP  down he comes, flat, and the seat throws him back up a third higher. Flattens what he lands near.
+//   HAT TOSS    his trucker hat goes out like a frisbee and comes back: it knocks creatures off and brings pennies home.
+//   PANTS HIKE  thumbs in the belt loops, jeans up to his ribs, and a hop off nothing at all (twice a jump).
+type DadMove = 'rocket' | 'flop' | 'hat' | 'hike';
+const DAD_MOVES: { id: DadMove; name: string; what: string; icon: string }[] = [
+  { id: 'rocket', name: 'Pop Rocket', what: 'Rides the fizz up', icon: 'M9 3h6l1 3v12a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V6zM7 22l2-2M12 23v-2M17 22l-2-2' },
+  { id: 'flop', name: 'Belly Flop', what: 'Slams down, bounces higher', icon: 'M2 9h3l3 2h8l3-2h3M8 11l-2 4M16 11l2 4M4 20h16M12 15v3' },
+  { id: 'hat', name: 'Hat Toss', what: 'Knocks things off, grabs pennies', icon: 'M3 15c0-6 3-9 8-9s7 3 7 8M2 15h20c0 2-2 3-4 3H6c-2 0-4-1-4-3z' },
+  { id: 'hike', name: 'Pants Hike', what: 'A hop off nothing, twice', icon: 'M7 3h10v7l-1 11h-3l-1-8-1 8H8L7 10zM7 6h10M12 1v2M9 1l1 2M15 1l-1 2' },
+];
+const DAD_HIT: Record<DadMove, string> = { rocket: 'FIZZ!', flop: 'SQUASH!', hat: 'HAT TRICK!', hike: 'HUP!' };
+const isMove = (v: unknown): v is DadMove => DAD_MOVES.some((d) => d.id === v);
+let dadMove: DadMove = (() => { const q = params.get('move'); if (isMove(q)) return q; try { const v = localStorage.getItem('dadmove.v1'); if (isMove(v)) return v; } catch { /* storage blocked */ } return 'rocket'; })();
+function setDadMove(m: DadMove) { dadMove = m; try { localStorage.setItem('dadmove.v1', m); } catch { /* storage blocked */ } }
+const dadMoveName = () => DAD_MOVES.find((d) => d.id === dadMove)!.name;
+const ROCKET_LINES = ['Excuse me.', 'That was the pop.', 'Better out than in.', 'Pardon.', "Don't tell your mother."];
+const FLOP_LINES = ['I meant to do that.', 'Nailed it.', 'My everything.', "That's going to bruise.", 'Ten out of ten.'];
+const HAT_LINES = ['Good hat.', 'Still got it.', "That's my good hat.", 'Fetch.'];
+const HIKE_LINES = ['There we go.', 'Too far.', 'Higher.', "That's better. No it isn't."];
+const R17 = { rocketT: 0, burpT: -1, hat: null as null | { m: THREE.Group; t: number; dir: number; x0: number; y0: number; x: number; y: number; hit: Set<object> }, hatMesh: null as THREE.Group | null, caps: [] as THREE.Object3D[], can: null as THREE.Object3D | null, groanT: 3, hikes: 0 };
+function dadTap() {
+  if (state !== 'play' || paused || B.rush > 0 || hold) return;
+  const who = me(), hb = bob as CastHero;
+  const dir = Math.abs(B.vx) > 0.4 ? Math.sign(B.vx) : cartDir; cartDir = dir;
+  const prelude = (reach: number, time: number) => { kickCD = Math.max(KICK_CD, time + 0.1); kickT = time; kickHits = 0; kickR = reach + (reach > 0 && run.jars.has('flannel') ? 0.7 : 0); bob.spin = 0; B.spinV = 0; spellT = 0.2; spellRing.position.set(B.x, B.y + 0.9, 0.1); show(ui.hint, false); setKickUi(); };
+  if (dadMove === 'rocket') {
+    if (kickCD > 0) return;
+    prelude(who.reach, 0.5); pound = false; hb.tuck = 0;
+    if (airMove > 0) {
+      airMove = 0; B.vy = Math.max(B.vy, 0) * 0.3 + 14; R17.rocketT = 0.55; R17.burpT = 0.95;
+      hb.move('rocket', 0.75); bob.kick(-7); audio.fizz(); vibrate(25); launchFx(0.9); shake = Math.max(shake, 0.15);
+      pop('FSSSHHH!', 'boost');
+    } else { hb.move('rocket', 0.3); audio.pfft(); particles.emit(B.x, B.y + 0.6, 0.3, 5, { color: [0xffffff, 0xffe9d0], speed: 1.2, up: -1.5, size: 0.06, life: 0.3 }); }
+  } else if (dadMove === 'flop') {
+    if (pound || kickCD > 0) return;
+    prelude(0, 0); kickT = 0; kickCD = 0.25;
+    pound = true; B.vy = Math.min(B.vy, 0) - 19; B.float = 0; hb.flopDir = dir;
+    audio.whoosh(); audio.yelp('dad'); vibrate(20); pop('TIMBER!', 'boost');
+  } else if (dadMove === 'hat') {
+    if (R17.hat) return;
+    prelude(0, 0); kickT = 0; kickCD = 0.2;
+    hatThrow(dir); hb.move('hat', 0.45, dir); audio.hatSpin(); vibrate(15);
+  } else {
+    if (kickCD > 0) return;
+    prelude(who.reach * 0.75, 0.3); pound = false; hb.tuck = 0;
+    hb.move('hike', 0.5); audio.hike(); vibrate(18);
+    if (airMove > 0 || R17.hikes < 2) {
+      airMove = 0; R17.hikes++; B.vy = Math.max(B.vy, 0) * 0.25 + (R17.hikes === 1 ? 10.5 : 8.5); bob.kick(-8); launchFx(0.5);
+      pop(R17.hikes === 1 ? 'HUP!' : 'HIGHER!', 'boost');
+      particles.emit(B.x, B.y + 0.2, 0.2, 10, { color: [0x6f8fc0, 0xffffff, 0xd9c3a0], speed: 2.2, up: -2, size: 0.07, life: 0.4, spread: 1.2 });
+      if (R17.hikes === 2) heroSayOnce('hike', HIKE_LINES, 0.25);
+    }
+  }
+}
+function capMesh() {
+  // his trucker hat, on its own: a dome, a white foam front, a peak
+  const g = new THREE.Group(), cols = { cap: 0x2c4a7c, front: 0xf4f0e4, peak: 0x2c4a7c };
+  const d = kids[4]?.root.getObjectByName('Dad_cap') as THREE.Mesh | undefined, f = kids[4]?.root.getObjectByName('Dad_capfront') as THREE.Mesh | undefined, pk = kids[4]?.root.getObjectByName('Dad_cappeak') as THREE.Mesh | undefined;
+  const colOf = (m: THREE.Mesh | undefined, fb: number) => { const mt = m && (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshStandardMaterial | undefined; return mt?.color ? mt.color.getHex() : fb; };
+  const mk = (c: number) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), mk(colOf(d, cols.cap))); dome.scale.y = 0.85; g.add(dome);
+  const front = new THREE.Mesh(new THREE.SphereGeometry(0.204, 14, 8, -Math.PI * 0.32 + Math.PI / 2, Math.PI * 0.64, 0.12, Math.PI / 2 - 0.12), mk(colOf(f, cols.front))); front.scale.y = 0.87; g.add(front);
+  const peak = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.022, 18, 1, false, -Math.PI / 2, Math.PI), mk(colOf(pk, cols.peak))); peak.position.set(0, 0.012, 0.16); peak.scale.z = 1.15; g.add(peak);
+  g.scale.setScalar(2.1);   // bigger than life, so it reads from the game camera
+  return g;
+}
+function hatThrow(dir: number) {
+  if (!R17.hatMesh) { R17.hatMesh = capMesh(); scene.add(R17.hatMesh); R17.caps = ['Dad_cap', 'Dad_capfront', 'Dad_cappatch', 'Dad_cappeak'].map((n) => kids[4].root.getObjectByName(n)).filter((o): o is THREE.Object3D => !!o); }
+  for (const c of R17.caps) { c.userData.r17vis = c.visible; c.visible = false; }
+  R17.hatMesh.visible = true;
+  R17.hat = { m: R17.hatMesh, t: 0, dir, x0: B.x, y0: B.y + 1.7, x: B.x, y: B.y + 1.7, hit: new Set() };
+}
+function hatStep(dt: number) {
+  const hh = R17.hat; if (!hh) return;
+  const DUR = 0.95, OUT = 4.6;
+  hh.t += dt; const u = Math.min(1, hh.t / DUR);
+  // out fast in a flat curve, hangs at the far end, and comes home to wherever his head is now
+  const o = Math.sin(Math.PI * Math.min(1, u * 1.08)), back = u * u * (3 - 2 * u), hx = B.x, hy = B.y + 1.7;
+  hh.x = THREE.MathUtils.lerp(hh.x0, hx, back) + hh.dir * OUT * o; hh.y = THREE.MathUtils.lerp(hh.y0, hy, back) + Math.sin(Math.PI * 2 * u) * 0.55;
+  hh.m.position.set(hh.x, hh.y, 0.25); hh.m.rotation.set(0.25, hh.t * 26, 0.12);
+  particles.emit(hh.x, hh.y, 0.1, 2, { color: [0xffffff, 0xffe9a8, 0xcfd8ea], speed: 0.5, size: 0.09, life: 0.3 });
+  for (const h of level.hazards) if (h.alive && h.kind !== 'lolly' && !hh.hit.has(h) && Math.hypot(h.x - hh.x, hazY(h) - hh.y) < 0.95) { hh.hit.add(h); kickHits = hh.hit.size - 1; kickHit(h); }
+  for (const b of level.bolts) if (b.alive && Math.hypot(b.x - hh.x, b.y - hh.y) < 0.75) { b.alive = false; pickCoin(b); }
+  for (const p of level.powers) if (p.alive && p.kind !== 'home' && Math.hypot(p.x - hh.x, p.y - hh.y) < 0.75) { p.alive = false; collectPower(p); }
+  if (u >= 1) {
+    hh.m.visible = false; for (const c of R17.caps) c.visible = c.userData.r17vis ?? true;
+    const n = hh.hit.size; R17.hat = null; audio.hatBack(); bob.kick(3);
+    if (n > 0) heroSayOnce('hat', HAT_LINES, 0.1);
+  }
+}
+function hatOff() { if (R17.hat) { R17.hat.m.visible = false; for (const c of R17.caps) c.visible = c.userData.r17vis ?? true; R17.hat = null; } }
+/** every frame of a climb: the cheese puff wearing off, the moves in flight, the brick zombie's groan */
+function r17Step(dt: number) {
+  const hb = bob as CastHero, dad = meId() === 'dad';
+  if (puffT > 0) {
+    puffT -= dt;
+    if (Math.random() < dt * 22) particles.emit(B.x + (Math.random() - 0.5) * 0.5, B.y + 0.5 + Math.random() * 0.8, -0.1, 1, { color: [0xff8c1a, 0xffc060], speed: 0.4, up: -1.2, size: 0.07, life: 0.45 });
+    if (puffT <= 0 && dad) heroSayOnce('puffend', ["That's worn off.", 'Need another one.', 'And... tired again.'], 0, 0.25);
+  }
+  hb.steady = puffT > 0 ? 1 : 0;
+  if (!dad) return;
+  if (justLanded) R17.hikes = 0;
+  hb.flop = pound && dadMove === 'flop' ? 1 : 0;
+  if (pound && dadMove === 'flop') {
+    // he drifts over the nearest seat under him, so a flop is a sure thing when there is a seat to hit
+    let best: Platform | null = null, bd = 1e9;
+    for (const p of level.platforms) { if (p.broken || p.gone || p.y > B.y - 0.3 || p.y < B.y - 9) continue; const d = Math.abs(p.x - B.x) + (B.y - p.y) * 0.25; if (Math.abs(p.x - B.x) < p.w / 2 + 2.4 && d < bd) { bd = d; best = p; } }
+    if (best) B.x += THREE.MathUtils.clamp(best.x - B.x, -1, 1) * Math.min(1, dt * 7) * Math.min(1, Math.abs(best.x - B.x));
+    if (Math.random() < 0.5) particles.emit(B.x + (Math.random() - 0.5) * 0.9, B.y + 1.2, 0, 1, { color: [0xffffff], speed: 0.3, up: 3, size: 0.05, life: 0.25 });
+  }
+  if (R17.rocketT > 0) {
+    R17.rocketT -= dt;
+    particles.emit(B.x + (Math.random() - 0.5) * 0.15, B.y + 0.55, 0.35, 3, { color: [0xffffff, 0xfff2dc, 0xffc98a], speed: 1.6, up: -7, size: 0.09, life: 0.4, grow: 0.8, spread: 0.5 });
+  }
+  if (R17.can) R17.can.scale.setScalar(1.45 * (hb.moveK === 'rocket' ? 1.5 : 1));
+  if (R17.burpT > 0) { R17.burpT -= dt; if (R17.burpT <= 0) { audio.burp(); hb.sneeze = 0.6; pop('BUUURP', 'zzz', toScreen(B.x + 0.5, B.y + 2.0)); particles.emit(B.x, B.y + 1.5, 0.4, 5, { color: [0xdff0c8, 0xffffff], speed: 0.8, up: 0.8, size: 0.07, life: 0.5, grow: 0.8 }); heroSayOnce('burp', ROCKET_LINES, 0.5); } }
+  hatStep(dt);
+  // a brick zombie close by moans (never more than once every few seconds)
+  R17.groanT -= dt;
+  if (R17.groanT <= 0) for (const h of level.hazards) if (h.alive && h.kind === 'brick' && Math.abs(h.x - B.x) < 2.6 && Math.abs(h.y - B.y) < 2.2) { audio.groan(); R17.groanT = 4 + Math.random() * 3; break; }
+}
+function r17Reset() { puffT = 0; R17.rocketT = 0; R17.burpT = -1; R17.hikes = 0; R17.groanT = 3; hatOff(); HS.said = {}; HS.t = 0; HS.el?.classList.remove('on'); const hb = bob as CastHero; if (hb) { hb.steady = 0; hb.flop = 0; } }
+
+// ---- round 17: ONE RESTART FROM THE REST STOP. He falls, the screen blinks dark, and there he is back on the seat he
+// napped on, fast asleep. He wakes up: it was a dream. The seat is spent; the next fall is a fall.
+function cpFall() {
+  rst = { t: 0, done: false }; fadeEl?.classList.add('on'); vibrate(60); hold = null; endRide(); shove = 0; pound = false; hatOff();
+  if (kickEl) show(kickEl, false);
+}
+function rstStep(dt: number) {
+  const r = rst!; r.t += dt;
+  if (!r.done && r.t >= 0.34) {
+    r.done = true; const c = cp!; cp = null; cpChip();
+    const p = level.restartAt(c.x, c.y, c.w), top = p.y + PLAT_H / 2;
+    particles.clear(); stopRide(); tvOff(); handReset(Math.floor(maxY * METERS)); geoOff();
+    B.x = c.x; B.y = top; B.vx = 0; B.vy = BOUNCE * me().bounce * run.bounce; B.hurt = 0; B.rush = 0; B.magnet = 0; B.float = 0; stuck = 0; gum = false; puffT = 0; R17.rocketT = 0; R17.burpT = -1;
+    camY = camTargetY = top + 2.6; R10.lastTop = top; R10.close = 0;
+    level.fill(camY + 30);
+    bob.spin = 0; B.spinV = 0; (bob as any).tuck = 0; bob.root.position.set(B.x, B.y, B.z);
+    pitStart(top, p, true);
+    pitZoom = 1;   // already close on him when the dark lifts
+    setTimeout(() => fadeEl?.classList.remove('on'), 60);
+    rst = null;
+  }
 }
 
 // The comb (a ladder) and Grandpa's car keys (not yet).
@@ -3853,6 +4081,7 @@ function autopilotStep() {
 function step(dt: number) {
   if (state === 'intro') { introStage?.update(dt, introPlayer!); introPlayer?.update(dt); return; }
   time += dt;
+  if (rst) { if (state === 'play') { rstStep(dt); return; } rst = null; fadeEl?.classList.remove('on'); }
   if (pit) { if (state === 'play') { pitStep(dt); return; } pit = null; }   // round 14: the climb holds still while he gets his breath back
   if (state === 'jumpin') jumpStep(dt);
   if (outro) outroStep(dt);
@@ -3978,7 +4207,7 @@ function step(dt: number) {
         for (const p of level.platforms) {
           if (p.broken || p.gone) continue;
           const top = p.y + PLAT_H / 2;
-          if (prevY >= top - 0.02 && B.y <= top && Math.abs(B.x - p.x) < p.w / 2 + 0.28) { land(p); break; }
+          if (prevY >= top - 0.02 && B.y <= top && Math.abs(B.x - p.x) < p.w / 2 + 0.28 + (SOLO && pound ? 0.45 : 0)) { land(p); break; }   // round 17: a belly flop is wide
         }
         // round 9: just past the edge is a fingertip save, not a miss
         if (SOLO && !justLanded && !hold && state === 'play') for (const p of level.platforms) {
@@ -3993,7 +4222,7 @@ function step(dt: number) {
       }
       hazardsAndPowers(dt);
       if (BDAY) lostThings();
-      if (SOLO) { handStep(dt); tvStep(dt); geoStep(dt); }
+      if (SOLO) { handStep(dt); tvStep(dt); geoStep(dt); r17Step(dt); }
       if (trailT > 0) { trailT -= dt; if (B.vy > 12 && Math.random() < 0.5) particles.emit(B.x + (Math.random() - 0.5) * 0.4, B.y + 0.35, -0.1, 1, { color: SOLO ? me().color : [0xffffff], speed: 0.5, up: -2, size: 0.09, life: 0.32 }); }
       // pennies, dimes and quarters (the magnet pulls them in)
       for (const b of level.bolts) {
@@ -4023,6 +4252,7 @@ function step(dt: number) {
       if (SOLO && run.startM <= FLOORS[9].m && m >= FLOORS[9].m && goals[9] < FLOORS[9].need && m - FLOORS[9].m > goals[9]) goalSet(9, Math.min(m, FLOORS[10].m) - FLOORS[9].m);
       if (SOLO && m >= END_M && !outro && state === 'play') { goal('out', 1, END_M - 1); startOutro(); }
       if (SOLO && state === 'play') twistStep(dt, m);
+      if (SOLO && m >= restNext && m < END_M - 150) { restNext += REST_EVERY; pitDue = true; pitFloor = zoneAt(m).index; }
       if (SOLO) {
         if (R9.bestAt && !R9.passed && m > R9.bestAt) newBest();
         bestChip(m);
@@ -4030,7 +4260,7 @@ function step(dt: number) {
         sightsStep();
       }
       if (m >= nextMilestone) { bumpEl(ui.height); audio.milestone(); pop(`${nextMilestone} m!`, 'milestone', { x: VW() / 2, y: window.innerHeight * 0.25 }); nextMilestone += 100; }
-      if (B.y < camY - halfH - 1.2) { if (SOLO && run.catches > 0) catchFall(); else if (SOLO && room) startSpit(); else gameOver(); }
+      if (B.y < camY - halfH - 1.2) { if (SOLO) audio.scream(meId()); if (SOLO && cp) cpFall(); else if (SOLO && run.catches > 0) catchFall(); else if (SOLO && room) startSpit(); else gameOver(); }
       // air pose
       bob.idle = false;
       (bob as any).hang = BDAY && B.rush > 0 ? 1 : 0;
@@ -4305,11 +4535,13 @@ function updateCamera(dt: number) {
     if (SP.on) { const sp = new THREE.Vector3(), sl = new THREE.Vector3(); stageCam(sp, sl); SPC.p.lerp(sp, SPC.fresh ? 1 : Math.min(1, dt * 4)); SPC.l.lerp(sl, SPC.fresh ? 1 : Math.min(1, dt * 4)); SPC.fresh = false; camera.position.copy(SPC.p); look.copy(SPC.l); }
     else SPC.fresh = true;
   }
-  if (pit?.cut && state === 'play') {
-    // the floor scene: close on whoever is sat there, a little from the side, like the living room but down in the couch
-    const th = Math.tan(THREE.MathUtils.degToRad(FOV / 2)), span = narrow ? 3.5 : 2.7, d = span / 2 / th;
-    camera.position.set(pit.x + pit.side * d * 0.2, pit.top + 1.0, d); look.set(pit.x, pit.top + (narrow ? 1.0 : 0.85), 0); shake = 0;
-  }
+  // round 17: the rest stop. No cut: the camera just comes in on him a little, and goes back out when he is off again
+  pitZoom += ((pit && pit.out < 0 && state === 'play' ? 1 : 0) - pitZoom) * Math.min(1, dt * (pit ? 3.2 : 4.5));
+  if (pitZoom > 0.002 && (state === 'play' || state === 'over') && !inRoom) {
+    const z = pitZoom * pitZoom * (3 - 2 * pitZoom), d = CAM_DIST * (narrow ? 0.5 : 0.46);
+    camera.position.lerp(new THREE.Vector3(pitCam.x * 0.75, pitCam.top + 1.35, d), z); look.lerp(new THREE.Vector3(pitCam.x * 0.75, pitCam.top + 1.05, 0), z);
+  } else if (!pit) pitZoom = 0;
+  heroSayStep(dt);
   shake *= Math.exp(-dt * 9);
   const sh = shake * 0.45;   // softer shake: it read as twitchy on phones
   camera.position.x += Math.sin(time * 47) * sh;
@@ -4342,8 +4574,7 @@ function updateCamera(dt: number) {
     couchWall.mat.color.copy(z.color);
     if (SOLO) lookStep(dt, alt, z.index);
     if (z.index !== zoneIdx) {
-      if (SOLO && state === 'play' && z.index > zoneIdx && !pitSeen.has(z.index) && alt < END_M - 300 && meId() === 'dad' && !!banter.FLOOR_SCENES[z.index] && !banter.heardLoad().has('f-' + z.index)) {   // Luke: "way too frequent". Only the first time ever he reaches a floor
-        pitSeen.add(z.index); pitDue = true; pitFloor = z.index; }
+      // round 17: rest stops come every 500 m now (REST_EVERY), not at each new floor
       // round 6: one card per floor, not two. A floor with its goal still open gets the card with the goal on it; a finished one just its name
       const open = !GOALS_OFF && SOLO && state === 'play' && goals[z.index] < FLOORS[z.index].need;
       if (z.index > zoneIdx && state === 'play' && !open) pop(z.name.toUpperCase(), 'zone', { x: VW() / 2, y: window.innerHeight * 0.3 });
@@ -4468,7 +4699,7 @@ function backlight(y: number) {
     glowS.renderOrder = -1; scene.add(glowS);
   }
   const on = state === 'play' || state === 'dive' && !inRoom;
-  glowS.visible = on && !pit; if (!on) return;
+  glowS.visible = on; if (!on) return;
   const h = (STAR_H[Math.max(0, kids.indexOf(bob as Buddy))] ?? 1.5) * bob.root.scale.y;
   glowS.position.set(B.x, y + h * 0.5, B.z - 0.3); glowS.scale.setScalar(h * 2.1);
 }
@@ -4545,7 +4776,7 @@ function warm() {
           // the room's two lights live in the scene itself and are never hidden (hiding a light rebuilds every shader): they are just turned down
           for (const l of [room.lamp, room.tv]) { const w = l.getWorldPosition(new THREE.Vector3()); scene.add(l); l.position.copy(w); l.layers.enableAll(); }
           const can = makeCan(); can.scale.setScalar(1.45); can.position.set(0.012, -0.095, 0.055); can.rotation.set(1.35, 0, 0.1);   // round 17: a bigger can (Luke: "it looks tiny")
-          cast[4].nodes.Hand_R?.add(can);
+          cast[4].nodes.Hand_R?.add(can); R17.can = can;
         }
       } catch (e) {
         console.warn('cast models failed, using stand-ins', e);
@@ -4595,7 +4826,7 @@ function warm() {
   };
   (window as any).__r14 = { get bob() { return bob; }, clash: clashNow, get solid() { return couchSolid && { n: couchSolid.n, full: couchSolid.cells.reduce((a: number, b: number) => a + b, 0) }; }, get pit() { return pit; }, arm(f = 1) { pitDue = true; pitFloor = f; }, pitTap, pitEnd, sneeze, kick, openSheet, banterAfter, get B() { return B; }, get state() { return state; } };
   // round 17 test hooks: put a Brick Man on the seat nearest above, a cheese puff in front of the hero
-  (window as any).__r17 = { get level() { return level; }, get B() { return B; }, get cheesy() { return cheesy; },
+  (window as any).__r17 = { get level() { return level; }, get B() { return B; }, get puffT() { return puffT; }, get cp() { return cp; }, get pit() { return pit; }, get rst() { return rst; }, setMove: setDadMove, dadTap, at() { return toScreen(B.x, B.y + 1.0); }, R17, heroSay, rest() { pitDue = true; pitFloor = zoneAt(Math.floor(maxY * METERS)).index; },
     brick(dy = 3) { const p = level.platforms.filter((q) => q.type === 'normal' && !q.look && q.y > B.y + dy - 1.5).sort((a, b) => a.y - b.y)[0]; if (!p) return null; const h = makeBrickMan(p); level.hazards.push(h); level.scene.add(h.m); return { x: p.x, y: p.y }; },
     puff(dx = 1.2, dy = 2.5) { const pw = makePower('puff', B.x + dx, B.y + dy); level.powers.push(pw); level.scene.add(pw.m); return pw; } };
   (window as any).__r9 = { trail, wind, R9, R10, run, fam, poke, secret, newBest, closeCall, sightsStep, pop, toast, get flickObj() { return flick; }, get lastMark() { return lastMark; }, frame0: () => room!.frames[0], get flick() { return flick; }, spots() { const v = new THREE.Vector3(), at = (o: THREE.Object3D, dy = 0) => { o.getWorldPosition(v); return toScreen(v.x, v.y + dy, v.z); }; const d = kids[4] as any; return { dad: at(d.nodes?.Head ?? d.root, d.nodes?.Head ? 0.05 : 1.1), george: at(kids[2].root, 0.16), picture: at(room!.frames[0], -0.35), mom: at((kids[3] as any).nodes?.Head ?? kids[3].root, (kids[3] as any).nodes?.Head ? 0.05 : 1.0) }; }, sim(secs: number) { const t0 = time; let seen = state === 'play', topT = time, top = maxY, stuck = false; while (time - t0 < secs) { step(STEP); step(STEP); updateCamera(STEP * 2); if (maxY > top + 0.5) { top = maxY; topT = time; } if (time - topT > 25) { stuck = true; break; } if (state === 'play') seen = true; else if (seen && state !== 'launch' && state !== 'dive') break; } if (stuck) return { m: Math.floor(maxY * METERS), t: time - t0, state: 'STUCK', wind: 0, last: level.platforms.filter((q) => !q.broken && Math.abs(q.y - B.y) < 9).map((q) => `${q.type}${(q as any).spare ? '*' : ''}${q.look ? ':' + q.look : ''}(${q.x.toFixed(1)},${(q.y - maxY).toFixed(1)},w${q.w.toFixed(1)})`).concat(level.combs.map((c) => `comb(${c.x.toFixed(1)},${(c.y - maxY).toFixed(1)})`), [`B(${B.x.toFixed(1)},${(B.y - maxY).toFixed(1)})`]) }; return { m: Math.floor(maxY * METERS), t: time - t0, state, wind: wind.env, saves: R9.saves, roll: R9.rollMax, last: trail.filter((e) => e.t > time - 5).map((e) => e.tag + '@' + (time - e.t).toFixed(1)) }; } };

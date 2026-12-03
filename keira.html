@@ -639,6 +639,19 @@
   #fsc .fs-me::after { content:''; position:absolute; left:50%; bottom:-9px; margin-left:-9px; border:9px solid transparent; border-bottom:0; border-top-color:#fbf6ea; }
   #fsc .fs-new { position:absolute; left:auto; right:14px; bottom:calc(13vh + 12px); transform:rotate(3deg); background:var(--red); color:#fff; font:400 13px/1 var(--slab); letter-spacing:.12em; padding:6px 9px 4px; border-radius:3px; opacity:0; }
   #fsc .fs-new.on { opacity:1; transition:opacity .2s; }
+  /* round 17: the rest stop is not a cut scene any more: no dark, no bars, just the bubbles over the climb */
+  #fsc.live .fs-black, #fsc.live .fs-bar { display:none; }
+  #fsc.live .fs-up { top:calc(env(safe-area-inset-top) + 92px); }
+  #fsc.live .fs-new { bottom:22vh; }
+  .sp-moves { border-top:2px dashed rgba(35,26,26,.18); margin-top:8px; padding-top:8px; }
+  /* what the hero mutters mid-climb */
+  .hsay { position:fixed; z-index:9; background:#fbf6ea; color:var(--ink); font:400 18px/1.2 var(--type); padding:9px 13px 8px; border-radius:14px; box-shadow:0 3px 0 rgba(0,0,0,.28); width:max-content; max-width:min(70vw, 300px); text-align:center; opacity:0; pointer-events:none; transform:translate(-50%,-90%) scale(.5) rotate(1.5deg); }
+  .hsay.on { opacity:1; transform:translate(-50%,-100%) rotate(1.5deg); transition:opacity .1s, transform .2s cubic-bezier(.3,1.6,.5,1); }
+  .hsay::after { content:''; position:absolute; left:50%; bottom:-8px; margin-left:-8px; border:8px solid transparent; border-bottom:0; border-top-color:#fbf6ea; }
+  /* the one restart held from a rest stop: a little pillow under the pause button */
+  #cpChip { position:fixed; left:calc(50% - min(50vw, var(--colw, 50vw)) + 14px); top:calc(env(safe-area-inset-top) + 118px); width:44px; height:34px; z-index:7; opacity:0; transform:scale(.4) rotate(-8deg); transition:opacity .2s, transform .3s cubic-bezier(.3,1.6,.5,1); pointer-events:none; filter:drop-shadow(0 2px 0 rgba(0,0,0,.35)); }
+  #cpChip.on { opacity:1; transform:rotate(-8deg); }
+  #cpChip svg { width:100%; height:100%; }
   .qrow { display:flex; gap:10px; align-items:flex-start; padding:10px 4px; border-bottom:1px dashed rgba(60,40,20,.25); }
   .qrow .no { flex:0 0 26px; font:400 14px/1.6 var(--slab); opacity:.55; text-align:right; }
   .qrow .tx { flex:1; font:400 15px/1.3 var(--type); } .qrow .tx p { margin:0 0 3px; } .qrow .tx b { font-weight:400; font-family:var(--slab); font-size:12px; letter-spacing:.06em; margin-right:5px; opacity:.7; }

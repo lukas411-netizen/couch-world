@@ -521,6 +521,14 @@ export class Level {
     this.spots = []; this.bands = []; this.longGap = false; this.reachY = startY; this.placedSp.clear();
   }
 
+  /** round 17: back to a rest stop. Everything is cleared and the climb is built again from that one seat up. */
+  restartAt(x: number, y: number, w: number) {
+    this.reset(y);
+    const p = this.add('normal', x, y, w);
+    this.topY = y; this.reachY = y; this.lastX = x; this.claim(x, y + 0.75, 0.9);
+    return p;
+  }
+
   add(type: PType, x: number, y: number, w: number, look?: Look, side = 1) {
     const p = look ? makeThing(look, type, x, y, w, this.colorI++, side) : this.weird ? makeFurniture(type, x, y, w, this.colorI++) : makePlatform(type, x, y, w, this.colorI++);
     if (type === 'moving') p.vx = (this.rand() < 0.5 ? -1 : 1) * (1.2 + Math.min(2, y / 300));
