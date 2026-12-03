@@ -2763,7 +2763,10 @@ function banterAfter(m: number, best: boolean, last = 0, prevBest = 0, opened: n
   const newOk = !lastWasNew;
   const cb = newOk && last > 0 && Math.random() < 0.15 ? banter.pick(banter.CALLBACK, c) : null;
   const hNow = newOk ? pendingHeight : null;
-  const sc = op ?? hNow ?? cb ?? banter.pick(banter.AFTER, c); if (!sc) return 0;
+  // Luke 2026-12-03: "the first line dad says when he gets back should be the 'I've seen things' line". The first time
+  // Dad comes back from a climb, that scene plays before anything else (once heard, it is in quotes.v1 and joins the rest)
+  const seen = c.me === 'dad' && !banter.heardLoad().has('d-lint') ? banter.AFTER.find((x) => x.id === 'd-lint') ?? null : null;
+  const sc = seen ?? op ?? hNow ?? cb ?? banter.pick(banter.AFTER, c); if (!sc) return 0;
   if (sc === hNow) pendingHeight = null;
   lastWasNew = sc === op || sc === hNow || sc === cb;
   return playScene(sc, c, Math.max(0, kids.indexOf(bob as Buddy)), () => (state === 'over' || state === 'out') && !ui.over.classList.contains('shown'));
