@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import type { IntroDef, IntroHost, IntroPlayer } from './intro';
 import type { CastHero } from './cast';
 import type { Room } from './family';
-import { SEAT_Y, SPOT, CRACK, COUCH_HALF } from './family';
+import { SEAT_Y, SPOT, CRACK, COUCH_HALF, DAD_SIT, MOM_SIT } from './family';
 import { makeRemote } from './couch';
 
 export const FAMILY_INTRO: IntroDef = {
@@ -80,8 +80,8 @@ export function makeFamilyIntro(room: Room, cast: CastHero[], hipH: number[], vi
     view.hemi.color.copy(keep.hc); view.hemi.groundColor.copy(keep.hg); view.sun.color.copy(keep.sc); view.rim.color.copy(keep.rc);
     view.hemi.intensity = 0.62; view.sun.intensity = 1.05; view.rim.intensity = 0.5;
     for (const k of cast) reset(k);
-    dad.seat = 'dad'; dad.eyeShut = 0.5; dad.root.position.set(SPOT.dad.x, Y + SEAT_Y - 0.02 - hipH[4], SPOT.dad.z);
-    mom.seat = 'mom'; mom.eyeShut = 0.16; mom.root.position.set(SPOT.mom.x, Y + SEAT_Y + 0.085 - hipH[3], SPOT.mom.z);
+    dad.seat = 'dad'; dad.eyeShut = 0.5; dad.root.position.set(SPOT.dad.x, Y + SEAT_Y + DAD_SIT - hipH[4], SPOT.dad.z);
+    mom.seat = 'mom'; mom.eyeShut = 0.16; mom.root.position.set(SPOT.mom.x, Y + SEAT_Y + MOM_SIT - hipH[3], SPOT.mom.z);
     // the girls sitting for once, legs swinging
     iris.seat = 'kid'; iris.root.position.set(SPOT.kids[0].x, Y + SEAT_Y + 0.07 - hipH[0], 0.3);
     lulu.seat = 'kid'; lulu.root.position.set(SPOT.kids[1].x + 0.03, Y + SEAT_Y + 0.07 - hipH[1], 0.32);

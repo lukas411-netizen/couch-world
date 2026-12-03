@@ -129,3 +129,24 @@ on 2026-12-01 (same as game-next then). Plan doc: https://claude.ai/artifact/Qjj
   crack at full size, then the arc (a fall turns one tumble about the middle). TICKET: at most four rows (all rows have a
   data-p), and #recap scrolls inside itself so AGAIN and home are always on screen. Tests: tools/solo13 (dive, spit,
   recap, air; SHOTS sets the picture folder).
+- Round 14 (2026-12-02, test copy only; Luke: "make Dad the main character", pit stops, a quotes book, ridiculous outfits,
+  a new tap move, a better everyday Dad, a general fix for clashes). DAD FIRST: solo.ts unlocked(): Dad from the start,
+  Iris at 50 m, Lulu at 160 m, Mom at 400 m (JOIN_M); anybody who played before round 14 keeps both girls and Mom at
+  230 m (save `old14.v1`, decided once on first start). The story ends with the kids making Dad go in (intro_family.ts
+  beats stare/chant/sigh). THE BIG SNEEZE replaces the cannonball (main.ts sneeze(), cast.ts sneezeLayer, audio.sneeze):
+  every tap blows things away ("BLESS YOU!"), the first one of a jump lifts him a little. PIT STOPS (main.ts PIT_FLOORS,
+  pitStart/pitStep/pitEnd): on floors 3, 6, 9... the next plain seat he lands on, he sits, pants and says a line
+  (banter.PIT); the climb holds still in step(); a tap goes on. BANTER (banter.ts): HEIGHTS (new lines the first time
+  your best passes 25, 50, 100 ... 9,000 m), OPENED (the girls and Mom join in), CALLBACK (the family remembers the last
+  climb: gameOver reads pull.lastFall() before it is overwritten). QUOTES BOOK: tape button "Quotes" on the start screen,
+  openSheet('quotes'); every scene and pit line heard is saved in `quotes.v1` (new, never rename); unheard ones show
+  "? ? ?" and a hint. The Spotlight's button is now "Catwalk" (the girls sit and watch now). DAD'S OUTFITS (spot.ts):
+  Old Football Gear, Beach Day, Wedding 1975, Ski Trip '86, with their bits made in main.ts dadKit()/onBone() (helmet,
+  number 74, shades, speedo, ruffles and bow tie, goggles); new paints {solid}, {print}, {band}. DAD'S MODEL
+  (art/studio/characters.js): trucker hat fitted to the skull (no more balloon), hair to the nape under it, the check
+  woven into the shirt (finer, no raised layer), collar, placket, buttons and flap pockets, darker jeans with gold
+  topstitch, front pockets and rolled cuffs. Parts placket/pockets/flaps/collar wear what the shirt wears, cuffs what
+  the jeans wear (main.ts PART_AS). CLASH CHECK (src/clash.ts, tools/solo14/clash.cjs): the couch made solid (a 2 cm grid
+  filled by rays), every skin and cloth point of everybody in every room pose checked against it; more than 5 cm inside
+  the couch, hips off the seat or feet under the floor fails. Run it before anything goes on the test link. Debug hook
+  window.__r14. Pictures: tools/solo14/look.cjs (PART=title,fits,play,quotes).

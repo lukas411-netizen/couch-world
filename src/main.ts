@@ -37,7 +37,7 @@ import type { GoalKind, Member } from './solo';
 import * as meta from './meta';
 import * as pull from './pull';
 import { makeRewards, type Rewards } from './family';
-import { makeRoom, loadCouch, makeCan, hipHeight, snapFaces, SEAT_Y, SPOT, CRACK, COUCH_HALF } from './family';
+import { makeRoom, loadCouch, makeCan, hipHeight, snapFaces, SEAT_Y, SPOT, CRACK, COUCH_HALF, DAD_SIT, MOM_SIT, ARM_X, SEAT_FRONT } from './family';
 import type { Room } from './family';
 import { popWrap, quarterLean, pressSlipper, zipTo } from './newthings';
 import { makeHand } from './hand';
@@ -321,7 +321,7 @@ function pitStart(top: number) {
   pitDue = false; const h = bob as CastHero, idx = Math.max(0, kids.indexOf(bob as Buddy));
   const [id, line] = pitLine(); const isNew = banter.heardAdd(id);
   pit = { t: 0, dur: THREE.MathUtils.clamp(1.6 + line.length * 0.055, 2.4, 3.6), x: B.x, top, i: idx };
-  h.settle(); h.seat = 'kid'; h.eyeShut = 0.7; h.play('idle', 0.15);
+  h.settle(); h.seat = 'kid'; h.eyeShut = 0.7; h.play('idle', 0.15); h.twirl = B.x > 0 ? -0.6 : 0.6;   // turned a little, so he reads as sitting
   h.root.position.y = top - (hipH[idx] ?? 0.8) * bob.root.scale.y + 0.04;
   audio.flump(); audio.pant();
   particles.emit(B.x, top + 0.05, 0.2, 10, { color: [0xd9c3a0, 0xf2e6cf], speed: 1.6, up: 1, size: 0.1, life: 0.5, grow: 1 });
@@ -329,12 +329,12 @@ function pitStart(top: number) {
   const el = popText(ui.pops, line, p.x, p.y, 'say talk pit ' + ['iris', 'lulu', 'geo', 'mom', 'dad'][idx]); el.style.setProperty('--d', pit.dur.toFixed(2) + 's'); keepClear(el);
   (pit as any).el = el;
   if (isNew) { const n = popText(ui.pops, 'NEW QUOTE', p.x, p.y - 46, 'pitnew'); setTimeout(() => n.remove(), 1600); }
-  const tip = popText(ui.pops, 'tap to go on', VW() / 2, window.innerHeight - 90, 'pittap'); (pit as any).tip = tip;
+  const tip = popText(ui.pops, 'tap to go on', VW() / 2, 150, 'pittap'); (pit as any).tip = tip;
 }
 function pitEnd() {
   if (!pit) return; const h = bob as CastHero;
   (pit as any).el?.remove(); (pit as any).tip?.remove();
-  h.seat = ''; h.eyeShut = null; h.settle(); h.play('jump', 0.05); bob.kick(-6);
+  h.seat = ''; h.eyeShut = null; h.twirl = 0; h.settle(); h.play('jump', 0.05); bob.kick(-6);
   pit = null; audio.spring(); refill();
 }
 function pitStep(dt: number) {
@@ -383,7 +383,8 @@ function kickHit(h: Hazard) {
   // it flies off the way it was hit
   h.fly = Math.sign(h.x - B.x || (cartDir || 1)) * 9;
   const word = { iris: 'POW!', lulu: 'WHAM!', george: 'WOOF!', mom: 'SWISH!', dad: 'BLESS YOU!' }[meId()];
-  pop(kickHits > 1 ? 'DOUBLE ' + word : word, 'boing', toScreen(h.x, hy + 0.7));
+  if (SOLO && meId() === 'dad' && kickHits === 1) { const q = toScreen(h.x, hy + 0.7); popText(ui.pops, 'BLESS YOU!', q.x, q.y, 'boing'); }
+  else pop(kickHits > 1 ? 'DOUBLE ' + word : word, 'boing', toScreen(h.x, hy + 0.7));
   goal(h.kind === 'sock' ? 'sock' : 'kick'); if (h.kind === 'sock') goal('kick');
   collect(h.rare === 'golden' ? 25 : h.rare === 'ghost' ? 15 : SOLO ? run.kickPay + (h.kind === 'sock' ? run.sockPay : 0) : 5, true);
   if (SOLO && h.kind === 'sock' && run.sockPay) pop('+' + run.sockPay, 'perfect', toScreen(h.x, hazY(h) + 1.2));
@@ -735,8 +736,8 @@ function enterRoom() {
     setLayer(k.root, 0); k.root.scale.setScalar(1); k.root.rotation.set(0, 0, 0); k.seat = ''; k.sip = 0; k.lookAt = 0; k.eyeShut = null; k.napping = false; k.hang = 0; k.airVy = null; k.soft = false; k.crouchOv = null; k.tuck = 0;
     if (i >= 2) k.play('idle', 0);
   }
-  dad.seat = 'dad'; dad.eyeShut = 0.5; dad.root.position.set(SPOT.dad.x, ROOM_Y + SEAT_Y - 0.02 - hipH[4], SPOT.dad.z);
-  mom.seat = 'mom'; mom.root.position.set(SPOT.mom.x, ROOM_Y + SEAT_Y + 0.085 - hipH[3], SPOT.mom.z);
+  dad.seat = 'dad'; dad.eyeShut = 0.5; dad.root.position.set(SPOT.dad.x, ROOM_Y + SEAT_Y + DAD_SIT - hipH[4], SPOT.dad.z);
+  mom.seat = 'mom'; mom.root.position.set(SPOT.mom.x, ROOM_Y + SEAT_Y + MOM_SIT - hipH[3], SPOT.mom.z);
   george.napping = true; george.twirl = 0; george.root.position.set(SPOT.george.x, ROOM_Y + SPOT.george.y, SPOT.george.z);
   fam.sipT = 3 + Math.random() * 3; fam.momT = 2.5; fam.jig = 0; fam.hum = 0; fam.jolt = -1;
   if (couchSY) room.couch.scale.y = couchSY;
@@ -788,8 +789,8 @@ function roomStep(dt: number) {
   // a kid lands: the whole couch gives a little, and so does everybody on it
   fam.jig += (0 - fam.jig) * Math.min(1, dt * 9);
   const j = fam.jig * 0.022;
-  if (jw !== 4) dad.root.position.y = ROOM_Y + SEAT_Y - 0.02 - hipH[4] - j;
-  if (jw !== 3) mom.root.position.y = ROOM_Y + SEAT_Y + 0.085 - hipH[3] - j * 0.7;
+  if (jw !== 4) dad.root.position.y = ROOM_Y + SEAT_Y + DAD_SIT - hipH[4] - j;
+  if (jw !== 3) mom.root.position.y = ROOM_Y + SEAT_Y + MOM_SIT - hipH[3] - j * 0.7;
   // round 8: SOMEBODY JUST LANDED ON THE COUCH. Nobody sleeps through that. Everybody is thrown off the seat in a wave
   // going out from where she came down, Dad's pop jumps out of the can, George leaves the arm, the couch itself gives,
   // and the lake picture swings on its nail (and hangs a little more crooked every time, until the game is opened again).
@@ -1114,7 +1115,7 @@ function sneeze() {
   (bob as any).sneeze = 1;   // cast.ts: the head and shoulders snap forward and come back
   if (airMove > 0 && B.vy < 7) { airMove = 0; B.vy = Math.max(B.vy, 0) * 0.3 + 7.5; bob.kick(-5); }
   const w = sneezeN < 2 ? SNEEZE_WORDS[sneezeN] : SNEEZE_WORDS[Math.floor(Math.random() * SNEEZE_WORDS.length)]; sneezeN++;
-  pop(w, 'boost', toScreen(B.x, B.y + 2.0)); audio.sneeze(); vibrate(18);
+  { const q = toScreen(B.x, B.y + 2.2); keepClear(popText(ui.pops, w, THREE.MathUtils.clamp(q.x, 90, VW() - 90), q.y, 'boost sneezew')); } audio.sneeze(); vibrate(18);
   // the dust cloud blows out in front of him (toward the camera) and to both sides
   particles.emit(B.x, B.y + 1.15, 0.5, 26, { color: [0xf2e6cf, 0xd9c3a0, 0xffffff], speed: 5.5, up: 0.6, size: 0.16, life: 0.55, grow: 1.6, spread: 1.4 });
   spellT = 0.2; spellRing.position.set(B.x, B.y + 0.9, 0.1);
@@ -1737,7 +1738,7 @@ function outroStep(dt: number) {
     const lt = o.t - POP;
     if (o.spit && (o.who === 3 || o.who === 4)) {
       // plonk: the last bit of the drop into the seat, then the cushion gives and gives back
-      const seatY = o.who === 4 ? ROOM_Y + SEAT_Y - 0.02 - hipH[4] : ROOM_Y + SEAT_Y + 0.085 - hipH[3], sz = o.who === 4 ? SPOT.dad.z : SPOT.mom.z;
+      const seatY = o.who === 4 ? ROOM_Y + SEAT_Y + DAD_SIT - hipH[4] : ROOM_Y + SEAT_Y + MOM_SIT - hipH[3], sz = o.who === 4 ? SPOT.dad.z : SPOT.mom.z;
       const drop = lt < 0.16 ? 0.34 * (1 - (lt / 0.16) ** 2) : 0;
       h.root.position.set(own.x, seatY + drop - 0.07 * Math.sin(Math.min(1, Math.max(0, lt - 0.16) / 0.5) * Math.PI) * Math.exp(-Math.max(0, lt - 0.16) * 3), sz);
       h.spin = 0;
@@ -4006,8 +4007,9 @@ function step(dt: number) {
       if (landT < HOLD) { dy = landTop - 0.05 * (landT / HOLD) - B.y; landD = -dy; }
       else dy = -landD * Math.exp(-(landT - HOLD) * 15);
     }
+    if (pit) { (bob as any).airVy = null; } else {   // round 14: sitting out a pit stop, he stays where he sat
     bob.root.position.set(B.x, B.y + dy, B.z);
-    (bob as any).airVy = state === 'play' ? (hold?.kind === 'comb' ? 11 : hold ? -2 : landT < 0.055 ? 0 : B.vy) : state === 'dive' && BDAY ? 13 : null;
+    (bob as any).airVy = state === 'play' ? (hold?.kind === 'comb' ? 11 : hold ? -2 : landT < 0.055 ? 0 : B.vy) : state === 'dive' && BDAY ? 13 : null; }
   }
   if (BDAY) updateRide(dt);
   if (SOLO) { pillowStep(dt); askStep(); stageStep(dt); }
@@ -4442,11 +4444,13 @@ function warm() {
     if (!couchSolid) { const sy = room.couch.scale.y; if (couchSY) room.couch.scale.y = couchSY; couchSolid = clash.solidOf(room.couch); room.couch.scale.y = sy; }
     const out: any[] = [];
     for (const i of [0, 1, 3, 4]) { const k = kids[i] as CastHero; if (!k?.root.visible || !k.root.parent) continue;
-      const r = clash.check(['iris', 'lulu', '', 'mom', 'dad'][i], pose, k.root, couchSolid, DEEP);
+      // the seat cushions are soft: cloth and legs may press up to SOFT into the top of them (arms, back and front are firm)
+      const SOFT = 0.09, soft = (p: THREE.Vector3) => (Math.abs(p.x) < ARM_X - 0.14 && p.y > ROOM_Y + SEAT_Y - 0.12 && p.z < SEAT_FRONT - 0.03 && p.z > CRACK.z ? SOFT : 0);
+      const r = clash.check(['iris', 'lulu', '', 'mom', 'dad'][i], pose, k.root, couchSolid, DEEP, soft);
       out.push({ ...r, seat: k.seat, hipsOverSeat: +(r.hipsY - (ROOM_Y + SEAT_Y)).toFixed(3), feetOverFloor: +(r.feetY - ROOM_Y).toFixed(3) }); }
     return out;
   };
-  (window as any).__r14 = { clash: clashNow, get solid() { return couchSolid && { n: couchSolid.n, full: couchSolid.cells.reduce((a: number, b: number) => a + b, 0) }; }, get pit() { return pit; }, arm() { pitDue = true; }, pitEnd, sneeze, kick, openSheet, banterAfter, get B() { return B; }, get state() { return state; } };
+  (window as any).__r14 = { get bob() { return bob; }, clash: clashNow, get solid() { return couchSolid && { n: couchSolid.n, full: couchSolid.cells.reduce((a: number, b: number) => a + b, 0) }; }, get pit() { return pit; }, arm() { pitDue = true; }, pitEnd, sneeze, kick, openSheet, banterAfter, get B() { return B; }, get state() { return state; } };
   (window as any).__r9 = { trail, wind, R9, R10, run, fam, poke, secret, newBest, closeCall, sightsStep, pop, toast, get flickObj() { return flick; }, get lastMark() { return lastMark; }, frame0: () => room!.frames[0], get flick() { return flick; }, spots() { const v = new THREE.Vector3(), at = (o: THREE.Object3D, dy = 0) => { o.getWorldPosition(v); return toScreen(v.x, v.y + dy, v.z); }; const d = kids[4] as any; return { dad: at(d.nodes?.Head ?? d.root, d.nodes?.Head ? 0.05 : 1.1), george: at(kids[2].root, 0.16), picture: at(room!.frames[0], -0.35), mom: at((kids[3] as any).nodes?.Head ?? kids[3].root, (kids[3] as any).nodes?.Head ? 0.05 : 1.0) }; }, sim(secs: number) { const t0 = time; let seen = state === 'play', topT = time, top = maxY, stuck = false; while (time - t0 < secs) { step(STEP); step(STEP); updateCamera(STEP * 2); if (maxY > top + 0.5) { top = maxY; topT = time; } if (time - topT > 25) { stuck = true; break; } if (state === 'play') seen = true; else if (seen && state !== 'launch' && state !== 'dive') break; } if (stuck) return { m: Math.floor(maxY * METERS), t: time - t0, state: 'STUCK', wind: 0, last: level.platforms.filter((q) => !q.broken && Math.abs(q.y - B.y) < 9).map((q) => `${q.type}${(q as any).spare ? '*' : ''}${q.look ? ':' + q.look : ''}(${q.x.toFixed(1)},${(q.y - maxY).toFixed(1)},w${q.w.toFixed(1)})`).concat(level.combs.map((c) => `comb(${c.x.toFixed(1)},${(c.y - maxY).toFixed(1)})`), [`B(${B.x.toFixed(1)},${(B.y - maxY).toFixed(1)})`]) }; return { m: Math.floor(maxY * METERS), t: time - t0, state, wind: wind.env, saves: R9.saves, roll: R9.rollMax, last: trail.filter((e) => e.t > time - 5).map((e) => e.tag + '@' + (time - e.t).toFixed(1)) }; } };
   (window as any).__r7 = { GEO, startSpit, get outro() { return outro; } };
   (window as any).__game = { tiltOn: () => { tiltAsked = true; enableTilt(); }, get tilt() { return tilt; }, scenery, book, get daily() { return dailyRun; }, camera, gaze, curse, tag, get combo() { return combo; }, charges, hz: { makePeeper, makeMoth, makeSnapper, makeLantern, makeSockWorm, makeLolly, makeBall, makeTeeth, makeComb, makeKeys, makePower }, scene, get state() { return state; }, get kids() { return kids; }, play, boost, kick, audio, get kickCD() { return kickCD; }, B, openSkins, gameOver, startDive, level, collectPower, land, get catching() { return catching; }, STAGE, renderer, get hold() { return hold; }, get ride() { return ride; }, get camY() { return camY; }, get maxY() { return maxY; }, get runBolts() { return runBolts; }, particles };

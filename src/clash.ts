@@ -80,7 +80,7 @@ export function depthIn(s: Solid, p: THREE.Vector3) {
 export interface Report { who: string; pose: string; deep: number; worst: number; parts: Record<string, number>; hipsY: number; feetY: number; where: string }
 const v = new THREE.Vector3();
 /** every skin and cloth point of one posed person, against a solid; also the hips and the lowest point */
-export function check(who: string, pose: string, root: THREE.Object3D, s: Solid, DEEP: number): Report {
+export function check(who: string, pose: string, root: THREE.Object3D, s: Solid, DEEP: number, soft?: (p: THREE.Vector3) => number): Report {
   root.updateMatrixWorld(true);
   const parts: Record<string, number> = {}; let deep = 0, worst = 0, feetY = 1e9; const at = new THREE.Vector3();
   root.traverse((o) => {
@@ -93,7 +93,7 @@ export function check(who: string, pose: string, root: THREE.Object3D, s: Solid,
       if (m.isSkinnedMesh) { m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); } else v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
       feetY = Math.min(feetY, v.y);
       const d = depthIn(s, v);
-      if (d > DEEP) { deep++; parts[m.name] = (parts[m.name] || 0) + 1; if (d > worst) { worst = d; at.copy(v); } }
+      if (d > (soft ? Math.max(DEEP, soft(v)) : DEEP)) { deep++; parts[m.name] = (parts[m.name] || 0) + 1; if (d > worst) { worst = d; at.copy(v); } }
     }
   });
   const hips = root.getObjectByName('Hips'); const hp = new THREE.Vector3(); if (hips) hips.getWorldPosition(hp);

@@ -10,20 +10,23 @@ const DEEP = +(process.env.DEEP || 0.05);
   await page.clock.runFor(2500);
   const take = async (pose) => { const r = await page.evaluate(([p, d]) => window.__r14.clash(p, d), [pose, DEEP]); rows.push(...r); };
   // the start screen: Dad sunk in his end (sipping now and then), Mom upright at hers, the girls bouncing
-  for (let i = 0; i < 6; i++) { await take('title-' + i); await page.clock.runFor(1100); }
+  const Q = !!process.env.QUICK;
+  for (let i = 0; i < (Q ? 2 : 6); i++) { await take('title-' + i); await page.clock.runFor(1100); }
   // the Catwalk: one of them on the rug, the rest sit and watch
-  for (const who of [4, 3, 0, 1]) {
+  for (const who of Q ? [4] : [4, 3, 0, 1]) {
     await page.evaluate((w) => { window.__r11.SP.who = w; window.__r11.openSpot('looks'); }, who);
     await page.clock.runFor(1500); await take('catwalk-' + who);
     await page.evaluate(() => window.__r11.closeSpot()); await page.clock.runFor(1200);
   }
   console.log('couch solid', JSON.stringify(await page.evaluate(() => window.__r14.solid)));
   await browser.close();
+  if (!Q) {
   // the story's living room: everybody sitting, the girls on the edge with their legs swinging
   const s = await open('?nohint&intro&all', { w: 1280, h: 800, init: `try { localStorage.setItem('cw.ung_runs','3'); } catch (e) {}`, clock: true });
   for (let i = 0; i < 30; i++) { await s.page.clock.runFor(1000); if (await s.page.evaluate(() => { const k = window.__game; return true; })) { } }
   const r = await s.page.evaluate((d) => window.__r14.clash('story', d), DEEP); rows.push(...r);
   await s.browser.close();
+  }
   let bad = 0;
   for (const r of rows) {
     const seated = r.seat === 'dad' || r.seat === 'mom' || r.seat === 'kid';
