@@ -15,6 +15,8 @@ import type { Pose } from './bob';
 export const CAST_SCALE = 1.6 / 1.314;
 /** the flail after a fork or spoon launch: how long (s), how fast the arms go round (rad/s), how far she rocks over (rad) */
 /** how silly Dad looks in the air (0 = as tidy as everybody else) */
+// round 17 (Luke: "it looks like he's throwing it over his shoulder. lets get it into his mouth"): the hand comes across to his mouth
+const SIP = [-1.35, 0.9, 0.1, -1.85, 0, 0.5, 0.7, 0, 0];
 export const DAD_WOBBLE = 0.62;   // round 13 (Luke: "a bit too extreme"): was 1
 export const FLAIL = { dur: 0.95, speed: 17, roll: 0.45 };
 const ONCE = ['crouch', 'jump', 'land', 'flip', 'cartwheel', 'wave'];
@@ -316,7 +318,8 @@ export class CastHero {
       this.bend('UpperLeg_R', -0.86, 0, -0.36, w); this.bend('LowerLeg_R', 1.42, 0, 0, w); this.bend('Foot_R', 0.1, -0.3, 0, w);
       // his left arm lies along the arm of the couch; his right hand holds the can on his knee, and comes up for a sip
       this.bend('UpperArm_L', -0.38, 0, 0.12, w); this.bend('LowerArm_L', -0.85, -0.5, 0, w); this.bend('Hand_L', 0, 0, 0, w);
-      this.bend('UpperArm_R', -0.5 - 0.75 * s, 0, -0.2 - 0.1 * s, w); this.bend('LowerArm_R', -0.75 - 1.35 * s, 0, 0.25 * s, w); this.bend('Hand_R', 0, 0, 0, w);
+      const S = (window as any).__sip ?? SIP;
+      this.bend('UpperArm_R', -0.5 + S[0] * s, S[1] * s, -0.2 + S[2] * s, w); this.bend('LowerArm_R', -0.75 + S[3] * s, S[4] * s, S[5] * s, w); this.bend('Hand_R', S[6] * s, S[7] * s, S[8] * s, w);
     } else if (k === 'mom') {
       this.bend('Hips', -0.06, 0, 0, w);
       this.bend('Spine', 0.03 + br * 0.015, 0, 0, w); this.bend('Chest', 0.0, 0, 0, w);

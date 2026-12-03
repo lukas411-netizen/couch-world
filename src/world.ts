@@ -6,7 +6,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { makeFurniture, FindDef, pickFind, makeFindMesh, FINDS, KEY_M, SPECIAL } from './couch';
 import { makeBrickMan, makeCrumb, makeCrayon, updateLost } from './lost';
 import { freshPuff, makeThing, updateThing, Look, makeComb, makeZipper, Comb, COMB_STEP, makeKeys, Keys, homeThing, HomeKind, HOME_KINDS, makeSockWorm, makeLolly, makeBall, makeTeeth, updateStuff } from './stuff';
-import { coinMesh, CoinValue } from './coins';
+import { coinMesh, CoinValue, pennyAura, pennyShimmer } from './coins';
 
 export type PType = 'normal' | 'moving' | 'crumble' | 'spring' | 'star' | 'boostgap' | 'popcorn' | 'fork' | 'spoon' | 'bunny';
 
@@ -196,6 +196,7 @@ export function makePenny(x: number, y: number, v: CoinValue = 1): Bolt {
   const g = coinMesh(v);
   g.position.set(x, y, 0);
   if (SOLO && v === 1) g.scale.setScalar(1.3);   // round 11: a penny is rare now, so it is bigger and easy to spot
+  if (SOLO) pennyAura(g);
   return { x, y, m: g, alive: true, t: Math.random() * 6, v };
 }
 
@@ -902,7 +903,10 @@ export class Level {
     }
     for (const b of this.bolts) {
       b.t += dt;
-      b.m.rotation.y = b.v === 1 ? b.t * 3.5 : Math.sin(b.t * 2.6) * 1.1;   // silver turns slowly from side to side, so the number is always readable
+      // silver turns slowly from side to side, so the number is always readable; round 17: so does the penny (spinning, it
+      // spent half its time edge-on and brown)
+      b.m.rotation.y = b.v === 1 && !SOLO ? b.t * 3.5 : Math.sin(b.t * 2.6) * (b.v === 1 ? 0.95 : 1.1);
+      if (SOLO) pennyShimmer(b.m, b.t);
       if (b.vx !== undefined) { b.m.position.x = b.x; b.m.position.y = b.y; }
       else b.m.position.y = b.y + Math.sin(b.t * 3) * 0.06;
     }
