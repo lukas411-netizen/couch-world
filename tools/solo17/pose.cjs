@@ -16,8 +16,8 @@ const VET = `try { const s = (k, v) => localStorage.setItem('cw.' + k, typeof v 
   for (const [i, ms] of TS.entries()) {
     await page.clock.runFor(ms - t0); t0 = ms;
     const q = await page.evaluate(() => window.__r17.at());
-    const x = Math.max(0, Math.min(390 - 200, q.x - 100)), y = Math.max(0, Math.min(844 - 200, q.y - 110));
-    await page.screenshot({ path: `${SH}/pose-${MOVE}-${i}.png`, clip: { x, y, width: 200, height: 200 } });
+    const CW = +(process.env.CW || 200); const x = Math.max(0, Math.min(390 - CW, q.x - CW / 2)), y = Math.max(0, Math.min(844 - 200, q.y - 110));
+    await page.screenshot({ path: `${SH}/pose-${MOVE}-${i}.png`, clip: { x, y, width: CW, height: 200 } });
   }
   console.log(MOVE, errors.slice(0, 5).join('\n') || 'no errors'); await browser.close();
 })();

@@ -23,3 +23,5 @@ import { makePower } from '../../src/world';
   for (let i = 0; i < 2; i++) { const pw = makePower('puff', i ? 0.9 : -0.9, 0.9); pw.m.getObjectByName('wob')!.rotation.y = i ? 0.5 : -0.3; sc.add(pw.m); }
   cam.position.set(0, 0.9, 4); cam.lookAt(0, 0.7, 0); r.render(sc, cam);
 };
+import { LANDMARKS } from '../../src/landmarks';
+(window as any).landmark = (i: number, z = 22) => { const g = LANDMARKS[i](); sc.add(g); seat.visible = false; cam.position.set(0, 0, z); cam.lookAt(0, 0, 0); r.render(sc, cam); };

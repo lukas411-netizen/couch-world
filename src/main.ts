@@ -826,8 +826,21 @@ function enterRoom() {
   if (couchSY) room.couch.scale.y = couchSY;
 }
 /** down the back of the couch: the same family, but now in the hero pass over the climb */
+// round 17 (Luke: "each character should be drawn either in front or behind the others. they keep clashing on the couch"):
+// in the living room everybody has a layer, back to front: Iris, Mom, George and Lulu, Dad, and whoever is the star of the
+// Shop in front of them all. A layer is drawn as if it stood a foot nearer the camera than it does, so where two of them
+// overlap (an arm through a shoulder, a shoe through a head) the one in front simply covers the other, whole.
+const FAM_LAYER = [0, 2, 2, 1, 3];
+function famLayers(on: boolean) {
+  const d = Math.max(2, camera.position.distanceTo(new THREE.Vector3(0, ROOM_Y + 1, 0.3))), step = 0.3 * (0.1 / (d * d)) / 5.96e-8;
+  kids.forEach((k, i) => {
+    const L = !on ? 0 : SP.on && i === SP.who ? 5 : FAM_LAYER[i] ?? 0;
+    k.root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; for (const mt of Array.isArray(m.material) ? m.material : [m.material]) { mt.polygonOffset = on && L > 0; mt.polygonOffsetFactor = 0; mt.polygonOffsetUnits = on ? -L * step : 0; } });
+  });
+}
 function leaveRoom() {
   if (!room) return;
+  famLayers(false);
   inRoom = false; room.group.visible = false; banterStop();
   hemi.intensity = LIGHTS.hemi; sun.intensity = LIGHTS.sun; rim.intensity = LIGHTS.rim;
   room.lamp.intensity = 0; room.tv.intensity = 0;
@@ -959,12 +972,12 @@ function jumpStep(dt: number) {
     h.play('jump', 0.08); h.airVy = 7 * (1 - 2 * u);
     const from = j.from.clone(); from.y = Math.max(from.y, seatTop);   // a sitter stands up first: feet on the cushion, not in it
     h.root.position.lerpVectors(from, onSeat, e); h.root.position.y += Math.sin(Math.PI * u) * 0.32;
-    h.twirl = j.who === 3 ? 0 : Math.PI * ss((u - 0.15) / 0.8); h.spin = 0;
+    h.twirl = NOFLIP || j.who === 3 ? 0 : Math.PI * ss((u - 0.15) / 0.8); h.spin = 0;
   } else if (j.t < JUMP_TIP) {
     // a spring, and over she goes head first (the far side of the turn is toward the back cushion)
     if (!j.tipped) { j.tipped = true; h.settle(); h.soft = false; h.twirl = Math.PI; audio.whoosh(); }
     const u = (j.t - JUMP_UP) / (JUMP_TIP - JUMP_UP), e = ss(u);
-    if (j.who === 3) {
+    if (NOFLIP || j.who === 3) {
       // Mom does not go in head first. A neat little spring, arms up, and in feet first like a lady stepping into a lift.
       h.play('jump', 0.12); h.twirl = 0; h.spin = 0;
       h.root.position.set(cx, seatTop + Math.sin(Math.PI * u) * 0.38, THREE.MathUtils.lerp(onSeat.z, CRACK.z, e));
@@ -978,14 +991,16 @@ function jumpStep(dt: number) {
   } else if (j.t < JUMP_IN) {
     // in: straight down into the crack, the couch taking a bit more of her every frame, legs going
     const u = (j.t - JUMP_TIP) / (JUMP_IN - JUMP_TIP), e = Math.pow(u, 1.5);
-    if (j.who === 3) {
+    if (NOFLIP || j.who === 3) {
       // feet first, turning slowly on the way down (her twirl), the couch swallowing her from the feet up
+      // round 17 (Luke: "no more flips coming in and out of the couch"): everybody goes in this way now, standing up; only
+      // Mom turns, the others wriggle
       if (!j.flail) { j.flail = true; audio.thwung(0.6); fam.jig = 0.5; }
-      h.play('fall', 0.1); h.spin = 0; h.twirl = Math.PI * 2 * e;
+      h.play('fall', 0.1); h.spin = 0; h.twirl = j.who === 3 ? Math.PI * 2 * e : Math.sin(u * 17) * 0.3 * (1 - u);
       h.root.position.set(cx, seatTop - (L + 0.15) * e, CRACK.z); clipAt(j.who, seatTop - 0.005);
       if (Math.random() < 0.5) particles.emit(cx + (Math.random() - 0.5) * 0.3, seatTop + 0.03, CRACK.z + 0.08, 1, { color: [0xd9c3a0, 0xf2e6cf, 0xffffff], speed: 0.6, up: 1.1, size: 0.045, life: 0.6 });
     } else if (!j.flail) { j.flail = true; h.flailOut(1, 0.7, 0); audio.thwung(0.6); fam.jig = 0.7; }
-    if (j.who === 3) { /* done above */ } else {
+    if (NOFLIP || j.who === 3) { /* done above */ } else {
     h.spin = -Math.PI + Math.sin(u * 19) * 0.06 * (1 - u); h.twirl = Math.PI;
     const sc = 1 - 0.3 * e; h.root.scale.setScalar(sc);
     const headY = seatTop + 0.3 - (0.3 + L * sc + 0.12) * e;
@@ -1054,6 +1069,7 @@ function enableTilt() {
   }, 1800);
 }
 let tiltAsked = false;
+const NOFLIP = SOLO;   // round 17 (Luke): nobody somersaults going into the couch, coming out of it, or bouncing on it
 
 function play(who?: number, daily?: boolean, now = false) {
   if (SOLO && state === 'jumpin') return;
@@ -1792,7 +1808,7 @@ function outroStep(dt: number) {
       const P0 = new THREE.Vector3(cx, seatTop + 0.32 + hc, CRACK.z), P1 = new THREE.Vector3(stand.x, stand.y + hc, stand.z);
       const P = new THREE.Vector3().lerpVectors(P0, P1, e); P.y += Math.sin(Math.PI * v) * (o.spit ? 0.9 : 0.7);
       // one tumble for a fall, turning about the middle of the body (not the feet), upright again for the landing
-      const s = o.spit && o.who !== 3 ? -Math.PI * 2 * ss(v * 1.15) : 0; h.spin = s;   // Mom keeps her dignity
+      const s = o.spit && o.who !== 3 && !NOFLIP ? -Math.PI * 2 * ss(v * 1.15) : 0; h.spin = s;   // Mom keeps her dignity (round 17: so does everybody, no flips)
       if (o.spit) { h.play('fall', 0.1); h.airVy = -6 + 10 * (1 - v); } else { h.play('jump', 0.1); h.airVy = 8 * (1 - 2 * v); }
       h.root.position.set(P.x, P.y - hc * Math.cos(s), P.z - hc * Math.sin(s));
       if (o.spit && Math.random() < 0.4) particles.emit(P.x, P.y, P.z, 1, { color: [0xd9c3a0, 0xf2e6cf, 0xe08a4f], speed: 0.6, up: 0.2, size: 0.04, life: 0.6 });
@@ -1813,7 +1829,7 @@ function outroStep(dt: number) {
         if (o.who !== 2) say('Woof.', SPOT.george.x - 0.1, ROOM_Y + SPOT.george.y + 1.3, SPOT.george.z, 0);
         // round 8: and nobody on the couch sleeps through it
         fam.jolt = 0; fam.joltX = stand.x; fam.said = false; fam.crook = Math.max(-0.26, fam.crook - 0.04);
-        for (let i = 0; i < 2; i++) if (i !== o.who) { const t = hop[i]; if (t) { t.wait = 0; t.y = Math.max(0, t.y); t.vy = t.v0 = 6.4; t.flip = i === 1; } }
+        for (let i = 0; i < 2; i++) if (i !== o.who) { const t = hop[i]; if (t) { t.wait = 0; t.y = Math.max(0, t.y); t.vy = t.v0 = 6.4; t.flip = i === 1 && !NOFLIP; } }
       } else {
         h.play(h.actions?.cheer ? 'cheer' : 'idle', 0.1);   // the grown-ups' models have no cheer clip (h as any).landed?.();
         fam.jig = 1; audio.milestone(); vibrate(40);
@@ -2768,13 +2784,9 @@ function talk(i: number, text: string, ms: number) {
   if (!room) return;
   const h = kids[i] as CastHero | undefined, head = h?.nodes?.Head, v = new THREE.Vector3();
   if (head) head.getWorldPosition(v); else v.set(SPOT.george.x, ROOM_Y + SPOT.george.y, SPOT.george.z);
-  const up = i === 2 ? 0.55 : i >= 3 ? 0.42 : 0.4;
-  const p = toScreen(v.x + (i === 4 ? -0.2 : 0), v.y + up, v.z);
-  p.x = THREE.MathUtils.clamp(p.x, 125, VW() - 125); p.y = Math.max(70, p.y);
-  const el = popText(ui.pops, text, p.x, p.y, 'say talk ' + ['iris', 'lulu', 'geo', 'mom', 'dad'][i]);
-  el.style.setProperty('--d', (ms / 1000).toFixed(2) + 's');
-  keepClear(el); BT.els.push(el);
-  setTimeout(() => { el.remove(); BT.els = BT.els.filter((e) => e !== el); }, ms);
+  const el = roomSay(text, v.x, v.z, ms, ['iris', 'lulu', 'geo', 'mom', 'dad'][i]);
+  BT.els.push(el);
+  setTimeout(() => { BT.els = BT.els.filter((e) => e !== el); }, ms);
   if (i === 2) audio.woof(); else audio.blip(i === 4 ? 180 : i === 3 ? 330 : i === 0 ? 520 : 620);
   // whoever is talking gets looked at
   fam.pickT = Math.max(fam.pickT, ms / 1000 * 0.8); fam.pickX = v.x;
@@ -2834,7 +2846,25 @@ function banterIdle(dt: number) {
   const c = banterCtx(save.best, false), sc = banter.pick(banter.IDLE, c);
   if (sc) playScene(sc, c, 0, () => state === 'title' && inRoom && !SP.on && !sheetUp && !jump, 'idle-' + sc.id);
 }
+// round 17 (Luke: "sometimes in the living room the dialogue box goes out of view. It also covers faces sometimes. it should
+// always spawn above the head at the same height"): every bubble in the living room sits on ONE line above everybody's
+// heads, its bottom edge at the same height every time, with a tail down to whoever is talking. It is kept whole on the
+// screen, and there is only ever one (the last one leaves as the next arrives), so nothing is pushed down over a face.
+const ROW_H = Number(params.get('rowh')) || 1.9;
+let rowEl: HTMLElement | null = null;
+function roomSay(text: string, x: number, z: number, ms = 2100, cls = '') {
+  rowEl?.remove();
+  const p = toScreen(x, ROOM_Y + SEAT_Y + ROW_H, z);
+  const el = popText(ui.pops, text, p.x, p.y, 'say talk row ' + cls); rowEl = el;
+  el.style.setProperty('--d', (ms / 1000).toFixed(2) + 's');
+  const w = el.offsetWidth, h = el.offsetHeight, lim = w / 2 + 10, cx = w < VW() - 20 ? THREE.MathUtils.clamp(p.x, lim, VW() - lim) : VW() / 2;
+  el.style.left = cx + 'px'; el.style.top = Math.max(h + 12, p.y) + 'px';
+  el.style.setProperty('--tail', THREE.MathUtils.clamp(p.x - cx, -(w / 2 - 20), w / 2 - 20).toFixed(0) + 'px');
+  setTimeout(() => { el.remove(); if (rowEl === el) rowEl = null; }, ms);
+  return el;
+}
 function say(text: string, x: number, y: number, z = 0, top = 215) {
+  if (SOLO && inRoom && room) { roomSay(text, x, z); return; }
   // round 7: a bubble never sits under the floor card at the top
   if (top > 0 && ui.toast.classList.contains('show')) top = Math.max(top, ui.toast.getBoundingClientRect().bottom + 34);
   const p = toScreen(x, y, z); p.x = THREE.MathUtils.clamp(p.x, 125, VW() - 125); p.y = Math.max(top, p.y);
@@ -2917,7 +2947,9 @@ function handStep(dt: number) {
 const GEO = { st: 'off' as 'off' | 'in' | 'with' | 'zoom', t: 0, x: 0, y: 0, face: 1, nextM: 200, drop: 0, got: 0 };
 const GEO_TIME = 14, GEO_SCALE = 2.3;
 function geoOff() { if (GEO.st !== 'off' && kids[2] && kids[2] !== bob) kids[2].root.visible = false; GEO.st = 'off'; }
-function geoReset(startM: number) { geoOff(); GEO.nextM = startM + 180 + Math.random() * 80; if (R9.walkies && state !== 'title') { R9.walkies = false; GEO.nextM = startM + 30; } }
+// round 17 (Luke: "no more George coming into the game"): he stays on the arm of the couch. GEO_VISITS turns it back on.
+const GEO_VISITS = false;
+function geoReset(startM: number) { geoOff(); if (!GEO_VISITS) { GEO.nextM = Infinity; return; } GEO.nextM = startM + 180 + Math.random() * 80; if (R9.walkies && state !== 'title') { R9.walkies = false; GEO.nextM = startM + 30; } }
 function geoStep(dt: number) {
   const g = kids[2] as CastHero; if (!SOLO || !g || g === bob) return;
   const m = maxY * METERS;
@@ -3943,12 +3975,12 @@ function capMesh() {
   // his trucker hat, on its own: a dome, a white foam front, a peak
   const g = new THREE.Group(), cols = { cap: 0x2c4a7c, front: 0xf4f0e4, peak: 0x2c4a7c };
   const d = kids[4]?.root.getObjectByName('Dad_cap') as THREE.Mesh | undefined, f = kids[4]?.root.getObjectByName('Dad_capfront') as THREE.Mesh | undefined, pk = kids[4]?.root.getObjectByName('Dad_cappeak') as THREE.Mesh | undefined;
-  const colOf = (m: THREE.Mesh | undefined, fb: number) => { const mt = m && (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshStandardMaterial | undefined; return mt?.color ? mt.color.getHex() : fb; };
+  const colOf = (_m: THREE.Mesh | undefined, fb: number) => fb;   // the model's own cap is coloured by its texture (its material is white), so the flying one is painted to match
   const mk = (c: number) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 });
   const dome = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), mk(colOf(d, cols.cap))); dome.scale.y = 0.85; g.add(dome);
   const front = new THREE.Mesh(new THREE.SphereGeometry(0.204, 14, 8, -Math.PI * 0.32 + Math.PI / 2, Math.PI * 0.64, 0.12, Math.PI / 2 - 0.12), mk(colOf(f, cols.front))); front.scale.y = 0.87; g.add(front);
   const peak = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.022, 18, 1, false, -Math.PI / 2, Math.PI), mk(colOf(pk, cols.peak))); peak.position.set(0, 0.012, 0.16); peak.scale.z = 1.15; g.add(peak);
-  g.scale.setScalar(2.1);   // bigger than life, so it reads from the game camera
+  g.scale.setScalar(1.7);   // bigger than life, so it reads from the game camera
   return g;
 }
 function hatThrow(dir: number) {
@@ -4116,7 +4148,7 @@ function step(dt: number) {
           t.y = -0.05 * sn * t.depth;
           k.crouchOv = sn * t.depth * 0.7;
           k.airVy = (-t.vIn + (t.next + t.vIn) * ph) * 1.6;
-          if (t.wait <= 0) { t.y = 0; t.vy = t.v0 = t.next; t.n++; t.flip = i === 1 && sel && t.n % 4 === 0; }
+          if (t.wait <= 0) { t.y = 0; t.vy = t.v0 = t.next; t.n++; t.flip = i === 1 && sel && t.n % 4 === 0 && !NOFLIP; }
         } else {
           t.vy -= HOP_G * dt; t.y += t.vy * dt;
           if (t.flip) { const T = 2 * t.v0 / HOP_G, u = THREE.MathUtils.clamp((t.v0 - t.vy) / HOP_G / T, 0, 1), e2 = u * u * (3 - 2 * u); k.spin = -e2 * Math.PI * 2; }
@@ -4542,6 +4574,7 @@ function updateCamera(dt: number) {
     camera.position.lerp(new THREE.Vector3(pitCam.x * 0.75, pitCam.top + 1.35, d), z); look.lerp(new THREE.Vector3(pitCam.x * 0.75, pitCam.top + 1.05, 0), z);
   } else if (!pit) pitZoom = 0;
   heroSayStep(dt);
+  if (SOLO && room && inRoom) famLayers(true);
   shake *= Math.exp(-dt * 9);
   const sh = shake * 0.45;   // softer shake: it read as twitchy on phones
   camera.position.x += Math.sin(time * 47) * sh;
@@ -4826,7 +4859,7 @@ function warm() {
   };
   (window as any).__r14 = { get bob() { return bob; }, clash: clashNow, get solid() { return couchSolid && { n: couchSolid.n, full: couchSolid.cells.reduce((a: number, b: number) => a + b, 0) }; }, get pit() { return pit; }, arm(f = 1) { pitDue = true; pitFloor = f; }, pitTap, pitEnd, sneeze, kick, openSheet, banterAfter, get B() { return B; }, get state() { return state; } };
   // round 17 test hooks: put a Brick Man on the seat nearest above, a cheese puff in front of the hero
-  (window as any).__r17 = { get level() { return level; }, get B() { return B; }, get puffT() { return puffT; }, get cp() { return cp; }, get pit() { return pit; }, get rst() { return rst; }, setMove: setDadMove, dadTap, at() { return toScreen(B.x, B.y + 1.0); }, R17, heroSay, rest() { pitDue = true; pitFloor = zoneAt(Math.floor(maxY * METERS)).index; },
+  (window as any).__r17 = { get level() { return level; }, get B() { return B; }, get puffT() { return puffT; }, get cp() { return cp; }, get pit() { return pit; }, get rst() { return rst; }, setMove: setDadMove, dadTap, roomSay, at() { return toScreen(B.x, B.y + 1.0); }, R17, heroSay, rest() { pitDue = true; pitFloor = zoneAt(Math.floor(maxY * METERS)).index; },
     brick(dy = 3) { const p = level.platforms.filter((q) => q.type === 'normal' && !q.look && q.y > B.y + dy - 1.5).sort((a, b) => a.y - b.y)[0]; if (!p) return null; const h = makeBrickMan(p); level.hazards.push(h); level.scene.add(h.m); return { x: p.x, y: p.y }; },
     puff(dx = 1.2, dy = 2.5) { const pw = makePower('puff', B.x + dx, B.y + dy); level.powers.push(pw); level.scene.add(pw.m); return pw; } };
   (window as any).__r9 = { trail, wind, R9, R10, run, fam, poke, secret, newBest, closeCall, sightsStep, pop, toast, get flickObj() { return flick; }, get lastMark() { return lastMark; }, frame0: () => room!.frames[0], get flick() { return flick; }, spots() { const v = new THREE.Vector3(), at = (o: THREE.Object3D, dy = 0) => { o.getWorldPosition(v); return toScreen(v.x, v.y + dy, v.z); }; const d = kids[4] as any; return { dad: at(d.nodes?.Head ?? d.root, d.nodes?.Head ? 0.05 : 1.1), george: at(kids[2].root, 0.16), picture: at(room!.frames[0], -0.35), mom: at((kids[3] as any).nodes?.Head ?? kids[3].root, (kids[3] as any).nodes?.Head ? 0.05 : 1.0) }; }, sim(secs: number) { const t0 = time; let seen = state === 'play', topT = time, top = maxY, stuck = false; while (time - t0 < secs) { step(STEP); step(STEP); updateCamera(STEP * 2); if (maxY > top + 0.5) { top = maxY; topT = time; } if (time - topT > 25) { stuck = true; break; } if (state === 'play') seen = true; else if (seen && state !== 'launch' && state !== 'dive') break; } if (stuck) return { m: Math.floor(maxY * METERS), t: time - t0, state: 'STUCK', wind: 0, last: level.platforms.filter((q) => !q.broken && Math.abs(q.y - B.y) < 9).map((q) => `${q.type}${(q as any).spare ? '*' : ''}${q.look ? ':' + q.look : ''}(${q.x.toFixed(1)},${(q.y - maxY).toFixed(1)},w${q.w.toFixed(1)})`).concat(level.combs.map((c) => `comb(${c.x.toFixed(1)},${(c.y - maxY).toFixed(1)})`), [`B(${B.x.toFixed(1)},${(B.y - maxY).toFixed(1)})`]) }; return { m: Math.floor(maxY * METERS), t: time - t0, state, wind: wind.env, saves: R9.saves, roll: R9.rollMax, last: trail.filter((e) => e.t > time - 5).map((e) => e.tag + '@' + (time - e.t).toFixed(1)) }; } };

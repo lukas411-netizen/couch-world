@@ -615,6 +615,10 @@
   @keyframes sayup { 0% { transform:translate(-50%,-30%) scale(.3); opacity:0; } 10% { transform:translate(-50%,-55%) scale(1.06); opacity:1; } 16%, 82% { transform:translate(-50%,-55%) scale(1); opacity:1; } 100% { transform:translate(-50%,-80%) scale(.96); opacity:0; } }
   /* round 14: a line stays up as long as it takes to read; pit stops; the quotes book */
   .pop.say.talk { animation-duration:var(--d, 2.1s) !important; }
+  /* round 17: living room bubbles stand on one line above everybody's heads (bottom edge on the line), tail to the speaker */
+  .pop.say.row { animation-name:sayrow !important; white-space:normal !important; width:max-content; max-width:min(80vw, 330px); text-align:center; rotate:-1deg; z-index:13 !important; }
+  .pop.say.row::after { content:''; position:absolute; left:calc(50% + var(--tail, 0px)); bottom:-9px; margin-left:-9px; border:9px solid transparent; border-bottom:0; border-top-color:#fbf6ea; }
+  @keyframes sayrow { 0% { transform:translate(-50%,-80%) scale(.3); opacity:0; } 10% { transform:translate(-50%,-100%) scale(1.06); opacity:1; } 16%, 86% { transform:translate(-50%,-100%) scale(1); opacity:1; } 100% { transform:translate(-50%,-108%) scale(.96); opacity:0; } }
   .pop.pitnew { background:var(--red) !important; color:#fff !important; font:400 13px/1 var(--slab) !important; letter-spacing:.12em; padding:6px 9px 4px !important; border-radius:3px !important; rotate:3deg; text-shadow:none !important; animation-duration:1.6s !important; }
   .pop.pittap { background:rgba(20,14,10,.55) !important; color:#fbf6ea !important; font:400 15px/1 var(--type) !important; text-transform:none !important; letter-spacing:.02em !important; padding:8px 14px 6px !important; border-radius:20px !important; text-shadow:none !important; animation:pittap 1.4s ease-in-out infinite !important; }
   @keyframes pittap { 0%,100% { transform:translate(-50%,-50%); opacity:.75; } 50% { transform:translate(-50%,-50%) scale(1.05); opacity:1; } }
