@@ -17,7 +17,7 @@ import { Kid, KEIRA, MILA, makeOwl } from './kid';
 import { Pug } from './pug';
 import { skyStops, lookAt, wallTex, MOTES, WALL_TILE } from './looks';
 import { LANDMARKS, dropLandmark, makeShafts } from './landmarks';
-import { CastHero } from './cast';
+import { CAST_SCALE, CastHero } from './cast';
 
 // The birthday edition (keira.html) plays as Keira or Mila instead of Bob.
 const BDAY = document.body.dataset.edition === 'bday';
@@ -31,12 +31,13 @@ import { Book, ENTRIES as BOOK_ENTRIES, bookId } from './book';
 const BOOK_TOTAL = BOOK_ENTRIES.length;
 import { seeded, daySeed, checkIn, finish as finishDaily, streakNow, loadDaily, today as dayKey } from './daily';
 import { Level, Platform, PLAT_H, CATCH, Hazard, Power, Bolt, setWeirdPlatforms, makePeeper, makeMoth, makeSnapper, makeLantern, makePower, makePlatform, makePenny, SNAP_CYCLE, SNAP_OPEN } from './world';
-import { SOLO, boxAdd, boxLoad, FAMILY, unlocked, FLOORS, floorAt, goalsLoad, goalsStore, goalsDone, settingsLoad, settingsStore, GEORGE_M, MOM_M, REMOTE_M } from './solo';
+import * as clash from './clash';
+import { SOLO, boxAdd, boxLoad, FAMILY, unlocked, FLOORS, floorAt, goalsLoad, goalsStore, goalsDone, settingsLoad, settingsStore, GEORGE_M, MOM_M, REMOTE_M, JOIN_M, oldPlayer } from './solo';
 import type { GoalKind, Member } from './solo';
 import * as meta from './meta';
 import * as pull from './pull';
 import { makeRewards, type Rewards } from './family';
-import { makeRoom, loadCouch, makeCan, hipHeight, snapFaces, SEAT_Y, SPOT, CRACK, COUCH_HALF } from './family';
+import { makeRoom, loadCouch, makeCan, hipHeight, snapFaces, SEAT_Y, SPOT, CRACK, COUCH_HALF, DAD_SIT, MOM_SIT, ARM_X, SEAT_FRONT } from './family';
 import type { Room } from './family';
 import { popWrap, quarterLean, pressSlipper, zipTo } from './newthings';
 import { makeHand } from './hand';
@@ -304,11 +305,92 @@ let kickCD = 0, kickT = 0, kickHits = 0;
 let combo = 0, comboT = 0, bestCombo = 0;
 const COMBO_TIME = 3.5;
 const mult = () => (BDAY && !SOLO ? 1 + combo : 1);   // the standalone has no combo (Luke 2026-12-01)
+// ---- ROUND 14: FLOOR SCENES. First these were pit stops (a little bubble mid-climb); Luke 2026-12-02: "not liking the pit
+// stop, kind of disruptive. Every time you clear a floor maybe a fade in to a scene, more of a close up like the living
+// room scene but in the game. Really make it fun." So: on the first plain seat of each new floor the screen fades, and comes
+// back close on whoever is climbing, sat down, with the family shouting down the crack. A tap moves it on; it fades back.
+type FsLine = [string, string];
+let pit: null | { t: number; x: number; top: number; i: number; lines: FsLine[]; li: number; lt: number; ld: number; cut: boolean; out: number; isNew: boolean; side: number } = null;
+let pitDue = false, pitFloor = 0, pitSeen = new Set<number>();
+const FS = { root: null as HTMLElement | null, black: null as unknown as HTMLElement, title: null as unknown as HTMLElement, up: null as unknown as HTMLElement, me: null as unknown as HTMLElement, tag: null as unknown as HTMLElement };
+function fsDom() {
+  if (FS.root) return;
+  const r = document.createElement('div'); r.id = 'fsc';
+  r.innerHTML = '<div class="fs-black"></div><div class="fs-bar top"><div class="fs-title"></div></div><div class="fs-bar bot"><span>tap</span></div><div class="fs-up"><b></b><span></span></div><div class="fs-me"></div><div class="fs-new">NEW QUOTE</div>';
+  document.body.appendChild(r); FS.root = r;
+  FS.black = r.querySelector('.fs-black')!; FS.title = r.querySelector('.fs-title')!; FS.up = r.querySelector('.fs-up')!; FS.me = r.querySelector('.fs-me')!; FS.tag = r.querySelector('.fs-new')!;
+}
+function pitReset() { pit = null; pitDue = false; pitSeen = new Set(); if (FS.root) FS.root.className = ''; }
+function pitLines(): { id: string; lines: FsLine[] } {
+  const id = meId() as 'dad' | 'mom' | 'iris' | 'lulu', heard = banter.heardLoad();
+  // Dad, the first time he sits in a floor: that floor's own scene. After that (and for the others) one line of their own
+  const sc = banter.FLOOR_SCENES[pitFloor];
+  if (id === 'dad' && sc && !heard.has('f-' + pitFloor)) return { id: 'f-' + pitFloor, lines: sc as FsLine[] };
+  const ls = banter.PIT[id] ?? banter.PIT.dad;
+  const fresh = ls.map((t, i) => i).filter((i) => !heard.has(`p-${id}-${i}`));
+  const i = fresh.length ? fresh[Math.floor(Math.random() * fresh.length)] : Math.floor(Math.random() * ls.length);
+  return { id: `p-${id}-${i}`, lines: [[id, ls[i]]] };
+}
+const FS_IN = 0.2, FS_UP = 0.42, PIT_Z = +(new URLSearchParams(location.search).get('pitz') ?? 0.3);
+function pitStart(top: number) {
+  pitDue = false; fsDom(); const h = bob as CastHero, idx = Math.max(0, kids.indexOf(bob as Buddy));
+  const sc = pitLines(); const isNew = banter.heardAdd(sc.id); if (isNew) R14.newQuotes++;
+  pit = { t: 0, x: B.x, top, i: idx, lines: sc.lines, li: -1, lt: 0, ld: 0, cut: false, out: -1, isNew, side: B.x > 0 ? -1 : 1 };
+  h.settle(); h.seat = 'kid'; h.play('idle', 0.15); h.twirl = pit.side * 0.38;   // turned a little, so he reads as sitting
+  h.root.position.y = top - (hipH[idx] ?? 0.8) * bob.root.scale.y + 0.04;
+  h.root.position.z = B.z + PIT_Z;   // sat at the front edge, so the knees hang over it and not through the cushion
+  audio.flump();
+  particles.emit(B.x, top + 0.05, 0.2, 10, { color: [0xd9c3a0, 0xf2e6cf], speed: 1.6, up: 1, size: 0.1, life: 0.5, grow: 1 });
+  FS.title.innerHTML = `<small>Floor ${pitFloor + 1}</small>${FLOORS[pitFloor]?.name ?? ''}`;
+  FS.up.classList.remove('on'); FS.me.classList.remove('on'); FS.tag.classList.remove('on');
+  FS.root!.className = 'on dark';
+}
+function pitSay() {
+  if (!pit) return; const [w, text] = pit.lines[pit.li], mine = w === meId();
+  pit.lt = 0; pit.ld = THREE.MathUtils.clamp(1.0 + text.length * 0.05, 1.4, 3.0);
+  const el = mine ? FS.me : FS.up, other = mine ? FS.up : FS.me;
+  other.classList.remove('on'); el.classList.remove('on'); void el.offsetWidth;
+  if (mine) el.textContent = text; else { el.querySelector('b')!.textContent = ({ dad: 'Dad', mom: 'Mom', iris: 'Iris', lulu: 'Lulu', geo: 'George' } as any)[w] + ', upstairs'; el.querySelector('span')!.textContent = text; el.dataset.who = w; }
+  el.classList.add('on');
+  audio.blip(w === 'dad' ? 180 : w === 'mom' ? 330 : w === 'iris' ? 520 : 620);
+  if (mine) { (bob as CastHero).lean = 0.12; if (meId() === 'dad' && text.startsWith('AH-CHOO')) { (bob as any).sneeze = 1; audio.sneeze(); } }
+  if (pit.isNew && pit.li === pit.lines.length - 1) FS.tag.classList.add('on');
+}
+/** a tap: on to the next line, and after the last one, back to the climb */
+function pitTap() {
+  if (!pit || pit.out >= 0 || pit.t < FS_UP) return;
+  if (pit.li < pit.lines.length - 1) { pit.li++; pitSay(); } else pitOut();
+}
+function pitOut() { if (!pit || pit.out >= 0) return; pit.out = 0; FS.root!.classList.add('dark'); FS.up.classList.remove('on'); FS.me.classList.remove('on'); FS.tag.classList.remove('on'); }
+function pitEnd() {
+  if (!pit) return; const h = bob as CastHero;
+  h.seat = ''; h.eyeShut = null; h.twirl = 0; h.lean = 0; h.settle(); h.play('jump', 0.05); bob.kick(-6);
+  pit = null; FS.root!.className = 'on'; setTimeout(() => { if (!pit && FS.root) FS.root.className = ''; }, 260);
+  audio.spring(); refill();
+}
+function pitStep(dt: number) {
+  if (!pit) return; pit.t += dt;
+  const h = bob as CastHero;
+  h.update(dt);
+  h.lean += (Math.sin(pit.t * 3.2) * 0.04 - h.lean) * Math.min(1, dt * 5);   // he breathes; a line gives him a little nod
+  if (pit.out >= 0) { pit.out += dt; if (pit.out >= FS_IN) pitEnd(); return; }
+  if (!pit.cut && pit.t >= FS_IN) { pit.cut = true; FS.root!.classList.remove('dark'); }
+  if (pit.cut && pit.li < 0 && pit.t >= FS_UP) { pit.li = 0; pitSay(); }
+  if (pit.li >= 0) {
+    pit.lt += dt;
+    // his own bubble sits over his head, wherever the close-up puts it
+    const head = h.nodes?.Head, v = new THREE.Vector3(); if (head) head.getWorldPosition(v); else v.set(pit.x, pit.top + 1.2, 0);
+    const q = toScreen(v.x, v.y + 0.34, v.z), off = (CW() - VW()) / 2;
+    FS.me.style.left = THREE.MathUtils.clamp(q.x, 150 - off, VW() + off - 150) + 'px'; /* #fsc sits in the page column, as toScreen does */ FS.me.style.top = Math.max(window.innerHeight * 0.3, q.y) + 'px';
+    if (pit.lt >= pit.ld + (pit.li === pit.lines.length - 1 ? 0.35 : 0)) { if (pit.li < pit.lines.length - 1) { pit.li++; pitSay(); } else pitOut(); }
+  }
+}
 function refill() { B.boostReady = true; airMove = 1; if (BDAY) { for (let i = 0; i < charges.length; i++) charges[i] = MAX_CHARGES[i]; pugCharge = 1; } }
 function kick() {
+  if (pit && state === 'play' && !paused) { pitTap(); return; }   // round 14: a tap gets him up off a pit stop
   if (state !== 'play' || paused || kickCD > 0 || B.rush > 0 || hold) return;
   const who = me(), id = meId();
-  if (id === 'dad') return cannonball();
+  if (id === 'dad') return sneeze();
   kickCD = Math.max(KICK_CD, who.moveTime + 0.1); kickT = who.moveTime; kickHits = 0; kickR = who.reach;
   const dir = Math.abs(B.vx) > 0.4 ? Math.sign(B.vx) : cartDir; cartDir = dir;
   bob.spin = 0; B.spinV = 0; bob.play(B.vy > 0 ? 'jump' : 'fall', 0.04);   // drop any somersault: the kick starts upright
@@ -340,8 +422,9 @@ function kickHit(h: Hazard) {
   const hy = hazY(h);
   // it flies off the way it was hit
   h.fly = Math.sign(h.x - B.x || (cartDir || 1)) * 9;
-  const word = { iris: 'POW!', lulu: 'WHAM!', george: 'WOOF!', mom: 'SWISH!', dad: 'KA-THUMP!' }[meId()];
-  pop(kickHits > 1 ? 'DOUBLE ' + word : word, 'boing', toScreen(h.x, hy + 0.7));
+  const word = { iris: 'POW!', lulu: 'WHAM!', george: 'WOOF!', mom: 'SWISH!', dad: 'BLESS YOU!' }[meId()];
+  if (SOLO && meId() === 'dad' && kickHits === 1) { const q = toScreen(h.x, hy + 0.7); popText(ui.pops, 'BLESS YOU!', q.x, q.y, 'boing'); }
+  else pop(kickHits > 1 ? 'DOUBLE ' + word : word, 'boing', toScreen(h.x, hy + 0.7));
   goal(h.kind === 'sock' ? 'sock' : 'kick'); if (h.kind === 'sock') goal('kick');
   collect(h.rare === 'golden' ? 25 : h.rare === 'ghost' ? 15 : SOLO ? run.kickPay + (h.kind === 'sock' ? run.sockPay : 0) : 5, true);
   if (SOLO && h.kind === 'sock' && run.sockPay) pop('+' + run.sockPay, 'perfect', toScreen(h.x, hazY(h) + 1.2));
@@ -356,7 +439,11 @@ const goalPay = (i: number) => (SOLO ? 5 + 3 * i : 25 + 15 * i);
 let askDone = false;      // Dad's ask was finished on this climb
 const goals = SOLO ? goalsLoad() : [];
 let runGoals: number[] = [];       // floors whose goal was finished on this climb
+// Luke 2026-12-02: "eliminate the goals per floor. It's too much and I never look at the goals." The floors stay (names,
+// scenery, sights, scenes); nothing is counted on them any more. What was saved under cw.goals is left exactly as it is.
+const GOALS_OFF = SOLO;
 function goalSet(i: number, n: number) {
+  if (GOALS_OFF) return;
   const f = FLOORS[i]; if (!f || goals[i] >= f.need) return;
   goals[i] = Math.min(f.need, n);
   if (goals[i] < f.need) return;
@@ -639,7 +726,7 @@ const TIPS: Record<string, string> = {
 // the same tips, in the words of whoever is playing: Keira kicks, Mila punches
 if (SOLO) TIPS.comb = 'Touch it to run up the teeth.';
 function tip(id: string) { return TIPS[id]; }   // playthrough round 4: Mila kicks too now (a sideways somersault kick)
-const moveWord = () => (SOLO ? ({ iris: 'kick', lulu: 'kick', george: 'zoom', mom: 'twirl', dad: 'cannonball' } as Record<string, string>)[meId()] : 'kick');
+const moveWord = () => (SOLO ? ({ iris: 'kick', lulu: 'kick', george: 'zoom', mom: 'twirl', dad: 'sneeze' } as Record<string, string>)[meId()] : 'kick');
 function setWallet() { ui.wallet.textContent = String(save.bolts); }
 function show(el: HTMLElement, on: boolean) { el.classList.toggle('hidden', !on); }
 function vibrate(ms: number) { try { navigator.vibrate?.(ms); } catch { /* not supported */ } }
@@ -693,8 +780,8 @@ function enterRoom() {
     setLayer(k.root, 0); k.root.scale.setScalar(1); k.root.rotation.set(0, 0, 0); k.seat = ''; k.sip = 0; k.lookAt = 0; k.eyeShut = null; k.napping = false; k.hang = 0; k.airVy = null; k.soft = false; k.crouchOv = null; k.tuck = 0;
     if (i >= 2) k.play('idle', 0);
   }
-  dad.seat = 'dad'; dad.eyeShut = 0.5; dad.root.position.set(SPOT.dad.x, ROOM_Y + SEAT_Y - 0.02 - hipH[4], SPOT.dad.z);
-  mom.seat = 'mom'; mom.root.position.set(SPOT.mom.x, ROOM_Y + SEAT_Y + 0.085 - hipH[3], SPOT.mom.z);
+  dad.seat = 'dad'; dad.eyeShut = 0.5; dad.root.position.set(SPOT.dad.x, ROOM_Y + SEAT_Y + DAD_SIT - hipH[4], SPOT.dad.z);
+  mom.seat = 'mom'; mom.root.position.set(SPOT.mom.x, ROOM_Y + SEAT_Y + MOM_SIT - hipH[3], SPOT.mom.z);
   george.napping = true; george.twirl = 0; george.root.position.set(SPOT.george.x, ROOM_Y + SPOT.george.y, SPOT.george.z);
   fam.sipT = 3 + Math.random() * 3; fam.momT = 2.5; fam.jig = 0; fam.hum = 0; fam.jolt = -1;
   if (couchSY) room.couch.scale.y = couchSY;
@@ -705,6 +792,7 @@ function leaveRoom() {
   inRoom = false; room.group.visible = false; banterStop();
   hemi.intensity = LIGHTS.hemi; sun.intensity = LIGHTS.sun; rim.intensity = LIGHTS.rim;
   room.lamp.intensity = 0; room.tv.intensity = 0;
+  for (let i = 0; i < kids.length; i++) clipAt(i, null);
   for (const k of kids as CastHero[]) { setLayer(k.root, HERO_LAYER); k.seat = ''; k.sip = 0; k.lookAt = 0; k.eyeShut = null; k.napping = false; k.root.scale.setScalar(1); k.root.rotation.set(0, 0, 0); k.spin = 0; k.twirl = 0; }
 }
 const fam = { sipT: 4, sip: 0, momT: 3, momOpen: 0, jig: 0, hum: 0, jolt: -1, joltX: 0, crook: 0, said: false, n: 0, pickT: 0, pickX: 0, momUp: 0, bestSay: 0 };
@@ -745,8 +833,8 @@ function roomStep(dt: number) {
   // a kid lands: the whole couch gives a little, and so does everybody on it
   fam.jig += (0 - fam.jig) * Math.min(1, dt * 9);
   const j = fam.jig * 0.022;
-  if (jw !== 4) dad.root.position.y = ROOM_Y + SEAT_Y - 0.02 - hipH[4] - j;
-  if (jw !== 3) mom.root.position.y = ROOM_Y + SEAT_Y + 0.085 - hipH[3] - j * 0.7;
+  if (jw !== 4) dad.root.position.y = ROOM_Y + SEAT_Y + DAD_SIT - hipH[4] - j;
+  if (jw !== 3) mom.root.position.y = ROOM_Y + SEAT_Y + MOM_SIT - hipH[3] - j * 0.7;
   // round 8: SOMEBODY JUST LANDED ON THE COUCH. Nobody sleeps through that. Everybody is thrown off the seat in a wave
   // going out from where she came down, Dad's pop jumps out of the can, George leaves the arm, the couch itself gives,
   // and the lake picture swings on its nail (and hangs a little more crooked every time, until the game is opened again).
@@ -798,37 +886,84 @@ function roomStep(dt: number) {
   if (Math.random() < 0.02 + fam.hum * 0.5) particles.emit((Math.random() - 0.5) * 1.9, ROOM_Y + SEAT_Y + 0.05, 0.1, 1, { color: [0x9fffe0, 0xffffff, 0xffe0a0], speed: 0.15, up: 0.5 + fam.hum * 1.2, size: 0.035, life: 1.6, g: -0.1 });
 }
 // JUMP IN: whoever is picked hops up, tips over, and goes head first down the back of the couch, getting smaller all the way
-let jump: null | { who: number; daily: boolean; t: number; from: THREE.Vector3; gone: boolean } = null;
-const JUMP_UP = 0.5, JUMP_IN = 1.15, JUMP_END = 1.5;
+// round 13 (Luke: "the entry and exit from the couch needs to be drawn better", "dad is clashing with the couch"): a real
+// dive now. Up onto the seat (Mom and Dad stand up out of their place first, so no legs go through the cushions), turn
+// to face the back, a little spring, over head first, and down into the crack between the seat and the back. Whatever
+// has gone into the crack is hidden by a clip plane at the seat, so the couch swallows them a bit at a time while their
+// legs kick. Each grown-up uses their own end of the crack, so nobody goes through the girls.
+let jump: null | { who: number; daily: boolean; t: number; from: THREE.Vector3; gone: boolean; flail?: boolean; tipped?: boolean } = null;
+const JUMP_UP = 0.42, JUMP_TIP = 0.68, JUMP_IN = 1.22, JUMP_END = 1.5;
+const heroClip: THREE.Plane[] = [];
+/** every player gets a clip plane of their own (set once, so no shader is ever rebuilt mid-dive); clipAt moves it */
+function setupClip() {
+  renderer.localClippingEnabled = true;
+  for (const k of kids) {
+    const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6); heroClip.push(pl);
+    k.root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; for (const mt of (Array.isArray(m.material) ? m.material : [m.material])) mt.clippingPlanes = [pl]; });
+  }
+}
+/** hide everything of kids[who] below world height y (null: show all) */
+function clipAt(who: number, y: number | null) { const pl = heroClip[who]; if (pl) pl.constant = y === null ? 1e6 : -y; }
+/** where along the crack each one goes in and comes out */
+function crackX(who: number) { return who === 4 ? -0.62 : who === 3 ? 0.62 : who === 0 ? -0.36 : who === 1 ? 0.38 : CRACK.x; }
 function jumpStep(dt: number) {
   const j = jump; if (!j) return;
   j.t += dt;
-  const h = kids[j.who] as CastHero, top = new THREE.Vector3(CRACK.x, ROOM_Y + SEAT_Y + (j.who === 2 ? 0.9 : j.who < 2 ? 1.15 : 0.75), CRACK.z + 0.25);
+  const h = kids[j.who] as CastHero, cx = crackX(j.who);
   const ss = (x: number) => { x = THREE.MathUtils.clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  const seatTop = ROOM_Y + SEAT_Y, onSeat = new THREE.Vector3(cx, seatTop, CRACK.z + 0.2);
+  const L = h.height * CAST_SCALE, hc = L * 0.52;
   if (j.t < JUMP_UP) {
-    const u = j.t / JUMP_UP, e = 1 - (1 - u) * (1 - u);
-    h.seat = ''; h.napping = false; h.soft = false; h.crouchOv = null; h.eyeShut = null; h.sip = 0;
-    h.play('jump', 0.08); h.airVy = 12 * (1 - u);
-    h.root.position.lerpVectors(j.from, top, e); h.root.position.y = j.from.y + (top.y - j.from.y) * (1 - (1 - u) * (1 - u));
-    h.twirl = 0; h.spin = 0;
+    // up onto the seat in front of the crack, turning round to face the back of the couch on the way
+    const u = j.t / JUMP_UP, e = ss(u);
+    h.seat = ''; h.napping = false; h.soft = true; h.crouchOv = null; h.eyeShut = null; h.sip = 0;   // soft: a neat hop, no flailing yet
+    h.play('jump', 0.08); h.airVy = 7 * (1 - 2 * u);
+    const from = j.from.clone(); from.y = Math.max(from.y, seatTop);   // a sitter stands up first: feet on the cushion, not in it
+    h.root.position.lerpVectors(from, onSeat, e); h.root.position.y += Math.sin(Math.PI * u) * 0.32;
+    h.twirl = j.who === 3 ? 0 : Math.PI * ss((u - 0.15) / 0.8); h.spin = 0;
+  } else if (j.t < JUMP_TIP) {
+    // a spring, and over she goes head first (the far side of the turn is toward the back cushion)
+    if (!j.tipped) { j.tipped = true; h.settle(); h.soft = false; h.twirl = Math.PI; audio.whoosh(); }
+    const u = (j.t - JUMP_UP) / (JUMP_TIP - JUMP_UP), e = ss(u);
+    if (j.who === 3) {
+      // Mom does not go in head first. A neat little spring, arms up, and in feet first like a lady stepping into a lift.
+      h.play('jump', 0.12); h.twirl = 0; h.spin = 0;
+      h.root.position.set(cx, seatTop + Math.sin(Math.PI * u) * 0.38, THREE.MathUtils.lerp(onSeat.z, CRACK.z, e));
+      return;
+    }
+    h.play('fall', 0.12); h.airVy = null; h.twirl = Math.PI;
+    const s = -Math.PI * e; h.spin = s;
+    // the middle of the body travels from over the seat to just over the crack, in a small hop
+    const P = new THREE.Vector3(cx, seatTop + hc + (0.3 - 0.0) * e + Math.sin(Math.PI * u) * 0.25, THREE.MathUtils.lerp(onSeat.z, CRACK.z, e));
+    h.root.position.set(P.x, P.y - hc * Math.cos(s), P.z - hc * Math.sin(s));
   } else if (j.t < JUMP_IN) {
-    const u = (j.t - JUMP_UP) / (JUMP_IN - JUMP_UP), e = u * u;
-    const dn = new THREE.Vector3(CRACK.x, ROOM_Y + CRACK.y, CRACK.z);
-    h.airVy = -10; h.play('fall', 0.1);
-    h.spin = ss(u * 1.6) * Math.PI;                         // tips right over: in she goes head first
-    const sc = 1 - 0.93 * ss(u * 1.05);
-    h.root.scale.setScalar(sc);
-    // the model turns about her feet, so as she tips over the feet go up and the head leads the way down
-    h.root.position.lerpVectors(top, dn, e); h.root.position.y += Math.sin(h.spin * 0.5) * h.height * 1.218 * sc;
+    // in: straight down into the crack, the couch taking a bit more of her every frame, legs going
+    const u = (j.t - JUMP_TIP) / (JUMP_IN - JUMP_TIP), e = Math.pow(u, 1.5);
+    if (j.who === 3) {
+      // feet first, turning slowly on the way down (her twirl), the couch swallowing her from the feet up
+      if (!j.flail) { j.flail = true; audio.thwung(0.6); fam.jig = 0.5; }
+      h.play('fall', 0.1); h.spin = 0; h.twirl = Math.PI * 2 * e;
+      h.root.position.set(cx, seatTop - (L + 0.15) * e, CRACK.z); clipAt(j.who, seatTop - 0.005);
+      if (Math.random() < 0.5) particles.emit(cx + (Math.random() - 0.5) * 0.3, seatTop + 0.03, CRACK.z + 0.08, 1, { color: [0xd9c3a0, 0xf2e6cf, 0xffffff], speed: 0.6, up: 1.1, size: 0.045, life: 0.6 });
+    } else if (!j.flail) { j.flail = true; h.flailOut(1, 0.7, 0); audio.thwung(0.6); fam.jig = 0.7; }
+    if (j.who === 3) { /* done above */ } else {
+    h.spin = -Math.PI + Math.sin(u * 19) * 0.06 * (1 - u); h.twirl = Math.PI;
+    const sc = 1 - 0.3 * e; h.root.scale.setScalar(sc);
+    const headY = seatTop + 0.3 - (0.3 + L * sc + 0.12) * e;
+    h.root.position.set(cx + Math.sin(u * 23) * 0.015 * (1 - u), headY + L * sc, CRACK.z);
+    clipAt(j.who, seatTop - 0.005);
+    if (Math.random() < 0.5) particles.emit(cx + (Math.random() - 0.5) * 0.3, seatTop + 0.03, CRACK.z + 0.08, 1, { color: [0xd9c3a0, 0xf2e6cf, 0xffffff], speed: 0.6, up: 1.1, size: 0.045, life: 0.6 });
+    }
   } else if (!j.gone) {
-    j.gone = true; h.root.visible = false; h.spin = 0;
+    j.gone = true; h.root.visible = false; h.spin = 0; h.twirl = 0; clipAt(j.who, null);
     audio.magic(); audio.whoosh(); vibrate(30);
-    particles.emit(CRACK.x, ROOM_Y + CRACK.y + 0.05, CRACK.z + 0.1, 26, { color: [0x9fffe0, 0xffffff, 0xffe0a0], speed: 2.2, up: 1.6, size: 0.06, life: 0.8, spread: 1.2 });
+    particles.emit(cx, seatTop + 0.05, CRACK.z + 0.1, 26, { color: [0x9fffe0, 0xffffff, 0xffe0a0], speed: 2.2, up: 1.6, size: 0.06, life: 0.8, spread: 1.2 });
     fam.jig = 1;
     fadeEl?.classList.add('on');
   }
   if (j.t >= JUMP_END) {
     const { who, daily } = j; jump = null; state = 'title';
+    h.twirl = 0; h.root.scale.setScalar(1);
     play(who, daily, true);
     setTimeout(() => fadeEl?.classList.remove('on'), 60);
   }
@@ -915,7 +1050,7 @@ function play(who?: number, daily?: boolean, now = false) {
     kids.forEach((k, i) => { k.root.visible = i === who; });
     bob.root.scale.setScalar(me().scale); bob.root.position.set(0, run.base, 0);
     B.y = run.base; startCloud.position.set(0, run.base - 0.62, 0); startCloud.visible = true;
-    camBlend = 0; camBlendTarget = 0; camY = camTargetY = run.base + 3.5; runGoals = []; openAtStart = canList(); askDone = false;
+    camBlend = 0; camBlendTarget = 0; camY = camTargetY = run.base + 3.5; runGoals = []; openAtStart = canList(); askDone = false; sneezeN = 0; pitReset();
     stageShown = meta.stageAt(run.startM); twistReset();
     if (run.startM > 0) setTimeout(() => pop(zoneOf(run.startM).name.toUpperCase(), 'zone', { x: VW() / 2, y: window.innerHeight * 0.3 }), 500);
     if (dailyRun) setTimeout(() => pop("TODAY'S COUCH", 'zone', { x: VW() / 2, y: window.innerHeight * 0.3 }), 500);
@@ -1009,14 +1144,26 @@ function groundPound() {
   audio.whoosh(); vibrate(20);
 }
 
-// Dad's move (standalone): knees up and down he comes. Whatever is under him is flattened, the seat he lands on throws
-// him higher than any bounce, and the thump knocks away everything near where he lands. Once per jump.
-function cannonball() {
-  if (state !== 'play' || paused || airMove <= 0 || B.rush > 0 || hold) return;
-  airMove = 0; pound = true; kickR = me().reach;
-  B.vy = Math.min(B.vy, 0) - 24; B.float = 0;
-  bob.spin = 0; B.spinV = 0; bob.play('fall', 0.05); bob.kick(-6); (bob as any).tuck = 1;
-  pop('CANNONBALL!', 'boost'); audio.whoosh(); vibrate(20); show(ui.hint, false);
+// Dad's move (round 14, Luke: "the cannonball thing isn't really working... a funny move and maybe he says something"):
+// THE BIG SNEEZE. A tap and Dad sneezes, a huge one: his head snaps forward, a cloud of couch dust blows out, and anything
+// near him is blown away ("BLESS YOU!"). The first sneeze of a jump kicks him back up a little, the way a big sneeze
+// would. He has dust up his nose for the whole climb, so he can sneeze as often as you like.
+const SNEEZE_WORDS = ['AH-CHOO!', 'AAH-CHOO!', 'HA-CHOO!', 'AH... AH... CHOO!', 'ACHOO!', 'Ah-CHOO! Sorry.', 'HUP-CHOO!', "CHOO! 'Scuse me."];
+let sneezeN = 0;
+function sneeze() {
+  if (state !== 'play' || paused || B.rush > 0 || hold) return;
+  const who = me();
+  kickCD = Math.max(KICK_CD, who.moveTime + 0.1); kickT = who.moveTime; kickHits = 0; kickR = who.reach;
+  const dir = Math.abs(B.vx) > 0.4 ? Math.sign(B.vx) : cartDir; cartDir = dir;
+  bob.spin = 0; B.spinV = 0; pound = false; (bob as any).tuck = 0;
+  (bob as any).sneeze = 1;   // cast.ts: the head and shoulders snap forward and come back
+  if (airMove > 0 && B.vy < 7) { airMove = 0; B.vy = Math.max(B.vy, 0) * 0.3 + 7.5; bob.kick(-5); }
+  const w = sneezeN < 2 ? SNEEZE_WORDS[sneezeN] : SNEEZE_WORDS[Math.floor(Math.random() * SNEEZE_WORDS.length)]; sneezeN++;
+  { const q = toScreen(B.x, B.y + 2.2); keepClear(popText(ui.pops, w, THREE.MathUtils.clamp(q.x, 90, VW() - 90), q.y, 'boost sneezew')); } audio.sneeze(); vibrate(18);
+  // the dust cloud blows out in front of him (toward the camera) and to both sides
+  particles.emit(B.x, B.y + 1.15, 0.5, 26, { color: [0xf2e6cf, 0xd9c3a0, 0xffffff], speed: 5.5, up: 0.6, size: 0.16, life: 0.55, grow: 1.6, spread: 1.4 });
+  spellT = 0.2; spellRing.position.set(B.x, B.y + 0.9, 0.1);
+  show(ui.hint, false); setKickUi();
 }
 
 function tag(i: number) {
@@ -1174,6 +1321,7 @@ function land(p: Platform) {
   refill(); setTeamUi();
   p.bounce = 1;
   if (p.look) meet(LOOK_PAGE[p.look]);
+  if (SOLO && pitDue && state === 'play' && !pound && !hold && B.rush <= 0 && B.hurt <= 0 && p.type === 'normal' && !p.look && !(bob as any).flopped) pitStart(top);
   if (pound) {
     // George's ground pound lands: a mega bounce, and crumbly platforms are smashed to bits
     pound = false; (bob as any).tuck = 0;
@@ -1478,6 +1626,7 @@ function showRecap(score: number, isBest: boolean, prevBest: number) {
     rows.appendChild(d); return d;
   };
   const pr = row('<span class="nut"></span>', runBolts > 0 ? `${runBolts} ${runBolts === 1 ? "penny" : "pennies"}` : 'No pennies this time', SOLO ? `In the penny jar: ${meta.pennies()}` + (run.extra > 1 && runBolts > 0 ? ' (one in ten extra, from Dad)' : '') : BDAY ? '' : `Your jar holds ${save.bolts}`);
+  if (SOLO && runBolts <= 0) { pr.remove(); i--; }   // round 15: a row that says nothing happened is just more to read
   if (runBolts > 0) countUp(pr.querySelector('b')!, runBolts, (n) => `${n} ${n === 1 ? "penny" : "pennies"}`, 1300, 600);
   if (BDAY && runFinds.length) {
     const uniq = [...new Set(runFinds)];
@@ -1490,13 +1639,13 @@ function showRecap(score: number, isBest: boolean, prevBest: number) {
   void pages;
   if (SOLO) {
     for (const gi of runGoals) row(String(gi + 1), FLOORS[gi].goal, `${FLOORS[gi].name} · +${goalPay(gi)} pennies`, 'Floor goal done').dataset.p = '6';
-    if (runAskPay) { const a = meta.askNow(); row('', `Brought Dad ${a.word}`, `+${runAskPay} pennies`, "Dad's ask done").querySelector('.ic')!.innerHTML = `<img class="mug" src="${faces[4] ?? ''}" alt="">`; }
+    if (runAskPay) { const a = meta.askNow(); const ar = row('', `Brought Dad ${a.word}`, `+${runAskPay} pennies`, "Dad's ask done"); ar.dataset.p = '6'; ar.querySelector('.ic')!.innerHTML = `<img class="mug" src="${faces[4] ?? ''}" alt="">`; }
     if (R9.rollMax >= 5) { const rr = row('', `${R9.rollMax} fresh seats in a row`, (R9.rollRecord ? 'Your longest run yet' : `Longest ever: ${pull.rollBest()}`) + (R9.saves ? ` · ${R9.saves} fingertip ${R9.saves === 1 ? 'save' : 'saves'}` : '') + (R10.close ? ` · ${R10.close} close ${R10.close === 1 ? 'call' : 'calls'}` : ''), R9.rollRecord ? 'New record' : 'On a roll'); rr.dataset.p = R9.rollRecord ? '7' : '5'; rr.querySelector('.ic')!.innerHTML = `<span class="rbtn">${R9.rollMax}</span>`; }
-    for (const sec of R9.secrets) row('', sec.name, `${sec.what} +${pull.SECRET_PAY} pennies`, `Secret ${pull.secretsFound().size} of ${pull.SECRETS.length}`).querySelector('.ic')!.innerHTML = '<span class="q13">?</span>';
+    for (const sec of R9.secrets) { const sr = row('', sec.name, `${sec.what} +${pull.SECRET_PAY} pennies`, `Secret ${pull.secretsFound().size} of ${pull.SECRETS.length}`); sr.dataset.p = '6'; sr.querySelector('.ic')!.innerHTML = '<span class="q13">?</span>'; }
     if (R9.sights.length) (row(String(R9.sights.length), R9.sights.length === 1 ? pull.SIGHTS[R9.sights[0]][0] : `${R9.sights.length} new sights`, (R9.sights.length === 1 ? pull.SIGHTS[R9.sights[0]][1] : R9.sights.slice(0, 3).map((k) => pull.SIGHTS[k][0]).join(', ') + (R9.sights.length > 3 ? ' and more' : '')) + ` · +${R9.sights.length * pull.SIGHT_PAY} pennies`, `Sights seen: ${pull.sightsSeen().size} of ${pull.SIGHTS.length}`)).dataset.p = '4';
-    for (const j of runJars) row('', j.name, j.perk, 'Jar full!').querySelector('.ic')!.innerHTML = `<img class="mug" src="${jarPic(j)}" alt="">`;
+    for (const j of runJars) { const jr = row('', j.name, j.perk, 'Jar full!'); jr.dataset.p = '8'; jr.querySelector('.ic')!.innerHTML = `<img class="mug" src="${jarPic(j)}" alt="">`; }
     justOpened = canList().map((c, k) => (c && !openAtStart[k] ? k : -1)).filter((k) => k >= 0);
-    for (const k of justOpened) row('', FAMILY[k].name + ' can play now', FAMILY[k].move + '. ' + FAMILY[k].feel, 'New player').querySelector('.ic')!.innerHTML = `<img class="mug" src="${faces[k]}" alt="">`;
+    for (const k of justOpened) { const nr = row('', FAMILY[k].name + ' can play now', FAMILY[k].move + '. ' + FAMILY[k].feel, 'New player'); nr.dataset.p = '9'; nr.querySelector('.ic')!.innerHTML = `<img class="mug" src="${faces[k]}" alt="">`; }
   }
   if (SOLO) {
     const said = homeLine(score, isBest);
@@ -1504,14 +1653,14 @@ function showRecap(score: number, isBest: boolean, prevBest: number) {
   }
   if (BDAY && !SOLO && bestCombo > 0) row('x' + (bestCombo + 1), `Close call combo x${bestCombo + 1}`, 'Skim past creatures to keep it going');
   if (BDAY && dailyRun && !SOLO) { const f = finishDaily(score); row(String(streakNow()), `Daily tower: ${f.best} m today`, f.isBest && score > 0 ? 'Your best on today\'s tower' : `Day ${streakNow()} of your streak`); }
-  if (SOLO && runDaily) row(String(runDaily.streak), `Best today: ${runDaily.best} m`, (runDaily.pay ? `+${runDaily.pay} pennies · ` : '') + (runDaily.streak > 1 ? `${runDaily.streak} days in a row` : 'Come back tomorrow for a new couch'), "Today's couch");
+  if (SOLO && runDaily) (row(String(runDaily.streak), `Best today: ${runDaily.best} m`, (runDaily.pay ? `+${runDaily.pay} pennies · ` : '') + (runDaily.streak > 1 ? `${runDaily.streak} days in a row` : 'Come back tomorrow for a new couch'), "Today's couch")).dataset.p = '5';
   const nx = $('overNext'); nx.style.setProperty('--i', String(i));
   nx.innerHTML = SOLO ? '' : !isBest && prevBest - score > 0 && prevBest - score <= 60 ? `Next: just <b>${prevBest - score + 1} m</b> more beats your best.`
     : nz ? `Next: <b>${nz.name}</b> is ${nz.m - score} m higher.` : 'Next: see how far past the light you can get.';
   if (cameOut()) nx.innerHTML = 'Next: <b>do it again</b> as somebody else.';
   else if (SOLO) {
     // the one next thing: the first goal still open on a floor already reached
-    const top = floorAt(Math.max(score, prevBest)), gi = FLOORS.findIndex((f, k) => k <= top && goals[k] < f.need);
+    const top = floorAt(Math.max(score, prevBest)), gi = GOALS_OFF ? -1 : FLOORS.findIndex((f, k) => k <= top && goals[k] < f.need);
     if (gi >= 0 && !(nz && nz.m - score <= 25)) nx.innerHTML = `Next: <b>${FLOORS[gi].goal}</b> ${gi === floorAt(score) ? 'on this floor' : 'in ' + FLOORS[gi].name}${FLOORS[gi].need > 1 ? ` (${Math.floor(goals[gi])}/${FLOORS[gi].need})` : ''}.`;
     // something the penny jar can buy right now beats everything else: that is the "one more time"
     const can = meta.UPGRADES.filter((u) => { const p = meta.upPrice(u.id); return p > 0 && p <= meta.pennies(); }).sort((a, b) => meta.upPrice(a.id) - meta.upPrice(b.id))[0];
@@ -1522,12 +1671,17 @@ function showRecap(score: number, isBest: boolean, prevBest: number) {
 }
 // round 9: AGAIN is always on the screen. A long ticket loses its least important lines (the ladder first, then new
 // Book pages, Dad's line, finds, sights...) until the ticket and the buttons both fit.
+// round 13 (Luke: "it should be scrollable or we lose some of the clutter"): never more than four rows, and the ticket
+// itself scrolls (keira.html) if a short screen still cannot hold it. The penny row always stays.
+const RECAP_ROWS = 4;
 function fitRecap() {
   const recap = $('recap'), lad = $('overLadder'); lad.style.display = '';
   const room2 = window.innerHeight - 236;
-  const tall = () => recap.scrollHeight > room2;
-  if (tall()) lad.style.display = 'none';
-  for (let pr = 1; pr <= 7 && tall(); pr++) for (const r of Array.from(recap.querySelectorAll<HTMLElement>(`.rrow[data-p="${pr}"]`)).reverse()) { if (!tall()) break; r.remove(); }
+  const rows = () => recap.querySelectorAll('.rrow').length;
+  const tall = () => recap.scrollHeight > room2 || rows() > RECAP_ROWS;
+  if (recap.scrollHeight > room2 || rows() > RECAP_ROWS - 1) lad.style.display = 'none';
+  for (let pr = 1; pr <= 9 && tall(); pr++) for (const r of Array.from(recap.querySelectorAll<HTMLElement>(`.rrow[data-p="${pr}"]`)).reverse()) { if (!tall()) break; r.remove(); }
+  recap.scrollTop = 0;
 }
 
 // THE WAY OUT (Luke 2026-12-01, add 8): climb past END_M and you come up out of the back of the couch, into the
@@ -1581,17 +1735,36 @@ function outroStep(dt: number) {
   const stand = new THREE.Vector3(own.x, ROOM_Y + (o.who === 2 ? SPOT.george.y : SEAT_Y), own.z + (o.who >= 3 ? 0.1 : 0));
   const u = (o.t - DARK) / (POP - DARK);
   if (u < 1) {
-    // out of the crack feet first, growing all the way, up in an arc and over onto the seat
-    h.play('jump', 0.08); h.airVy = 10 * (1 - u);
-    h.root.scale.setScalar(0.07 + 0.93 * ss(u * 1.1));
-    h.root.position.lerpVectors(dn, stand, ss(u)); h.root.position.y += Math.sin(Math.PI * u) * (o.spit ? 1.75 : 1.3);
-    h.spin = o.spit ? (1 - u) * (1 - u) * -Math.PI * 3.2 : (1 - ss(u)) * -Math.PI * 0.6; h.twirl = 0;
-    if (o.spit) { h.play('fall', 0.08); h.airVy = -6; if (Math.random() < 0.5) particles.emit(h.root.position.x, h.root.position.y + 0.2, h.root.position.z, 1, { color: [0xd9c3a0, 0xf2e6cf, 0xe08a4f], speed: 0.6, up: 0.2, size: 0.04, life: 0.6 }); }
-    else if (Math.random() < 0.6) particles.emit(dn.x, dn.y + 0.05, dn.z + 0.1, 1, { color: [0x9fffe0, 0xffffff, 0xffe0a0], speed: 1.2, up: 1.4, size: 0.05, life: 0.7 });
+    // round 13: OUT OF THE CRACK. First the cushions bulge and cough, then she shoots straight up out of the gap at full
+    // size (the couch hides what is still inside, the clip plane at the seat), and then the arc over onto her place.
+    // A fall turns one tumble on the way, a way out is a proud straight jump. No more growing out of a speck in mid-air.
+    const cx = crackX(o.who), seatTop = ROOM_Y + SEAT_Y, L = h.height * CAST_SCALE, hc = L * 0.52, U1 = 0.34;
+    h.root.scale.setScalar(1); h.twirl = 0;
+    if (u < U1) {
+      const a = ss(u / U1), out = seatTop - L - 0.05 + (L + 0.05 + 0.32) * (1 - (1 - a) * (1 - a));
+      h.play('jump', 0.08); h.airVy = 11; h.spin = 0;
+      h.root.position.set(cx, out, CRACK.z);
+      clipAt(o.who, seatTop - 0.005);
+      if (Math.random() < 0.7) particles.emit(cx + (Math.random() - 0.5) * 0.35, seatTop + 0.04, CRACK.z + 0.1, 1, { color: o.spit ? [0xd9c3a0, 0xf2e6cf, 0xb99f7c] : [0x9fffe0, 0xffffff, 0xffe0a0], speed: 1, up: 1.8, size: 0.05, life: 0.7 });
+    } else {
+      clipAt(o.who, null);
+      const v = (u - U1) / (1 - U1), e = ss(v);
+      const P0 = new THREE.Vector3(cx, seatTop + 0.32 + hc, CRACK.z), P1 = new THREE.Vector3(stand.x, stand.y + hc, stand.z);
+      const P = new THREE.Vector3().lerpVectors(P0, P1, e); P.y += Math.sin(Math.PI * v) * (o.spit ? 0.9 : 0.7);
+      // one tumble for a fall, turning about the middle of the body (not the feet), upright again for the landing
+      const s = o.spit && o.who !== 3 ? -Math.PI * 2 * ss(v * 1.15) : 0; h.spin = s;   // Mom keeps her dignity
+      if (o.spit) { h.play('fall', 0.1); h.airVy = -6 + 10 * (1 - v); } else { h.play('jump', 0.1); h.airVy = 8 * (1 - 2 * v); }
+      h.root.position.set(P.x, P.y - hc * Math.cos(s), P.z - hc * Math.sin(s));
+      if (o.spit && Math.random() < 0.4) particles.emit(P.x, P.y, P.z, 1, { color: [0xd9c3a0, 0xf2e6cf, 0xe08a4f], speed: 0.6, up: 0.2, size: 0.04, life: 0.6 });
+    }
   } else {
     if (!o.landed) {
-      o.landed = true; h.spin = 0; h.root.scale.setScalar(1); h.root.position.copy(stand);
+      o.landed = true; h.spin = 0; h.root.scale.setScalar(1); h.root.position.copy(stand); clipAt(o.who, null);
       h.airVy = null;
+      // round 13 (Luke: "dad... just floats in the air"): Mom and Dad do not stand on the cushions after a fall. They
+      // drop straight back into their own seat, the way they sat before, and the couch takes it.
+      const sits = o.spit && (o.who === 3 || o.who === 4);
+      if (sits) { h.settle(); h.seat = o.who === 4 ? 'dad' : 'mom'; h.lookAt = 0; h.eyeShut = o.who === 4 ? 1.3 : 1.2; h.sip = 0; }
       if (o.spit) {
         // flump. The whole couch jumps, Dad's pop nearly goes over, and George has something to say about it
         h.play('idle', 0.1); (h as any).landed?.(); fam.jig = 2.6; audio.flump(); audio.woof(0.18); vibrate(50); shake = Math.max(shake, 0.25);
@@ -1608,7 +1781,13 @@ function outroStep(dt: number) {
       }
     }
     const lt = o.t - POP;
-    if (o.spit) {
+    if (o.spit && (o.who === 3 || o.who === 4)) {
+      // plonk: the last bit of the drop into the seat, then the cushion gives and gives back
+      const seatY = o.who === 4 ? ROOM_Y + SEAT_Y + DAD_SIT - hipH[4] : ROOM_Y + SEAT_Y + MOM_SIT - hipH[3], sz = o.who === 4 ? SPOT.dad.z : SPOT.mom.z;
+      const drop = lt < 0.16 ? 0.34 * (1 - (lt / 0.16) ** 2) : 0;
+      h.root.position.set(own.x, seatY + drop - 0.07 * Math.sin(Math.min(1, Math.max(0, lt - 0.16) / 0.5) * Math.PI) * Math.exp(-Math.max(0, lt - 0.16) * 3), sz);
+      h.spin = 0;
+    } else if (o.spit) {
       // she sinks into the cushion, comes back up, and sways a moment while the room stops going round
       h.root.position.y = stand.y - 0.1 * Math.exp(-lt * 7) + Math.max(0, Math.sin(lt * 9)) * 0.07 * Math.exp(-lt * 2.5);
       h.spin = Math.sin(lt * 8) * 0.22 * Math.exp(-lt * 2.2);
@@ -1704,7 +1883,7 @@ function meshes(h: CastHero, re: RegExp) { const out: THREE.Mesh[] = []; h.root.
 /** Dad's new flannel: the red check becomes a green-and-navy one (vertex colours, so no new texture) */
 function flannel(dad: CastHero, on: boolean) {
   const c = new THREE.Color(), hsl = { h: 0, s: 0, l: 0 };
-  for (const m of meshes(dad, /^Dad_(plaid|shirt)$/)) {
+  for (const m of meshes(dad, /^Dad_(plaid|shirt|rolls)$/)) {
     const a = m.geometry.getAttribute('color') as THREE.BufferAttribute; if (!a) continue;
     const o = keep(origCol, a), n = a.itemSize;
     for (let i = 0; i < a.count; i++) {
@@ -1771,6 +1950,90 @@ function readers(dad: CastHero, on: boolean) {
     return g;
   });
 }
+// ---- round 14: Dad's ridiculous outfits have their own bits. Placed in the studio's own coordinates (metres, Dad stands
+// at the origin facing +z) and carried onto the bone they ride on, so they sit where his body is, whatever the pose.
+function onBone(h: CastHero, bone: string, name: string, on: boolean, make: () => THREE.Object3D, at: [number, number, number]) {
+  const b = h.nodes?.[bone]; if (!b) return;
+  let o = b.getObjectByName(name);
+  if (!o && on) {
+    o = make(); o.name = name;
+    // the studio point in the bone's own space: the inverse of the bone's bind matrix, from the skinned mesh
+    let sk: THREE.Skeleton | null = null; h.root.traverse((m) => { if (!sk && (m as THREE.SkinnedMesh).isSkinnedMesh) sk = (m as THREE.SkinnedMesh).skeleton; });
+    const bi = sk ? (sk as THREE.Skeleton).bones.indexOf(b as THREE.Bone) : -1;
+    const v = new THREE.Vector3(...at); if (sk && bi >= 0) v.applyMatrix4((sk as THREE.Skeleton).boneInverses[bi]);
+    o.position.copy(v);
+    o.traverse((c) => { if ((c as THREE.Mesh).isMesh) { c.frustumCulled = false; c.castShadow = true; } c.layers.mask = b.layers.mask; });
+    b.add(o);
+  }
+  if (o) o.visible = on;
+}
+const kitM = (c: number, r = 0.6, metal = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: metal });
+function numberTex(txt: string, fg: string, edge: string) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256; const g = c.getContext('2d')!;
+  g.font = '900 170px Arial Black, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 18; g.strokeStyle = edge; g.strokeText(txt, 128, 136); g.fillStyle = fg; g.fillText(txt, 128, 136);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function dadKit(dad: CastHero, fit: string) {
+  const fb = fit === 'dad-football', beach = fit === 'dad-beach', wed = fit === 'dad-wedding', ski = fit === 'dad-ski';
+  // the trucker hat comes off for the helmet; the shirt buttons are hidden on the jersey
+  for (const k of ['Dad_cap', 'Dad_capfront', 'Dad_cappeak', 'Dad_cappatch']) { const o = dad.nodes[k] ?? dad.root.getObjectByName(k); if (o) o.visible = !fb; }
+  { const o = dad.nodes['Dad_buttons'] ?? dad.root.getObjectByName('Dad_buttons'); if (o) o.visible = !fb && !ski; }
+  { const o = dad.root.getObjectByName('Dad_cuffs'); if (o) o.visible = !beach && !fb; }
+  { const o = dad.root.getObjectByName('Dad_cappatch'); if (o) o.visible = !fb && !wed && !ski; }
+  // round 16: work boots come off at the beach (the socks are painted as bare feet)
+  if (dad.root.getObjectByName('Dad_soles')) for (const k of ['Dad_shoes', 'Dad_soles', 'Dad_bootcollar', 'Dad_laces']) { const o = dad.root.getObjectByName(k); if (o) o.visible = !beach; }   // only the round 16 boots (the classic Dad's 'shoes' are his socks)
+  // FOOTBALL: an old gold helmet with a maroon stripe and a grey face mask, big shoulder pads, number 74 front and back
+  onBone(dad, 'Head', 'k-helmet', fb, () => {
+    const g = new THREE.Group(), gold = kitM(0xd9a62e, 0.28, 0.35), mar = kitM(0x7a1f2b, 0.5), grey = kitM(0x9aa0a8, 0.35, 0.6);
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.152, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.6), gold); shell.scale.set(1, 1.02, 1.1); g.add(shell);
+    const stripe = new THREE.Mesh(new THREE.SphereGeometry(0.1535, 8, 20, -0.12, 0.24, 0, Math.PI * 0.6), mar); stripe.scale.set(1, 1.02, 1.1); stripe.rotation.y = 0; g.add(stripe);
+    // the face opening: the shell is cut away in front of the face by a dark visor-shaped ring
+    for (const [y, r] of [[-0.06, 0.13], [-0.1, 0.122]] as const) { const bar = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0065, 6, 24, Math.PI * 0.62), grey); bar.rotation.set(Math.PI / 2, 0, Math.PI * 0.19 + Math.PI); bar.position.set(0, y, 0.03); bar.scale.set(1, 1.25, 1); g.add(bar); }
+    const mid = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.07, 6), grey); mid.position.set(0, -0.08, 0.183); g.add(mid);
+    for (const sx of [-1, 1]) { const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.012, 16), mar); ear.rotation.z = Math.PI / 2; ear.position.set(sx * 0.15, -0.02, 0.0); g.add(ear); }
+    return g;
+  }, [0, 1.545, 0.005]);
+  onBone(dad, 'Chest', 'k-pads', fb, () => {
+    const g = new THREE.Group(), mar = kitM(0x7a1f2b, 0.75), num = numberTex('74', '#f4efe2', '#d9a62e');
+    for (const sx of [-1, 1]) { const pad = new THREE.Mesh(new THREE.SphereGeometry(0.1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), mar); pad.scale.set(0.95, 0.55, 1.2); pad.position.set(sx * 0.14, -0.035, 0); pad.rotation.z = -sx * 0.32; g.add(pad); }
+    for (const z of [1, -1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.16), new THREE.MeshStandardMaterial({ map: num, transparent: true, roughness: 0.8, depthWrite: false })); p.position.set(0, -0.1, z * 0.152); if (z < 0) p.rotation.y = Math.PI; g.add(p); }
+    return g;
+  }, [0, 1.33, -0.01]);
+  // BEACH: big white shades
+  onBone(dad, 'Head', 'k-shades', beach, () => {
+    const g = new THREE.Group(), fr = kitM(0xf4f1ea, 0.3), lens = new THREE.MeshStandardMaterial({ color: 0x1b2a33, roughness: 0.08, metalness: 0.5 });
+    for (const sx of [-1, 1]) { const l = new THREE.Mesh(new THREE.CircleGeometry(0.036, 20), lens); l.scale.y = 0.78; l.position.set(sx * 0.042, 0, 0.004); g.add(l);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.007, 6, 22), fr); rim.scale.y = 0.78; rim.position.set(sx * 0.042, 0, 0.003); g.add(rim);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.007, 0.11), fr); arm.position.set(sx * 0.08, 0.005, -0.05); g.add(arm); }
+    const br = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.006, 0.006), fr); br.position.set(0, 0.008, 0.003); g.add(br);
+    return g;
+  }, [0, 1.52, 0.126]);
+  // BEACH: a red speedo with a white side stripe (the jeans become bare legs)
+  onBone(dad, 'Hips', 'k-speedo', beach, () => {
+    const g = new THREE.Group(), red = kitM(0xd8432f, 0.45), wh = kitM(0xf4f1ea, 0.5);
+    const sp = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.3), red); sp.scale.set(0.162, 0.13, 0.124); g.add(sp);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(1, 0.06, 6, 32), wh); band.rotation.x = Math.PI / 2; band.scale.set(0.163, 0.125, 0.1); band.position.y = -0.006; g.add(band);
+    return g;
+  }, [0, 0.965, 0.004]);
+  // WEDDING 1975: a ruffled shirt front, a huge velvet bow tie, a carnation
+  onBone(dad, 'Chest', 'k-wed', wed, () => {
+    const g = new THREE.Group(), white = kitM(0xfbf8f0, 0.7), vel = kitM(0x7a2440, 0.55);
+    for (let i = 0; i < 5; i++) { const r = new THREE.Mesh(new THREE.SphereGeometry(0.034 - i * 0.002, 14, 8), white); r.scale.set(1.25, 0.42, 0.5); r.position.set(0, -i * 0.034, -i * 0.006); g.add(r); }
+    for (const sx of [-1, 1]) { const w = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.075, 4), vel); w.rotation.z = sx * Math.PI / 2; w.scale.set(1, 1, 0.45); w.position.set(sx * 0.04, 0.035, 0.012); g.add(w); }
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 8), vel); knot.position.set(0, 0.035, 0.02); g.add(knot);
+    const fl = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), kitM(0xd8344a, 0.6)); fl.position.set(0.105, -0.03, -0.012); fl.scale.set(1, 1, 0.6); g.add(fl);
+    const lf = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 6), kitM(0x3f7a3a, 0.6)); lf.scale.set(1.4, 0.5, 0.5); lf.position.set(0.09, -0.05, -0.016); g.add(lf);
+    return g;
+  }, [0, 1.335, 0.115]);
+  // SKI TRIP '86: goggles pushed up on the hat
+  onBone(dad, 'Head', 'k-goggles', ski, () => {
+    const g = new THREE.Group(), band = kitM(0x2b2b33, 0.6), lens = new THREE.MeshStandardMaterial({ color: 0xff9a3c, roughness: 0.05, metalness: 0.7, emissive: 0x552200 });
+    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.132, 0.011, 6, 40), band); strap.rotation.x = Math.PI / 2 - 0.2; strap.scale.set(1, 1.05, 1); g.add(strap);
+    const lz = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.08, 4, 12), lens); lz.rotation.z = Math.PI / 2; lz.scale.set(1, 1, 0.5); lz.position.set(0, 0.012, 0.135); lz.rotation.x = -0.35; g.add(lz);
+    return g;
+  }, [0, 1.6, -0.005]);
+}
 const NECK = { y: -0.115, z: 0.0, r: 0.068 };
 function pearls(mom: CastHero, on: boolean) {
   addOn(mom, 'pearls', on, () => {
@@ -1787,7 +2050,9 @@ function applyRewards() {
   for (const w of [0, 1, 3, 4] as spot.Who[]) dress(w, full);   // round 11: what each of them has on is picked in the Spotlight
 }
 // ================================================================ round 11: what everybody has on (spot.ts FITS and EXTRAS)
-const PAINTABLE = /_(shirt|sleeves|shorts|shoes|shoetrim|dress|belt|plaid|cap|capfront|cappeak)$/;
+const PAINTABLE = /_(shirt|sleeves|shorts|shoes|shoetrim|dress|belt|plaid|cap|capfront|cappeak|sockband|socks|placket|pockets|flaps|collar|cuffs|rolls)$/;
+// round 14: Dad's shirt has a collar, placket and pockets, his jeans have cuffs: they wear what the shirt and jeans wear
+const PART_AS: Record<string, string> = { placket: 'shirt', pockets: 'shirt', flaps: 'shirt', collar: 'shirt', cuffs: 'shorts', rolls: 'shirt' };   // round 16: rolled sleeve ends
 /** one model part in new colours. A plain colour keeps the part's own shading (folds, seams, the check's dark lines);
  *  stripes run round the body; a hue turns the part's own colours round the wheel (Dad's check stays a check) */
 function paint(m: THREE.Mesh, p: spot.Paint | { hue: number; sat?: number; light?: number }) {
@@ -1801,6 +2066,27 @@ function paint(m: THREE.Mesh, p: spot.Paint | { hue: number; sat?: number; light
     t.setHex(p.stripes[0]); t2.setHex(p.stripes[1]);
   } else if (typeof p === 'number') t.setHex(p);
   const pos = m.geometry.getAttribute('position');
+  if (typeof p === 'object' && ('solid' in p || 'print' in p || 'band' in p)) {
+    // round 14: flat colour, a loud print, or two colours split at a height
+    y0 = 1e9; y1 = -1e9; for (let i = 0; i < pos.count; i++) { y0 = Math.min(y0, pos.getY(i)); y1 = Math.max(y1, pos.getY(i)); }
+    const cs = 'solid' in p ? [p.solid] : 'print' in p ? p.print : p.band, cc = cs.map((h) => new THREE.Color(h));
+    const hash = (x: number, y: number, z: number) => { const v = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return v - Math.floor(v); };
+    for (let i = 0; i < a.count; i++) {
+      let k = 0;
+      if ('print' in p) {
+        // big hibiscus-sized blooms: a cell grid on the body, a flower in some cells, its centre the second colour
+        const S2 = 0.055, x = pos.getX(i) / S2, y = pos.getY(i) / S2, z = pos.getZ(i) / S2, ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+        const hv = hash(ix, iy, iz), fx = x - ix - 0.5, fy = y - iy - 0.5, fz = z - iz - 0.5, d = Math.hypot(fx, fy, fz);
+        const petals = 0.36 + 0.08 * Math.cos(Math.atan2(fy, fx) * 5);
+        k = hv < 0.62 && d < petals ? (d < 0.12 ? 1 : 2) : 0;
+        if (k === 2 && hv < 0.3) k = 1;
+      } else if ('band' in p) k = (pos.getY(i) - y0) / Math.max(1e-4, y1 - y0) >= p.at ? 0 : 1;
+      c.copy(cc[k] ?? cc[0]);
+      if ('band' in p && k === 1) { /* skin: no cloth shading */ } else c.multiplyScalar(THREE.MathUtils.clamp(0.94 + (lum(i) / mean - 1) * ('solid' in p ? 0.05 : 0.15), 0.85, 1.06));   // round 16: a plain colour hides the check
+      a.setXYZ(i, c.r, c.g, c.b);
+    }
+    a.needsUpdate = true; return;
+  }
   for (let i = 0; i < a.count; i++) {
     c.setRGB(o[i * n], o[i * n + 1], o[i * n + 2]);
     if (typeof p === 'number') c.copy(t).multiplyScalar(THREE.MathUtils.clamp(lum(i) / mean, 0.62, 1.3));
@@ -1819,13 +2105,13 @@ function dress(w: spot.Who, full = meta.jarsFull()) {
       const m = o as THREE.Mesh; if (!m.isMesh || !o.name.startsWith(pre + '_') || !PAINTABLE.test(o.name)) return;
       const a = m.geometry.getAttribute('color') as THREE.BufferAttribute; if (!a) return;
       const orig = keep(origCol, a), n = a.itemSize; for (let i = 0; i < a.count; i++) a.setXYZ(i, orig[i * n], orig[i * n + 1], orig[i * n + 2]); a.needsUpdate = true;
-      const part = o.name.slice(pre.length + 1), p = on.fit.parts[part]; if (p !== undefined) paint(m, p);
+      const part = o.name.slice(pre.length + 1), p = on.fit.parts[part] ?? on.fit.parts[PART_AS[part]]; if (p !== undefined) paint(m, p);
     });
     const x = on.extras;
     if (w === 0) { glasses(h, 'specs', x.has('specs'), SPECS, 0x3b2a20); pencil(h, x.has('pencil')); }
     if (w === 1) { ponytail(h, x.has('pony')); for (const k of ['Mila_shades', 'Mila_lenses']) { const o = h.nodes[k]; if (o) o.visible = x.has('shades'); } }
     if (w === 3) { hairUp(h, x.has('bun')); pearls(h, x.has('pearls')); }
-    if (w === 4) readers(h, x.has('readers'));
+    if (w === 4) { readers(h, x.has('readers') && on.fit.id !== 'dad-beach'); dadKit(h, on.fit.id); }
   } catch (e) { console.warn('dress', e); }
 }
 const SPECS = { y: 0.045, z: 0.118, r: 0.027, x: 0.033 };
@@ -1934,7 +2220,8 @@ function canSpot() { return SOLO && !!room && state === 'title' && inRoom && kid
 function openSpot(tab: 'looks' | 'shop' = 'looks') {
   if (!canSpot() || SP.on || SP.busy || !spotEl) return;
   stageBuild(); audio.unlock();
-  SP.busy = true; SP.tab = tab; fadeEl?.classList.add('on'); audio.click(); banterStop();
+  if (tab === 'shop') { openSheet('shop'); return; }   // round 15: upgrades live in the penny jar sheet, the Catwalk is clothes only
+  SP.busy = true; SP.tab = 'looks'; fadeEl?.classList.add('on'); audio.click(); banterStop();
   setTimeout(() => {
     SP.busy = false; if (state !== 'title') { fadeEl?.classList.remove('on'); return; }
     closeSheet();
@@ -1983,18 +2270,21 @@ const STAR_H = [1.66, 1.42, 0.5, 1.92, 1.96];
  *  Workshop drawer it leans over to the tray */
 function stageCam(pos: THREE.Vector3, look: THREE.Vector3) {
   const th = Math.tan(THREE.MathUtils.degToRad(FOV / 2)), asp = camera.aspect, H = STAR_H[SP.who] ?? 1.5;
-  const drawer = spotEl ? Math.min(0.62, ($('spDrawer').offsetHeight + 8) / Math.max(1, window.innerHeight)) : 0.46;
-  const free = 1 - drawer - 0.1;                                    // share of the screen left above the drawer, under the top bar
+  // round 15: on a landscape screen the drawer stands at the right edge, so the star gets the full height, moved left
+  const side = window.innerWidth > window.innerHeight * 1.1, dW = side && spotEl ? $('spDrawer').offsetWidth + 16 : 0;
+  const drawer = side ? 0.02 : spotEl ? Math.min(0.62, ($('spDrawer').offsetHeight + 8) / Math.max(1, window.innerHeight)) : 0.46;
+  const free = 1 - drawer - 0.13;                                   // share of the screen left above the drawer, under the top bar and the name
   const shop = SP.tab === 'shop' ? 1 : 0;
   // what has to fit: the star (and on the Workshop drawer the tray beside them)
-  const wantH = (shop ? (asp > 1 ? H * 1.1 : 1.15) : H * 1.18) / free, wantW = shop ? 1.5 : 1.25;
+  const wantH = (shop ? (asp > 1 ? H * 1.1 : 1.15) : H * 1.24) / free, wantW = shop ? 1.5 : 1.25;
   const d = Math.max(wantH / (2 * th), wantW / (2 * th * asp));
   const span = 2 * d * th, cx = shop ? TRAY_P.x - 0.28 : STAGE_P.x;
   const mid = shop ? (asp > 1 ? H * 0.5 : 0.7) : H * 0.52;
   // the middle of what we want sits in the middle of the free space: (0.1 + free/2) from the top
-  const yLook = mid - (0.5 - (0.1 + free / 2)) * span;
+  const yLook = mid - (0.5 - (0.13 + free / 2)) * span;
   const z0 = shop ? TRAY_P.z : STAGE_P.z;
-  pos.set(cx, ROOM_Y + yLook + (shop ? 0.6 : 0.35), z0 + d); look.set(cx, ROOM_Y + yLook, z0);
+  const sx = side ? (dW / 2 / Math.max(1, window.innerWidth)) * span * asp : 0;   // the star sits in the middle of what the drawer leaves
+  pos.set(cx + sx, ROOM_Y + yLook + (shop ? 0.6 : 0.35), z0 + d); look.set(cx + sx, ROOM_Y + yLook, z0);
 }
 const LINES: Record<number, string[]> = {
   0: ['Very nice, Iris.', 'Smart.', 'Oh, I like that.'], 1: ['Ta-da!', 'Lulu. Stop spinning.', 'Look at you!'],
@@ -2045,6 +2335,7 @@ function shirtSvg(f: spot.Fit) {
     + `<circle cx="20" cy="20" r="19" fill="${striped ? '#e9dcc0' : b}"/>`
     + `<path d="M14 8l-7 4 3 6 4-2v15h12V16l4 2 3-6-7-4c-1 2-3 3-6 3s-5-1-6-3z" fill="${fill}" stroke="rgba(0,0,0,.35)" stroke-width="1.1" stroke-linejoin="round"/></svg>`;
 }
+const TICK = '<em class="on" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></em>';
 const LOCK = '<svg class="lk" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1.5v11h-13V10zm2.2 0h5.6V7a2.8 2.8 0 0 0-5.6 0z"/></svg>';
 const UP_ICON: Record<meta.UpId, string> = {
   spring: '<svg viewBox="0 0 40 40"><path d="M10 33h20M12 29c0-3 16-1 16-4s-16-1-16-4 16-1 16-4-16-1-16-4 16-1 16-4M10 8h20" fill="none" stroke="#a8602e" stroke-width="3" stroke-linecap="round"/></svg>',
@@ -2056,9 +2347,10 @@ function spotPaint() {
   if (!spotEl) return;
   const full = meta.jarsFull(), w = SP.who, f = FAMILY[w], on = spot.wearing(w, full), n = meta.boxCounts();
   $('spPen').textContent = String(meta.pennies());
-  $('spName').innerHTML = `<b>${f.name}</b><small>${SP.tab === 'looks' ? on.fit.name : 'The Workshop'}</small>`;
+  $('spName').innerHTML = `<b>${f.name}</b><small>${on.fit.name}</small>`;
+  if (SP.tray) SP.tray.visible = false;   // round 15: the TV tray stood in front of Mom and across the star
   spotEl.dataset.tab = SP.tab;
-  requestAnimationFrame(() => { const dh = $('spDrawer').offsetHeight + 8; spotEl.style.setProperty('--drawer', dh + 'px'); $('spStage').style.bottom = dh + 'px'; });
+  requestAnimationFrame(() => { const side = window.innerWidth > window.innerHeight * 1.1, dh = side ? 0 : $('spDrawer').offsetHeight + 8; spotEl.style.setProperty('--drawer', dh + 'px'); $('spStage').style.bottom = dh + 'px'; });
   spotEl.querySelectorAll<HTMLElement>('.sp-tabs button').forEach((b) => b.classList.toggle('sel', b.dataset.t === SP.tab));
   const dot = spotEl.querySelector('.sp-tabs .dot') as HTMLElement | null;
   if (dot) show(dot, meta.UPGRADES.some((u) => { const p = meta.upPrice(u.id); return p > 0 && p <= meta.pennies(); }));
@@ -2067,7 +2359,7 @@ function spotPaint() {
   for (const i of [0, 1, 3, 4] as spot.Who[]) {
     if (!canPlay(i)) continue;
     const b = document.createElement('button'); b.className = 'sp-p' + (i === w ? ' sel' : ''); b.setAttribute('aria-label', FAMILY[i].name);
-    b.innerHTML = `<i style="background-image:url(${faces[i] ?? ''})"></i>`; b.onclick = () => spotWho(i); ppl.appendChild(b);
+    b.innerHTML = `<i style="background-image:url(${faces[i] ?? ''})"></i><b>${FAMILY[i].name}</b>`; b.onclick = () => spotWho(i); ppl.appendChild(b);
   }
   const body = $('spBody'); body.innerHTML = '';
   if (SP.tab === 'looks') {
@@ -2076,10 +2368,10 @@ function spotPaint() {
       const has = spot.owns(fit, full), b = document.createElement('button');
       b.className = 'sp-fit' + (fit.id === on.fit.id ? ' sel' : '') + (has ? '' : ' locked') + (!has && fit.price && fit.price > meta.pennies() ? ' dear' : '');
       b.setAttribute('aria-label', fit.name + (has ? '' : fit.price ? `, ${fit.price} pennies` : ', from a full jar'));
-      let tag = '';
+      let tag = fit.id === on.fit.id ? TICK : '';
       if (!has && fit.price) tag = `<em class="pr"><span class="nut"></span>${fit.price}</em>`;
       else if (!has && fit.jar) { const jar = meta.JARS.find((j) => j.id === fit.jar)!, fl = meta.jarFill(jar, n), pic = book.pic(Object.keys(jar.need)[0]); tag = `<em class="jr">${pic ? `<img src="${pic}" alt="">` : ''}${fl.got}/${fl.all}</em>`; }
-      b.innerHTML = shirtSvg(fit) + (has ? '' : LOCK) + `<b>${fit.name}</b>` + tag;
+      b.innerHTML = `<span class="pic">${shirtSvg(fit)}</span><b>${fit.name}</b>` + tag;
       b.onclick = () => tapFit(fit, b); row.appendChild(b);
     }
     const ex = spot.EXTRAS.filter((x) => x.who === w);
@@ -2089,10 +2381,10 @@ function spotPaint() {
         const has = spot.owns(e, full), wear = on.extras.has(e.id), b = document.createElement('button');
         b.className = 'sp-x' + (wear ? ' sel' : '') + (has ? '' : ' locked') + (!has && e.price && e.price > meta.pennies() ? ' dear' : '');
         b.setAttribute('aria-label', e.name + (has ? (wear ? ', on' : ', off') : ''));
-        let tag = '';
+        let tag = wear ? TICK : '';
         if (!has && e.price) tag = `<em class="pr"><span class="nut"></span>${e.price}</em>`;
         else if (!has && e.jar) { const jar = meta.JARS.find((j) => j.id === e.jar)!, fl = meta.jarFill(jar, n), pic = book.pic(Object.keys(jar.need)[0]); tag = `<em class="jr">${pic ? `<img src="${pic}" alt="">` : ''}${fl.got}/${fl.all}</em>`; }
-        b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${e.icon}"/></svg>${has ? '' : LOCK}<b>${e.name}</b>${tag}`;
+        b.innerHTML = `<span class="pic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${e.icon}"/></svg></span><b>${e.name}</b>${tag}`;
         b.onclick = () => tapExtra(e, b); r2.appendChild(b);
       }
     }
@@ -2162,7 +2454,7 @@ function stagePulse(dt: number) {
 }
 if (spotEl) {
   $('spBack').onclick = () => closeSpot();
-  spotEl.querySelectorAll<HTMLElement>('.sp-tabs button').forEach((b) => { b.onclick = () => { if (SP.tab === b.dataset.t) return; audio.click(); SP.tab = b.dataset.t as 'looks' | 'shop'; spotPaint(); }; });
+  // round 15: no tabs any more (the upgrades are in the penny jar sheet)
   // drag on the stage to spin them round
   const zone = $('spStage');
   zone.addEventListener('pointerdown', (e) => { SP.drag = e.pointerId; SP.dragX = e.clientX; SP.dragT = performance.now(); SP.vel = 0; zone.setPointerCapture?.(e.pointerId); });
@@ -2426,7 +2718,7 @@ function talk(i: number, text: string, ms: number) {
   const p = toScreen(v.x + (i === 4 ? -0.2 : 0), v.y + up, v.z);
   p.x = THREE.MathUtils.clamp(p.x, 125, VW() - 125); p.y = Math.max(70, p.y);
   const el = popText(ui.pops, text, p.x, p.y, 'say talk ' + ['iris', 'lulu', 'geo', 'mom', 'dad'][i]);
-  el.style.animationDuration = (ms / 1000).toFixed(2) + 's';
+  el.style.setProperty('--d', (ms / 1000).toFixed(2) + 's');
   keepClear(el); BT.els.push(el);
   setTimeout(() => { el.remove(); BT.els = BT.els.filter((e) => e !== el); }, ms);
   if (i === 2) audio.woof(); else audio.blip(i === 4 ? 180 : i === 3 ? 330 : i === 0 ? 520 : 620);
@@ -2434,11 +2726,13 @@ function talk(i: number, text: string, ms: number) {
   fam.pickT = Math.max(fam.pickT, ms / 1000 * 0.8); fam.pickX = v.x;
 }
 /** say a scene, line after line. Returns how long it takes, in ms */
-function playScene(sc: banter.Scene, c: banter.Ctx, meI: number, ok: () => boolean) {
+function playScene(sc: banter.Scene, c: banter.Ctx, meI: number, ok: () => boolean, bookId = sc.id) {
   banterStop();
+  // round 14: every scene heard goes in the quotes book (the NEW tag shows on the ticket's book button)
+  if (banter.heardAdd(bookId)) R14.newQuotes++;
   let t = 0;
   for (const [w, raw] of sc.lines) {
-    const text = raw.replace('{m}', c.m.toLocaleString()).replace('{find}', c.find);
+    const text = raw.replace('{m}', c.m.toLocaleString()).replace('{find}', c.find).replace('{floor}', c.floor ?? '').replace('{last}', (c.last ?? 0).toLocaleString());
     const i = w === 'me' ? meI : WHO_I[w];
     const ms = THREE.MathUtils.clamp(1500 + text.length * 50, 1900, 3600);
     BT.q.push(window.setTimeout(() => { if (ok()) talk(i, text, ms); }, t));
@@ -2453,9 +2747,25 @@ function banterCtx(m: number, best: boolean): banter.Ctx {
   return { me, m, best, find: f ? (FIND_NAMES[f] ?? '') : '', remote: boxLoad().includes('remote'), daily: !!dailyRun };
 }
 /** after a climb that ended on the couch: a scene, and the ticket waits for it */
-function banterAfter(m: number, best: boolean) {
+const R14 = { newQuotes: 0 };
+let lastWasNew = false, pendingHeight: banter.Height | null = null;
+function banterAfter(m: number, best: boolean, last = 0, prevBest = 0, opened: number[] = []) {
   if (!SOLO || !room) return 0;
-  const c = banterCtx(m, best), sc = banter.pick(banter.AFTER, c); if (!sc) return 0;
+  const c = banterCtx(m, best);
+  c.last = last; c.top = prevBest; c.floor = FLOORS[floorAt(m)].name; c.lastFloor = last > 0 ? FLOORS[floorAt(last)].name : '';
+  // round 14: the most special thing first. Somebody new joins in; a new height has its own new lines; the family remembers
+  // your last climb; otherwise the usual
+  // Luke 2026-12-02 after round 14: "the comments were funnier before". The new lines were winning almost every climb
+  // (a new height nearly every early run), so the old lines lead again: a new line at most every other climb, callbacks rarer.
+  const op = opened.map((k) => banter.OPENED[FAMILY[k]?.id]).filter(Boolean)[0];
+  const hs = banter.heightScene(prevBest, m);
+  if (hs) pendingHeight = hs;
+  const newOk = !lastWasNew;
+  const cb = newOk && last > 0 && Math.random() < 0.15 ? banter.pick(banter.CALLBACK, c) : null;
+  const hNow = newOk ? pendingHeight : null;
+  const sc = op ?? hNow ?? cb ?? banter.pick(banter.AFTER, c); if (!sc) return 0;
+  if (sc === hNow) pendingHeight = null;
+  lastWasNew = sc === op || sc === hNow || sc === cb;
   return playScene(sc, c, Math.max(0, kids.indexOf(bob as Buddy)), () => (state === 'over' || state === 'out') && !ui.over.classList.contains('shown'));
 }
 /** the start screen: when nobody has touched anything for a while, they talk among themselves */
@@ -2465,7 +2775,7 @@ function banterIdle(dt: number) {
   BT.idleT -= dt; if (BT.idleT > 0) return;
   BT.idleT = 20 + Math.random() * 12;
   const c = banterCtx(save.best, false), sc = banter.pick(banter.IDLE, c);
-  if (sc) playScene(sc, c, 0, () => state === 'title' && inRoom && !SP.on && !sheetUp && !jump);
+  if (sc) playScene(sc, c, 0, () => state === 'title' && inRoom && !SP.on && !sheetUp && !jump, 'idle-' + sc.id);
 }
 function say(text: string, x: number, y: number, z = 0, top = 215) {
   // round 7: a bubble never sits under the floor card at the top
@@ -2631,6 +2941,7 @@ function goalPic(kind: GoalKind) {
 }
 function bumpEl(el: HTMLElement | null) { if (!el) return; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
 function goalChip() {
+  if (GOALS_OFF) { if (goalEl) show(goalEl, false); return; }
   if (!SOLO || !goalEl) return;
   const i = floorAt(Math.max(0, B.y * METERS)), f = FLOORS[i], n = Math.min(f.need, Math.floor(goals[i])), done = n >= f.need;
   const key = i + ':' + n; if (key === goalKey) return;
@@ -2803,7 +3114,7 @@ function gameOver() {
   }   // coming up out of the couch is not a game over
   audio.setIntensity(0);
   const score = Math.floor(maxY * METERS);
-  const isBest = score > save.best, bestBefore = save.best;
+  const isBest = score > save.best, bestBefore = save.best, lastBefore = SOLO ? pull.lastFall() : 0;
   if (SOLO && isBest && score >= 100 && bestBefore >= 30) fam.bestSay = score;
   // the house may have spent pennies since this page loaded: re-read the wallet first
   if (SOLO) {
@@ -2838,7 +3149,8 @@ function gameOver() {
     }));
   } catch { /* storage blocked */ }
   // round 11: after a fall the family has their say first; the ticket comes when they are done (or at a tap)
-  const talkMs = SOLO && outro?.spit ? banterAfter(score, isBest && score > 0) : 0;
+  const opened14 = SOLO ? canList().map((c, k) => (c && !openAtStart[k] ? k : -1)).filter((k) => k >= 0) : [];
+  const talkMs = SOLO && outro?.spit ? banterAfter(score, isBest && score > 0, dailyRun ? 0 : lastBefore, bestBefore, opened14) : 0;
   ticketT = window.setTimeout(showTicket, outro?.spit ? Math.max(350, talkMs + 150) : 900);
 }
 let ticketT = 0;
@@ -2996,7 +3308,7 @@ onBack(backOnce);
 
 let cartDir = 1;
 let heroSel = 0;
-try { const h = localStorage.getItem(K('ung_hero')); heroSel = SOLO ? Math.max(0, FAMILY.findIndex((f) => f.id === h)) : h === 'mila' ? 1 : 0; } catch { /* storage blocked */ }
+try { const h = localStorage.getItem(K('ung_hero')); heroSel = SOLO ? (FAMILY.findIndex((f) => f.id === h) >= 0 ? FAMILY.findIndex((f) => f.id === h) : 4) : h === 'mila' ? 1 : 0; /* round 14: Dad first */ } catch { /* storage blocked */ }
 // who can be played (standalone): George from The Springs, Mom from The Coin Seam, Dad when his remote is in the box
 function canList() { const u = unlocked(save.best); return FAMILY.map((f) => u[f.id]); }
 function canPlay(i: number) { return !SOLO || !!canList()[i]; }
@@ -3019,7 +3331,7 @@ const famLine = document.getElementById('famLine');
 function pickFam(i: number, greet = true) {
   const f = FAMILY[i]; if (!f) return;
   const ok = canPlay(i);
-  if (famLine) famLine.innerHTML = ok ? `<b>${f.move}.</b> ${f.feel}.` : `<b>${f.name}:</b> ${f.need} <i>(${i === 3 ? MOM_M + ' m' : 'floor 6'})</i>`;
+  if (famLine) famLine.innerHTML = ok ? `<b>${f.move}.</b> ${f.feel}.` : `<b>${f.name}:</b> ${f.need} <i>(${i === 3 && oldPlayer(save.best) ? MOM_M : JOIN_M[f.id]} m)</i>`;
   if (!ok) { if (greet) { audio.blip(220); const el = document.querySelector<HTMLElement>(`.fam[data-i="${i}"]`); if (el) { el.classList.remove('no'); void el.offsetWidth; el.classList.add('no'); } } return; }
   heroSel = i;
   try { localStorage.setItem(K('ung_hero'), f.id); } catch { /* storage blocked */ }
@@ -3043,9 +3355,9 @@ function buildPicker() {
     who.appendChild(b);
   });
   // round 11: the fifth snapshot is the Spotlight (outfits and the workshop)
-  if (SOLO) { const sb = document.createElement('button'); sb.className = 'fam spotfam'; sb.style.setProperty('--r', '4deg'); sb.setAttribute('aria-label', 'The Spotlight: outfits and upgrades');
-    sb.innerHTML = '<i></i><b>Spotlight</b><span id="spotDot" class="dot hidden"></span>'; sb.onclick = () => openSpot('looks'); who.appendChild(sb); }
-  if (!canPlay(heroSel)) heroSel = 0;
+  if (SOLO) { const sb = document.createElement('button'); sb.className = 'fam spotfam'; sb.style.setProperty('--r', '4deg'); sb.setAttribute('aria-label', 'The Catwalk: outfits and upgrades');
+    sb.innerHTML = '<i></i><b>Catwalk</b><span id="spotDot" class="dot hidden"></span>'; sb.onclick = () => openSpot('looks'); who.appendChild(sb); }
+  if (!canPlay(heroSel)) heroSel = SOLO ? 4 : 0;
   pickFam(heroSel, false);
 }
 // where a height sits along the climb: each named stretch gets an equal share of the bar
@@ -3105,10 +3417,11 @@ function setAsk() {
 function askStep() {
   if (!askEl) return;
   const on = SOLO && state === 'title' && inRoom && !sheetUp && !SP.on && !!kids[4];
-  show(askEl, on); if (calEl) show(calEl, on); if (noteEl) show(noteEl, on); if (!on) return;
+  show(askEl, on); if (calEl) show(calEl, on); if (noteEl) show(noteEl, false); if (!on) return;
   const head = (kids[4] as CastHero).nodes?.Head; if (!head) return;
   const w = head.getWorldPosition(new THREE.Vector3()), p = toScreen(w.x + 0.05, w.y + 0.32, w.z);
-  askEl.style.left = '8px'; askEl.style.top = (p.y - 6) + 'px'; if (calEl && Math.abs(calTop - (p.y - 14)) > 10) { calTop = p.y - 14; calEl.style.top = calTop.toFixed(0) + 'px'; if (noteEl) noteEl.style.top = (calTop - 132).toFixed(0) + 'px'; }   // hung on the wall: it does not jiggle with Dad askEl.style.setProperty('--tail', Math.max(14, p.x - 18) + 'px');
+  askEl.style.left = '8px'; askEl.style.top = (p.y - 6) + 'px'; if (calEl && Math.abs(calTop - (p.y - 14)) > 10) { calTop = p.y - 14; calEl.style.top = calTop.toFixed(0) + 'px'; if (noteEl) noteEl.style.top = (calTop - 132).toFixed(0) + 'px'; }   // hung on the wall: it does not jiggle with Dad
+  askEl.style.setProperty('--tail', Math.min(120, Math.max(14, p.x - 18)) + 'px');
 }
 setPlaying(() => (heroIdxSafe() === 1 ? 'mila' : 'keira'));
 function setHome() {
@@ -3120,8 +3433,8 @@ function setHome() {
     : nz ? `${nz.m - best} m to <b>${nz.name}</b>` : SOLO && best < END_M ? `${END_M - best} m to <b>the way out</b>` : `Past <b>${zoneOf(best).name}</b>, nobody knows`;
   if (SOLO) {
     const set = (id: string, t: string) => { const el = document.getElementById(id); if (el) el.textContent = t; };
-    set('floorsN', goalsDone(goals) + '/' + FLOORS.length); set('boxN', meta.jarsFull().size + '/' + meta.JARS.length); set('shopN', String(meta.pennies()));
-    { const any = spot.somethingToBuy(); show($('shopDot'), meta.UPGRADES.some((u) => { const p = meta.upPrice(u.id); return p > 0 && p <= meta.pennies(); })); const sd = document.getElementById('spotDot'); if (sd) show(sd, any); }
+    set('floorsN', (GOALS_OFF ? (save.best > 0 ? floorAt(save.best) + 1 : 0) : goalsDone(goals)) + '/' + FLOORS.length); set('quotesN', String(banter.heardLoad().size)); set('boxN', meta.jarsFull().size + '/' + meta.JARS.length); set('shopN', String(meta.pennies()));
+    { const any = spot.clothesToBuy(); show($('shopDot'), meta.UPGRADES.some((u) => { const p = meta.upPrice(u.id); return p > 0 && p <= meta.pennies(); })); const sd = document.getElementById('spotDot'); if (sd) show(sd, any); }
     setLiftUi(); setAsk(); setCal(); setNote();
   }
   const bar = document.getElementById('bookBar'); if (bar) bar.style.width = (book.found / BOOK_TOTAL * 100).toFixed(0) + '%';
@@ -3140,36 +3453,77 @@ if (BDAY) {
 // ---- the standalone's three sheets: the floors, the Lost and Found box, and Settings (one panel, three faces)
 const sheetEl = document.getElementById('sheet');
 let sheetUp = '';
+type ScrapKind = 'box' | 'floors' | 'quotes' | 'secrets';
+let scrapLast: ScrapKind = 'box';
+const SCRAP: { k: ScrapKind; name: string; icon: string }[] = [
+  { k: 'box', name: 'Jars', icon: '<path d="M8 3.5h8M7.5 6h9l.5 2.5c1.3.9 2 2.2 2 3.7V19a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6.8c0-1.5.7-2.8 2-3.7z"/><path d="M5 13h14"/>' },
+  { k: 'floors', name: 'Floors', icon: '<path d="M7 2.5v19M17 2.5v19M7 6.5h10M7 11.5h10M7 16.5h10"/>' },
+  { k: 'quotes', name: 'Quotes', icon: '<path d="M4 5.5h16v10H11l-4.5 4v-4H4z"/>' },
+  { k: 'secrets', name: 'Secrets', icon: '<path d="M9.2 9a3 3 0 1 1 4.3 2.7c-.9.4-1.5 1.2-1.5 2.2v.6"/><path d="M12 18.4v.1"/>' },
+];
+function scrapTabs(kind: string) {
+  const el = document.getElementById('sheetTabs'); if (!el) return;
+  const on = SCRAP.some((t) => t.k === kind); show(el, on); if (!on) return;
+  scrapLast = kind as ScrapKind;
+  const cnt: Record<ScrapKind, string> = { box: `${meta.jarsFull().size}/${meta.JARS.length}`, floors: `${save.best > 0 ? floorAt(save.best) + 1 : 0}/${FLOORS.length}`, quotes: String(banter.heardLoad().size), secrets: `${pull.secretsFound().size}/${pull.SECRETS.length}` };
+  el.innerHTML = '';
+  for (const t of SCRAP) {
+    const b = document.createElement('button'); b.className = 'stab' + (t.k === kind ? ' sel' : ''); b.setAttribute('aria-label', t.name);
+    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${t.icon}</svg><b>${t.name}</b><small>${cnt[t.k]}</small>`;
+    b.onclick = () => { if (t.k !== sheetUp) openSheet(t.k); };
+    el.appendChild(b);
+  }
+}
 function closeSheet() { if (!sheetEl || !sheetUp) return; sheetUp = ''; show(sheetEl, true); show(sheetEl, false); if (state === 'title') show(ui.menu, true); }
-function openSheet(kind: 'floors' | 'box' | 'settings' | 'grown' | 'shop' | 'secrets') {
+function openSheet(kind: 'floors' | 'box' | 'settings' | 'grown' | 'shop' | 'secrets' | 'quotes') {
   if (!sheetEl) return;
   audio.unlock(); audio.click();
   sheetUp = kind; sheetEl.dataset.kind = kind;
   const body = $('sheetBody'), title = $('sheetTitle'), count = $('sheetCount'); body.innerHTML = ''; body.scrollTop = 0;
+  scrapTabs(kind);
   if (kind === 'floors') {
     const sights = pull.sightsSeen();
-    title.textContent = 'The Floors'; count.textContent = `${goalsDone(goals)} of ${FLOORS.length} goals · ${sights.size} of ${pull.SIGHTS.length} sights`;
+    title.textContent = 'Scrapbook'; count.textContent = `${GOALS_OFF ? `${save.best > 0 ? floorAt(save.best) + 1 : 0} of ${FLOORS.length} floors` : `${goalsDone(goals)} of ${FLOORS.length} goals`} · ${sights.size} of ${pull.SIGHTS.length} sights`;
     const top = floorAt(save.best);
-    for (let i = FLOORS.length - 1; i >= 0; i--) {
-      const f = FLOORS[i], seen = i <= top + 1, done = goals[i] >= f.need, d = document.createElement('div');
-      d.className = 'frow' + (done ? ' done' : '') + (i > top ? ' ahead' : '') + (seen ? '' : ' dark');
+    // round 15: the floors nobody has reached fold into one row, so the list opens on where you are, not on 13 rows of "? ? ?"
+    const hidden = FLOORS.length - 1 - (top + 1);
+    if (hidden > 0) { const d = document.createElement('div'); d.className = 'frow dark more'; d.innerHTML = `<span class="no">?</span><span class="tx"><b>${hidden} more floors</b><small>All the way up to the way out, ${END_M.toLocaleString()} m.</small></span>`; body.appendChild(d); }
+    for (let i = Math.min(FLOORS.length - 1, top + 1); i >= 0; i--) {
+      const f = FLOORS[i], seen = i <= top + 1, done = GOALS_OFF ? false : goals[i] >= f.need, d = document.createElement('div');
+      d.className = 'frow' + (done ? ' done' : '') + (i > top ? ' ahead' : '') + (seen ? '' : ' dark') + (i === top && save.best > 0 ? ' here' : '');
       const pct = Math.round(Math.min(1, goals[i] / f.need) * 100);
-      d.innerHTML = `<span class="no">${i + 1}</span><span class="tx"><b>${seen ? f.name : '? ? ?'}</b><small>${seen ? (i > top ? `Starts at ${f.m} m. ` : '') + f.goal : 'Nobody has been up this far.'}</small>`
-        + (seen && !done && f.need > 1 && i <= top ? `<i class="bar"><u style="width:${pct}%"></u></i>` : '')
-        + (sights.has(i) ? `<small class="sg">${pull.SIGHTS[i][0]}. ${pull.SIGHTS[i][1]}</small>` : i <= top ? '<small class="sg unseen">One sight here, not seen yet.</small>' : '') + `</span>` + (done ? '<em>DONE</em>' : seen && i <= top && f.need > 1 ? `<em class="n">${Math.floor(goals[i])}/${f.need}</em>` : '');
+      d.innerHTML = `<span class="no">${i + 1}</span><span class="tx"><b>${seen ? f.name : '? ? ?'}</b><small>${seen ? (GOALS_OFF ? `${i > top ? 'Starts at' : 'From'} ${f.m.toLocaleString()} m.` : (i > top ? `Starts at ${f.m} m. ` : '') + f.goal) : 'Nobody has been up this far.'}</small>`
+        + (!GOALS_OFF && seen && !done && f.need > 1 && i <= top ? `<i class="bar"><u style="width:${pct}%"></u></i>` : '')
+        + (sights.has(i) ? `<small class="sg">${pull.SIGHTS[i][0]}. ${pull.SIGHTS[i][1]}</small>` : '') + `</span>` + (done ? '<em>DONE</em>' : GOALS_OFF ? (i === top && save.best > 0 ? `<em class="here">${save.best.toLocaleString()} m</em>` : i < top ? '<em>BEEN</em>' : '') : seen && i <= top && f.need > 1 ? `<em class="n">${Math.floor(goals[i])}/${f.need}</em>` : '');
       body.appendChild(d);
     }
+  } else if (kind === 'quotes') {
+    // round 14: the quotes book. Every line the family has said, and a blank for each one still to hear
+    const all = banter.allEntries(), heard = banter.heardLoad(), got = all.filter((e) => heard.has(e.id)).length;
+    const NAME: Record<string, string> = { dad: 'DAD', mom: 'MOM', iris: 'IRIS', lulu: 'LULU', geo: 'GEORGE', me: '' };
+    const meName = (e: banter.Entry) => (e.id.startsWith('i-') ? 'IRIS' : e.id.startsWith('l-') ? 'LULU' : e.id.startsWith('m-') ? 'MOM' : e.id.startsWith('d-') ? 'DAD' : 'YOU');
+    title.textContent = 'Scrapbook'; count.textContent = `${got} of ${all.length}`;
+    const lede = document.createElement('p'); lede.className = 'lede'; lede.textContent = 'Everything the family has said. Climb higher to hear more.'; body.appendChild(lede);
+    const order = [...all.filter((e) => heard.has(e.id)), ...all.filter((e) => !heard.has(e.id))];
+    order.forEach((e, k) => {
+      const has = heard.has(e.id), d = document.createElement('div'); d.className = 'qrow' + (has ? '' : ' unk');
+      const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      d.innerHTML = `<span class="no">${k + 1}</span><span class="tx">` + (has
+        ? e.lines.map(([w, t]) => `<p><b>${w === 'me' ? meName(e) : NAME[w]}</b>${esc(t.replace('{m}', '...').replace('{find}', 'something').replace('{floor}', 'That floor').replace('{last}', '...'))}</p>`).join('')
+        : `<p>? ? ?</p><small>${e.hint}</small>`) + '</span>';
+      body.appendChild(d);
+    });
   } else if (kind === 'secrets') {
     const got = pull.secretsFound();
-    title.textContent = 'Nobody Tells You'; count.textContent = `${got.size} of ${pull.SECRETS.length}`;
-    const lede = document.createElement('p'); lede.className = 'lede'; lede.textContent = `Thirteen things the couch does that nobody tells you about. Each one found is worth ${pull.SECRET_PAY} pennies.`; body.appendChild(lede);
+    title.textContent = 'Scrapbook'; count.textContent = `${got.size} of ${pull.SECRETS.length}`;
+    const lede = document.createElement('p'); lede.className = 'lede'; lede.textContent = `${pull.SECRETS.length} things the couch does that nobody tells you. Each one is worth ${pull.SECRET_PAY} pennies.`; body.appendChild(lede);
     pull.SECRETS.forEach((sec, k) => {
       const has = got.has(sec.id), d = document.createElement('div'); d.className = 'secrow' + (has ? '' : ' unk');
       d.innerHTML = `<span class="no">${has ? k + 1 : '?'}</span><span class="tx"><b>${has ? sec.name : sec.hint}</b>${has ? `<small>${sec.what}</small>` : ''}</span>` + (has ? '<em>FOUND</em>' : '');
       body.appendChild(d);
     });
   } else if (kind === 'shop') {
-    title.textContent = 'The Penny Jar'; count.textContent = '';
+    title.textContent = 'Upgrades'; count.textContent = '';
     const head = document.createElement('div'); head.className = 'shophead'; body.appendChild(head);
     const paint = () => {
       head.innerHTML = `<span class="nut"></span>${meta.pennies()}`;
@@ -3178,7 +3532,7 @@ function openSheet(kind: 'floors' | 'box' | 'settings' | 'grown' | 'shop' | 'sec
         const lv = meta.upLevel(u.id), price = meta.upPrice(u.id), d = document.createElement('div'); d.className = 'shoprow';
         const pips = u.prices.length > 1 ? `<span class="pips">${u.prices.map((_, k) => `<i class="${k < lv ? 'on' : ''}"></i>`).join('')}</span>` : '';
         const sub = u.id === 'lift' && lv ? (save.best >= 500 ? 'Pick where to start, just above JUMP IN' : 'Reach 500 m to open the first stop') : u.what;
-        d.innerHTML = `<span class="tx"><b>${u.name}</b><small>${sub}</small>${pips}</span>`;
+        d.innerHTML = `<span class="ic">${UP_ICON[u.id]}</span><span class="tx"><b>${u.name}</b><small>${sub}</small>${pips}</span>`;
         const b = document.createElement('button');
         if (!price) { b.className = 'max'; b.textContent = u.prices.length > 1 ? 'MAX' : 'OWNED'; }
         else { b.className = price <= meta.pennies() ? '' : 'no'; b.innerHTML = `<span class="nut"></span>${price}`; b.setAttribute('aria-label', `Buy ${u.name} for ${price} pennies`); }
@@ -3194,7 +3548,7 @@ function openSheet(kind: 'floors' | 'box' | 'settings' | 'grown' | 'shop' | 'sec
   } else if (kind === 'box') {
     const box = boxLoad(), n: Record<string, number> = {}; for (const id of box) n[id] = (n[id] || 0) + 1;
     const full = meta.jarsFull(n);
-    title.textContent = 'The Jars'; count.textContent = `${full.size} of ${meta.JARS.length} full`;
+    title.textContent = 'Scrapbook'; count.textContent = `${full.size} of ${meta.JARS.length} full`;
     // every find belongs in somebody's jar; a full jar changes something in the living room
     const order = [...meta.JARS].sort((a, b) => Number(full.has(a.id)) - Number(full.has(b.id)));
     for (const j of order) {
@@ -3244,9 +3598,11 @@ function applySettings() {
 if (SOLO) {
   document.documentElement.classList.add('solo');
   applySettings();
-  for (const [id, kind] of [['floorsBtn', 'floors'], ['boxBtn', 'box'], ['gearBtn', 'settings']] as const) { const b = document.getElementById(id); if (b) { show(b, true); b.onclick = () => openSheet(kind); } }
+  // round 15: the jars, floors, quotes and secrets are four tabs of one Scrapbook (one button instead of four labels and a note)
+  { const g = document.getElementById('gearBtn'); if (g) { show(g, true); g.onclick = () => openSheet('settings'); } }
+  { const sb = document.getElementById('scrapBtn'); if (sb) { show(sb, true); sb.onclick = () => openSheet(scrapLast); } }
   document.getElementById('bookBtn')?.style.setProperty('display', 'none');
-  { const b = document.getElementById('shopBtn'); if (b) { show(b, true); b.onclick = () => openSpot('shop'); } }   // round 11: the pennies open the Workshop in the Spotlight   // round 5: the Book is a row in the Jars sheet
+  { const b = document.getElementById('shopBtn'); if (b) { show(b, true); b.onclick = () => openSheet('shop'); } }   // round 11: the pennies open the Workshop in the Spotlight   // round 5: the Book is a row in the Jars sheet
   const lb = document.getElementById('liftBtn'); if (lb) lb.onclick = () => { const st = meta.liftStops(save.best); liftSel = st[(st.indexOf(liftNow()) + 1) % st.length]; audio.click(); setLiftUi(); };
   const back = document.getElementById('sheetBack'); if (back) back.onclick = () => { audio.click(); if (sheetUp === 'grown') openSheet('settings'); else closeSheet(); };
   ui.soundBtn.style.display = 'none';
@@ -3468,6 +3824,7 @@ function autopilotStep() {
 function step(dt: number) {
   if (state === 'intro') { introStage?.update(dt, introPlayer!); introPlayer?.update(dt); return; }
   time += dt;
+  if (pit) { if (state === 'play') { pitStep(dt); return; } pit = null; }   // round 14: the climb holds still while he gets his breath back
   if (state === 'jumpin') jumpStep(dt);
   if (outro) outroStep(dt);
   if (state === 'title' || state === 'skins' || state === 'jumpin' || roomish()) {
@@ -3487,6 +3844,9 @@ function step(dt: number) {
       // Mila goes higher, never quite on the beat, and throws in a flip when she's the one picked.
       for (let i = 0; i < 2; i++) {
         if (i === busy || (SP.on && i === SP.who)) continue;
+        // round 14: in the Catwalk the girls sit down to watch (bouncing, they stood right behind Dad's head)
+        if (SOLO && SP.on) { const k = kids[i] as CastHero; k.seat = 'kid'; k.soft = false; k.airVy = null; k.crouchOv = null; k.spin = 0; if (k.pose !== 'idle') k.play('idle', 0.2); k.root.position.set(SPOT.kids[i].x, ROOM_Y + SEAT_Y + 0.07 - hipH[i], SPOT.kids[i].z + 0.12); (k as any).sat14 = true; continue; }
+        if ((kids[i] as any).sat14) { (kids[i] as any).sat14 = false; (kids[i] as CastHero).seat = ''; }
         const t = hop[i], k = kids[i] as any, sel = i === heroSel;
         k.soft = true;
         if (k.pose !== 'jump') k.play('jump', 0.3);
@@ -3725,7 +4085,7 @@ function step(dt: number) {
 
   bob.update(dt);
   if (BDAY && (state === 'title' || state === 'skins' || state === 'jumpin' || roomish())) {
-    for (const [i, k] of kids.entries()) { if (k !== bob) k.update(dt); if (i < 2 && !(jump && jump.who === i) && !(outro && outro.who === i) && !(SP.on && SP.who === i)) k.root.position.set(TITLE_X[i], B.y + TITLE_Y[i] + (hop[i]?.y ?? 0), TITLE_Z[i] + (titleZ[i] ?? 0) * (SOLO ? 0.5 : 1)); }
+    for (const [i, k] of kids.entries()) { if (k !== bob) k.update(dt); if (i < 2 && !(jump && jump.who === i) && !(outro && outro.who === i) && !(SP.on && SP.who === i) && !(k as any).sat14) k.root.position.set(TITLE_X[i], B.y + TITLE_Y[i] + (hop[i]?.y ?? 0), TITLE_Z[i] + (titleZ[i] ?? 0) * (SOLO ? 0.5 : 1)); }
     pug.update(dt); pug.root.position.set(PUG_TITLE.x, B.y + PUG_TITLE.y, PUG_TITLE.z);
   } else {
     // Landing: she stays folded on the cushion for a few hundredths of a second, then
@@ -3737,8 +4097,10 @@ function step(dt: number) {
       if (landT < HOLD) { dy = landTop - 0.05 * (landT / HOLD) - B.y; landD = -dy; }
       else dy = -landD * Math.exp(-(landT - HOLD) * 15);
     }
+    if (pit) { (bob as any).airVy = null; } else {   // round 14: sitting out a pit stop, he stays where he sat
     bob.root.position.set(B.x, B.y + dy, B.z);
-    (bob as any).airVy = state === 'play' ? (hold?.kind === 'comb' ? 11 : hold ? -2 : landT < 0.055 ? 0 : B.vy) : state === 'dive' && BDAY ? 13 : null;
+    if (SOLO) backlight(B.y + dy);
+    (bob as any).airVy = state === 'play' ? (hold?.kind === 'comb' ? 11 : hold ? -2 : landT < 0.055 ? 0 : B.vy) : state === 'dive' && BDAY ? 13 : null; }
   }
   if (BDAY) updateRide(dt);
   if (SOLO) { pillowStep(dt); askStep(); stageStep(dt); }
@@ -3914,6 +4276,11 @@ function updateCamera(dt: number) {
     if (SP.on) { const sp = new THREE.Vector3(), sl = new THREE.Vector3(); stageCam(sp, sl); SPC.p.lerp(sp, SPC.fresh ? 1 : Math.min(1, dt * 4)); SPC.l.lerp(sl, SPC.fresh ? 1 : Math.min(1, dt * 4)); SPC.fresh = false; camera.position.copy(SPC.p); look.copy(SPC.l); }
     else SPC.fresh = true;
   }
+  if (pit?.cut && state === 'play') {
+    // the floor scene: close on whoever is sat there, a little from the side, like the living room but down in the couch
+    const th = Math.tan(THREE.MathUtils.degToRad(FOV / 2)), span = narrow ? 3.5 : 2.7, d = span / 2 / th;
+    camera.position.set(pit.x + pit.side * d * 0.2, pit.top + 1.0, d); look.set(pit.x, pit.top + (narrow ? 1.0 : 0.85), 0); shake = 0;
+  }
   shake *= Math.exp(-dt * 9);
   const sh = shake * 0.45;   // softer shake: it read as twitchy on phones
   camera.position.x += Math.sin(time * 47) * sh;
@@ -3946,8 +4313,10 @@ function updateCamera(dt: number) {
     couchWall.mat.color.copy(z.color);
     if (SOLO) lookStep(dt, alt, z.index);
     if (z.index !== zoneIdx) {
+      if (SOLO && state === 'play' && z.index > zoneIdx && !pitSeen.has(z.index) && alt < END_M - 300 && meId() === 'dad' && !!banter.FLOOR_SCENES[z.index] && !banter.heardLoad().has('f-' + z.index)) {   // Luke: "way too frequent". Only the first time ever he reaches a floor
+        pitSeen.add(z.index); pitDue = true; pitFloor = z.index; }
       // round 6: one card per floor, not two. A floor with its goal still open gets the card with the goal on it; a finished one just its name
-      const open = SOLO && state === 'play' && goals[z.index] < FLOORS[z.index].need;
+      const open = !GOALS_OFF && SOLO && state === 'play' && goals[z.index] < FLOORS[z.index].need;
       if (z.index > zoneIdx && state === 'play' && !open) pop(z.name.toUpperCase(), 'zone', { x: VW() / 2, y: window.innerHeight * 0.3 });
       if (open) { const f = FLOORS[z.index]; toast(f.goal + (f.need > 1 ? ` (${Math.floor(goals[z.index])}/${f.need})` : ''), `Floor ${z.index + 1}: ${f.name}`, 3200); }
       zoneIdx = z.index;
@@ -3987,7 +4356,7 @@ function tapeUpdate() {
   if (key === upShown) return;
   upShown = key;
   nextEl.style.display = next ? '' : 'none';
-  if (next) { nextEl.innerHTML = `${next.pic}<span>${next.name} ${next.m}+</span>`; nextEl.classList.remove('flip'); void nextEl.offsetWidth; nextEl.classList.add('flip'); }
+  if (next) { nextEl.innerHTML = `${next.pic}<span>${next.m} m</span>`; nextEl.setAttribute('aria-label', `${next.name} from ${next.m} m`); nextEl.classList.remove('flip'); void nextEl.offsetWidth; nextEl.classList.add('flip'); }
 }
 
 let tagHint = false;
@@ -4058,6 +4427,22 @@ let last = performance.now();
 const STEP = 1 / 120;
 const DBG_PEN = params.has('pen');
 const PACE = params.has('pace') ? Number(params.get('pace')) : 0.86;
+// round 15 (readability: the player is the brightest thing on the screen): a soft warm light behind whoever climbs, so a
+// red flannel never melts into a dark red floor. Only in the climb, never in the living room.
+let glowS: THREE.Sprite | null = null;
+function backlight(y: number) {
+  if (!glowS) {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!;
+    const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,238,205,0.85)'); r.addColorStop(0.45, 'rgba(255,226,180,0.35)'); r.addColorStop(1, 'rgba(255,220,170,0)');
+    g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+    glowS = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, opacity: 0.5 }));
+    glowS.renderOrder = -1; scene.add(glowS);
+  }
+  const on = state === 'play' || state === 'dive' && !inRoom;
+  glowS.visible = on && !pit; if (!on) return;
+  const h = (STAR_H[Math.max(0, kids.indexOf(bob as Buddy))] ?? 1.5) * bob.root.scale.y;
+  glowS.position.set(B.x, y + h * 0.5, B.z - 0.3); glowS.scale.setScalar(h * 2.1);
+}
 function frame(now: number) {
   requestAnimationFrame(frame);
   let dt = Math.min(0.1, (now - last) / 1000);
@@ -4123,6 +4508,7 @@ function warm() {
           // the whole family plays: Iris, Lulu, George, Mom, Dad. Nobody has rocket boots, so nobody needs their light.
           kids = cast; pug = new Pug(); pug.root.visible = false;
           for (const c of cast) { c.root.remove(c.flameLight); hipH.push(hipHeight(c)); }
+          setupClip();
           room = makeRoom(await loadCouch(glb.COUCH_GLB));
           room.group.position.y = ROOM_Y; scene.add(room.group);
           rewards = makeRewards(); room.indoors.add(rewards.group); applyRewards();   // the jars' new looks first, so the snapshots wear them
@@ -4164,6 +4550,20 @@ function warm() {
   (window as any).__r6 = { H, hand, tv13, tv, get hitStop() { return hitStop; } };
   (window as any).__r8 = { H, get B() { return B; }, shareCard, LM, lmPut, lmReset, fam, get camY() { return camY; } };
   (window as any).__r11 = { SP, SPC, openSpot, closeSpot, dress, stageCam, get camera() { return camera; } };
+  let couchSolid: clash.Solid | null = null;
+  // round 14: the clash check (tools/solo14/clash.cjs). Everybody in the room as they are drawn right now, against the couch.
+  const clashNow = (pose: string, DEEP = 0.05) => {
+    if (!room) return [];
+    if (!couchSolid) { const sy = room.couch.scale.y; if (couchSY) room.couch.scale.y = couchSY; couchSolid = clash.solidOf(room.couch); room.couch.scale.y = sy; }
+    const out: any[] = [];
+    for (const i of [0, 1, 3, 4]) { const k = kids[i] as CastHero; if (!k?.root.visible || !k.root.parent) continue;
+      // the seat cushions are soft: cloth and legs may press up to SOFT into the top of them (arms, back and front are firm)
+      const SOFT = 0.09, soft = (p: THREE.Vector3) => (Math.abs(p.x) < ARM_X - 0.14 && p.y > ROOM_Y + SEAT_Y - 0.12 && p.z < SEAT_FRONT - 0.03 && p.z > CRACK.z ? SOFT : 0);
+      const r = clash.check(['iris', 'lulu', '', 'mom', 'dad'][i], pose, k.root, couchSolid, DEEP, soft);
+      out.push({ ...r, seat: k.seat, hipsOverSeat: +(r.hipsY - (ROOM_Y + SEAT_Y)).toFixed(3), feetOverFloor: +(r.feetY - ROOM_Y).toFixed(3) }); }
+    return out;
+  };
+  (window as any).__r14 = { get bob() { return bob; }, clash: clashNow, get solid() { return couchSolid && { n: couchSolid.n, full: couchSolid.cells.reduce((a: number, b: number) => a + b, 0) }; }, get pit() { return pit; }, arm(f = 1) { pitDue = true; pitFloor = f; }, pitTap, pitEnd, sneeze, kick, openSheet, banterAfter, get B() { return B; }, get state() { return state; } };
   (window as any).__r9 = { trail, wind, R9, R10, run, fam, poke, secret, newBest, closeCall, sightsStep, pop, toast, get flickObj() { return flick; }, get lastMark() { return lastMark; }, frame0: () => room!.frames[0], get flick() { return flick; }, spots() { const v = new THREE.Vector3(), at = (o: THREE.Object3D, dy = 0) => { o.getWorldPosition(v); return toScreen(v.x, v.y + dy, v.z); }; const d = kids[4] as any; return { dad: at(d.nodes?.Head ?? d.root, d.nodes?.Head ? 0.05 : 1.1), george: at(kids[2].root, 0.16), picture: at(room!.frames[0], -0.35), mom: at((kids[3] as any).nodes?.Head ?? kids[3].root, (kids[3] as any).nodes?.Head ? 0.05 : 1.0) }; }, sim(secs: number) { const t0 = time; let seen = state === 'play', topT = time, top = maxY, stuck = false; while (time - t0 < secs) { step(STEP); step(STEP); updateCamera(STEP * 2); if (maxY > top + 0.5) { top = maxY; topT = time; } if (time - topT > 25) { stuck = true; break; } if (state === 'play') seen = true; else if (seen && state !== 'launch' && state !== 'dive') break; } if (stuck) return { m: Math.floor(maxY * METERS), t: time - t0, state: 'STUCK', wind: 0, last: level.platforms.filter((q) => !q.broken && Math.abs(q.y - B.y) < 9).map((q) => `${q.type}${(q as any).spare ? '*' : ''}${q.look ? ':' + q.look : ''}(${q.x.toFixed(1)},${(q.y - maxY).toFixed(1)},w${q.w.toFixed(1)})`).concat(level.combs.map((c) => `comb(${c.x.toFixed(1)},${(c.y - maxY).toFixed(1)})`), [`B(${B.x.toFixed(1)},${(B.y - maxY).toFixed(1)})`]) }; return { m: Math.floor(maxY * METERS), t: time - t0, state, wind: wind.env, saves: R9.saves, roll: R9.rollMax, last: trail.filter((e) => e.t > time - 5).map((e) => e.tag + '@' + (time - e.t).toFixed(1)) }; } };
   (window as any).__r7 = { GEO, startSpit, get outro() { return outro; } };
   (window as any).__game = { tiltOn: () => { tiltAsked = true; enableTilt(); }, get tilt() { return tilt; }, scenery, book, get daily() { return dailyRun; }, camera, gaze, curse, tag, get combo() { return combo; }, charges, hz: { makePeeper, makeMoth, makeSnapper, makeLantern, makeSockWorm, makeLolly, makeBall, makeTeeth, makeComb, makeKeys, makePower }, scene, get state() { return state; }, get kids() { return kids; }, play, boost, kick, audio, get kickCD() { return kickCD; }, B, openSkins, gameOver, startDive, level, collectPower, land, get catching() { return catching; }, STAGE, renderer, get hold() { return hold; }, get ride() { return ride; }, get camY() { return camY; }, get maxY() { return maxY; }, get runBolts() { return runBolts; }, particles };

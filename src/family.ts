@@ -10,6 +10,10 @@ import { CAST_SCALE, CastHero } from './cast';
 // the couch model is 2.5 m wide with a 0.6 m seat: drawn a little lower and tighter so grown-up feet reach the floor
 const SX = CAST_SCALE * 0.92, SY = CAST_SCALE * 0.78, SZ = CAST_SCALE * 0.92;
 export const SEAT_Y = 0.6 * SY;                 // top of the seat cushions
+/** how far Dad's hips sit above the seat top (he is sunk into it, but his feet must still reach the floor) */
+export const DAD_SIT = 0.07;
+/** Mom sits up on the cushion, her feet on the floor (the clash check measures both) */
+export const MOM_SIT = 0.1;
 export const SEAT_FRONT = 0.53 * SZ;            // front edge of the seat
 export const BACK_Y = 0.99 * SY;                // top of the back
 export const ARM_Y = 0.75 * SY, ARM_X = 1.11 * SX;   // top and middle of an arm
@@ -17,7 +21,9 @@ export const COUCH_HALF = 1.262 * SX;
 /** where things go: the middle of the crack between the seat and the back */
 export const CRACK = new THREE.Vector3(0, SEAT_Y + 0.02, 0.06);
 export const SPOT = {
-  dad: new THREE.Vector3(-0.8, 0, 0.4), mom: new THREE.Vector3(0.82, 0, 0.27),
+  // round 14: moved by the clash check (tools/solo14/clash.cjs): Dad's side went 7 cm into the arm and his feet 10 cm
+  // under the floor; the hem of Mom's dress went into the arm at her end
+  dad: new THREE.Vector3(-0.73, 0, 0.4), mom: new THREE.Vector3(0.76, 0, 0.27),
   kids: [new THREE.Vector3(-0.25, SEAT_Y, 0.15), new THREE.Vector3(0.15, SEAT_Y, 0.38)],
   george: new THREE.Vector3(ARM_X + 0.02, ARM_Y, 0.2),
 };

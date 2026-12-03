@@ -5,3 +5,5 @@ site/
 src/bob_glb.ts
 src/cast_glb.ts
 src/crop_glb.ts
+art/out/
+art/node_modules
