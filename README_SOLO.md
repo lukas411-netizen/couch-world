@@ -184,3 +184,7 @@ on 2026-12-01 (same as game-next then). Plan doc: https://claude.ai/artifact/Qjj
   Export: `cd art && node studio/studio_run.mjs '[{"export":"dad","out":"out/dad.glb","budget":40000}]' && python3
   family/slim.py out/dad.glb ../public/cast/dad.glb` (needs `ln -s ../node_modules art/node_modules`). The studio has a
   'fam' line-up (Dad, Mom, Iris, Lulu) for side-by-side pictures.
+- Round 15 floor spacing (Luke picked "stretch the early floors"): FLOORS m = 0, 150, 300, 500, 700, 900, 1150, 1400,
+  1700, 2000, then every 450 m from 2,300 to 9,500 (the way out still 10,000). Unlocks follow: Iris 150 (Crumb Layer),
+  Lulu 300 (The Springs), Mom 700 (The Coin Seam); pre-round-14 players keep theirs. banter HEIGHTS that talk about a
+  floor moved to its new height (ids kept, list sorted by height).
