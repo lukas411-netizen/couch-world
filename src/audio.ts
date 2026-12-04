@@ -113,6 +113,47 @@ export class Audio {
     src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.02);
   }
 
+  // ---- round 19, Luke's picks from the sound board (2026-12-04). t2 and n2 are the sound board's own two voices, so what
+  // he heard there is what plays here. `lv` turns a whole sound down (a hassle further away is quieter).
+  private lv = 1;
+  private t2(type: Osc, f0: number, f1: number, dur: number, vol = 0.2, at = 0, o2: { lp?: number; trem?: number; tremType?: Osc; vib?: number; vibAmt?: number; hold?: boolean; attack?: number } = {}) {
+    const c = this.ctx; if (!c) return; vol *= this.lv;
+    const t = c.currentTime + at + 0.01, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + (o2.attack ?? 0.005));
+    if (o2.hold) g.gain.setValueAtTime(vol, t + dur - 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    let node: AudioNode = o;
+    if (o2.lp) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o2.lp; o.connect(f); node = f; }
+    if (o2.trem) { const l = c.createOscillator(), lg = c.createGain(), tg = c.createGain(); l.type = o2.tremType ?? 'square'; l.frequency.value = o2.trem; lg.gain.value = 0.5; tg.gain.value = 0.5; l.connect(lg); lg.connect(tg.gain); node.connect(tg); node = tg; l.start(t); l.stop(t + dur + 0.05); }
+    if (o2.vib) { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = o2.vib; lg.gain.value = o2.vibAmt ?? 20; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dur + 0.05); }
+    node.connect(g); g.connect(this.sfxBus); o.start(t); o.stop(t + dur + 0.05);
+  }
+  private n2(dur: number, vol = 0.2, type: BiquadFilterType = 'bandpass', f0 = 1000, f1 = f0, at = 0, q = 1, o2: { hold?: boolean; attack?: number } = {}) {
+    const c = this.ctx; if (!c) return; vol *= this.lv;
+    const t = c.currentTime + at + 0.01, s = c.createBufferSource(); s.buffer = this.noise; s.loop = true;
+    const f = c.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); if (f1 !== f0) f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + (o2.attack ?? 0.005)); if (o2.hold) g.gain.setValueAtTime(vol, t + dur - 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(this.sfxBus); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.05);
+  }
+  private bell(f: number, at = 0, vol = 0.2, dur = 0.5) { this.t2('sine', f, f, dur, vol, at); this.t2('sine', f * 2.76, f * 2.76, dur * 0.5, vol * 0.35, at); this.t2('sine', f * 5.4, f * 5.4, dur * 0.25, vol * 0.2, at); }
+  /** an everyday hassle making its own noise, close by. Garbage night has no sound until Luke picks one. */
+  life(id: string, level = 1) {
+    const R = (a: number, b: number) => a + Math.random() * (b - a); this.lv = level;
+    if (id === 'sock') { this.t2('sine', 300, 560, 0.09, 0.25); this.n2(0.08, 0.12, 'lowpass', 500, 200, 0.1); }                                    // squeaky hop
+    else if (id === 'honeyDo') for (let i = 0; i < 5; i++) this.n2(0.07, 0.22, 'bandpass', R(2500, 4000), R(1500, 2500), i * 0.085, 3);                // pencil scribble
+    else if (id === 'bill') { this.t2('sawtooth', 311, 300, 0.28, 0.2, 0, { lp: 900 }); this.t2('sawtooth', 277, 196, 0.6, 0.2, 0.3, { lp: 800, vib: 5, vibAmt: 5 }); }   // sad trombone
+    else if (id === 'phone') for (let i = 0; i < 2; i++) { this.t2('sine', 440, 440, 0.4, 0.14, i * 0.55, { trem: 20, tremType: 'sine', hold: true }); this.t2('sine', 480, 480, 0.4, 0.14, i * 0.55, { trem: 20, tremType: 'sine', hold: true }); }   // old ring
+    else if (id === 'vacuum') { this.t2('sawtooth', 180, 880, 0.9, 0.1, 0, { attack: 0.1, lp: 2400, hold: true }); this.n2(0.9, 0.16, 'highpass', 1200, 3000, 0, 1, { attack: 0.2, hold: true }); }   // whine up
+    else if (id === 'alarm') for (let i = 0; i < 4; i++) this.t2('square', 1040, 1040, 0.09, 0.14, i * 0.17, { lp: 3000, hold: true });                // beep beep
+    else if (id === 'chirper') { this.t2('square', 3150, 3150, 0.09, 0.16, 0, { lp: 6000, hold: true }); this.t2('square', 3150, 3150, 0.07, 0.05, 0.22, { lp: 4000 }); this.t2('square', 3150, 3150, 0.07, 0.02, 0.44, { lp: 3000 }); }   // chirp with echo
+    else if (id === 'dishes') { this.bell(2100, 0, 0.18, 0.3); this.bell(2640, 0.04, 0.12, 0.25); }                                                  // plate clink
+    else if (id === 'engine') { for (let i = 0; i < 3; i++) this.t2('sawtooth', 105, 72, 0.22, 0.22, i * 0.3, { lp: 700, trem: 18, tremType: 'sine' }); this.t2('sawtooth', 70, 40, 0.3, 0.15, 0.95, { lp: 400 }); }   // won't start
+    this.lv = 1;
+  }
+  /** landing on a hassle from above: thwack */
+  stomp() { this.n2(0.06, 0.4, 'bandpass', 1500, 600, 0, 1); this.t2('sine', 170, 55, 0.16, 0.35); }
+  /** caught by a hassle: bwoop down */
+  caught() { this.t2('triangle', 520, 110, 0.5, 0.25, 0, { vib: 9, vibAmt: 14 }); }
   // ---- round 17 (Luke: "some screams and funny sfx"); round 18 (Luke: "the little sfx don't fit well"). The round 17
   // ones were a buzzy made-up voice, and next to the rest of the game (soft round blips, whistles, thumps) they stuck out.
   // Every one is redone here in the game's own sound: sines, triangles and a little air. Quieter too, and no buzz.
@@ -152,6 +193,7 @@ export class Audio {
   horse() { this.hiss(0.34, 0.5, 2600, 700, 0, 1); this.tone('sine', 520, 300, 0.26, 0.2); this.tone('square', 620, 460, 0.035, 0.12, 0.05); this.tone('square', 520, 380, 0.035, 0.12, 0.13); }
 
   boing(pitch = 1) {
+    if (SOLO) { this.t2('triangle', 180 * pitch, 520 * pitch, 0.22, 0.2, 0, { vib: 28, vibAmt: 30 }); return; }   // Luke's pick: Spring
     this.tone('sine', 180 * pitch, 620 * pitch, 0.16, 0.7);
     this.tone('triangle', 360 * pitch, 900 * pitch, 0.12, 0.25);
     this.tone('sine', 90, 50, 0.12, 0.6); // thump
@@ -163,6 +205,7 @@ export class Audio {
     if (perfect) [0, 0.06, 0.12].forEach((w, i) => this.tone('square', [784, 988, 1319][i], [784, 988, 1319][i], 0.12, 0.18, w));
   }
   coin(n = 0) {
+    if (SOLO) { const k = Math.pow(2, (n % 8) / 24); this.bell(2637 * k, 0, 0.12, 0.15); this.n2(0.04, 0.12, 'highpass', 5000, 5000); return; }   // Luke's pick: Jar clink
     const p = Math.pow(2, (n % 8) / 12);
     this.tone('square', 988 * p, 988 * p, 0.06, 0.22);
     this.tone('square', 1319 * p, 1319 * p, 0.16, 0.22, 0.06);

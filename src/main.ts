@@ -3857,7 +3857,7 @@ function hitHazard(h: Hazard) {
     B.vy = BOUNCE + 3; refill(); setTeamUi();
     if (++R9.heads >= 3) secret('heads');
     bob.kick(9); bob.play('flip', 0.05);
-    audio.spring(); vibrate(30); hitStop = 0.05;
+    if (SOLO) audio.stomp(); else audio.spring(); vibrate(30); hitStop = 0.05;
     shake = 0.25;
     const worth = h.rare === 'golden' ? 25 : h.rare === 'ghost' ? 15 : SOLO ? run.kickPay + (h.kind === 'sock' ? run.sockPay : 0) : 5;
     pop(h.rare === 'golden' ? 'GOLDEN PEEPER! +25' : h.rare === 'ghost' ? 'GHOST MOTH! +15' : h.kind === 'peeper' ? 'POKED! +5' : h.kind === 'moth' ? 'SHOO! +5' : h.kind === 'snapper' ? 'ZIPPED! +5' : h.kind === 'lantern' ? 'BONK! +5'
@@ -3898,7 +3898,7 @@ function killedBy(h: Hazard) {
   R18.dashT = 0; R18.upT = 0; puffT = 0; hatOff();
   if (combo > 0) pop('COMBO LOST', 'zzz', toScreen(B.x, B.y + 2.4)); combo = 0; comboT = 0; setTeamUi();
   if (kickEl) show(kickEl, false);
-  audio.yelp(meId()); audio.crumble(); shake = 0.55; vibrate(120); hitStop = 0.14;
+  audio.caught(); shake = 0.55; vibrate(120); hitStop = 0.14;
   pop((h.life ? LIFE_WORD[h.life] : h.armed ? 'POKED!' : HIT_WORD[h.kind]) ?? 'OOF!', 'boing', toScreen(B.x, B.y + 2.2));
   particles.emit(B.x, B.y + 0.7, 0.2, 22, { color: [0xffe14a, 0xffffff, 0xff5a4a], speed: 6.5, size: 0.11, life: 0.5 });
 }
@@ -4190,7 +4190,12 @@ function r17Step(dt: number) {
   hatStep(dt);
   // a brick zombie close by moans (never more than once every few seconds)
   R17.groanT -= dt;
-  if (R17.groanT <= 0) for (const h of level.hazards) if (h.alive && h.kind === 'brick' && Math.abs(h.x - B.x) < 2.6 && Math.abs(h.y - B.y) < 2.2) { audio.groan(); R17.groanT = 4 + Math.random() * 3; break; }
+  if (R17.groanT <= 0 && !dead) {
+    // round 19: the nearest hassle on screen makes its own noise, quieter the further off it is
+    let best: Hazard | null = null, bd = 6.5;
+    for (const h of level.hazards) if (h.alive && h.life) { const d = Math.hypot(h.x - B.x, (h.y - B.y) * 0.8); if (d < bd) { bd = d; best = h; } }
+    if (best) { audio.life(best.life!, Math.max(0.3, 1 - bd / 8)); R17.groanT = 2.4 + Math.random() * 1.6; }
+  }
 }
 function r17Reset() { R18.dashT = 0; R18.upT = 0; puffT = 0; R17.rocketT = 0; R17.burpT = -1; R17.hikes = 0; R17.groanT = 3; hatOff(); HS.said = {}; HS.t = 0; HS.el?.classList.remove('on'); const hb = bob as CastHero; if (hb) { hb.steady = 0; hb.flop = 0; } }
 
