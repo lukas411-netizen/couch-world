@@ -74,3 +74,8 @@ import { bill, slip, alarm, dogBall, sock, rcCar } from '../../src/life';
   [bill(), slip(), alarm(), dogBall(), sock(), rcCar()].slice(from, from + 3).forEach((t, i) => { t.g.position.set((i - 1) * 1.8, 0.05, 0); t.g.rotation.y = ry; sc.add(t.g); });
   r.render(sc, cam);
 };
+import { garbage, chirper, checkEngine, dishes } from '../../src/life';
+(window as any).life3 = (ry = 0) => {
+  [garbage(), chirper(), checkEngine(), dishes()].forEach((t, i) => { t.g.position.set((i - 1.5) * 1.75, 0.05, 0); t.g.rotation.y = ry; sc.add(t.g); });
+  r.render(sc, cam);
+};

@@ -216,3 +216,81 @@ export function rcCar(): Life {
   for (let i = 0; i < 3; i++) { const p = new THREE.Mesh(new THREE.SphereGeometry(0.07 + i * 0.025, 8, 6), pm(0xb9b3a8)); p.position.set(-0.68 - i * 0.17, 0.12 + i * 0.05, 0.1); body.add(p); }
   return { g, parts: P, h: 1.1 };
 }
+
+/** GARBAGE NIGHT: the bag that should have gone out Tuesday. It waddles. Flies come with it. */
+export function garbage(): Life {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
+  const bagM = pm(0x2b2e36, { roughness: 0.25, clearcoat: 0.9, emissiveIntensity: 0.25 });
+  const geo = new THREE.SphereGeometry(0.46, 24, 18); const pos = geo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), a = Math.atan2(z, x); const k = 1 + Math.sin(a * 5 + y * 6) * 0.05 + (y < 0 ? 0.12 : -0.12 * y); pos.setXYZ(i, x * k, Math.max(y, -0.36) * 1.12, z * k * 0.85); }
+  geo.computeVertexNormals();
+  const bag = new THREE.Mesh(geo, bagM); bag.position.y = 0.5; body.add(bag);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.16, 0.16, 12), bagM); neck.position.y = 1.03; body.add(neck);
+  const tie = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.025, 8, 16), pm(0xf5c531)); tie.rotation.x = Math.PI / 2; tie.position.y = 1.07; body.add(tie);
+  for (const s of [-1, 1]) { const ear = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.3, 8), bagM); ear.position.set(s * 0.12, 1.24, 0); ear.rotation.z = -s * 0.55; ear.scale.z = 0.5; body.add(ear); }
+  eyes(body, 0.66, 0.36, 0.14, 0.085); brows(body, 0.77, 0.38, 0.14);
+  // a banana peel and a tin poking out, stink lines, two flies
+  const peel = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.035, 6, 12, 2.2), pm(0xf5d21c)); peel.position.set(0.36, 0.42, 0.2); peel.rotation.z = 0.4; body.add(peel);
+  for (const [x, ph] of [[-0.5, 0], [0.55, 1.5], [-0.1, 3]] as [number, number][]) { const pts = []; for (let i = 0; i <= 12; i++) pts.push(new THREE.Vector3(x + Math.sin(i * 0.9 + ph) * 0.05, 1.3 + i * 0.03, 0)); body.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, 0.014, 5), flat(0x9ad06a))); }
+  for (const [x, y] of [[-0.62, 0.95], [0.68, 1.1]]) { const fly = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), flat(0x15121a)); fly.position.set(x, y, 0.1); body.add(fly); for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), flat(0xffffff)); w.scale.set(1.3, 0.6, 0.2); w.position.set(x + s * 0.04, y + 0.035, 0.1); body.add(w); } }
+  legs(body, P, 0.16, 0.24);
+  return { g, parts: P, h: 1.3 };
+}
+
+/** THE SMOKE DETECTOR: low battery. It chirps once a minute, at night, and you can never tell which one. */
+export function chirper(): Life {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
+  const white = pm(0xf4f2ea, { roughness: 0.35 });
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.5, 0.2, 32), white); disc.rotation.x = Math.PI / 2; disc.position.y = 0.7; body.add(disc);
+  const f = print(0.9, 0.9, (c, W, H) => {
+    c.clearRect(0, 0, W, H); c.fillStyle = '#f4f2ea'; c.beginPath(); c.arc(W / 2, H / 2, W / 2, 0, 7); c.fill();
+    c.strokeStyle = '#c9c5b6'; c.lineWidth = 9; for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(W / 2, H / 2, W * 0.46 - i * 4, Math.PI * (0.15 + i * 0.0), Math.PI * 0.85); c.stroke(); } for (let i = 0; i < 6; i++) { c.beginPath(); c.moveTo(W * (0.25 + i * 0.1), H * 0.74); c.lineTo(W * (0.25 + i * 0.1), H * 0.9 - Math.abs(i - 2.5) * 14); c.stroke(); }
+    for (const s of [-1, 1]) { c.fillStyle = '#ffffff'; c.strokeStyle = '#15121a'; c.lineWidth = 6; c.beginPath(); c.ellipse(W / 2 + s * 84, H * 0.47, 52, 60, 0, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#15121a'; c.beginPath(); c.arc(W / 2 + s * 78, H * 0.49, 23, 0, 7); c.fill(); c.save(); c.translate(W / 2 + s * 84, H * 0.32); c.rotate(s * 0.3); c.fillRect(-64, -11, 128, 22); c.restore(); }
+    c.fillStyle = '#e23b35'; c.beginPath(); c.arc(W / 2, H * 0.17, 20, 0, 7); c.fill(); c.fillStyle = 'rgba(226,59,53,.3)'; c.beginPath(); c.arc(W / 2, H * 0.17, 38, 0, 7); c.fill();
+    c.fillStyle = '#15121a'; c.beginPath(); c.ellipse(W / 2, H * 0.66, 26, 18, 0, 0, 7); c.fill();
+  }, true); (f.material as THREE.MeshBasicMaterial).transparent = true; f.position.set(0, 0.7, 0.105); body.add(f);
+  // CHIRP marks and a dangling dead battery on its wires
+  for (const s of [-1, 1]) for (let i = 0; i < 2; i++) { const arc = new THREE.Mesh(new THREE.TorusGeometry(0.62 + i * 0.1, 0.02, 6, 14, 0.7), flat(0xffe14a)); arc.position.y = 0.7; arc.rotation.z = s > 0 ? -0.35 : Math.PI - 0.35; body.add(arc); }
+  const wire = new THREE.CatmullRomCurve3([new THREE.Vector3(0.2, 0.3, 0), new THREE.Vector3(0.28, 0.12, 0), new THREE.Vector3(0.2, -0.02, 0)]);
+  body.add(new THREE.Mesh(new THREE.TubeGeometry(wire, 10, 0.014, 5), flat(0xd8342c)));
+  const bat = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.3, 0.12, 2, 0.02), pm(0x23262e)); bat.position.set(0.2, -0.15, 0); bat.rotation.z = 0.25; body.add(bat);
+  const cap = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.1, 0.125, 2, 0.02), pm(0xd9a53a)); cap.position.set(0.235, -0.02, 0); cap.rotation.z = 0.25; body.add(cap);
+  return { g, parts: P, h: 1.2 };
+}
+
+/** THE CHECK ENGINE LIGHT: it came on in March. Dad put tape over it. It followed him home. */
+export function checkEngine(): Life {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
+  const amber = new THREE.MeshPhysicalMaterial({ color: 0xffa51e, roughness: 0.3, clearcoat: 0.6, emissive: 0xff8a00, emissiveIntensity: 0.75 });
+  const blk = (w: number, h: number, x: number, y: number, d = 0.2) => { const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, 0.03), amber); m.position.set(x, y, 0); body.add(m); return m; };
+  blk(0.78, 0.5, 0, 0.62);                 // the block
+  blk(0.5, 0.12, -0.02, 0.93);             // the head
+  blk(0.12, 0.1, -0.02, 1.03); blk(0.34, 0.07, -0.02, 1.1);   // filler cap
+  blk(0.14, 0.26, -0.5, 0.62); blk(0.08, 0.4, -0.62, 0.62);   // fan side
+  blk(0.2, 0.14, 0.5, 0.74); blk(0.16, 0.34, 0.66, 0.64);     // outlet side
+  blk(0.3, 0.1, 0.1, 0.33);                // sump
+  eyes(body, 0.68, 0.11, 0.15, 0.09); brows(body, 0.8, 0.13, 0.15);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.035, 0.02), flat(0x15121a)); m.position.set(0, 0.47, 0.11); body.add(m);
+  // the bit of tape Dad put over it, peeling
+  const tape = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.13), new THREE.MeshBasicMaterial({ color: 0x9aa0a8, side: THREE.DoubleSide })); tape.position.set(-0.2, 0.92, 0.12); tape.rotation.z = 0.5; body.add(tape);
+  const glow = new THREE.Mesh(new THREE.CircleGeometry(0.8, 32), new THREE.MeshBasicMaterial({ color: 0xff8a00, transparent: true, opacity: 0.07 })); glow.position.set(0, 0.66, -0.15); body.add(glow);
+  return { g, parts: P, h: 1.2 };
+}
+
+/** THE DISHES: "They're soaking." A stack of plates with a mug on top, wobbling along. */
+export function dishes(): Life {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
+  const china = pm(0xf7f5ee, { roughness: 0.15, clearcoat: 1 });
+  const offs = [0, 0.05, -0.04, 0.06, -0.02];
+  offs.forEach((o, i) => { const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.3, 0.07, 28), china); pl.position.set(o, 0.3 + i * 0.1, 0); pl.rotation.z = (i % 2 ? 1 : -1) * 0.04; body.add(pl); const rim = new THREE.Mesh(new THREE.TorusGeometry(0.455, 0.012, 6, 28), pm(0x3a6fd0)); rim.rotation.x = Math.PI / 2; rim.position.set(o, 0.335 + i * 0.1, 0); rim.rotation.y = pl.rotation.z; body.add(rim);
+    if (i === 1 || i === 3) { const goo = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), pm(i === 1 ? 0xc0392b : 0xd9a53a)); goo.scale.set(1.3, 0.8, 0.6); goo.position.set(o + (i === 1 ? 0.3 : -0.28), 0.28 + i * 0.1, 0.3); body.add(goo); } });
+  const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.18, 0.34, 20), pm(0xd8342c, { roughness: 0.2, clearcoat: 1 })); mug.position.set(0, 0.94, 0); body.add(mug);
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.03, 8, 14, Math.PI), pm(0xd8342c)); handle.rotation.z = -Math.PI / 2; handle.position.set(0.2, 0.94, 0); body.add(handle);
+  const coffee = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.01, 18), flat(0x3a2418)); coffee.position.y = 1.112; body.add(coffee);
+  const fork = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.42, 0.02), pm(0xd9dde2, { metalness: 0.6 })); fork.position.set(-0.08, 1.22, 0); fork.rotation.z = 0.3; body.add(fork);
+  for (let i = -1; i <= 1; i++) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.12, 0.02), pm(0xd9dde2, { metalness: 0.6 })); t.position.set(-0.155 + i * 0.03, 1.46 + i * 0.01, 0); t.rotation.z = 0.3; body.add(t); }
+  eyes(body, 0.96, 0.2, 0.08, 0.065); brows(body, 1.05, 0.215, 0.08, 0.12);
+  for (const [x, y, r] of [[0.52, 0.9, 0.05], [0.6, 1.08, 0.035], [-0.5, 1.0, 0.045]]) { const b = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), new THREE.MeshBasicMaterial({ color: 0xcfeeff, transparent: true, opacity: 0.8 })); b.position.set(x, y, 0.1); body.add(b); }
+  legs(body, P, 0.16, 0.24);
+  return { g, parts: P, h: 1.5 };
+}
