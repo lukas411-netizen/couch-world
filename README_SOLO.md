@@ -220,3 +220,8 @@ on 2026-12-01 (same as game-next then). Plan doc: https://claude.ai/artifact/Qjj
   waistband cone). Its owner says "I found a raisin."; the hero answers from PINCH_LINES, in order from climb to climb
   (save `pinchsaid.v1`). The girls and Mom are held by the collar. Tools: tools/solo19 (view.html close-ups: foes(),
   hands(), dangle(); hand.cjs, die.cjs for phone pictures; stats.cjs bot climbs). Debug hook window.__r19 (spawn()).
+  Follow-up the same day (Luke): the hand's owner says "I think I found a raisin." in the still caption with her own face
+  (heroSay takes a `who`), then he answers; HAUL_TIME 2.3 so both fit. CREATURES STAND OUT: world.ts standOut() draws each
+  one bigger (BIG table, growing from the feet on a seat), puts a red glow sprite behind it and moves it to the hero layer;
+  Hazard.big / .lift feed the hit boxes (main.ts hazY). THE BRICK MONSTER replaces the brick zombie (lost.ts
+  makeBrickMonster: a dozen bricks, chomping hinged jaw, eye bricks, horns, claws; still kind 'brick'). tools/solo19/foes.cjs.

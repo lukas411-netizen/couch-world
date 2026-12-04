@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { CastHero } from '../../src/cast';
 import { DAD_GLB, MILA_GLB } from '../../src/cast_glb';
-import { makePeeper, makeMoth, makeSnapper, makeLantern, makePlatform, Hazard } from '../../src/world';
+import { makePeeper, makeMoth, makeSnapper, makeLantern, makePlatform, Hazard, standOut } from '../../src/world';
 import { makeBrickMan, makeCrumb, makeCrayon, updateLost } from '../../src/lost';
 import { makeSockWorm, makeBall, updateStuff } from '../../src/stuff';
 import { makeHand } from '../../src/hand';
@@ -25,6 +25,7 @@ const mk = async (glb: string, x: number, y = 0) => { const h = await CastHero.l
     h.vx = Math.abs(h.vx || 0.3) * dir; h.t = t;
     for (let n = 0; n < 60; n++) { if (!updateLost(h, 1 / 600)) updateStuff(h, 1 / 600); }
     if (kind === 'peeper' || kind === 'moth' || kind === 'lantern' || kind === 'snapper') h.m.position.set(h.x, h.y, 0);
+    if ((window as any).big) { standOut(h); h.m.traverse((o) => o.layers.set(0)); }
     sc.add(h.m);
   });
   r.render(sc, cam);

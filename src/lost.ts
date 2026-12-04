@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Hazard, Platform } from './world';
+import { SOLO } from './solo';
 
 const mat = (c: number, extra: Partial<THREE.MeshPhysicalMaterialParameters> = {}) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.2, ...extra });
 const flat = (c: number) => new THREE.MeshBasicMaterial({ color: c });
@@ -57,7 +58,61 @@ function toothpick() {
   return g;
 }
 const SWORDS = [0xf5c531, 0x35b06a, 0x2f7fe0, 0xe23b35];
+// Luke 2026-12-04: "The Lego guy, let's redo him. He doesn't have to be a zombie, he can even be a monster made out of
+// several legos ... an opportunity to make something cool". THE BRICK MONSTER: built from a dozen toy bricks in two loud
+// colours. Stompy dark feet, a wide body, a great hinged jaw full of white tooth bricks that never stops chomping, two
+// round eye bricks up on top (one bigger than the other), yellow horns, and two brick arms that end in claws.
+const MONSTER: [number, number][] = [[0x3fc24a, 0x9a4be0], [0xe8352e, 0xf5c531], [0x2f7fe0, 0xf7862a], [0x9a4be0, 0x35d0c0]];
+function makeBrickMonster(p: Platform, armed: boolean): Hazard {
+  const m = new THREE.Group(); const body = new THREE.Group(); m.add(body);
+  const ci = Math.floor(Math.random() * MONSTER.length), [c, c2] = MONSTER[ci];
+  const glossy = (col: number) => mat(col, { roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.08, emissive: col, emissiveIntensity: 0.22 });
+  const dark = glossy(0x2a2d36), tooth = glossy(0xfdfbf2), yellow = glossy(0xf5c531);
+  const lit = (g: THREE.Group, col: number) => { g.traverse((o) => { const mm = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial | undefined; if (mm && 'emissive' in mm) { mm.emissive.set(col); mm.emissiveIntensity = 0.22; } }); return g; };
+  // the body: one wide brick, and a plate of the other colour for a belt
+  const torso = lit(brick(0.7, 0.22, 0.4, c, 4), c); torso.position.y = -0.12; body.add(torso);
+  const belt = lit(brick(0.74, 0.06, 0.44, c2, 0), c2); belt.position.y = -0.24; body.add(belt);
+  // the bottom jaw: a wider brick with a row of teeth standing on it
+  const jawLo = lit(brick(0.86, 0.13, 0.48, c2, 0), c2); jawLo.position.y = 0.06; body.add(jawLo);
+  for (let i = 0; i < 4; i++) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.08), tooth); t.position.set(-0.3 + i * 0.2, 0.17, 0.2); body.add(t); }
+  const gullet = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.3, 0.3), flat(0x4a0c14)); gullet.position.set(0, 0.24, -0.02); body.add(gullet);
+  const tongue = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 8), flat(0xf0607a)); tongue.scale.set(1.3, 0.45, 1); tongue.position.set(0.02, 0.15, 0.1); body.add(tongue);
+  // the top of the head: hinged at the back, so the whole lid chomps
+  const top = new THREE.Group(); top.position.set(0, 0.3, -0.24); body.add(top);
+  const lid = lit(brick(0.86, 0.24, 0.48, c, 4), c); lid.position.set(0, 0.12, 0.24); top.add(lid);
+  for (let i = 0; i < 5; i++) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.1, 0.08), tooth); t.position.set(-0.36 + i * 0.18, -0.04, 0.44); top.add(t); }
+  for (const [sx, r] of [[-0.2, 0.125], [0.2, 0.095]] as [number, number][]) {
+    const e = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.15, 18), tooth); e.position.set(sx, 0.31, 0.3); top.add(e);
+    const st = new THREE.Mesh(STUD, tooth); st.position.set(sx, 0.4, 0.3); top.add(st);
+    const pu = new THREE.Mesh(new THREE.SphereGeometry(r * 0.5, 10, 8), BLACK); pu.position.set(sx + (sx < 0 ? 0.02 : -0.02), 0.3, 0.3 + r * 0.9); pu.scale.z = 0.5; top.add(pu);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(r * 2.4, 0.05, 0.06), dark); brow.position.set(sx, 0.31 + r * 0.75, 0.3 + r * 0.95); brow.rotation.z = sx < 0 ? -0.4 : 0.4; top.add(brow);
+  }
+  for (const s of [-1, 1]) { const h = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 10), yellow); h.position.set(s * 0.36, 0.34, 0.1); h.rotation.z = -s * 0.35; top.add(h); }
+  // stompy legs: a brick of the second colour and a wide dark foot
+  const legs: THREE.Object3D[] = [];
+  for (const s of [-1, 1]) {
+    const piv = new THREE.Group(); piv.position.set(s * 0.2, -0.25, 0);
+    const l = lit(brick(0.2, 0.12, 0.24, c2, 0), c2); l.position.y = -0.07; piv.add(l);
+    const f = new THREE.Mesh(new RoundedBoxGeometry(0.27, 0.09, 0.36, 2, 0.02), dark); f.position.set(0, -0.165, 0.04); piv.add(f);
+    body.add(piv); legs.push(piv);
+  }
+  // arms: two bricks each, and three yellow claws
+  const arms: THREE.Object3D[] = [];
+  for (const s of [-1, 1]) {
+    const piv = new THREE.Group(); piv.position.set(s * 0.47, -0.02, 0);
+    const a = lit(brick(0.15, 0.2, 0.17, c2, 0), c2); a.position.y = -0.1; piv.add(a);
+    const b2 = lit(brick(0.17, 0.14, 0.19, c, 0), c); b2.position.y = -0.27; piv.add(b2);
+    for (let i = -1; i <= 1; i++) { const cl = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.12, 6), yellow); cl.position.set(i * 0.055, -0.39, 0); cl.rotation.x = Math.PI; piv.add(cl); }
+    body.add(piv); arms.push(piv);
+  }
+  const x = p.x, y = p.y + 0.17 + 0.46;
+  m.position.set(x, y, 0.15);
+  const parts: Record<string, THREE.Object3D> = { body, legL: legs[0], legR: legs[1], armL: arms[0], armR: arms[1], head: lid, jaw: top };
+  if (armed) { const sw = cocktailSword(SWORDS[ci]); sw.scale.setScalar(1.5); m.add(sw); parts.weapon = sw; }
+  return { kind: 'brick', x, y, vx: (Math.random() < 0.5 ? -1 : 1) * 0.5, m, alive: true, t: Math.random() * 5, range: [-1, 1], plat: p, parts, armed, lift: 0.12 };
+}
 export function makeBrickMan(p: Platform, armed = false): Hazard {
+  if (SOLO) return makeBrickMonster(p, armed);
   const m = new THREE.Group(); const body = new THREE.Group(); m.add(body);
   const ci = Math.floor(Math.random() * BRICK.length), c = BRICK[ci];
   const blk = brick(0.62, 0.46, 0.38, c, 4); blk.position.y = 0.02; body.add(blk);
@@ -154,6 +209,29 @@ export function makeCrayon(x: number, y: number, range: [number, number]): Hazar
 /** per-frame motion for the three of them; returns true if it handled this hazard */
 export function updateLost(h: Hazard, dt: number): boolean {
   const P = h.parts; if (!P) return false;
+  if (h.kind === 'brick' && P.jaw) {
+    // the brick monster: stomps from one end of his seat to the other without stopping, arms up, jaw going
+    const pl = h.plat;
+    if (pl) {
+      if (pl.broken || !pl.alive) { h.alive = false; return true; }
+      const half = Math.max(0.05, pl.w / 2 - 0.4);
+      let off = h.x - pl.x + h.vx * dt;
+      if (off > half) { off = half; h.vx = -Math.abs(h.vx); }
+      if (off < -half) { off = -half; h.vx = Math.abs(h.vx); }
+      h.x = pl.x + off; h.y = pl.y + 0.17 + 0.46;
+    }
+    const dir = Math.sign(h.vx) || 1, s = Math.sin(h.t * 6.5);
+    P.legL.rotation.x = s * 0.5; P.legR.rotation.x = -s * 0.5;
+    P.legL.position.y = -0.25 + Math.max(0, s) * 0.05; P.legR.position.y = -0.25 + Math.max(0, -s) * 0.05;
+    // claws up beside his head, grabbing at the air
+    P.armL.rotation.set(0, 0, -2.3 + Math.sin(h.t * 5) * 0.25); P.armR.rotation.set(0, 0, 2.3 + Math.sin(h.t * 5 + 1.6) * 0.25);
+    P.jaw.rotation.x = -(0.22 + 0.2 * Math.max(0, Math.sin(h.t * 7)));          // chomp, chomp
+    P.body.rotation.z = s * 0.07; P.body.rotation.x = 0.06;
+    P.body.rotation.y += (dir * 0.5 - P.body.rotation.y) * Math.min(1, dt * 5);
+    h.m.position.set(h.x, h.y + Math.abs(s) * 0.05, 0.15);
+    if (P.weapon) { const w = P.weapon; w.scale.x = dir * Math.abs(w.scale.y); w.position.set(dir * 0.5, -0.12 + Math.sin(h.t * 5) * 0.03, 0.36); w.rotation.z = dir * (0.1 + Math.sin(h.t * 5) * 0.06); }
+    return true;
+  }
   if (h.kind === 'brick') {
     const pl = h.plat;
     if (pl) {

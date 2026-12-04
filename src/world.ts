@@ -49,6 +49,8 @@ export interface Hazard {
   lure?: boolean;          // lanternfish: its lure still has pennies to give
   seen?: boolean;          // logged in the Book of Weird Things
   fly?: number;            // kicked: sideways speed as it sails off
+  big?: number;            // round 19: drawn this many times bigger (Couch World), and its reach grows with it
+  lift?: number;           // ...and how far that moves its middle up (creatures that stand on a seat grow from the feet)
   armed?: boolean;         // round 19: holds a weapon out in front, so it reaches further the way it is going
 }
 // 'rocket' is Jet Set Go's. In Couch World the big boost is 'home': a lost thing that somebody has gone looking for.
@@ -501,6 +503,31 @@ const THINGS: [string, number][] = [['fork', 5], ['remote', 9], ['spoon', 14], [
   ...(SOLO ? [['wrap', 8], ['band', 12], ['footrest', 25], ['slipper', 35], ['battery', 45], ['quarter', 60], ['zipper', 75]] as [string, number][] : [])];
 // creatures: [kind, how common, first height]
 const CREATURES: [HazardKind, number, number][] = [['peeper', 0.12, 0], ['moth', 0.11, 0], ['crumb', 0.11, 0], ['crayon', 0.11, 0], ['brick', 0.1, 0], ['snapper', 0.11, 0], ['sock', 0.1, 0], ['lolly', 0.09, 0], ['ball', 0.09, 30], ['teeth', 0.08, 40], ['lantern', 0.08, 90]].filter(([k]) => !(SOLO && (k === 'teeth' || k === 'lantern'))) as [HazardKind, number, number][];   // round 19 (Luke: "keep them simple"): the lint angler and its lure are out of Couch World too   // Grandpa is not in the standalone
+// ---- round 19 (Luke: "They need to be bigger and stand out. You don't see them, they kind of blend in because there's so
+// much other stuff in the scene"): every creature in Couch World is drawn bigger (growing from its feet if it stands on a
+// seat), sits in a soft red glow that nothing else in the couch has, and draws with the players, in front of the scenery.
+// [times bigger, where its feet are below its middle, glow size]
+const BIG: Partial<Record<HazardKind, [number, number, number]>> = { peeper: [1.5, 0, 2.3], moth: [1.2, 0, 2.6], crumb: [1.45, 0, 2.3], crayon: [1.4, 0, 2.3], ball: [1.2, 0, 2.3], sock: [1.6, -0.13, 2.0], snapper: [1.3, 0, 2.4], brick: [1, 0, 3.0] };
+let dangerTex: THREE.CanvasTexture | null = null;
+function dangerGlow(size: number) {
+  if (!dangerTex) {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!;
+    const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,70,50,0.95)'); r.addColorStop(0.45, 'rgba(255,50,40,0.5)'); r.addColorStop(1, 'rgba(255,40,30,0)');
+    g.fillStyle = r; g.fillRect(0, 0, 128, 128); dangerTex = new THREE.CanvasTexture(c); dangerTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: dangerTex, transparent: true, depthWrite: false, opacity: 0.8 }));
+  sp.scale.setScalar(size); sp.position.z = -0.6; sp.name = 'danger'; return sp;
+}
+export function standOut(h: Hazard) {
+  const b = BIG[h.kind]; if (!b || h.big) return h;
+  const [k, feet, glow] = b, inner = new THREE.Group(); inner.name = 'big';
+  for (const c of [...h.m.children]) inner.add(c);
+  inner.scale.setScalar(k); inner.position.y = feet * (1 - k); h.m.add(inner);
+  h.big = k; h.lift = (h.lift ?? 0) + feet * (1 - k);
+  const sp = dangerGlow(glow); sp.position.y = h.lift + (h.kind === 'snapper' ? 0.3 : 0); h.m.add(sp);
+  h.m.traverse((o) => o.layers.set(1));   // main.ts HERO_LAYER
+  return h;
+}
 const ARMED_FROM = 75;   // world units (150 m): below this nobody carries anything
 const RIDERS: HazardKind[] = ['snapper', 'brick', 'sock', 'lolly'];
 export class Level {
@@ -803,7 +830,7 @@ export class Level {
           this.clearBolts((b) => Math.abs(b.y - fy) < 1.0);
           this.spots = this.spots.filter((s) => !(s.r < 0.3 && Math.abs(s.y - fy) < 1.0));
         }
-        if (hz) { this.hazards.push(hz); this.scene.add(hz.m); }
+        if (hz) { if (SOLO) standOut(hz); this.hazards.push(hz); this.scene.add(hz.m); }
       }
 
       // One thing per seat: a creature, a find, a power-up or a coin, never two.

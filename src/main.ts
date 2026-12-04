@@ -32,6 +32,7 @@ const BOOK_TOTAL = BOOK_ENTRIES.length;
 import { seeded, daySeed, checkIn, finish as finishDaily, streakNow, loadDaily, today as dayKey } from './daily';
 import { makeBrickMan } from './lost';
 import { makeCrumb } from './lost';
+import { standOut } from './world';
 import { Level, Platform, PLAT_H, CATCH, Hazard, Power, Bolt, setWeirdPlatforms, makePeeper, makeMoth, makeSnapper, makeLantern, makePower, makePlatform, makePenny, SNAP_CYCLE, SNAP_OPEN } from './world';
 import * as clash from './clash';
 import { SOLO, boxAdd, boxLoad, FAMILY, unlocked, FLOORS, floorAt, goalsLoad, goalsStore, goalsDone, settingsLoad, settingsStore, GEORGE_M, MOM_M, REMOTE_M, JOIN_M, oldPlayer } from './solo';
@@ -2788,7 +2789,7 @@ function lastStep(dt: number) {
 // ---- the hand: somebody up there is feeling around for the remote (hand.ts)
 const hand = SOLO ? makeHand() : null;
 const H = { st: 'off' as 'off' | 'down' | 'grope' | 'haul' | 'up', t: 0, x: 0, hx: 0, y: 0, y0: 0, hover: 0, curl: 0, nextM: 130, who: 'dad' as 'dad' | 'mom', n: 0, to: null as Platform | null, hold: 0, came: false, pk: 0, dir: 1 };
-const HAUL_TIME = 1.55;
+const HAUL_TIME = 2.3;   // round 19: long enough for her line and his answer (was 1.55)
 const HAND_SAYS = { dad: ['Hm. Sticky.', 'Not my keys.', 'Is that a raisin?', 'Nope.'], mom: ["Oh. It's you.", 'Not my earring.', 'There you are.'] };
 function handReset(startM: number) { H.st = 'off'; H.n = 0; H.to = null; H.pk = 0; H.nextM = startM + 240 + Math.random() * 80; if (hand) hand.g.visible = false; pinchOff(); }
 // ---- round 19 (Luke: "The hand should only come in once per run max. I found a raisin should be the line and maybe pinch
@@ -2796,7 +2797,9 @@ function handReset(startM: number) { H.st = 'off'; H.n = 0; H.to = null; H.pk = 
 // a fist round him: finger and thumb take hold of the back of his underpants, the waistband comes up out of his jeans, and
 // up he goes hanging from it, side-on, arms and legs going. Whoever the hand belongs to says the line; he answers.
 // (H.came is set when it first reaches down and only cleared when a new climb starts, so a dream restart does not bring it back.)
-const RAISIN = 'I found a raisin.';
+// Luke 2026-12-04: "add the I think I found a raisin from mom ... the same way we do dad's comments in the game, with a pic of
+// the character face down at the bottom": the hand's owner speaks in the same still caption, with her face, and he answers after.
+const RAISIN = 'I think I found a raisin.';
 const PINCH_LINES: Record<string, string[]> = {
   dad: ['I can taste the elastic.', 'Hi, honey.', 'Those are my good pair.', 'Put me back with the other raisins.', 'This is how I go.', 'Not a raisin. Check again.'],
   mom: ['Unhand me, dear.', 'This is a good cardigan.', 'I am not a raisin, darling.'],
@@ -2986,7 +2989,7 @@ function handStep(dt: number) {
       H.st = 'haul'; H.t = 0; H.n++; H.to = null; H.hold = 0;
       B.rush = HAUL_TIME; gum = false; pound = false; shove = 0; (bob as any).tuck = 0; kickT = 0; goal('ride');
       hitStop = 0.09; shake = Math.max(shake, 0.3); vibrate(40); audio.flump(); audio.clunk(); launchFx(0.8);
-      say(RAISIN, H.hx + (H.hx > 0 ? -1.6 : 1.6), hy + 4.2); heroSay(pinchLine(), 3.2, 0.75); audio.twang(0.8); H.pk = 0; H.y = hy; H.dir = B.x > 0 ? -1 : 1; ev('pinch');
+      heroSay(RAISIN, 1.9, 0, H.who === 'mom' ? 3 : 4); heroSay(pinchLine(), 3, 1.9); audio.twang(0.8); H.pk = 0; H.y = hy; H.dir = B.x > 0 ? -1 : 1; ev('pinch');
       particles.emit(B.x, cy, 0.4, 14, { color: [0xffffff, 0xffe0a0, 0xf3d9d2], speed: 3.5, size: 0.09, life: 0.5 });
     } else if (H.st === 'grope' && H.t > 6.5) { H.st = 'up'; H.t = 0; }
   } else if (H.st === 'haul') {
@@ -3829,7 +3832,7 @@ function wrapFx() {
   particles.emit(B.x, B.y + 0.6, 0, 10, { color: [0xff3d8b, 0x2fd4ff, 0xffffff], speed: 3, size: 0.1, life: 0.4 });
 }
 
-const hazY = (h: Hazard) => h.kind === 'snapper' ? h.y + 0.55 : h.y;
+const hazY = (h: Hazard) => (h.kind === 'snapper' ? h.y + 0.55 * (h.big ?? 1) : h.y) + (h.kind === 'snapper' ? 0 : h.lift ?? 0);
 function hitHazard(h: Hazard) {
   // stomp it from above for a bounce and a reward; touch it any other way and you get knocked down.
   // A Snapper with its jaws open can't be stomped: it bites whatever lands on it.
@@ -3944,7 +3947,8 @@ function hazardsAndPowers(dt: number) {
       if (dead > 0) continue;
       // a stomp counts from a little wider than the creature; a touch has to be a real touch
       const falling = B.vy < 0 && B.y > hazY(h) + STOMP_LOW, ahead = h.armed && Math.sign(B.x - h.x) === (Math.sign(h.vx) || 1);
-      if (falling ? dx < 0.72 && dy < 0.95 : dx < (ahead ? 0.9 : h.kind === 'sock' ? 0.4 : 0.5) && dy < 0.75) { hitHazard(h); continue; }
+      const k = h.kind === 'brick' ? 1.5 : h.big ?? 1, gx = (k - 1) * 0.3, gy = (k - 1) * 0.25;   // a bigger creature reaches further
+      if (falling ? dx < 0.72 + gx && dy < 0.95 + gy : dx < (ahead ? 0.95 : h.kind === 'sock' ? 0.4 : 0.5) + gx && dy < 0.75 + gy) { hitHazard(h); continue; }
     } else if (dx < (h.kind === 'lantern' ? 0.5 : 0.6) && dy < 0.85) { hitHazard(h); continue; }
     // close call: skimmed past a live creature without touching it
     if (BDAY && !h.near && dead <= 0 && B.hurt <= 0 && !((h.frozen ?? 0) > 0) && dx < 1.5 && dy < 1.25) {
@@ -3982,12 +3986,12 @@ function collectPower(p: Power) {
 // around"): the line no longer rides over his head. It sits still, low on the screen like a caption, with the speaker's
 // face beside it, and stays a little longer. Nothing about it moves once it is up.
 const HS = { el: null as HTMLElement | null, t: 0, said: {} as Record<string, number> };
-function heroSay(text: string, secs = 3, delay = 0) {
-  if (delay > 0) { setTimeout(() => { if (state === 'play' && !pit && !rst) heroSay(text, secs); }, delay * 1000); return; }
+function heroSay(text: string, secs = 3, delay = 0, who = -1) {
+  if (delay > 0) { setTimeout(() => { if (state === 'play' && !pit && !rst) heroSay(text, secs, 0, who); }, delay * 1000); return; }
   if (!HS.el) { HS.el = document.createElement('div'); HS.el.className = 'hsay'; HS.el.innerHTML = '<img alt=""><span></span>'; document.body.appendChild(HS.el); }
-  const mug = faces[heroIdx()] ?? '', img = HS.el.firstElementChild as HTMLImageElement; if (mug) img.src = mug; img.style.display = mug ? '' : 'none';
+  const wi = who >= 0 ? who : heroIdx(), mug = faces[wi] ?? '', img = HS.el.firstElementChild as HTMLImageElement; if (mug) img.src = mug; img.style.display = mug ? '' : 'none';
   HS.el.lastElementChild!.textContent = text; HS.el.classList.remove('on'); void HS.el.offsetWidth; HS.el.classList.add('on'); HS.t = secs;
-  audio.blip(meId() === 'dad' ? 180 : meId() === 'mom' ? 330 : meId() === 'iris' ? 520 : 620);
+  audio.blip(wi === 4 ? 180 : wi === 3 ? 330 : wi === 0 ? 520 : 620);
 }
 /** one of a short list: each line in order the first time round, then now and then (so a line never wears out) */
 function heroSayOnce(key: string, lines: string[], delay = 0, later = 0.3) {
@@ -4995,7 +4999,7 @@ function warm() {
   if (SOLO && room && (params.has('intro') || (!introSeen(FAMILY_INTRO.id) && !params.has('nointro') && !autopilot))) startStory();
   (window as any).__r19 = { get dead() { return dead; }, killedBy, undies,
     /** test hook: put a creature just above him. kind 'brick' | 'bunny' | 'crumb' */
-    spawn(kind: string, armed = false, dy = 3) { const p = level.platforms.filter((q) => q.type === 'normal' && !q.look && !q.broken && q.y > B.y + dy).sort((a, b) => a.y - b.y)[0]; if (!p) return null; for (const o of level.hazards) if (Math.abs(o.y - p.y) < 2.5) { o.alive = false; o.m.visible = false; } const h = kind === 'brick' ? makeBrickMan(p, armed) : kind === 'bunny' ? makePeeper(p.x, p.y - 1.4, [p.x - 0.6, p.x + 0.6]) : makeCrumb(p.x, p.y - 1.4, [p.x - 0.8, p.x + 0.8], armed); level.hazards.push(h); scene.add(h.m); return h; } };
+    spawn(kind: string, armed = false, dy = 3) { const p = level.platforms.filter((q) => q.type === 'normal' && !q.look && !q.broken && q.y > B.y + dy).sort((a, b) => a.y - b.y)[0]; if (!p) return null; for (const o of level.hazards) if (Math.abs(o.y - p.y) < 2.5) { o.alive = false; o.m.visible = false; } const h = kind === 'brick' ? makeBrickMan(p, armed) : kind === 'bunny' ? makePeeper(p.x, p.y - 1.4, [p.x - 0.6, p.x + 0.6]) : makeCrumb(p.x, p.y - 1.4, [p.x - 0.8, p.x + 0.8], armed); standOut(h); level.hazards.push(h); scene.add(h.m); return h; } };
   (window as any).__r6 = { H, hand, tv13, tv, get hitStop() { return hitStop; } };
   (window as any).__r8 = { H, get B() { return B; }, shareCard, LM, lmPut, lmReset, fam, get camY() { return camY; } };
   (window as any).__r11 = { SP, SPC, openSpot, closeSpot, dress, stageCam, get camera() { return camera; } };
