@@ -97,3 +97,122 @@ export function vacuum(): Life {
   for (const [x, y, r] of [[-0.55, 0.12, 0.05], [0.6, 0.2, 0.04], [-0.38, -0.02, 0.035], [0.42, 0.02, 0.05], [0.7, 0.02, 0.03]]) { const d = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), pm(0xb9b3a8)); d.position.set(x, y, 0.1); body.add(d); }
   return { g, parts: P, h: 2.3 };
 }
+
+const brows = (g: THREE.Object3D, y: number, z: number, gap: number, w = 0.16) => { for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, 0.034, 0.02), flat(0x15121a)); b.position.set(s * gap, y, z); b.rotation.z = -s * 0.3; g.add(b); } };
+
+/** THE BILL: the envelope with the window. Red stamp. It floats about until somebody opens it. Nobody opens it. */
+export function bill(): Life {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
+  body.rotation.z = -0.1;
+  const env = new THREE.Mesh(new RoundedBoxGeometry(1.0, 0.62, 0.05, 2, 0.02), pm(0xf7f4ea)); env.position.y = 0.7; body.add(env);
+  const f = print(0.96, 0.58, (c, W, H) => {
+    c.fillStyle = '#f7f4ea'; c.fillRect(0, 0, W, H);
+    c.strokeStyle = '#cfc9b8'; c.lineWidth = 4; c.beginPath(); c.moveTo(0, 0); c.lineTo(W / 2, H * 0.42); c.lineTo(W, 0); c.stroke();
+    c.fillStyle = '#bfe0ee'; c.strokeStyle = '#8fa9b5'; c.fillRect(W * 0.08, H * 0.56, W * 0.46, H * 0.3); c.strokeRect(W * 0.08, H * 0.56, W * 0.46, H * 0.3);
+    c.fillStyle = '#44505a'; for (let i = 0; i < 3; i++) c.fillRect(W * 0.11, H * (0.62 + i * 0.075), W * (0.34 - i * 0.07), 9);
+    c.save(); c.translate(W * 0.76, H * 0.68); c.rotate(-0.22); c.strokeStyle = '#d2201f'; c.fillStyle = '#d2201f'; c.lineWidth = 8; c.strokeRect(-105, -52, 210, 104); c.textAlign = 'center'; c.font = 'bold 50px Arial, sans-serif'; c.fillText('PAST', 0, -4); c.fillText('DUE', 0, 42); c.restore();
+  }); f.position.set(0, 0.7, 0.027); body.add(f);
+  eyes(body, 0.86, 0.04, 0.14, 0.08); brows(body, 0.965, 0.07, 0.14);
+  // two little paper wings so it can hang in the air
+  for (const [n, s] of [['wingL', -1], ['wingR', 1]] as [string, number][]) { const piv = new THREE.Group(); piv.position.set(s * 0.5, 0.78, -0.02); piv.rotation.z = s * 0.5; body.add(piv); P[n] = piv;
+    const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(s * 0.36, 0.14); sh.lineTo(s * 0.3, -0.02); sh.lineTo(s * 0.34, -0.14); sh.lineTo(0, -0.1); sh.closePath();
+    piv.add(new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }))); }
+  return { g, parts: P, h: 1.1 };
+}
+
+/** THE PERMISSION SLIP: folded into a paper plane by one of the girls and sent down after him. It is due today. */
+export function slip(): Life {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
+  const plane = new THREE.Group(); plane.position.y = 0.7; plane.rotation.set(0.5, -0.35, 0.12); body.add(plane); P.plane = plane;
+  const tri = (pts: number[], col: number) => { const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); ge.computeVertexNormals(); return new THREE.Mesh(ge, new THREE.MeshStandardMaterial({ color: col, side: THREE.DoubleSide, roughness: 0.8, emissive: col, emissiveIntensity: 0.35 })); };
+  // nose at +x. two wings, and the fold hanging under them
+  plane.add(tri([0.62, 0, 0, -0.5, 0.02, 0.42, -0.5, 0, 0.04], 0xffffff));
+  plane.add(tri([0.62, 0, 0, -0.5, 0, -0.04, -0.5, 0.02, -0.42], 0xf1efe8));
+  plane.add(tri([0.62, 0, 0, -0.5, 0, 0.04, -0.5, -0.2, 0], 0xdedbd0));
+  plane.add(tri([0.62, 0, 0, -0.5, -0.2, 0, -0.5, 0, -0.04], 0xd2cfc4));
+  const lab = print(0.62, 0.2, (c, W, H) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H); c.fillStyle = '#d2201f'; c.font = 'bold 64px Arial, sans-serif'; c.fillText('SIGN HERE', 12, 62); c.fillStyle = '#1d2b6b'; c.font = 'bold 70px Arial, sans-serif'; c.fillText('✗', 14, 148); c.fillRect(90, 142, W - 110, 7); }, true);
+  lab.rotation.x = -Math.PI / 2; lab.position.set(-0.12, 0.012, 0.2); lab.rotation.z = -0.32; plane.add(lab);
+  const face = new THREE.Group(); face.position.set(0.1, -0.06, 0.03); face.rotation.y = 0.0; plane.add(face);
+  // speed lines behind it
+  for (let i = 0; i < 3; i++) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.3 - i * 0.06, 0.02, 0.02), flat(0xffffff)); l.position.set(-0.85 - i * 0.03, 0.58 + i * 0.12, 0); l.rotation.z = 0.5; body.add(l); }
+  eyes(body, 0.98, 0.3, 0.1, 0.075); brows(body, 1.08, 0.33, 0.1, 0.14);
+  body.children.slice(-6).forEach((o) => { o.position.x -= 0.02; o.position.y -= 0.2; });
+  return { g, parts: P, h: 1.1 };
+}
+
+/** THE ALARM CLOCK: it is 5:00. It is always 5:00. It hops along its seat ringing. */
+export function alarm(): Life {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
+  const red = pm(0xd8342c, { roughness: 0.2, clearcoat: 1 }), chrome = pm(0xd9dde2, { roughness: 0.15, metalness: 0.6, clearcoat: 1 });
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.26, 32), red); drum.rotation.x = Math.PI / 2; drum.position.y = 0.6; body.add(drum);
+  const f = print(0.78, 0.78, (c, W, H) => {
+    c.clearRect(0, 0, W, H); c.fillStyle = '#fbf7e8'; c.beginPath(); c.arc(W / 2, H / 2, W / 2, 0, 7); c.fill();
+    c.fillStyle = '#15121a'; c.textAlign = 'center'; c.font = 'bold 58px Arial, sans-serif'; [['3', 1, 0], ['6', 0, 1], ['9', -1, 0]].forEach(([t, x, y]) => c.fillText(t as string, W / 2 + (x as number) * W * 0.38, H / 2 + (y as number) * H * 0.38 + 20));
+    for (const s of [-1, 1]) { c.fillStyle = '#ffffff'; c.strokeStyle = '#15121a'; c.lineWidth = 6; c.beginPath(); c.ellipse(W / 2 + s * 78, H * 0.4, 50, 58, 0, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#15121a'; c.beginPath(); c.arc(W / 2 + s * 70, H * 0.42, 22, 0, 7); c.fill(); c.save(); c.translate(W / 2 + s * 78, H * 0.26); c.rotate(s * 0.3); c.fillRect(-62, -10, 124, 20); c.restore(); }
+    c.strokeStyle = '#15121a'; c.lineCap = 'round'; c.lineWidth = 16; c.beginPath(); c.moveTo(W / 2, H * 0.64); c.lineTo(W * 0.59, H * 0.8); c.stroke(); c.lineWidth = 10; c.beginPath(); c.moveTo(W / 2, H * 0.64); c.lineTo(W / 2, H * 0.14); c.stroke();
+    c.fillStyle = '#d2201f'; c.beginPath(); c.arc(W / 2, H * 0.64, 14, 0, 7); c.fill();
+  }, true); (f.material as THREE.MeshBasicMaterial).transparent = true; f.position.set(0, 0.6, 0.135); body.add(f);
+  for (const s of [-1, 1]) {
+    const bell = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), chrome); bell.position.set(s * 0.3, 0.95, 0); bell.rotation.z = -s * 0.6; body.add(bell);
+    const ft = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, 0.14, 4, 8), chrome); ft.position.set(s * 0.3, 0.14, 0); ft.rotation.z = s * 0.45; body.add(ft);
+    for (let i = 0; i < 2; i++) { const arc = new THREE.Mesh(new THREE.TorusGeometry(0.3 + i * 0.1, 0.018, 6, 14, 0.9), flat(0xffe14a)); arc.position.set(s * 0.3, 0.95, 0); arc.rotation.z = Math.PI / 2 - s * 0.6 - 0.45; body.add(arc); }
+  }
+  const ham = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.12, 4, 8), chrome); ham.position.y = 1.1; body.add(ham); P.hammer = ham;
+  return { g, parts: P, h: 1.25 };
+}
+
+/** THE DOG'S BALL: slobbery, and it comes with the leash. Somebody has to take him out and it is not going to be the girls. */
+export function dogBall(): Life {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
+  const ball = new THREE.Group(); ball.position.y = 0.55; body.add(ball); P.ball = ball;
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const c = cv.getContext('2d')!; c.fillStyle = '#d4f02a'; c.fillRect(0, 0, 1024, 512); c.strokeStyle = '#ffffff'; c.lineWidth = 22; c.beginPath(); for (let i = 0; i <= 200; i++) { const u = i / 200, y = 256 + 150 * Math.sin(u * Math.PI * 4); i ? c.lineTo(u * 1024, y) : c.moveTo(0, y); } c.stroke();
+  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+  const sph = new THREE.Mesh(new THREE.SphereGeometry(0.42, 32, 24), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.95, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: 0.3 })); sph.rotation.set(0.5, 0.4, 0.3); ball.add(sph);
+  eyes(ball, 0.1, 0.4, 0.14, 0.085);
+  const tongue = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), flat(0xf0607a)); tongue.scale.set(0.9, 1.4, 0.4); tongue.position.set(0.03, -0.24, 0.36); ball.add(tongue);
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.018, 6, 14, Math.PI), flat(0x15121a)); mouth.rotation.z = Math.PI; mouth.position.set(0, -0.06, 0.4); ball.add(mouth);
+  for (const [x, y] of [[-0.36, -0.3], [0.3, -0.42], [-0.2, -0.5]]) { const d = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), new THREE.MeshBasicMaterial({ color: 0xbfe6ff })); d.scale.y = 1.5; d.position.set(x, y, 0.2); ball.add(d); }
+  // the leash, trailing behind with its clip
+  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0.36, 0.7, -0.1), new THREE.Vector3(0.7, 0.95, 0), new THREE.Vector3(0.95, 0.6, 0), new THREE.Vector3(0.85, 0.25, 0), new THREE.Vector3(1.1, 0.08, 0)]);
+  body.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 30, 0.03, 8), pm(0xd8342c)));
+  const loop = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.03, 8, 18), pm(0xd8342c)); loop.position.set(1.2, 0.1, 0); body.add(loop);
+  return { g, parts: P, h: 1.0 };
+}
+
+/** THE LONE SOCK: a grey work sock with a red stripe and a hole in the toe. It wants its match. Dad swears the dryer ate it. */
+export function sock(): Life {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
+  const wool = pm(0x9aa0a8, { roughness: 1, clearcoat: 0 }), cream = pm(0xf2ecdc, { roughness: 1, clearcoat: 0 });
+  const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.55, 6, 16), wool); leg.position.set(-0.12, 0.62, 0); leg.rotation.z = -0.08; body.add(leg);
+  const foot = new THREE.Mesh(new THREE.CapsuleGeometry(0.19, 0.42, 6, 16), wool); foot.rotation.z = Math.PI / 2 - 0.15; foot.position.set(0.14, 0.22, 0); body.add(foot);
+  const heel = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), cream); heel.position.set(-0.2, 0.24, 0); body.add(heel);
+  const toe = new THREE.Mesh(new THREE.SphereGeometry(0.195, 14, 10), cream); toe.position.set(0.4, 0.26, 0); body.add(toe);
+  const hole = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), flat(0x15121a)); hole.scale.z = 0.3; hole.position.set(0.46, 0.3, 0.17); body.add(hole);
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.215, 0.2, 18), cream); cuff.position.set(-0.09, 1.0, 0); cuff.rotation.z = -0.08; body.add(cuff);
+  for (const y of [0.97, 1.04]) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.035, 18), pm(0xd8342c, { roughness: 1 })); st.position.set(-0.09 + (y - 1.0) * 0.08, y, 0); st.rotation.z = -0.08; body.add(st); }
+  const open = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.02, 18), flat(0x2a1d24)); open.position.set(-0.082, 1.103, 0); open.rotation.z = -0.08; body.add(open);
+  const face = new THREE.Group(); face.position.set(-0.13, 0, 0); body.add(face);
+  eyes(face, 0.72, 0.2, 0.09, 0.07);
+  // worried brows (tilted the other way) and a small frown: it is lonely, not mean
+  for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.02), flat(0x15121a)); b.position.set(s * 0.09, 0.82, 0.21); b.rotation.z = -s * 0.35; face.add(b); }
+  const fr = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.014, 6, 12, Math.PI), flat(0x15121a)); fr.position.set(0, 0.52, 0.2); face.add(fr);
+  return { g, parts: P, h: 1.15 };
+}
+
+/** THE REMOTE CONTROL CAR: "Dad! Dad! Watch this!" One of the girls is driving. She is not looking where it is going. */
+export function rcCar(): Life {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
+  const paint = pm(0x2f7fe0, { roughness: 0.2, clearcoat: 1 }), dark = pm(0x23262e);
+  const chassis = new THREE.Mesh(new RoundedBoxGeometry(1.05, 0.22, 0.5, 3, 0.06), paint); chassis.position.y = 0.42; body.add(chassis);
+  const cab = new THREE.Mesh(new RoundedBoxGeometry(0.52, 0.26, 0.44, 3, 0.08), paint); cab.position.set(-0.12, 0.64, 0); body.add(cab);
+  const glass = new THREE.Mesh(new RoundedBoxGeometry(0.4, 0.17, 0.46, 2, 0.04), pm(0xbfe6ff, { roughness: 0.1 })); glass.position.set(-0.12, 0.65, 0); body.add(glass);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.05, 0.51), pm(0xffe14a)); stripe.position.y = 0.42; body.add(stripe);
+  for (const x of [-0.34, 0.34]) for (const z of [-0.27, 0.27]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.16, 18), dark); w.rotation.x = Math.PI / 2; w.position.set(x, 0.2, z); body.add(w); const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.17, 10), pm(0xffe14a)); hub.rotation.x = Math.PI / 2; hub.position.set(x, 0.2, z); body.add(hub); }
+  // headlight eyes on the front corner, so it looks at you from the side view too
+  const face = new THREE.Group(); face.position.set(0.3, 0, 0); body.add(face);
+  eyes(face, 0.47, 0.26, 0.11, 0.075); brows(face, 0.56, 0.28, 0.11, 0.14);
+  const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.62, 6), dark); ant.position.set(-0.44, 0.82, 0); ant.rotation.z = 0.12; body.add(ant);
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.13), new THREE.MeshBasicMaterial({ color: 0xff5fa2, side: THREE.DoubleSide })); flag.position.set(-0.37, 1.06, 0); body.add(flag);
+  for (let i = 0; i < 3; i++) { const p = new THREE.Mesh(new THREE.SphereGeometry(0.07 + i * 0.025, 8, 6), pm(0xb9b3a8)); p.position.set(-0.68 - i * 0.17, 0.12 + i * 0.05, 0.1); body.add(p); }
+  return { g, parts: P, h: 1.1 };
+}

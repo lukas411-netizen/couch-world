@@ -69,3 +69,8 @@ import { honeyDo, buzzPhone, vacuum } from '../../src/life';
   [honeyDo(), buzzPhone(), vacuum()].forEach((t, i) => { t.g.position.set((i - 1) * 1.7, i === 2 ? -0.35 : 0.05, 0); t.g.rotation.y = ry; sc.add(t.g); });
   r.render(sc, cam);
 };
+import { bill, slip, alarm, dogBall, sock, rcCar } from '../../src/life';
+(window as any).life2 = (ry = 0, from = 0) => {
+  [bill(), slip(), alarm(), dogBall(), sock(), rcCar()].slice(from, from + 3).forEach((t, i) => { t.g.position.set((i - 1) * 1.8, 0.05, 0); t.g.rotation.y = ry; sc.add(t.g); });
+  r.render(sc, cam);
+};
