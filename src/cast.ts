@@ -119,6 +119,23 @@ export class CastHero {
       }
     }
     pos.needsUpdate = true; g.computeVertexNormals();
+    // the same for his legs inside his jeans (a bare knee showed through when it bent right up)
+    const lm = this.root.getObjectByName('Dad_skin') as THREE.SkinnedMesh | undefined; if (!lm?.isSkinnedMesh) return;
+    const lg = lm.geometry, lp = lg.attributes.position as THREE.BufferAttribute, lsi = lg.attributes.skinIndex as THREE.BufferAttribute, lsw = lg.attributes.skinWeight as THREE.BufferAttribute;
+    const lb = lm.skeleton.bones, linv = lm.skeleton.boneInverses, lbind = (i: number) => new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().copy(linv[i]).invert()), li = (n: string) => lb.findIndex((b) => b.name === n);
+    for (const sd of ['L', 'R']) {
+      const iu = li('UpperLeg_' + sd), il = li('LowerLeg_' + sd), ift = li('Foot_' + sd); if (iu < 0 || il < 0 || ift < 0) continue;
+      const hip = lbind(iu), knee = lbind(il), foot = lbind(ift);
+      for (let i = 0; i < lp.count; i++) {
+        let wu = 0, wl = 0; for (let k = 0; k < 4; k++) { const bi = lsi.getComponent(i, k), w = lsw.getComponent(i, k); if (bi === iu) wu += w; else if (bi === il) wl += w; }
+        if (wu + wl < 0.5) continue;
+        v.fromBufferAttribute(lp, i).applyMatrix4(lm.bindMatrix);
+        const [p0, p1] = wu >= wl ? [hip, knee] : [knee, foot]; ax.subVectors(p1, p0).normalize();
+        d.subVectors(v, p0); const along = d.dot(ax); d.addScaledVector(ax, -along).multiplyScalar(0.6).addScaledVector(ax, along).add(p0);
+        d.applyMatrix4(lm.bindMatrixInverse); lp.setXYZ(i, d.x, d.y, d.z);
+      }
+    }
+    lp.needsUpdate = true; lg.computeVertexNormals();
   }
 
   setPalette(_id: string) { /* the cast keeps their own outfits */ }
