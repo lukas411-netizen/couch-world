@@ -52,3 +52,9 @@ const mk = async (glb: string, x: number, y = 0) => { const h = await CastHero.l
   }
   r.render(sc, cam);
 };
+import { chomper, robot, guy, COL } from '../../src/bricks';
+(window as any).bricks = (ry = 0.5, jaw = 0.3) => {
+  const list = [chomper(), chomper(COL.purple, COL.orange), robot(), robot(COL.red, COL.grey), guy(), guy(COL.green, COL.black)];
+  list.forEach((f, i) => { f.g.position.set((i - 2.5) * 1.12, 0.2, 0); f.g.rotation.y = i % 2 ? -ry : ry; if (f.parts.jaw && i < 2) f.parts.jaw.rotation.x = -jaw; f.parts.armL.rotation.z = -0.5; f.parts.armR.rotation.z = 0.5; f.parts.legL.rotation.x = 0.3; f.parts.legR.rotation.x = -0.3; sc.add(f.g); });
+  r.render(sc, cam);
+};
