@@ -17,7 +17,7 @@ import { Kid, KEIRA, MILA, makeOwl } from './kid';
 import { Pug } from './pug';
 import { skyStops, lookAt, wallTex, MOTES, WALL_TILE } from './looks';
 import { LANDMARKS, dropLandmark, makeShafts } from './landmarks';
-import { CastHero } from './cast';
+import { CAST_SCALE, CastHero } from './cast';
 
 // The birthday edition (keira.html) plays as Keira or Mila instead of Bob.
 const BDAY = document.body.dataset.edition === 'bday';
@@ -30,13 +30,15 @@ import { Gaze } from './eye';
 import { Book, ENTRIES as BOOK_ENTRIES, bookId } from './book';
 const BOOK_TOTAL = BOOK_ENTRIES.length;
 import { seeded, daySeed, checkIn, finish as finishDaily, streakNow, loadDaily, today as dayKey } from './daily';
+import { makeBrickMan } from './lost';
 import { Level, Platform, PLAT_H, CATCH, Hazard, Power, Bolt, setWeirdPlatforms, makePeeper, makeMoth, makeSnapper, makeLantern, makePower, makePlatform, makePenny, SNAP_CYCLE, SNAP_OPEN } from './world';
-import { SOLO, boxAdd, boxLoad, FAMILY, unlocked, FLOORS, floorAt, goalsLoad, goalsStore, goalsDone, settingsLoad, settingsStore, GEORGE_M, MOM_M, REMOTE_M } from './solo';
+import * as clash from './clash';
+import { SOLO, boxAdd, boxLoad, FAMILY, unlocked, FLOORS, floorAt, goalsLoad, goalsStore, goalsDone, settingsLoad, settingsStore, GEORGE_M, MOM_M, REMOTE_M, JOIN_M, oldPlayer } from './solo';
 import type { GoalKind, Member } from './solo';
 import * as meta from './meta';
 import * as pull from './pull';
 import { makeRewards, type Rewards } from './family';
-import { makeRoom, loadCouch, makeCan, hipHeight, snapFaces, SEAT_Y, SPOT, CRACK, COUCH_HALF } from './family';
+import { makeRoom, loadCouch, makeCan, hipHeight, snapFaces, SEAT_Y, SPOT, CRACK, COUCH_HALF, DAD_SIT, MOM_SIT, ARM_X, SEAT_FRONT } from './family';
 import type { Room } from './family';
 import { popWrap, quarterLean, pressSlipper, zipTo } from './newthings';
 import { makeHand } from './hand';
@@ -304,11 +306,131 @@ let kickCD = 0, kickT = 0, kickHits = 0;
 let combo = 0, comboT = 0, bestCombo = 0;
 const COMBO_TIME = 3.5;
 const mult = () => (BDAY && !SOLO ? 1 + combo : 1);   // the standalone has no combo (Luke 2026-12-01)
+// ---- ROUND 14: FLOOR SCENES. First these were pit stops (a little bubble mid-climb); Luke 2026-12-02: "not liking the pit
+// stop, kind of disruptive. Every time you clear a floor maybe a fade in to a scene, more of a close up like the living
+// room scene but in the game. Really make it fun." So: on the first plain seat of each new floor the screen fades, and comes
+// back close on whoever is climbing, sat down, with the family shouting down the crack. A tap moves it on; it fades back.
+type FsLine = [string, string];
+let pit: null | { t: number; x: number; top: number; i: number; lines: FsLine[]; li: number; lt: number; ld: number; cut: boolean; out: number; isNew: boolean; side: number; nap: number; woke: boolean; zN: number; dream: boolean } = null;
+// ---- ROUND 17: REST STOPS (Luke: "instead of a cut scene he lands on a platform and stops bouncing. the camera zooms in on
+// him.. just a little rest.. maybe he takes a nap zzzzz.. then he's gotta do or say something funny and off he goes, cam
+// zooms out... there should be a point to it" -> "a pit stop being good for one restart at that position, just one").
+// Every 500 m the next plain seat is a rest stop: he sits, nods off, wakes with a snort, the family has its say (the old
+// floor banter, Luke: "I like some of the old pit stop banter too, the one about the cracker"), and he is off again. No
+// fade, no bars: the climb just holds its breath. That seat is then held as ONE restart: the next fall wakes him up on it.
+const REST_EVERY = Math.max(20, Number(params.get('rest')) || 500), NAP = 2.9;
+let restNext = REST_EVERY, cp: null | { x: number; y: number; w: number } = null, rst: null | { t: number; done: boolean } = null, pitZoom = 0;
+const pitCam = { x: 0, top: 0 };
+let cpEl: HTMLElement | null = null;
+function cpChip() {
+  if (!cpEl) { cpEl = document.createElement('div'); cpEl.id = 'cpChip'; cpEl.setAttribute('aria-label', 'One restart from your rest stop'); cpEl.innerHTML = '<svg viewBox="0 0 44 30" aria-hidden="true"><path d="M4 22c0-7 5-10 18-10s18 3 18 10c0 4-5 5-18 5S4 26 4 22z" fill="#fbf6ea" stroke="#3a2a1c" stroke-width="2.2"/><path d="M26 3h7l-7 7h7M14 6h5l-5 5h5" fill="none" stroke="#3a2a1c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'; document.body.appendChild(cpEl); }
+  cpEl.classList.toggle('on', !!cp && state === 'play');
+}
+let pitDue = false, pitFloor = 0, pitSeen = new Set<number>();
+const FS = { root: null as HTMLElement | null, black: null as unknown as HTMLElement, title: null as unknown as HTMLElement, up: null as unknown as HTMLElement, me: null as unknown as HTMLElement, tag: null as unknown as HTMLElement };
+function fsDom() {
+  if (FS.root) return;
+  const r = document.createElement('div'); r.id = 'fsc';
+  r.innerHTML = '<div class="fs-black"></div><div class="fs-bar top"><div class="fs-title"></div></div><div class="fs-bar bot"><span>tap</span></div><div class="fs-up"><b></b><span></span></div><div class="fs-me"></div><div class="fs-new">NEW QUOTE</div>';
+  document.body.appendChild(r); FS.root = r;
+  FS.black = r.querySelector('.fs-black')!; FS.title = r.querySelector('.fs-title')!; FS.up = r.querySelector('.fs-up')!; FS.me = r.querySelector('.fs-me')!; FS.tag = r.querySelector('.fs-new')!;
+}
+function pitReset() { pit = null; pitDue = false; pitSeen = new Set(); if (FS.root) FS.root.className = ''; cp = null; rst = null; pitZoom = 0; restNext = (Math.floor(run.startM / REST_EVERY) + 1) * REST_EVERY; cpChip(); }
+function pitLines(): { id: string; lines: FsLine[] } {
+  const id = meId() as 'dad' | 'mom' | 'iris' | 'lulu', heard = banter.heardLoad();
+  // Dad, the first time he sits in a floor: that floor's own scene. After that (and for the others) one line of their own
+  // round 17: rest stops come every 500 m, not every floor, so the scene is the lowest floor's he has not heard yet
+  if (id === 'dad') for (let f = 1; f <= pitFloor; f++) { const sc = banter.FLOOR_SCENES[f]; if (sc && !heard.has('f-' + f)) return { id: 'f-' + f, lines: sc as FsLine[] }; }
+  const ls = banter.PIT[id] ?? banter.PIT.dad;
+  const fresh = ls.map((t, i) => i).filter((i) => !heard.has(`p-${id}-${i}`));
+  const i = fresh.length ? fresh[Math.floor(Math.random() * fresh.length)] : Math.floor(Math.random() * ls.length);
+  return { id: `p-${id}-${i}`, lines: [[id, ls[i]]] };
+}
+const FS_IN = 0.2, FS_UP = 0.42, PIT_Z = +(new URLSearchParams(location.search).get('pitz') ?? 0.3);
+const DREAM: Record<string, string[]> = {
+  dad: ['I dreamt I fell.', 'Huh. Weird dream.', 'Not again.', 'I was falling. There was a raisin.', "I'm up. I'm up."],
+  mom: ['Goodness. I must have dozed.', 'What a peculiar dream.'], iris: ['That was a dream. Statistically.', 'Noted: do not do that again.'], lulu: ['I DREAMED I COULD FLY! ...Down.', 'Again! No. Not again.'],
+};
+function pitStart(top: number, p?: Platform, dream = false) {
+  pitDue = false; fsDom(); const h = bob as CastHero, idx = Math.max(0, kids.indexOf(bob as Buddy));
+  let sc: { id: string; lines: FsLine[] }, isNew = false;
+  if (dream) { const ls = DREAM[meId()] ?? DREAM.dad; sc = { id: '', lines: [[meId(), ls[Math.floor(Math.random() * ls.length)]]] }; }
+  else { sc = pitLines(); isNew = banter.heardAdd(sc.id); if (isNew) R14.newQuotes++; }
+  pit = { t: 0, x: B.x, top, i: idx, lines: sc.lines, li: -1, lt: 0, ld: 0, cut: true, out: -1, isNew, side: B.x > 0 ? -1 : 1, nap: dream ? 1.5 : NAP, woke: false, zN: 0, dream };
+  pitCam.x = B.x; pitCam.top = top;
+  h.settle(); h.seat = 'kid'; h.play('idle', 0.15); h.twirl = pit.side * 0.38;   // turned a little, so he reads as sitting
+  h.steady = 0; (h as any).flop = 0; h.eyeShut = dream ? 0.1 : 0.55;
+  h.root.position.y = top - (hipH[idx] ?? 0.8) * bob.root.scale.y + 0.04;
+  h.root.position.z = B.z + PIT_Z;   // sat at the front edge, so the knees hang over it and not through the cushion
+  if (!dream) { audio.flump(); audio.yawn(); particles.emit(B.x, top + 0.05, 0.2, 10, { color: [0xd9c3a0, 0xf2e6cf], speed: 1.6, up: 1, size: 0.1, life: 0.5, grow: 1 }); }
+  // this seat is the one restart (a fall after a dream restart is a real fall)
+  if (!dream && p) { cp = { x: p.x, y: p.y, w: p.w }; cpChip(); }
+  FS.up.classList.remove('on'); FS.me.classList.remove('on'); FS.tag.classList.remove('on');
+  FS.root!.className = 'on live';
+}
+function pitSay() {
+  if (!pit) return; const [w, text] = pit.lines[pit.li], mine = w === meId();
+  pit.lt = 0; pit.ld = THREE.MathUtils.clamp(1.0 + text.length * 0.05, 1.4, 3.0);
+  const el = mine ? FS.me : FS.up, other = mine ? FS.up : FS.me;
+  other.classList.remove('on'); el.classList.remove('on'); void el.offsetWidth;
+  if (mine) el.textContent = text; else { el.querySelector('b')!.textContent = ({ dad: 'Dad', mom: 'Mom', iris: 'Iris', lulu: 'Lulu', geo: 'George' } as any)[w] + ', upstairs'; el.querySelector('span')!.textContent = text; el.dataset.who = w; }
+  el.classList.add('on');
+  audio.blip(w === 'dad' ? 180 : w === 'mom' ? 330 : w === 'iris' ? 520 : 620);
+  if (mine) (bob as CastHero).lean = 0.12;
+  if (pit.isNew && pit.li === pit.lines.length - 1) FS.tag.classList.add('on');
+}
+/** a tap: on to the next line, and after the last one, back to the climb */
+function pitTap() {
+  if (!pit || pit.out >= 0 || pit.t < 0.35) return;
+  if (!pit.woke) { pit.nap = Math.min(pit.nap, pit.t); return; }   // a tap wakes him
+  if (pit.li < pit.lines.length - 1) { pit.li++; pitSay(); } else pitOut();
+}
+function pitOut() { if (!pit || pit.out >= 0) return; pit.out = 0; FS.up.classList.remove('on'); FS.me.classList.remove('on'); FS.tag.classList.remove('on'); }
+function pitEnd() {
+  if (!pit) return; const h = bob as CastHero;
+  h.seat = ''; h.eyeShut = null; h.twirl = 0; h.lean = 0; h.settle(); h.play('jump', 0.05); bob.kick(-6);
+  pit = null; FS.root!.className = '';
+  h.root.position.z = B.z; audio.spring(); refill(); launchFx(0.5);
+}
+function pitStep(dt: number) {
+  if (!pit) return; pit.t += dt;
+  const h = bob as CastHero;
+  h.update(dt);
+  h.lean += (Math.sin(pit.t * 3.2) * 0.04 - h.lean) * Math.min(1, dt * 5);   // he breathes; a line gives him a little nod
+  if (pit.out >= 0) { pit.out += dt; if (pit.out >= FS_IN) pitEnd(); return; }
+  if (!pit.woke) {
+    // nodding off: the eyes go, the head drops, a z drifts up with every breath
+    const u = Math.min(1, pit.t / 0.7);
+    h.eyeShut = pit.dream ? 0.1 : 0.55 - 0.45 * u; h.lean = 0.1 + Math.sin(pit.t * 2.1) * 0.05;
+    const n = Math.floor((pit.t - 0.45) / 0.75);
+    if (pit.t > 0.45 && n >= pit.zN) {
+      pit.zN = n + 1; const q = toScreen(pit.x + pit.side * 0.25 + n * 0.12, pit.top + 1.75 + n * 0.14, 0.4);
+      pop(n % 3 === 2 ? 'Z' : 'z', 'zzz', q); if (n % 2 === 0) audio.snoreZ();
+    }
+    if (pit.t >= pit.nap) {
+      pit.woke = true; h.eyeShut = 1.25; h.lean = 0; bob.kick(7); audio.snort(); vibrate(20);
+      particles.emit(pit.x, pit.top + 1.5, 0.3, 6, { color: [0xffffff, 0xf2e6cf], speed: 1.4, up: 1.2, size: 0.05, life: 0.4 });
+      pit.t = Math.max(pit.t, 0); pit.lt = -0.45;
+    }
+    return;
+  }
+  if (pit.li < 0) { pit.lt += dt; if (pit.lt >= 0) { pit.li = 0; pitSay(); } return; }
+  if (pit.li >= 0) {
+    pit.lt += dt;
+    // his own bubble sits over his head, wherever the close-up puts it
+    const head = h.nodes?.Head, v = new THREE.Vector3(); if (head) head.getWorldPosition(v); else v.set(pit.x, pit.top + 1.2, 0);
+    const q = toScreen(v.x, v.y + 0.34, v.z), off = (CW() - VW()) / 2;
+    FS.me.style.left = THREE.MathUtils.clamp(q.x, 150 - off, VW() + off - 150) + 'px'; /* #fsc sits in the page column, as toScreen does */ FS.me.style.top = Math.max(window.innerHeight * 0.3, q.y) + 'px';
+    if (pit.lt >= pit.ld + (pit.li === pit.lines.length - 1 ? 0.35 : 0)) { if (pit.li < pit.lines.length - 1) { pit.li++; pitSay(); } else pitOut(); }
+    if (h.eyeShut !== null && h.eyeShut > 1) h.eyeShut = Math.max(1, h.eyeShut - dt * 0.5);
+  }
+}
 function refill() { B.boostReady = true; airMove = 1; if (BDAY) { for (let i = 0; i < charges.length; i++) charges[i] = MAX_CHARGES[i]; pugCharge = 1; } }
 function kick() {
+  if (pit && state === 'play' && !paused) { pitTap(); return; }   // round 14: a tap gets him up off a pit stop
   if (state !== 'play' || paused || kickCD > 0 || B.rush > 0 || hold) return;
   const who = me(), id = meId();
-  if (id === 'dad') return cannonball();
+  if (id === 'dad') return dadTap();
   kickCD = Math.max(KICK_CD, who.moveTime + 0.1); kickT = who.moveTime; kickHits = 0; kickR = who.reach;
   const dir = Math.abs(B.vx) > 0.4 ? Math.sign(B.vx) : cartDir; cartDir = dir;
   bob.spin = 0; B.spinV = 0; bob.play(B.vy > 0 ? 'jump' : 'fall', 0.04);   // drop any somersault: the kick starts upright
@@ -340,7 +462,7 @@ function kickHit(h: Hazard) {
   const hy = hazY(h);
   // it flies off the way it was hit
   h.fly = Math.sign(h.x - B.x || (cartDir || 1)) * 9;
-  const word = { iris: 'POW!', lulu: 'WHAM!', george: 'WOOF!', mom: 'SWISH!', dad: 'KA-THUMP!' }[meId()];
+  const word = { iris: 'POW!', lulu: 'WHAM!', george: 'WOOF!', mom: 'SWISH!', dad: DAD_HIT[dadMove] }[meId()];
   pop(kickHits > 1 ? 'DOUBLE ' + word : word, 'boing', toScreen(h.x, hy + 0.7));
   goal(h.kind === 'sock' ? 'sock' : 'kick'); if (h.kind === 'sock') goal('kick');
   collect(h.rare === 'golden' ? 25 : h.rare === 'ghost' ? 15 : SOLO ? run.kickPay + (h.kind === 'sock' ? run.sockPay : 0) : 5, true);
@@ -356,7 +478,11 @@ const goalPay = (i: number) => (SOLO ? 5 + 3 * i : 25 + 15 * i);
 let askDone = false;      // Dad's ask was finished on this climb
 const goals = SOLO ? goalsLoad() : [];
 let runGoals: number[] = [];       // floors whose goal was finished on this climb
+// Luke 2026-12-02: "eliminate the goals per floor. It's too much and I never look at the goals." The floors stay (names,
+// scenery, sights, scenes); nothing is counted on them any more. What was saved under cw.goals is left exactly as it is.
+const GOALS_OFF = SOLO;
 function goalSet(i: number, n: number) {
+  if (GOALS_OFF) return;
   const f = FLOORS[i]; if (!f || goals[i] >= f.need) return;
   goals[i] = Math.min(f.need, n);
   if (goals[i] < f.need) return;
@@ -627,7 +753,7 @@ function toast(msg: string, kicker = '', ms = 2200) {
 // the first time you meet something, one line on what to do about it
 const TIPS: Record<string, string> = {
   peeper: 'Bounce on its head, or kick it.', moth: 'Bounce on it, or kick it away.',
-  flytrap: 'Bounce on it when it is zipped shut. Or kick it.', brick: 'He marches along his seat. Kick him off it.',
+  flytrap: 'Bounce on it when it is zipped shut. Or kick it.', brick: 'He shuffles along his seat, arms out. Kick him off it.',
   crumb: 'Bounce on it, or kick it.', crayon: 'He zigzags. Time your kick.', lantern: 'Grab the glowing lure for pennies. Dodge the fish.',
   golden: 'Catch it for 25 pennies!', ghost: 'Catch it for 15 pennies!', eye: 'Keep moving! He sends lost things back down.',
   sockworm: 'Slow and woolly. Bounce on it, or kick it.', lolly: 'Sticky! Kick it off the seat, or keep off it.', ball: 'It rolls from wall to wall. Bounce on it, or kick it.',
@@ -639,7 +765,7 @@ const TIPS: Record<string, string> = {
 // the same tips, in the words of whoever is playing: Keira kicks, Mila punches
 if (SOLO) TIPS.comb = 'Touch it to run up the teeth.';
 function tip(id: string) { return TIPS[id]; }   // playthrough round 4: Mila kicks too now (a sideways somersault kick)
-const moveWord = () => (SOLO ? ({ iris: 'kick', lulu: 'kick', george: 'zoom', mom: 'twirl', dad: 'cannonball' } as Record<string, string>)[meId()] : 'kick');
+const moveWord = () => (SOLO ? ({ iris: 'kick', lulu: 'kick', george: 'zoom', mom: 'twirl', dad: 'move' } as Record<string, string>)[meId()] : 'kick');
 function setWallet() { ui.wallet.textContent = String(save.bolts); }
 function show(el: HTMLElement, on: boolean) { el.classList.toggle('hidden', !on); }
 function vibrate(ms: number) { try { navigator.vibrate?.(ms); } catch { /* not supported */ } }
@@ -693,18 +819,32 @@ function enterRoom() {
     setLayer(k.root, 0); k.root.scale.setScalar(1); k.root.rotation.set(0, 0, 0); k.seat = ''; k.sip = 0; k.lookAt = 0; k.eyeShut = null; k.napping = false; k.hang = 0; k.airVy = null; k.soft = false; k.crouchOv = null; k.tuck = 0;
     if (i >= 2) k.play('idle', 0);
   }
-  dad.seat = 'dad'; dad.eyeShut = 0.5; dad.root.position.set(SPOT.dad.x, ROOM_Y + SEAT_Y - 0.02 - hipH[4], SPOT.dad.z);
-  mom.seat = 'mom'; mom.root.position.set(SPOT.mom.x, ROOM_Y + SEAT_Y + 0.085 - hipH[3], SPOT.mom.z);
+  dad.seat = 'dad'; dad.eyeShut = 0.5; dad.root.position.set(SPOT.dad.x, ROOM_Y + SEAT_Y + DAD_SIT - hipH[4], SPOT.dad.z);
+  mom.seat = 'mom'; mom.root.position.set(SPOT.mom.x, ROOM_Y + SEAT_Y + MOM_SIT - hipH[3], SPOT.mom.z);
   george.napping = true; george.twirl = 0; george.root.position.set(SPOT.george.x, ROOM_Y + SPOT.george.y, SPOT.george.z);
   fam.sipT = 3 + Math.random() * 3; fam.momT = 2.5; fam.jig = 0; fam.hum = 0; fam.jolt = -1;
   if (couchSY) room.couch.scale.y = couchSY;
 }
 /** down the back of the couch: the same family, but now in the hero pass over the climb */
+// round 17 (Luke: "each character should be drawn either in front or behind the others. they keep clashing on the couch"):
+// in the living room everybody has a layer, back to front: Iris, Mom, George and Lulu, Dad, and whoever is the star of the
+// Shop in front of them all. A layer is drawn as if it stood a foot nearer the camera than it does, so where two of them
+// overlap (an arm through a shoulder, a shoe through a head) the one in front simply covers the other, whole.
+const FAM_LAYER = [0, 2, 2, 1, 3];
+function famLayers(on: boolean) {
+  const d = Math.max(2, camera.position.distanceTo(new THREE.Vector3(0, ROOM_Y + 1, 0.3))), step = 0.3 * (0.1 / (d * d)) / 5.96e-8;
+  kids.forEach((k, i) => {
+    const L = !on ? 0 : SP.on && i === SP.who ? 5 : FAM_LAYER[i] ?? 0;
+    k.root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; for (const mt of Array.isArray(m.material) ? m.material : [m.material]) { mt.polygonOffset = on && L > 0; mt.polygonOffsetFactor = 0; mt.polygonOffsetUnits = on ? -L * step : 0; } });
+  });
+}
 function leaveRoom() {
   if (!room) return;
+  famLayers(false);
   inRoom = false; room.group.visible = false; banterStop();
   hemi.intensity = LIGHTS.hemi; sun.intensity = LIGHTS.sun; rim.intensity = LIGHTS.rim;
   room.lamp.intensity = 0; room.tv.intensity = 0;
+  for (let i = 0; i < kids.length; i++) clipAt(i, null);
   for (const k of kids as CastHero[]) { setLayer(k.root, HERO_LAYER); k.seat = ''; k.sip = 0; k.lookAt = 0; k.eyeShut = null; k.napping = false; k.root.scale.setScalar(1); k.root.rotation.set(0, 0, 0); k.spin = 0; k.twirl = 0; }
 }
 const fam = { sipT: 4, sip: 0, momT: 3, momOpen: 0, jig: 0, hum: 0, jolt: -1, joltX: 0, crook: 0, said: false, n: 0, pickT: 0, pickX: 0, momUp: 0, bestSay: 0 };
@@ -745,8 +885,8 @@ function roomStep(dt: number) {
   // a kid lands: the whole couch gives a little, and so does everybody on it
   fam.jig += (0 - fam.jig) * Math.min(1, dt * 9);
   const j = fam.jig * 0.022;
-  if (jw !== 4) dad.root.position.y = ROOM_Y + SEAT_Y - 0.02 - hipH[4] - j;
-  if (jw !== 3) mom.root.position.y = ROOM_Y + SEAT_Y + 0.085 - hipH[3] - j * 0.7;
+  if (jw !== 4) dad.root.position.y = ROOM_Y + SEAT_Y + DAD_SIT - hipH[4] - j;
+  if (jw !== 3) mom.root.position.y = ROOM_Y + SEAT_Y + MOM_SIT - hipH[3] - j * 0.7;
   // round 8: SOMEBODY JUST LANDED ON THE COUCH. Nobody sleeps through that. Everybody is thrown off the seat in a wave
   // going out from where she came down, Dad's pop jumps out of the can, George leaves the arm, the couch itself gives,
   // and the lake picture swings on its nail (and hangs a little more crooked every time, until the game is opened again).
@@ -798,37 +938,86 @@ function roomStep(dt: number) {
   if (Math.random() < 0.02 + fam.hum * 0.5) particles.emit((Math.random() - 0.5) * 1.9, ROOM_Y + SEAT_Y + 0.05, 0.1, 1, { color: [0x9fffe0, 0xffffff, 0xffe0a0], speed: 0.15, up: 0.5 + fam.hum * 1.2, size: 0.035, life: 1.6, g: -0.1 });
 }
 // JUMP IN: whoever is picked hops up, tips over, and goes head first down the back of the couch, getting smaller all the way
-let jump: null | { who: number; daily: boolean; t: number; from: THREE.Vector3; gone: boolean } = null;
-const JUMP_UP = 0.5, JUMP_IN = 1.15, JUMP_END = 1.5;
+// round 13 (Luke: "the entry and exit from the couch needs to be drawn better", "dad is clashing with the couch"): a real
+// dive now. Up onto the seat (Mom and Dad stand up out of their place first, so no legs go through the cushions), turn
+// to face the back, a little spring, over head first, and down into the crack between the seat and the back. Whatever
+// has gone into the crack is hidden by a clip plane at the seat, so the couch swallows them a bit at a time while their
+// legs kick. Each grown-up uses their own end of the crack, so nobody goes through the girls.
+let jump: null | { who: number; daily: boolean; t: number; from: THREE.Vector3; gone: boolean; flail?: boolean; tipped?: boolean } = null;
+const JUMP_UP = 0.42, JUMP_TIP = 0.68, JUMP_IN = 1.22, JUMP_END = 1.5;
+const heroClip: THREE.Plane[] = [];
+/** every player gets a clip plane of their own (set once, so no shader is ever rebuilt mid-dive); clipAt moves it */
+function setupClip() {
+  renderer.localClippingEnabled = true;
+  for (const k of kids) {
+    const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6); heroClip.push(pl);
+    k.root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; for (const mt of (Array.isArray(m.material) ? m.material : [m.material])) mt.clippingPlanes = [pl]; });
+  }
+}
+/** hide everything of kids[who] below world height y (null: show all) */
+function clipAt(who: number, y: number | null) { const pl = heroClip[who]; if (pl) pl.constant = y === null ? 1e6 : -y; }
+/** where along the crack each one goes in and comes out */
+function crackX(who: number) { return who === 4 ? -0.62 : who === 3 ? 0.62 : who === 0 ? -0.36 : who === 1 ? 0.38 : CRACK.x; }
 function jumpStep(dt: number) {
   const j = jump; if (!j) return;
   j.t += dt;
-  const h = kids[j.who] as CastHero, top = new THREE.Vector3(CRACK.x, ROOM_Y + SEAT_Y + (j.who === 2 ? 0.9 : j.who < 2 ? 1.15 : 0.75), CRACK.z + 0.25);
+  const h = kids[j.who] as CastHero, cx = crackX(j.who);
   const ss = (x: number) => { x = THREE.MathUtils.clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  const seatTop = ROOM_Y + SEAT_Y, onSeat = new THREE.Vector3(cx, seatTop, CRACK.z + 0.2);
+  const L = h.height * CAST_SCALE, hc = L * 0.52;
   if (j.t < JUMP_UP) {
-    const u = j.t / JUMP_UP, e = 1 - (1 - u) * (1 - u);
-    h.seat = ''; h.napping = false; h.soft = false; h.crouchOv = null; h.eyeShut = null; h.sip = 0;
-    h.play('jump', 0.08); h.airVy = 12 * (1 - u);
-    h.root.position.lerpVectors(j.from, top, e); h.root.position.y = j.from.y + (top.y - j.from.y) * (1 - (1 - u) * (1 - u));
-    h.twirl = 0; h.spin = 0;
+    // up onto the seat in front of the crack, turning round to face the back of the couch on the way
+    const u = j.t / JUMP_UP, e = ss(u);
+    h.seat = ''; h.napping = false; h.soft = true; h.crouchOv = null; h.eyeShut = null; h.sip = 0;   // soft: a neat hop, no flailing yet
+    h.play('jump', 0.08); h.airVy = 7 * (1 - 2 * u);
+    const from = j.from.clone(); from.y = Math.max(from.y, seatTop);   // a sitter stands up first: feet on the cushion, not in it
+    h.root.position.lerpVectors(from, onSeat, e); h.root.position.y += Math.sin(Math.PI * u) * 0.32;
+    h.twirl = NOFLIP || j.who === 3 ? 0 : Math.PI * ss((u - 0.15) / 0.8); h.spin = 0;
+  } else if (j.t < JUMP_TIP) {
+    // a spring, and over she goes head first (the far side of the turn is toward the back cushion)
+    if (!j.tipped) { j.tipped = true; h.settle(); h.soft = false; h.twirl = Math.PI; audio.whoosh(); }
+    const u = (j.t - JUMP_UP) / (JUMP_TIP - JUMP_UP), e = ss(u);
+    if (NOFLIP || j.who === 3) {
+      // Mom does not go in head first. A neat little spring, arms up, and in feet first like a lady stepping into a lift.
+      h.play('jump', 0.12); h.twirl = 0; h.spin = 0;
+      h.root.position.set(cx, seatTop + Math.sin(Math.PI * u) * 0.38, THREE.MathUtils.lerp(onSeat.z, CRACK.z, e));
+      return;
+    }
+    h.play('fall', 0.12); h.airVy = null; h.twirl = Math.PI;
+    const s = -Math.PI * e; h.spin = s;
+    // the middle of the body travels from over the seat to just over the crack, in a small hop
+    const P = new THREE.Vector3(cx, seatTop + hc + (0.3 - 0.0) * e + Math.sin(Math.PI * u) * 0.25, THREE.MathUtils.lerp(onSeat.z, CRACK.z, e));
+    h.root.position.set(P.x, P.y - hc * Math.cos(s), P.z - hc * Math.sin(s));
   } else if (j.t < JUMP_IN) {
-    const u = (j.t - JUMP_UP) / (JUMP_IN - JUMP_UP), e = u * u;
-    const dn = new THREE.Vector3(CRACK.x, ROOM_Y + CRACK.y, CRACK.z);
-    h.airVy = -10; h.play('fall', 0.1);
-    h.spin = ss(u * 1.6) * Math.PI;                         // tips right over: in she goes head first
-    const sc = 1 - 0.93 * ss(u * 1.05);
-    h.root.scale.setScalar(sc);
-    // the model turns about her feet, so as she tips over the feet go up and the head leads the way down
-    h.root.position.lerpVectors(top, dn, e); h.root.position.y += Math.sin(h.spin * 0.5) * h.height * 1.218 * sc;
+    // in: straight down into the crack, the couch taking a bit more of her every frame, legs going
+    const u = (j.t - JUMP_TIP) / (JUMP_IN - JUMP_TIP), e = Math.pow(u, 1.5);
+    if (NOFLIP || j.who === 3) {
+      // feet first, turning slowly on the way down (her twirl), the couch swallowing her from the feet up
+      // round 17 (Luke: "no more flips coming in and out of the couch"): everybody goes in this way now, standing up; only
+      // Mom turns, the others wriggle
+      if (!j.flail) { j.flail = true; audio.thwung(0.6); fam.jig = 0.5; }
+      h.play('fall', 0.1); h.spin = 0; h.twirl = j.who === 3 ? Math.PI * 2 * e : Math.sin(u * 17) * 0.3 * (1 - u);
+      h.root.position.set(cx, seatTop - (L + 0.15) * e, CRACK.z); clipAt(j.who, seatTop - 0.005);
+      if (Math.random() < 0.5) particles.emit(cx + (Math.random() - 0.5) * 0.3, seatTop + 0.03, CRACK.z + 0.08, 1, { color: [0xd9c3a0, 0xf2e6cf, 0xffffff], speed: 0.6, up: 1.1, size: 0.045, life: 0.6 });
+    } else if (!j.flail) { j.flail = true; h.flailOut(1, 0.7, 0); audio.thwung(0.6); fam.jig = 0.7; }
+    if (NOFLIP || j.who === 3) { /* done above */ } else {
+    h.spin = -Math.PI + Math.sin(u * 19) * 0.06 * (1 - u); h.twirl = Math.PI;
+    const sc = 1 - 0.3 * e; h.root.scale.setScalar(sc);
+    const headY = seatTop + 0.3 - (0.3 + L * sc + 0.12) * e;
+    h.root.position.set(cx + Math.sin(u * 23) * 0.015 * (1 - u), headY + L * sc, CRACK.z);
+    clipAt(j.who, seatTop - 0.005);
+    if (Math.random() < 0.5) particles.emit(cx + (Math.random() - 0.5) * 0.3, seatTop + 0.03, CRACK.z + 0.08, 1, { color: [0xd9c3a0, 0xf2e6cf, 0xffffff], speed: 0.6, up: 1.1, size: 0.045, life: 0.6 });
+    }
   } else if (!j.gone) {
-    j.gone = true; h.root.visible = false; h.spin = 0;
+    j.gone = true; h.root.visible = false; h.spin = 0; h.twirl = 0; clipAt(j.who, null);
     audio.magic(); audio.whoosh(); vibrate(30);
-    particles.emit(CRACK.x, ROOM_Y + CRACK.y + 0.05, CRACK.z + 0.1, 26, { color: [0x9fffe0, 0xffffff, 0xffe0a0], speed: 2.2, up: 1.6, size: 0.06, life: 0.8, spread: 1.2 });
+    particles.emit(cx, seatTop + 0.05, CRACK.z + 0.1, 26, { color: [0x9fffe0, 0xffffff, 0xffe0a0], speed: 2.2, up: 1.6, size: 0.06, life: 0.8, spread: 1.2 });
     fam.jig = 1;
     fadeEl?.classList.add('on');
   }
   if (j.t >= JUMP_END) {
     const { who, daily } = j; jump = null; state = 'title';
+    h.twirl = 0; h.root.scale.setScalar(1);
     play(who, daily, true);
     setTimeout(() => fadeEl?.classList.remove('on'), 60);
   }
@@ -880,6 +1069,7 @@ function enableTilt() {
   }, 1800);
 }
 let tiltAsked = false;
+const NOFLIP = SOLO;   // round 17 (Luke): nobody somersaults going into the couch, coming out of it, or bouncing on it
 
 function play(who?: number, daily?: boolean, now = false) {
   if (SOLO && state === 'jumpin') return;
@@ -915,7 +1105,7 @@ function play(who?: number, daily?: boolean, now = false) {
     kids.forEach((k, i) => { k.root.visible = i === who; });
     bob.root.scale.setScalar(me().scale); bob.root.position.set(0, run.base, 0);
     B.y = run.base; startCloud.position.set(0, run.base - 0.62, 0); startCloud.visible = true;
-    camBlend = 0; camBlendTarget = 0; camY = camTargetY = run.base + 3.5; runGoals = []; openAtStart = canList(); askDone = false;
+    camBlend = 0; camBlendTarget = 0; camY = camTargetY = run.base + 3.5; runGoals = []; openAtStart = canList(); askDone = false; sneezeN = 0; r17Reset(); pitReset();
     stageShown = meta.stageAt(run.startM); twistReset();
     if (run.startM > 0) setTimeout(() => pop(zoneOf(run.startM).name.toUpperCase(), 'zone', { x: VW() / 2, y: window.innerHeight * 0.3 }), 500);
     if (dailyRun) setTimeout(() => pop("TODAY'S COUCH", 'zone', { x: VW() / 2, y: window.innerHeight * 0.3 }), 500);
@@ -946,8 +1136,15 @@ function play(who?: number, daily?: boolean, now = false) {
   const touchy = matchMedia('(pointer: coarse)').matches;
   show(ui.hint, SOLO ? runs < 1 && !touchy : save.best < 40 || (BDAY && runs < 4));
   if (SOLO && runs < 1 && !touchy) setTimeout(() => show(ui.hint, false), 7000);
-  // round 8: the standalone teaches the first two climbs with a moving picture (a finger slides, then taps), no sentence
-  if (SOLO && teachEl) { const q = new URLSearchParams(location.search), on = runs < 2 && (touchy || q.has('teach')) && !q.has('nohint'); show(teachEl, on); clearTimeout(teachTimer); if (on) teachTimer = window.setTimeout(() => show(teachEl, false), 11000); }
+  // round 8: the standalone teaches with a moving picture, no sentence. Round 18 (Luke: "lose the tilt graphic. You can show
+  // a quick phone tilting the first time you play"): the very first climb only, for a few seconds: a phone rocking side to
+  // side where tilt works, the sliding finger where it does not. Never again after that.
+  if (SOLO && teachEl) {
+    const q = new URLSearchParams(location.search), on = (runs < 1 && touchy || q.has('teach')) && !q.has('nohint');
+    teachEl.classList.toggle('tip', tilt.active || 'DeviceOrientationEvent' in window || q.get('teach') === 'tilt');
+    show(teachEl, on); clearTimeout(teachTimer);
+    if (on) { setTimeout(() => { if (!tilt.active && q.get('teach') !== 'tilt') teachEl.classList.remove('tip'); }, 1200); teachTimer = window.setTimeout(() => show(teachEl, false), 4500); }
+  }
 }
 
 function boost() {
@@ -1009,14 +1206,26 @@ function groundPound() {
   audio.whoosh(); vibrate(20);
 }
 
-// Dad's move (standalone): knees up and down he comes. Whatever is under him is flattened, the seat he lands on throws
-// him higher than any bounce, and the thump knocks away everything near where he lands. Once per jump.
-function cannonball() {
-  if (state !== 'play' || paused || airMove <= 0 || B.rush > 0 || hold) return;
-  airMove = 0; pound = true; kickR = me().reach;
-  B.vy = Math.min(B.vy, 0) - 24; B.float = 0;
-  bob.spin = 0; B.spinV = 0; bob.play('fall', 0.05); bob.kick(-6); (bob as any).tuck = 1;
-  pop('CANNONBALL!', 'boost'); audio.whoosh(); vibrate(20); show(ui.hint, false);
+// Dad's move (round 14, Luke: "the cannonball thing isn't really working... a funny move and maybe he says something"):
+// THE BIG SNEEZE. A tap and Dad sneezes, a huge one: his head snaps forward, a cloud of couch dust blows out, and anything
+// near him is blown away ("BLESS YOU!"). The first sneeze of a jump kicks him back up a little, the way a big sneeze
+// would. He has dust up his nose for the whole climb, so he can sneeze as often as you like.
+const SNEEZE_WORDS = ['AH-CHOO!', 'AAH-CHOO!', 'HA-CHOO!', 'AH... AH... CHOO!', 'ACHOO!', 'Ah-CHOO! Sorry.', 'HUP-CHOO!', "CHOO! 'Scuse me."];
+let sneezeN = 0;
+function sneeze() {
+  if (state !== 'play' || paused || B.rush > 0 || hold) return;
+  const who = me();
+  kickCD = Math.max(KICK_CD, who.moveTime + 0.1); kickT = who.moveTime; kickHits = 0; kickR = who.reach;
+  const dir = Math.abs(B.vx) > 0.4 ? Math.sign(B.vx) : cartDir; cartDir = dir;
+  bob.spin = 0; B.spinV = 0; pound = false; (bob as any).tuck = 0;
+  (bob as any).sneeze = 1;   // cast.ts: the head and shoulders snap forward and come back
+  if (airMove > 0 && B.vy < 7) { airMove = 0; B.vy = Math.max(B.vy, 0) * 0.3 + 7.5; bob.kick(-5); }
+  const w = sneezeN < 2 ? SNEEZE_WORDS[sneezeN] : SNEEZE_WORDS[Math.floor(Math.random() * SNEEZE_WORDS.length)]; sneezeN++;
+  { const q = toScreen(B.x, B.y + 2.2); keepClear(popText(ui.pops, w, THREE.MathUtils.clamp(q.x, 90, VW() - 90), q.y, 'boost sneezew')); } audio.sneeze(); vibrate(18);
+  // the dust cloud blows out in front of him (toward the camera) and to both sides
+  particles.emit(B.x, B.y + 1.15, 0.5, 26, { color: [0xf2e6cf, 0xd9c3a0, 0xffffff], speed: 5.5, up: 0.6, size: 0.16, life: 0.55, grow: 1.6, spread: 1.4 });
+  spellT = 0.2; spellRing.position.set(B.x, B.y + 0.9, 0.1);
+  show(ui.hint, false); setKickUi();
 }
 
 function tag(i: number) {
@@ -1170,10 +1379,12 @@ function land(p: Platform) {
   if (SOLO && state === 'play') { if (top < R10.lastTop - 0.8 && top < camY - halfH + CLOSE_BAND) closeCall(p); R10.lastTop = top; }
   B.y = top;
   B.vy = BOUNCE * (SOLO ? me().bounce * run.bounce : 1);
+  if (SOLO) cheesyBounce(top);
   justLanded = true;
   refill(); setTeamUi();
   p.bounce = 1;
   if (p.look) meet(LOOK_PAGE[p.look]);
+  if (SOLO && pitDue && state === 'play' && !pound && !hold && B.rush <= 0 && B.hurt <= 0 && p.type === 'normal' && !p.look && !(bob as any).flopped) pitStart(top, p);
   if (pound) {
     // George's ground pound lands: a mega bounce, and crumbly platforms are smashed to bits
     pound = false; (bob as any).tuck = 0;
@@ -1188,7 +1399,7 @@ function land(p: Platform) {
     bob.kick(14); bob.play(SOLO ? 'jump' : 'flip', 0.05);
     shake = Math.max(shake, 0.45); vibrate(50); hitStop = 0.07; launchFx(0.8);
     audio.crumble(); audio.spring();
-    pop('KA-THUMP!', 'boing');
+    if (SOLO && meId() === 'dad') { pop('OOF!', 'boing'); audio.oof(); heroSayOnce('flop', FLOP_LINES, 0.35); } else pop('KA-THUMP!', 'boing');
     particles.emit(B.x, top, 0, 26, { color: [0xffc66b, 0x8a7a6a, 0xffffff], speed: 6, up: 2, size: 0.16, life: 0.6, grow: 1, spread: 2 });
     if (p.type === 'crumble') level.breakPlatform(p);
     if (p.type === 'popcorn') popKernel(p);
@@ -1478,6 +1689,7 @@ function showRecap(score: number, isBest: boolean, prevBest: number) {
     rows.appendChild(d); return d;
   };
   const pr = row('<span class="nut"></span>', runBolts > 0 ? `${runBolts} ${runBolts === 1 ? "penny" : "pennies"}` : 'No pennies this time', SOLO ? `In the penny jar: ${meta.pennies()}` + (run.extra > 1 && runBolts > 0 ? ' (one in ten extra, from Dad)' : '') : BDAY ? '' : `Your jar holds ${save.bolts}`);
+  if (SOLO && runBolts <= 0) { pr.remove(); i--; }   // round 15: a row that says nothing happened is just more to read
   if (runBolts > 0) countUp(pr.querySelector('b')!, runBolts, (n) => `${n} ${n === 1 ? "penny" : "pennies"}`, 1300, 600);
   if (BDAY && runFinds.length) {
     const uniq = [...new Set(runFinds)];
@@ -1490,13 +1702,13 @@ function showRecap(score: number, isBest: boolean, prevBest: number) {
   void pages;
   if (SOLO) {
     for (const gi of runGoals) row(String(gi + 1), FLOORS[gi].goal, `${FLOORS[gi].name} · +${goalPay(gi)} pennies`, 'Floor goal done').dataset.p = '6';
-    if (runAskPay) { const a = meta.askNow(); row('', `Brought Dad ${a.word}`, `+${runAskPay} pennies`, "Dad's ask done").querySelector('.ic')!.innerHTML = `<img class="mug" src="${faces[4] ?? ''}" alt="">`; }
+    if (runAskPay) { const a = meta.askNow(); const ar = row('', `Brought Dad ${a.word}`, `+${runAskPay} pennies`, "Dad's ask done"); ar.dataset.p = '6'; ar.querySelector('.ic')!.innerHTML = `<img class="mug" src="${faces[4] ?? ''}" alt="">`; }
     if (R9.rollMax >= 5) { const rr = row('', `${R9.rollMax} fresh seats in a row`, (R9.rollRecord ? 'Your longest run yet' : `Longest ever: ${pull.rollBest()}`) + (R9.saves ? ` · ${R9.saves} fingertip ${R9.saves === 1 ? 'save' : 'saves'}` : '') + (R10.close ? ` · ${R10.close} close ${R10.close === 1 ? 'call' : 'calls'}` : ''), R9.rollRecord ? 'New record' : 'On a roll'); rr.dataset.p = R9.rollRecord ? '7' : '5'; rr.querySelector('.ic')!.innerHTML = `<span class="rbtn">${R9.rollMax}</span>`; }
-    for (const sec of R9.secrets) row('', sec.name, `${sec.what} +${pull.SECRET_PAY} pennies`, `Secret ${pull.secretsFound().size} of ${pull.SECRETS.length}`).querySelector('.ic')!.innerHTML = '<span class="q13">?</span>';
+    for (const sec of R9.secrets) { const sr = row('', sec.name, `${sec.what} +${pull.SECRET_PAY} pennies`, `Secret ${pull.secretsFound().size} of ${pull.SECRETS.length}`); sr.dataset.p = '6'; sr.querySelector('.ic')!.innerHTML = '<span class="q13">?</span>'; }
     if (R9.sights.length) (row(String(R9.sights.length), R9.sights.length === 1 ? pull.SIGHTS[R9.sights[0]][0] : `${R9.sights.length} new sights`, (R9.sights.length === 1 ? pull.SIGHTS[R9.sights[0]][1] : R9.sights.slice(0, 3).map((k) => pull.SIGHTS[k][0]).join(', ') + (R9.sights.length > 3 ? ' and more' : '')) + ` · +${R9.sights.length * pull.SIGHT_PAY} pennies`, `Sights seen: ${pull.sightsSeen().size} of ${pull.SIGHTS.length}`)).dataset.p = '4';
-    for (const j of runJars) row('', j.name, j.perk, 'Jar full!').querySelector('.ic')!.innerHTML = `<img class="mug" src="${jarPic(j)}" alt="">`;
+    for (const j of runJars) { const jr = row('', j.name, j.perk, 'Jar full!'); jr.dataset.p = '8'; jr.querySelector('.ic')!.innerHTML = `<img class="mug" src="${jarPic(j)}" alt="">`; }
     justOpened = canList().map((c, k) => (c && !openAtStart[k] ? k : -1)).filter((k) => k >= 0);
-    for (const k of justOpened) row('', FAMILY[k].name + ' can play now', FAMILY[k].move + '. ' + FAMILY[k].feel, 'New player').querySelector('.ic')!.innerHTML = `<img class="mug" src="${faces[k]}" alt="">`;
+    for (const k of justOpened) { const nr = row('', FAMILY[k].name + ' can play now', (k === 4 ? dadMoveName() : FAMILY[k].move) + '. ' + FAMILY[k].feel, 'New player'); nr.dataset.p = '9'; nr.querySelector('.ic')!.innerHTML = `<img class="mug" src="${faces[k]}" alt="">`; }
   }
   if (SOLO) {
     const said = homeLine(score, isBest);
@@ -1504,14 +1716,14 @@ function showRecap(score: number, isBest: boolean, prevBest: number) {
   }
   if (BDAY && !SOLO && bestCombo > 0) row('x' + (bestCombo + 1), `Close call combo x${bestCombo + 1}`, 'Skim past creatures to keep it going');
   if (BDAY && dailyRun && !SOLO) { const f = finishDaily(score); row(String(streakNow()), `Daily tower: ${f.best} m today`, f.isBest && score > 0 ? 'Your best on today\'s tower' : `Day ${streakNow()} of your streak`); }
-  if (SOLO && runDaily) row(String(runDaily.streak), `Best today: ${runDaily.best} m`, (runDaily.pay ? `+${runDaily.pay} pennies · ` : '') + (runDaily.streak > 1 ? `${runDaily.streak} days in a row` : 'Come back tomorrow for a new couch'), "Today's couch");
+  if (SOLO && runDaily) (row(String(runDaily.streak), `Best today: ${runDaily.best} m`, (runDaily.pay ? `+${runDaily.pay} pennies · ` : '') + (runDaily.streak > 1 ? `${runDaily.streak} days in a row` : 'Come back tomorrow for a new couch'), "Today's couch")).dataset.p = '5';
   const nx = $('overNext'); nx.style.setProperty('--i', String(i));
   nx.innerHTML = SOLO ? '' : !isBest && prevBest - score > 0 && prevBest - score <= 60 ? `Next: just <b>${prevBest - score + 1} m</b> more beats your best.`
     : nz ? `Next: <b>${nz.name}</b> is ${nz.m - score} m higher.` : 'Next: see how far past the light you can get.';
   if (cameOut()) nx.innerHTML = 'Next: <b>do it again</b> as somebody else.';
   else if (SOLO) {
     // the one next thing: the first goal still open on a floor already reached
-    const top = floorAt(Math.max(score, prevBest)), gi = FLOORS.findIndex((f, k) => k <= top && goals[k] < f.need);
+    const top = floorAt(Math.max(score, prevBest)), gi = GOALS_OFF ? -1 : FLOORS.findIndex((f, k) => k <= top && goals[k] < f.need);
     if (gi >= 0 && !(nz && nz.m - score <= 25)) nx.innerHTML = `Next: <b>${FLOORS[gi].goal}</b> ${gi === floorAt(score) ? 'on this floor' : 'in ' + FLOORS[gi].name}${FLOORS[gi].need > 1 ? ` (${Math.floor(goals[gi])}/${FLOORS[gi].need})` : ''}.`;
     // something the penny jar can buy right now beats everything else: that is the "one more time"
     const can = meta.UPGRADES.filter((u) => { const p = meta.upPrice(u.id); return p > 0 && p <= meta.pennies(); }).sort((a, b) => meta.upPrice(a.id) - meta.upPrice(b.id))[0];
@@ -1522,12 +1734,17 @@ function showRecap(score: number, isBest: boolean, prevBest: number) {
 }
 // round 9: AGAIN is always on the screen. A long ticket loses its least important lines (the ladder first, then new
 // Book pages, Dad's line, finds, sights...) until the ticket and the buttons both fit.
+// round 13 (Luke: "it should be scrollable or we lose some of the clutter"): never more than four rows, and the ticket
+// itself scrolls (keira.html) if a short screen still cannot hold it. The penny row always stays.
+const RECAP_ROWS = 4;
 function fitRecap() {
   const recap = $('recap'), lad = $('overLadder'); lad.style.display = '';
   const room2 = window.innerHeight - 236;
-  const tall = () => recap.scrollHeight > room2;
-  if (tall()) lad.style.display = 'none';
-  for (let pr = 1; pr <= 7 && tall(); pr++) for (const r of Array.from(recap.querySelectorAll<HTMLElement>(`.rrow[data-p="${pr}"]`)).reverse()) { if (!tall()) break; r.remove(); }
+  const rows = () => recap.querySelectorAll('.rrow').length;
+  const tall = () => recap.scrollHeight > room2 || rows() > RECAP_ROWS;
+  if (recap.scrollHeight > room2 || rows() > RECAP_ROWS - 1) lad.style.display = 'none';
+  for (let pr = 1; pr <= 9 && tall(); pr++) for (const r of Array.from(recap.querySelectorAll<HTMLElement>(`.rrow[data-p="${pr}"]`)).reverse()) { if (!tall()) break; r.remove(); }
+  recap.scrollTop = 0;
 }
 
 // THE WAY OUT (Luke 2026-12-01, add 8): climb past END_M and you come up out of the back of the couch, into the
@@ -1581,17 +1798,36 @@ function outroStep(dt: number) {
   const stand = new THREE.Vector3(own.x, ROOM_Y + (o.who === 2 ? SPOT.george.y : SEAT_Y), own.z + (o.who >= 3 ? 0.1 : 0));
   const u = (o.t - DARK) / (POP - DARK);
   if (u < 1) {
-    // out of the crack feet first, growing all the way, up in an arc and over onto the seat
-    h.play('jump', 0.08); h.airVy = 10 * (1 - u);
-    h.root.scale.setScalar(0.07 + 0.93 * ss(u * 1.1));
-    h.root.position.lerpVectors(dn, stand, ss(u)); h.root.position.y += Math.sin(Math.PI * u) * (o.spit ? 1.75 : 1.3);
-    h.spin = o.spit ? (1 - u) * (1 - u) * -Math.PI * 3.2 : (1 - ss(u)) * -Math.PI * 0.6; h.twirl = 0;
-    if (o.spit) { h.play('fall', 0.08); h.airVy = -6; if (Math.random() < 0.5) particles.emit(h.root.position.x, h.root.position.y + 0.2, h.root.position.z, 1, { color: [0xd9c3a0, 0xf2e6cf, 0xe08a4f], speed: 0.6, up: 0.2, size: 0.04, life: 0.6 }); }
-    else if (Math.random() < 0.6) particles.emit(dn.x, dn.y + 0.05, dn.z + 0.1, 1, { color: [0x9fffe0, 0xffffff, 0xffe0a0], speed: 1.2, up: 1.4, size: 0.05, life: 0.7 });
+    // round 13: OUT OF THE CRACK. First the cushions bulge and cough, then she shoots straight up out of the gap at full
+    // size (the couch hides what is still inside, the clip plane at the seat), and then the arc over onto her place.
+    // A fall turns one tumble on the way, a way out is a proud straight jump. No more growing out of a speck in mid-air.
+    const cx = crackX(o.who), seatTop = ROOM_Y + SEAT_Y, L = h.height * CAST_SCALE, hc = L * 0.52, U1 = 0.34;
+    h.root.scale.setScalar(1); h.twirl = 0;
+    if (u < U1) {
+      const a = ss(u / U1), out = seatTop - L - 0.05 + (L + 0.05 + 0.32) * (1 - (1 - a) * (1 - a));
+      h.play('jump', 0.08); h.airVy = 11; h.spin = 0;
+      h.root.position.set(cx, out, CRACK.z);
+      clipAt(o.who, seatTop - 0.005);
+      if (Math.random() < 0.7) particles.emit(cx + (Math.random() - 0.5) * 0.35, seatTop + 0.04, CRACK.z + 0.1, 1, { color: o.spit ? [0xd9c3a0, 0xf2e6cf, 0xb99f7c] : [0x9fffe0, 0xffffff, 0xffe0a0], speed: 1, up: 1.8, size: 0.05, life: 0.7 });
+    } else {
+      clipAt(o.who, null);
+      const v = (u - U1) / (1 - U1), e = ss(v);
+      const P0 = new THREE.Vector3(cx, seatTop + 0.32 + hc, CRACK.z), P1 = new THREE.Vector3(stand.x, stand.y + hc, stand.z);
+      const P = new THREE.Vector3().lerpVectors(P0, P1, e); P.y += Math.sin(Math.PI * v) * (o.spit ? 0.9 : 0.7);
+      // one tumble for a fall, turning about the middle of the body (not the feet), upright again for the landing
+      const s = o.spit && o.who !== 3 && !NOFLIP ? -Math.PI * 2 * ss(v * 1.15) : 0; h.spin = s;   // Mom keeps her dignity (round 17: so does everybody, no flips)
+      if (o.spit) { h.play('fall', 0.1); h.airVy = -6 + 10 * (1 - v); } else { h.play('jump', 0.1); h.airVy = 8 * (1 - 2 * v); }
+      h.root.position.set(P.x, P.y - hc * Math.cos(s), P.z - hc * Math.sin(s));
+      if (o.spit && Math.random() < 0.4) particles.emit(P.x, P.y, P.z, 1, { color: [0xd9c3a0, 0xf2e6cf, 0xe08a4f], speed: 0.6, up: 0.2, size: 0.04, life: 0.6 });
+    }
   } else {
     if (!o.landed) {
-      o.landed = true; h.spin = 0; h.root.scale.setScalar(1); h.root.position.copy(stand);
+      o.landed = true; h.spin = 0; h.root.scale.setScalar(1); h.root.position.copy(stand); clipAt(o.who, null);
       h.airVy = null;
+      // round 13 (Luke: "dad... just floats in the air"): Mom and Dad do not stand on the cushions after a fall. They
+      // drop straight back into their own seat, the way they sat before, and the couch takes it.
+      const sits = o.spit && (o.who === 3 || o.who === 4);
+      if (sits) { h.settle(); h.seat = o.who === 4 ? 'dad' : 'mom'; h.lookAt = 0; h.eyeShut = o.who === 4 ? 1.3 : 1.2; h.sip = 0; }
       if (o.spit) {
         // flump. The whole couch jumps, Dad's pop nearly goes over, and George has something to say about it
         h.play('idle', 0.1); (h as any).landed?.(); fam.jig = 2.6; audio.flump(); audio.woof(0.18); vibrate(50); shake = Math.max(shake, 0.25);
@@ -1600,7 +1836,7 @@ function outroStep(dt: number) {
         if (o.who !== 2) say('Woof.', SPOT.george.x - 0.1, ROOM_Y + SPOT.george.y + 1.3, SPOT.george.z, 0);
         // round 8: and nobody on the couch sleeps through it
         fam.jolt = 0; fam.joltX = stand.x; fam.said = false; fam.crook = Math.max(-0.26, fam.crook - 0.04);
-        for (let i = 0; i < 2; i++) if (i !== o.who) { const t = hop[i]; if (t) { t.wait = 0; t.y = Math.max(0, t.y); t.vy = t.v0 = 6.4; t.flip = i === 1; } }
+        for (let i = 0; i < 2; i++) if (i !== o.who) { const t = hop[i]; if (t) { t.wait = 0; t.y = Math.max(0, t.y); t.vy = t.v0 = 6.4; t.flip = i === 1 && !NOFLIP; } }
       } else {
         h.play(h.actions?.cheer ? 'cheer' : 'idle', 0.1);   // the grown-ups' models have no cheer clip (h as any).landed?.();
         fam.jig = 1; audio.milestone(); vibrate(40);
@@ -1608,7 +1844,13 @@ function outroStep(dt: number) {
       }
     }
     const lt = o.t - POP;
-    if (o.spit) {
+    if (o.spit && (o.who === 3 || o.who === 4)) {
+      // plonk: the last bit of the drop into the seat, then the cushion gives and gives back
+      const seatY = o.who === 4 ? ROOM_Y + SEAT_Y + DAD_SIT - hipH[4] : ROOM_Y + SEAT_Y + MOM_SIT - hipH[3], sz = o.who === 4 ? SPOT.dad.z : SPOT.mom.z;
+      const drop = lt < 0.16 ? 0.34 * (1 - (lt / 0.16) ** 2) : 0;
+      h.root.position.set(own.x, seatY + drop - 0.07 * Math.sin(Math.min(1, Math.max(0, lt - 0.16) / 0.5) * Math.PI) * Math.exp(-Math.max(0, lt - 0.16) * 3), sz);
+      h.spin = 0;
+    } else if (o.spit) {
       // she sinks into the cushion, comes back up, and sways a moment while the room stops going round
       h.root.position.y = stand.y - 0.1 * Math.exp(-lt * 7) + Math.max(0, Math.sin(lt * 9)) * 0.07 * Math.exp(-lt * 2.5);
       h.spin = Math.sin(lt * 8) * 0.22 * Math.exp(-lt * 2.2);
@@ -1704,7 +1946,7 @@ function meshes(h: CastHero, re: RegExp) { const out: THREE.Mesh[] = []; h.root.
 /** Dad's new flannel: the red check becomes a green-and-navy one (vertex colours, so no new texture) */
 function flannel(dad: CastHero, on: boolean) {
   const c = new THREE.Color(), hsl = { h: 0, s: 0, l: 0 };
-  for (const m of meshes(dad, /^Dad_(plaid|shirt)$/)) {
+  for (const m of meshes(dad, /^Dad_(plaid|shirt|rolls)$/)) {
     const a = m.geometry.getAttribute('color') as THREE.BufferAttribute; if (!a) continue;
     const o = keep(origCol, a), n = a.itemSize;
     for (let i = 0; i < a.count; i++) {
@@ -1771,6 +2013,93 @@ function readers(dad: CastHero, on: boolean) {
     return g;
   });
 }
+// ---- round 14: Dad's ridiculous outfits have their own bits. Placed in the studio's own coordinates (metres, Dad stands
+// at the origin facing +z) and carried onto the bone they ride on, so they sit where his body is, whatever the pose.
+function onBone(h: CastHero, bone: string, name: string, on: boolean, make: () => THREE.Object3D, at: [number, number, number]) {
+  const b = h.nodes?.[bone]; if (!b) return;
+  let o = b.getObjectByName(name);
+  if (!o && on) {
+    o = make(); o.name = name;
+    // the studio point in the bone's own space: the inverse of the bone's bind matrix, from the skinned mesh
+    let sk: THREE.Skeleton | null = null; h.root.traverse((m) => { if (!sk && (m as THREE.SkinnedMesh).isSkinnedMesh) sk = (m as THREE.SkinnedMesh).skeleton; });
+    const bi = sk ? (sk as THREE.Skeleton).bones.indexOf(b as THREE.Bone) : -1;
+    const v = new THREE.Vector3(...at); if (sk && bi >= 0) v.applyMatrix4((sk as THREE.Skeleton).boneInverses[bi]);
+    o.position.copy(v);
+    o.traverse((c) => { if ((c as THREE.Mesh).isMesh) { c.frustumCulled = false; c.castShadow = true; } c.layers.mask = b.layers.mask; });
+    b.add(o);
+  }
+  if (o) o.visible = on;
+}
+const kitM = (c: number, r = 0.6, metal = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: metal });
+function numberTex(txt: string, fg: string, edge: string) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256; const g = c.getContext('2d')!;
+  g.font = '900 170px Arial Black, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 18; g.strokeStyle = edge; g.strokeText(txt, 128, 136); g.fillStyle = fg; g.fillText(txt, 128, 136);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function dadKit(dad: CastHero, fit: string) {
+  const fb = fit === 'dad-football', beach = fit === 'dad-beach', wed = fit === 'dad-wedding', ski = fit === 'dad-ski';
+  // the trucker hat comes off for the helmet; the shirt buttons are hidden on the jersey
+  for (const k of ['Dad_cap', 'Dad_capfront', 'Dad_cappeak', 'Dad_cappatch']) { const o = dad.nodes[k] ?? dad.root.getObjectByName(k); if (o) o.visible = !fb; }
+  { const o = dad.nodes['Dad_buttons'] ?? dad.root.getObjectByName('Dad_buttons'); if (o) o.visible = !fb && !ski; }
+  { const o = dad.root.getObjectByName('Dad_cuffs'); if (o) o.visible = !beach && !fb; }
+  { const o = dad.root.getObjectByName('Dad_cappatch'); if (o) o.visible = !fb && !wed && !ski; }
+  // round 16: work boots come off at the beach (the socks are painted as bare feet)
+  if (dad.root.getObjectByName('Dad_soles')) for (const k of ['Dad_shoes', 'Dad_soles', 'Dad_bootcollar', 'Dad_laces']) { const o = dad.root.getObjectByName(k); if (o) o.visible = !beach; }   // only the round 16 boots (the classic Dad's 'shoes' are his socks)
+  // FOOTBALL: an old gold helmet with a maroon stripe and a grey face mask, big shoulder pads, number 74 front and back
+  onBone(dad, 'Head', 'k-helmet', fb, () => {
+    const g = new THREE.Group(), gold = kitM(0xd9a62e, 0.28, 0.35), mar = kitM(0x7a1f2b, 0.5), grey = kitM(0x9aa0a8, 0.35, 0.6);
+    // round 17 (Luke: "is dads football helmet supposed to be backwards?"): it was a plain dome pulled down over his eyes.
+    // Now the crown stops at his brow and the sides and back come down round an open face, with the cage across it
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.152, 32, 12, 0, Math.PI * 2, 0, Math.PI * 0.4), gold); shell.scale.set(1, 1.02, 1.1); g.add(shell);
+    const sides = new THREE.Mesh(new THREE.SphereGeometry(0.152, 28, 10, Math.PI * 0.79, Math.PI * 1.42, Math.PI * 0.4, Math.PI * 0.28), gold); sides.scale.set(1, 1.02, 1.1); (sides.material as THREE.Material).side = THREE.DoubleSide; g.add(sides);
+    const stripe = new THREE.Mesh(new THREE.SphereGeometry(0.1535, 8, 20, -0.12, 0.24, 0, Math.PI * 0.6), mar); stripe.scale.set(1, 1.02, 1.1); stripe.rotation.y = 0; g.add(stripe);
+    // the face opening: the shell is cut away in front of the face by a dark visor-shaped ring
+    for (const [y, r] of [[-0.06, 0.13], [-0.1, 0.122]] as const) { const bar = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0065, 6, 24, Math.PI * 0.62), grey); bar.rotation.set(Math.PI / 2, 0, Math.PI * 0.19 + Math.PI); bar.position.set(0, y, 0.03); bar.scale.set(1, 1.25, 1); g.add(bar); }
+    const mid = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.07, 6), grey); mid.position.set(0, -0.08, 0.183); g.add(mid);
+    for (const sx of [-1, 1]) { const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.012, 16), mar); ear.rotation.z = Math.PI / 2; ear.position.set(sx * 0.15, -0.02, 0.0); g.add(ear); }
+    return g;
+  }, [0, 1.545, 0.005]);
+  onBone(dad, 'Chest', 'k-pads', fb, () => {
+    const g = new THREE.Group(), mar = kitM(0x7a1f2b, 0.75), num = numberTex('74', '#f4efe2', '#d9a62e');
+    for (const sx of [-1, 1]) { const pad = new THREE.Mesh(new THREE.SphereGeometry(0.1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), mar); pad.scale.set(0.95, 0.55, 1.2); pad.position.set(sx * 0.14, -0.035, 0); pad.rotation.z = -sx * 0.32; g.add(pad); }
+    for (const z of [1, -1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.16), new THREE.MeshStandardMaterial({ map: num, transparent: true, roughness: 0.8, depthWrite: false })); p.position.set(0, -0.1, z * 0.152); if (z < 0) p.rotation.y = Math.PI; g.add(p); }
+    return g;
+  }, [0, 1.33, -0.01]);
+  // BEACH: big white shades
+  onBone(dad, 'Head', 'k-shades', beach, () => {
+    const g = new THREE.Group(), fr = kitM(0xf4f1ea, 0.3), lens = new THREE.MeshStandardMaterial({ color: 0x1b2a33, roughness: 0.08, metalness: 0.5 });
+    for (const sx of [-1, 1]) { const l = new THREE.Mesh(new THREE.CircleGeometry(0.036, 20), lens); l.scale.y = 0.78; l.position.set(sx * 0.042, 0, 0.004); g.add(l);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.007, 6, 22), fr); rim.scale.y = 0.78; rim.position.set(sx * 0.042, 0, 0.003); g.add(rim);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.007, 0.11), fr); arm.position.set(sx * 0.08, 0.005, -0.05); g.add(arm); }
+    const br = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.006, 0.006), fr); br.position.set(0, 0.008, 0.003); g.add(br);
+    return g;
+  }, [0, 1.52, 0.126]);
+  // BEACH: a red speedo with a white side stripe (the jeans become bare legs)
+  onBone(dad, 'Hips', 'k-speedo', beach, () => {
+    const g = new THREE.Group(), red = kitM(0xd8432f, 0.45), wh = kitM(0xf4f1ea, 0.5);
+    const sp = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.3), red); sp.scale.set(0.162, 0.13, 0.124); g.add(sp);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(1, 0.06, 6, 32), wh); band.rotation.x = Math.PI / 2; band.scale.set(0.163, 0.125, 0.1); band.position.y = -0.006; g.add(band);
+    return g;
+  }, [0, 0.965, 0.004]);
+  // WEDDING 1975: a ruffled shirt front, a huge velvet bow tie, a carnation
+  onBone(dad, 'Chest', 'k-wed', wed, () => {
+    const g = new THREE.Group(), white = kitM(0xfbf8f0, 0.7), vel = kitM(0x7a2440, 0.55);
+    for (let i = 0; i < 5; i++) { const r = new THREE.Mesh(new THREE.SphereGeometry(0.034 - i * 0.002, 14, 8), white); r.scale.set(1.25, 0.42, 0.5); r.position.set(0, -i * 0.034, -i * 0.006); g.add(r); }
+    for (const sx of [-1, 1]) { const w = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.075, 4), vel); w.rotation.z = sx * Math.PI / 2; w.scale.set(1, 1, 0.45); w.position.set(sx * 0.04, 0.035, 0.012); g.add(w); }
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 8), vel); knot.position.set(0, 0.035, 0.02); g.add(knot);
+    const fl = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), kitM(0xd8344a, 0.6)); fl.position.set(0.105, -0.03, -0.012); fl.scale.set(1, 1, 0.6); g.add(fl);
+    const lf = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 6), kitM(0x3f7a3a, 0.6)); lf.scale.set(1.4, 0.5, 0.5); lf.position.set(0.09, -0.05, -0.016); g.add(lf);
+    return g;
+  }, [0, 1.335, 0.115]);
+  // SKI TRIP '86: goggles pushed up on the hat
+  onBone(dad, 'Head', 'k-goggles', ski, () => {
+    const g = new THREE.Group(), band = kitM(0x2b2b33, 0.6), lens = new THREE.MeshStandardMaterial({ color: 0xff9a3c, roughness: 0.05, metalness: 0.7, emissive: 0x552200 });
+    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.132, 0.011, 6, 40), band); strap.rotation.x = Math.PI / 2 - 0.2; strap.scale.set(1, 1.05, 1); g.add(strap);
+    const lz = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.08, 4, 12), lens); lz.rotation.z = Math.PI / 2; lz.scale.set(1, 1, 0.5); lz.position.set(0, 0.012, 0.135); lz.rotation.x = -0.35; g.add(lz);
+    return g;
+  }, [0, 1.6, -0.005]);
+}
 const NECK = { y: -0.115, z: 0.0, r: 0.068 };
 function pearls(mom: CastHero, on: boolean) {
   addOn(mom, 'pearls', on, () => {
@@ -1787,7 +2116,9 @@ function applyRewards() {
   for (const w of [0, 1, 3, 4] as spot.Who[]) dress(w, full);   // round 11: what each of them has on is picked in the Spotlight
 }
 // ================================================================ round 11: what everybody has on (spot.ts FITS and EXTRAS)
-const PAINTABLE = /_(shirt|sleeves|shorts|shoes|shoetrim|dress|belt|plaid|cap|capfront|cappeak)$/;
+const PAINTABLE = /_(shirt|sleeves|shorts|shoes|shoetrim|dress|belt|plaid|cap|capfront|cappeak|sockband|socks|placket|pockets|flaps|collar|cuffs|rolls)$/;
+// round 14: Dad's shirt has a collar, placket and pockets, his jeans have cuffs: they wear what the shirt and jeans wear
+const PART_AS: Record<string, string> = { placket: 'shirt', pockets: 'shirt', flaps: 'shirt', collar: 'shirt', cuffs: 'shorts', rolls: 'shirt' };   // round 16: rolled sleeve ends
 /** one model part in new colours. A plain colour keeps the part's own shading (folds, seams, the check's dark lines);
  *  stripes run round the body; a hue turns the part's own colours round the wheel (Dad's check stays a check) */
 function paint(m: THREE.Mesh, p: spot.Paint | { hue: number; sat?: number; light?: number }) {
@@ -1801,6 +2132,27 @@ function paint(m: THREE.Mesh, p: spot.Paint | { hue: number; sat?: number; light
     t.setHex(p.stripes[0]); t2.setHex(p.stripes[1]);
   } else if (typeof p === 'number') t.setHex(p);
   const pos = m.geometry.getAttribute('position');
+  if (typeof p === 'object' && ('solid' in p || 'print' in p || 'band' in p)) {
+    // round 14: flat colour, a loud print, or two colours split at a height
+    y0 = 1e9; y1 = -1e9; for (let i = 0; i < pos.count; i++) { y0 = Math.min(y0, pos.getY(i)); y1 = Math.max(y1, pos.getY(i)); }
+    const cs = 'solid' in p ? [p.solid] : 'print' in p ? p.print : p.band, cc = cs.map((h) => new THREE.Color(h));
+    const hash = (x: number, y: number, z: number) => { const v = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return v - Math.floor(v); };
+    for (let i = 0; i < a.count; i++) {
+      let k = 0;
+      if ('print' in p) {
+        // big hibiscus-sized blooms: a cell grid on the body, a flower in some cells, its centre the second colour
+        const S2 = 0.055, x = pos.getX(i) / S2, y = pos.getY(i) / S2, z = pos.getZ(i) / S2, ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+        const hv = hash(ix, iy, iz), fx = x - ix - 0.5, fy = y - iy - 0.5, fz = z - iz - 0.5, d = Math.hypot(fx, fy, fz);
+        const petals = 0.36 + 0.08 * Math.cos(Math.atan2(fy, fx) * 5);
+        k = hv < 0.62 && d < petals ? (d < 0.12 ? 1 : 2) : 0;
+        if (k === 2 && hv < 0.3) k = 1;
+      } else if ('band' in p) k = (pos.getY(i) - y0) / Math.max(1e-4, y1 - y0) >= p.at ? 0 : 1;
+      c.copy(cc[k] ?? cc[0]);
+      if ('band' in p && k === 1) { /* skin: no cloth shading */ } else c.multiplyScalar(THREE.MathUtils.clamp(0.94 + (lum(i) / mean - 1) * ('solid' in p ? 0.05 : 0.15), 0.85, 1.06));   // round 16: a plain colour hides the check
+      a.setXYZ(i, c.r, c.g, c.b);
+    }
+    a.needsUpdate = true; return;
+  }
   for (let i = 0; i < a.count; i++) {
     c.setRGB(o[i * n], o[i * n + 1], o[i * n + 2]);
     if (typeof p === 'number') c.copy(t).multiplyScalar(THREE.MathUtils.clamp(lum(i) / mean, 0.62, 1.3));
@@ -1819,13 +2171,13 @@ function dress(w: spot.Who, full = meta.jarsFull()) {
       const m = o as THREE.Mesh; if (!m.isMesh || !o.name.startsWith(pre + '_') || !PAINTABLE.test(o.name)) return;
       const a = m.geometry.getAttribute('color') as THREE.BufferAttribute; if (!a) return;
       const orig = keep(origCol, a), n = a.itemSize; for (let i = 0; i < a.count; i++) a.setXYZ(i, orig[i * n], orig[i * n + 1], orig[i * n + 2]); a.needsUpdate = true;
-      const part = o.name.slice(pre.length + 1), p = on.fit.parts[part]; if (p !== undefined) paint(m, p);
+      const part = o.name.slice(pre.length + 1), p = on.fit.parts[part] ?? on.fit.parts[PART_AS[part]]; if (p !== undefined) paint(m, p);
     });
     const x = on.extras;
     if (w === 0) { glasses(h, 'specs', x.has('specs'), SPECS, 0x3b2a20); pencil(h, x.has('pencil')); }
     if (w === 1) { ponytail(h, x.has('pony')); for (const k of ['Mila_shades', 'Mila_lenses']) { const o = h.nodes[k]; if (o) o.visible = x.has('shades'); } }
     if (w === 3) { hairUp(h, x.has('bun')); pearls(h, x.has('pearls')); }
-    if (w === 4) readers(h, x.has('readers'));
+    if (w === 4) { readers(h, x.has('readers') && on.fit.id !== 'dad-beach'); dadKit(h, on.fit.id); }
   } catch (e) { console.warn('dress', e); }
 }
 const SPECS = { y: 0.045, z: 0.118, r: 0.027, x: 0.033 };
@@ -1934,7 +2286,8 @@ function canSpot() { return SOLO && !!room && state === 'title' && inRoom && kid
 function openSpot(tab: 'looks' | 'shop' = 'looks') {
   if (!canSpot() || SP.on || SP.busy || !spotEl) return;
   stageBuild(); audio.unlock();
-  SP.busy = true; SP.tab = tab; fadeEl?.classList.add('on'); audio.click(); banterStop();
+  if (tab === 'shop') { openSheet('shop'); return; }   // round 15: upgrades live in the penny jar sheet, the Catwalk is clothes only
+  SP.busy = true; SP.tab = 'looks'; fadeEl?.classList.add('on'); audio.click(); banterStop();
   setTimeout(() => {
     SP.busy = false; if (state !== 'title') { fadeEl?.classList.remove('on'); return; }
     closeSheet();
@@ -1983,18 +2336,21 @@ const STAR_H = [1.66, 1.42, 0.5, 1.92, 1.96];
  *  Workshop drawer it leans over to the tray */
 function stageCam(pos: THREE.Vector3, look: THREE.Vector3) {
   const th = Math.tan(THREE.MathUtils.degToRad(FOV / 2)), asp = camera.aspect, H = STAR_H[SP.who] ?? 1.5;
-  const drawer = spotEl ? Math.min(0.62, ($('spDrawer').offsetHeight + 8) / Math.max(1, window.innerHeight)) : 0.46;
-  const free = 1 - drawer - 0.1;                                    // share of the screen left above the drawer, under the top bar
+  // round 15: on a landscape screen the drawer stands at the right edge, so the star gets the full height, moved left
+  const side = window.innerWidth > window.innerHeight * 1.1, dW = side && spotEl ? $('spDrawer').offsetWidth + 16 : 0;
+  const drawer = side ? 0.02 : spotEl ? Math.min(0.62, ($('spDrawer').offsetHeight + 8) / Math.max(1, window.innerHeight)) : 0.46;
+  const free = 1 - drawer - 0.13;                                   // share of the screen left above the drawer, under the top bar and the name
   const shop = SP.tab === 'shop' ? 1 : 0;
   // what has to fit: the star (and on the Workshop drawer the tray beside them)
-  const wantH = (shop ? (asp > 1 ? H * 1.1 : 1.15) : H * 1.18) / free, wantW = shop ? 1.5 : 1.25;
+  const wantH = (shop ? (asp > 1 ? H * 1.1 : 1.15) : H * 1.24) / free, wantW = shop ? 1.5 : 1.25;
   const d = Math.max(wantH / (2 * th), wantW / (2 * th * asp));
   const span = 2 * d * th, cx = shop ? TRAY_P.x - 0.28 : STAGE_P.x;
   const mid = shop ? (asp > 1 ? H * 0.5 : 0.7) : H * 0.52;
   // the middle of what we want sits in the middle of the free space: (0.1 + free/2) from the top
-  const yLook = mid - (0.5 - (0.1 + free / 2)) * span;
+  const yLook = mid - (0.5 - (0.13 + free / 2)) * span;
   const z0 = shop ? TRAY_P.z : STAGE_P.z;
-  pos.set(cx, ROOM_Y + yLook + (shop ? 0.6 : 0.35), z0 + d); look.set(cx, ROOM_Y + yLook, z0);
+  const sx = side ? (dW / 2 / Math.max(1, window.innerWidth)) * span * asp : 0;   // the star sits in the middle of what the drawer leaves
+  pos.set(cx + sx, ROOM_Y + yLook + (shop ? 0.6 : 0.35), z0 + d); look.set(cx + sx, ROOM_Y + yLook, z0);
 }
 const LINES: Record<number, string[]> = {
   0: ['Very nice, Iris.', 'Smart.', 'Oh, I like that.'], 1: ['Ta-da!', 'Lulu. Stop spinning.', 'Look at you!'],
@@ -2045,6 +2401,7 @@ function shirtSvg(f: spot.Fit) {
     + `<circle cx="20" cy="20" r="19" fill="${striped ? '#e9dcc0' : b}"/>`
     + `<path d="M14 8l-7 4 3 6 4-2v15h12V16l4 2 3-6-7-4c-1 2-3 3-6 3s-5-1-6-3z" fill="${fill}" stroke="rgba(0,0,0,.35)" stroke-width="1.1" stroke-linejoin="round"/></svg>`;
 }
+const TICK = '<em class="on" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></em>';
 const LOCK = '<svg class="lk" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1.5v11h-13V10zm2.2 0h5.6V7a2.8 2.8 0 0 0-5.6 0z"/></svg>';
 const UP_ICON: Record<meta.UpId, string> = {
   spring: '<svg viewBox="0 0 40 40"><path d="M10 33h20M12 29c0-3 16-1 16-4s-16-1-16-4 16-1 16-4-16-1-16-4 16-1 16-4M10 8h20" fill="none" stroke="#a8602e" stroke-width="3" stroke-linecap="round"/></svg>',
@@ -2056,9 +2413,10 @@ function spotPaint() {
   if (!spotEl) return;
   const full = meta.jarsFull(), w = SP.who, f = FAMILY[w], on = spot.wearing(w, full), n = meta.boxCounts();
   $('spPen').textContent = String(meta.pennies());
-  $('spName').innerHTML = `<b>${f.name}</b><small>${SP.tab === 'looks' ? on.fit.name : 'The Workshop'}</small>`;
+  $('spName').innerHTML = `<b>${f.name}</b><small>${on.fit.name}</small>`;
+  if (SP.tray) SP.tray.visible = false;   // round 15: the TV tray stood in front of Mom and across the star
   spotEl.dataset.tab = SP.tab;
-  requestAnimationFrame(() => { const dh = $('spDrawer').offsetHeight + 8; spotEl.style.setProperty('--drawer', dh + 'px'); $('spStage').style.bottom = dh + 'px'; });
+  requestAnimationFrame(() => { const side = window.innerWidth > window.innerHeight * 1.1, dh = side ? 0 : $('spDrawer').offsetHeight + 8; spotEl.style.setProperty('--drawer', dh + 'px'); $('spStage').style.bottom = dh + 'px'; });
   spotEl.querySelectorAll<HTMLElement>('.sp-tabs button').forEach((b) => b.classList.toggle('sel', b.dataset.t === SP.tab));
   const dot = spotEl.querySelector('.sp-tabs .dot') as HTMLElement | null;
   if (dot) show(dot, meta.UPGRADES.some((u) => { const p = meta.upPrice(u.id); return p > 0 && p <= meta.pennies(); }));
@@ -2067,7 +2425,7 @@ function spotPaint() {
   for (const i of [0, 1, 3, 4] as spot.Who[]) {
     if (!canPlay(i)) continue;
     const b = document.createElement('button'); b.className = 'sp-p' + (i === w ? ' sel' : ''); b.setAttribute('aria-label', FAMILY[i].name);
-    b.innerHTML = `<i style="background-image:url(${faces[i] ?? ''})"></i>`; b.onclick = () => spotWho(i); ppl.appendChild(b);
+    b.innerHTML = `<i style="background-image:url(${faces[i] ?? ''})"></i><b>${FAMILY[i].name}</b>`; b.onclick = () => spotWho(i); ppl.appendChild(b);
   }
   const body = $('spBody'); body.innerHTML = '';
   if (SP.tab === 'looks') {
@@ -2076,10 +2434,10 @@ function spotPaint() {
       const has = spot.owns(fit, full), b = document.createElement('button');
       b.className = 'sp-fit' + (fit.id === on.fit.id ? ' sel' : '') + (has ? '' : ' locked') + (!has && fit.price && fit.price > meta.pennies() ? ' dear' : '');
       b.setAttribute('aria-label', fit.name + (has ? '' : fit.price ? `, ${fit.price} pennies` : ', from a full jar'));
-      let tag = '';
+      let tag = fit.id === on.fit.id ? TICK : '';
       if (!has && fit.price) tag = `<em class="pr"><span class="nut"></span>${fit.price}</em>`;
       else if (!has && fit.jar) { const jar = meta.JARS.find((j) => j.id === fit.jar)!, fl = meta.jarFill(jar, n), pic = book.pic(Object.keys(jar.need)[0]); tag = `<em class="jr">${pic ? `<img src="${pic}" alt="">` : ''}${fl.got}/${fl.all}</em>`; }
-      b.innerHTML = shirtSvg(fit) + (has ? '' : LOCK) + `<b>${fit.name}</b>` + tag;
+      b.innerHTML = `<span class="pic">${shirtSvg(fit)}</span><b>${fit.name}</b>` + tag;
       b.onclick = () => tapFit(fit, b); row.appendChild(b);
     }
     const ex = spot.EXTRAS.filter((x) => x.who === w);
@@ -2089,11 +2447,22 @@ function spotPaint() {
         const has = spot.owns(e, full), wear = on.extras.has(e.id), b = document.createElement('button');
         b.className = 'sp-x' + (wear ? ' sel' : '') + (has ? '' : ' locked') + (!has && e.price && e.price > meta.pennies() ? ' dear' : '');
         b.setAttribute('aria-label', e.name + (has ? (wear ? ', on' : ', off') : ''));
-        let tag = '';
+        let tag = wear ? TICK : '';
         if (!has && e.price) tag = `<em class="pr"><span class="nut"></span>${e.price}</em>`;
         else if (!has && e.jar) { const jar = meta.JARS.find((j) => j.id === e.jar)!, fl = meta.jarFill(jar, n), pic = book.pic(Object.keys(jar.need)[0]); tag = `<em class="jr">${pic ? `<img src="${pic}" alt="">` : ''}${fl.got}/${fl.all}</em>`; }
-        b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${e.icon}"/></svg>${has ? '' : LOCK}<b>${e.name}</b>${tag}`;
+        b.innerHTML = `<span class="pic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${e.icon}"/></svg></span><b>${e.name}</b>${tag}`;
         b.onclick = () => tapExtra(e, b); r2.appendChild(b);
+      }
+    }
+    if (w === 4) {
+      // round 17: Dad's tap move, all free to try. Round 18: the two ninja moves come first; the uppercut is the default
+      const r3 = document.createElement('div'); r3.className = 'sp-ex sp-moves'; body.appendChild(r3);
+      for (const mv of DAD_MOVES.filter((d) => isMove(d.id))) {
+        const b = document.createElement('button'), on2 = mv.id === dadMove; b.className = 'sp-x' + (on2 ? ' sel' : '');
+        b.setAttribute('aria-label', `${mv.name}. ${mv.what}.` + (on2 ? ' Picked.' : ''));
+        b.innerHTML = `<span class="pic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${mv.icon}"/></svg></span><b>${mv.name}</b>${on2 ? TICK : ''}`;
+        b.onclick = () => { setDadMove(mv.id); audio.click(); SP.hopT = 0; const h = kids[4] as CastHero; if (mv.id !== 'flop') h.move(mv.id, 0.9, 1); if (mv.id === 'upper') audio.upper(); else if (mv.id === 'horse') audio.horse(); else if (mv.id === 'rocket') audio.fizz(); else if (mv.id === 'hat') audio.hatSpin(); else if (mv.id === 'hike') audio.hike(); else audio.oof(); stageSay([mv.what + '.']); spotPaint(); };
+        r3.appendChild(b);
       }
     }
   } else {
@@ -2162,7 +2531,7 @@ function stagePulse(dt: number) {
 }
 if (spotEl) {
   $('spBack').onclick = () => closeSpot();
-  spotEl.querySelectorAll<HTMLElement>('.sp-tabs button').forEach((b) => { b.onclick = () => { if (SP.tab === b.dataset.t) return; audio.click(); SP.tab = b.dataset.t as 'looks' | 'shop'; spotPaint(); }; });
+  // round 15: no tabs any more (the upgrades are in the penny jar sheet)
   // drag on the stage to spin them round
   const zone = $('spStage');
   zone.addEventListener('pointerdown', (e) => { SP.drag = e.pointerId; SP.dragX = e.clientX; SP.dragT = performance.now(); SP.vel = 0; zone.setPointerCapture?.(e.pointerId); });
@@ -2193,6 +2562,7 @@ function secret(id: string) {
 }
 // ---- THE RUN OF FRESH SEATS. Every landing on a seat you have not sat on yet this climb adds one, and the cushions play
 // the next note up. Land on the same seat twice, or get bitten, and it is gone. Every fifth pays, a little more each time.
+const ROLL_OFF = SOLO;
 const rollEl = document.getElementById('rollChip');
 function rollChip(lost = false) {
   if (!rollEl) return;
@@ -2214,6 +2584,9 @@ function seatLanded(p: Platform) {
   // NEVER STRANDED: a rusty spring that snapped, a kernel that popped, a leap that was missed. If the second bounce in a
   // row has nothing above it within a plain bounce, the couch puffs up a way on.
   if (p.type !== 'spring' && p.type !== 'bunny' && p.type !== 'spoon' && p.type !== 'popcorn' && p.look !== 'footrest' && nextUp(p.y) > 3.3) { if (++R9.strand >= 2) { R9.strand = 0; if (wayOn(p.y, p.x)) { audio.flump(); ev('wayon'); } } } else R9.strand = 0;
+  // Luke 2026-12-03: "Let's lose the sound for seats in a row. Let's not bother counting them. It's too much." Nothing is
+  // counted, played, paid or shown for a run of fresh seats any more (the longest-run save is left as it is).
+  if (ROLL_OFF) return;
   if (!fresh) { rollBreak(); return; }
   R9.roll++; R9.rollMax = Math.max(R9.rollMax, R9.roll);
   if (R9.roll >= 2) audio.note(pull.rollPitch(R9.roll - 2));
@@ -2422,23 +2795,21 @@ function talk(i: number, text: string, ms: number) {
   if (!room) return;
   const h = kids[i] as CastHero | undefined, head = h?.nodes?.Head, v = new THREE.Vector3();
   if (head) head.getWorldPosition(v); else v.set(SPOT.george.x, ROOM_Y + SPOT.george.y, SPOT.george.z);
-  const up = i === 2 ? 0.55 : i >= 3 ? 0.42 : 0.4;
-  const p = toScreen(v.x + (i === 4 ? -0.2 : 0), v.y + up, v.z);
-  p.x = THREE.MathUtils.clamp(p.x, 125, VW() - 125); p.y = Math.max(70, p.y);
-  const el = popText(ui.pops, text, p.x, p.y, 'say talk ' + ['iris', 'lulu', 'geo', 'mom', 'dad'][i]);
-  el.style.animationDuration = (ms / 1000).toFixed(2) + 's';
-  keepClear(el); BT.els.push(el);
-  setTimeout(() => { el.remove(); BT.els = BT.els.filter((e) => e !== el); }, ms);
+  const el = roomSay(text, v.x, v.z, ms, ['iris', 'lulu', 'geo', 'mom', 'dad'][i]);
+  BT.els.push(el);
+  setTimeout(() => { BT.els = BT.els.filter((e) => e !== el); }, ms);
   if (i === 2) audio.woof(); else audio.blip(i === 4 ? 180 : i === 3 ? 330 : i === 0 ? 520 : 620);
   // whoever is talking gets looked at
   fam.pickT = Math.max(fam.pickT, ms / 1000 * 0.8); fam.pickX = v.x;
 }
 /** say a scene, line after line. Returns how long it takes, in ms */
-function playScene(sc: banter.Scene, c: banter.Ctx, meI: number, ok: () => boolean) {
+function playScene(sc: banter.Scene, c: banter.Ctx, meI: number, ok: () => boolean, bookId = sc.id) {
   banterStop();
+  // round 14: every scene heard goes in the quotes book (the NEW tag shows on the ticket's book button)
+  if (banter.heardAdd(bookId)) R14.newQuotes++;
   let t = 0;
   for (const [w, raw] of sc.lines) {
-    const text = raw.replace('{m}', c.m.toLocaleString()).replace('{find}', c.find);
+    const text = raw.replace('{m}', c.m.toLocaleString()).replace('{find}', c.find).replace('{floor}', c.floor ?? '').replace('{last}', (c.last ?? 0).toLocaleString());
     const i = w === 'me' ? meI : WHO_I[w];
     const ms = THREE.MathUtils.clamp(1500 + text.length * 50, 1900, 3600);
     BT.q.push(window.setTimeout(() => { if (ok()) talk(i, text, ms); }, t));
@@ -2453,9 +2824,28 @@ function banterCtx(m: number, best: boolean): banter.Ctx {
   return { me, m, best, find: f ? (FIND_NAMES[f] ?? '') : '', remote: boxLoad().includes('remote'), daily: !!dailyRun };
 }
 /** after a climb that ended on the couch: a scene, and the ticket waits for it */
-function banterAfter(m: number, best: boolean) {
+const R14 = { newQuotes: 0 };
+let lastWasNew = false, pendingHeight: banter.Height | null = null;
+function banterAfter(m: number, best: boolean, last = 0, prevBest = 0, opened: number[] = []) {
   if (!SOLO || !room) return 0;
-  const c = banterCtx(m, best), sc = banter.pick(banter.AFTER, c); if (!sc) return 0;
+  const c = banterCtx(m, best);
+  c.last = last; c.top = prevBest; c.floor = FLOORS[floorAt(m)].name; c.lastFloor = last > 0 ? FLOORS[floorAt(last)].name : '';
+  // round 14: the most special thing first. Somebody new joins in; a new height has its own new lines; the family remembers
+  // your last climb; otherwise the usual
+  // Luke 2026-12-02 after round 14: "the comments were funnier before". The new lines were winning almost every climb
+  // (a new height nearly every early run), so the old lines lead again: a new line at most every other climb, callbacks rarer.
+  const op = opened.map((k) => banter.OPENED[FAMILY[k]?.id]).filter(Boolean)[0];
+  const hs = banter.heightScene(prevBest, m);
+  if (hs) pendingHeight = hs;
+  const newOk = !lastWasNew;
+  const cb = newOk && last > 0 && Math.random() < 0.15 ? banter.pick(banter.CALLBACK, c) : null;
+  const hNow = newOk ? pendingHeight : null;
+  // Luke 2026-12-03: "the first line dad says when he gets back should be the 'I've seen things' line". The first time
+  // Dad comes back from a climb, that scene plays before anything else (once heard, it is in quotes.v1 and joins the rest)
+  const seen = c.me === 'dad' && !banter.heardLoad().has('d-lint') ? banter.AFTER.find((x) => x.id === 'd-lint') ?? null : null;
+  const sc = seen ?? op ?? hNow ?? cb ?? banter.pick(banter.AFTER, c); if (!sc) return 0;
+  if (sc === hNow) pendingHeight = null;
+  lastWasNew = sc === op || sc === hNow || sc === cb;
   return playScene(sc, c, Math.max(0, kids.indexOf(bob as Buddy)), () => (state === 'over' || state === 'out') && !ui.over.classList.contains('shown'));
 }
 /** the start screen: when nobody has touched anything for a while, they talk among themselves */
@@ -2465,9 +2855,44 @@ function banterIdle(dt: number) {
   BT.idleT -= dt; if (BT.idleT > 0) return;
   BT.idleT = 20 + Math.random() * 12;
   const c = banterCtx(save.best, false), sc = banter.pick(banter.IDLE, c);
-  if (sc) playScene(sc, c, 0, () => state === 'title' && inRoom && !SP.on && !sheetUp && !jump);
+  if (sc) playScene(sc, c, 0, () => state === 'title' && inRoom && !SP.on && !sheetUp && !jump, 'idle-' + sc.id);
+}
+// round 17 (Luke: "sometimes in the living room the dialogue box goes out of view. It also covers faces sometimes. it should
+// always spawn above the head at the same height"): every bubble in the living room sits on ONE line above everybody's
+// heads, its bottom edge at the same height every time, with a tail down to whoever is talking. It is kept whole on the
+// screen, and there is only ever one (the last one leaves as the next arrives), so nothing is pushed down over a face.
+const ROW_H = Number(params.get('rowh')) || 1.9;
+let rowEl: HTMLElement | null = null;
+let rowHead: THREE.Object3D | null = null, rowAt = { x: 0, z: 0 };
+const rowV = new THREE.Vector3();
+function roomSay(text: string, x: number, z: number, ms = 2100, cls = '') {
+  rowEl?.remove();
+  // round 18 (Luke: "dad's comments are too high in the living room scene. They should be just above his head"; then "position
+  // the dialogue boxes as a child of the character so if the character jumps the dialogue box moves with it"): the bubble belongs
+  // to whoever is nearest to where it was asked for, and rowPlace() keeps it over that head every frame
+  rowHead = null; rowAt = { x, z };
+  if (!params.get('rowh')) { let bd = 0.45; for (const k of kids as CastHero[]) { const hd = k.nodes?.Head; if (!hd || !k.root.visible) continue; const w = hd.getWorldPosition(rowV); if (Math.abs(w.y - ROOM_Y) > 4) continue; const d = Math.abs(w.x - x); if (d < bd) { bd = d; rowHead = hd; } } }
+  const el = popText(ui.pops, text, 0, 0, 'say talk row ' + cls); rowEl = el;
+  el.style.setProperty('--d', (ms / 1000).toFixed(2) + 's');
+  rowPlace();
+  // the Dad Asks card lives just above his head too: it steps aside while somebody is talking
+  if (askEl) askEl.style.visibility = 'hidden';
+  setTimeout(() => { el.remove(); if (rowEl === el) { rowEl = null; rowHead = null; if (askEl) askEl.style.visibility = ''; } }, ms);
+  return el;
+}
+function rowPlace() {
+  const el = rowEl; if (!el) return;
+  let p: { x: number; y: number };
+  if (rowHead) { const w = rowHead.getWorldPosition(rowV); p = toScreen(w.x, w.y + 0.3, w.z); } else p = toScreen(rowAt.x, ROOM_Y + SEAT_Y + ROW_H, rowAt.z);
+  let w = el.offsetWidth, h = el.offsetHeight, lim = w / 2 + 10; const cx = w < VW() - 20 ? THREE.MathUtils.clamp(p.x, lim, VW() - lim) : VW() / 2;
+  let bx = cx; const ty = Math.max(h + 34, p.y);
+  // the wall calendar draws in front of bubbles: a bubble that would run under it slides left instead (its tail stays on the speaker)
+  if (calEl && !calEl.classList.contains('hidden')) { const c = calEl.getBoundingClientRect(), o = ui.pops.getBoundingClientRect(), k = o.width / (ui.pops.offsetWidth || o.width) || 1, r = { left: (c.left - o.left) / k, right: (c.right - o.left) / k, top: (c.top - o.top) / k, bottom: (c.bottom - o.top) / k }; if (c.width && ty > r.top - 6 && ty - h < r.bottom + 6 && bx + w / 2 > r.left - 8 && bx - w / 2 < r.right) { if (r.left - 8 - w / 2 < lim && r.left > 200) { el.style.maxWidth = (r.left - 18).toFixed(0) + 'px'; w = el.offsetWidth; h = el.offsetHeight; lim = w / 2 + 10; } bx = Math.max(lim, r.left - 8 - w / 2); } }
+  el.style.left = bx.toFixed(1) + 'px'; el.style.top = ty.toFixed(1) + 'px';
+  el.style.setProperty('--tail', THREE.MathUtils.clamp(p.x - bx, -(w / 2 - 20), w / 2 - 20).toFixed(0) + 'px');
 }
 function say(text: string, x: number, y: number, z = 0, top = 215) {
+  if (SOLO && inRoom && room) { roomSay(text, x, z); return; }
   // round 7: a bubble never sits under the floor card at the top
   if (top > 0 && ui.toast.classList.contains('show')) top = Math.max(top, ui.toast.getBoundingClientRect().bottom + 34);
   const p = toScreen(x, y, z); p.x = THREE.MathUtils.clamp(p.x, 125, VW() - 125); p.y = Math.max(top, p.y);
@@ -2550,7 +2975,9 @@ function handStep(dt: number) {
 const GEO = { st: 'off' as 'off' | 'in' | 'with' | 'zoom', t: 0, x: 0, y: 0, face: 1, nextM: 200, drop: 0, got: 0 };
 const GEO_TIME = 14, GEO_SCALE = 2.3;
 function geoOff() { if (GEO.st !== 'off' && kids[2] && kids[2] !== bob) kids[2].root.visible = false; GEO.st = 'off'; }
-function geoReset(startM: number) { geoOff(); GEO.nextM = startM + 180 + Math.random() * 80; if (R9.walkies && state !== 'title') { R9.walkies = false; GEO.nextM = startM + 30; } }
+// round 17 (Luke: "no more George coming into the game"): he stays on the arm of the couch. GEO_VISITS turns it back on.
+const GEO_VISITS = false;
+function geoReset(startM: number) { geoOff(); if (!GEO_VISITS) { GEO.nextM = Infinity; return; } GEO.nextM = startM + 180 + Math.random() * 80; if (R9.walkies && state !== 'title') { R9.walkies = false; GEO.nextM = startM + 30; } }
 function geoStep(dt: number) {
   const g = kids[2] as CastHero; if (!SOLO || !g || g === bob) return;
   const m = maxY * METERS;
@@ -2631,6 +3058,7 @@ function goalPic(kind: GoalKind) {
 }
 function bumpEl(el: HTMLElement | null) { if (!el) return; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
 function goalChip() {
+  if (GOALS_OFF) { if (goalEl) show(goalEl, false); return; }
   if (!SOLO || !goalEl) return;
   const i = floorAt(Math.max(0, B.y * METERS)), f = FLOORS[i], n = Math.min(f.need, Math.floor(goals[i])), done = n >= f.need;
   const key = i + ':' + n; if (key === goalKey) return;
@@ -2803,7 +3231,7 @@ function gameOver() {
   }   // coming up out of the couch is not a game over
   audio.setIntensity(0);
   const score = Math.floor(maxY * METERS);
-  const isBest = score > save.best, bestBefore = save.best;
+  const isBest = score > save.best, bestBefore = save.best, lastBefore = SOLO ? pull.lastFall() : 0;
   if (SOLO && isBest && score >= 100 && bestBefore >= 30) fam.bestSay = score;
   // the house may have spent pennies since this page loaded: re-read the wallet first
   if (SOLO) {
@@ -2838,7 +3266,8 @@ function gameOver() {
     }));
   } catch { /* storage blocked */ }
   // round 11: after a fall the family has their say first; the ticket comes when they are done (or at a tap)
-  const talkMs = SOLO && outro?.spit ? banterAfter(score, isBest && score > 0) : 0;
+  const opened14 = SOLO ? canList().map((c, k) => (c && !openAtStart[k] ? k : -1)).filter((k) => k >= 0) : [];
+  const talkMs = SOLO && outro?.spit ? banterAfter(score, isBest && score > 0, dailyRun ? 0 : lastBefore, bestBefore, opened14) : 0;
   ticketT = window.setTimeout(showTicket, outro?.spit ? Math.max(350, talkMs + 150) : 900);
 }
 let ticketT = 0;
@@ -2956,7 +3385,7 @@ window.addEventListener('pointercancel', (e) => ptrs.delete(e.pointerId));
 /** round 12: the four tilt feels on the pause card, while Luke tries them (only where tilt is working, or with ?tiltrow) */
 function tiltRowPaint() {
   const row = document.getElementById('tiltRow'); if (!row) return;
-  show(row, tilt.active || params.has('tiltrow'));
+  show(row, params.has('tiltrow'));   // round 18: off the pause card (Luke: "lose the tilt graphic"); Both stays the feel. ?tiltrow brings it back for testing
   const box = row.querySelector('div')!; box.innerHTML = '';
   for (const id of ['steady', 'both', 'snappy', 'keys'] as TiltFeel[]) {
     const b = document.createElement('button'); b.textContent = TILT_FEELS[id].name; b.className = id === tiltFeel ? 'on' : '';
@@ -2996,7 +3425,7 @@ onBack(backOnce);
 
 let cartDir = 1;
 let heroSel = 0;
-try { const h = localStorage.getItem(K('ung_hero')); heroSel = SOLO ? Math.max(0, FAMILY.findIndex((f) => f.id === h)) : h === 'mila' ? 1 : 0; } catch { /* storage blocked */ }
+try { const h = localStorage.getItem(K('ung_hero')); heroSel = SOLO ? (FAMILY.findIndex((f) => f.id === h) >= 0 ? FAMILY.findIndex((f) => f.id === h) : 4) : h === 'mila' ? 1 : 0; /* round 14: Dad first */ } catch { /* storage blocked */ }
 // who can be played (standalone): George from The Springs, Mom from The Coin Seam, Dad when his remote is in the box
 function canList() { const u = unlocked(save.best); return FAMILY.map((f) => u[f.id]); }
 function canPlay(i: number) { return !SOLO || !!canList()[i]; }
@@ -3019,7 +3448,7 @@ const famLine = document.getElementById('famLine');
 function pickFam(i: number, greet = true) {
   const f = FAMILY[i]; if (!f) return;
   const ok = canPlay(i);
-  if (famLine) famLine.innerHTML = ok ? `<b>${f.move}.</b> ${f.feel}.` : `<b>${f.name}:</b> ${f.need} <i>(${i === 3 ? MOM_M + ' m' : 'floor 6'})</i>`;
+  if (famLine) famLine.innerHTML = ok ? `<b>${i === 4 ? dadMoveName() : f.move}.</b> ${f.feel}.` : `<b>${f.name}:</b> ${f.need} <i>(${i === 3 && oldPlayer(save.best) ? MOM_M : JOIN_M[f.id]} m)</i>`;
   if (!ok) { if (greet) { audio.blip(220); const el = document.querySelector<HTMLElement>(`.fam[data-i="${i}"]`); if (el) { el.classList.remove('no'); void el.offsetWidth; el.classList.add('no'); } } return; }
   heroSel = i;
   try { localStorage.setItem(K('ung_hero'), f.id); } catch { /* storage blocked */ }
@@ -3043,9 +3472,9 @@ function buildPicker() {
     who.appendChild(b);
   });
   // round 11: the fifth snapshot is the Spotlight (outfits and the workshop)
-  if (SOLO) { const sb = document.createElement('button'); sb.className = 'fam spotfam'; sb.style.setProperty('--r', '4deg'); sb.setAttribute('aria-label', 'The Spotlight: outfits and upgrades');
-    sb.innerHTML = '<i></i><b>Spotlight</b><span id="spotDot" class="dot hidden"></span>'; sb.onclick = () => openSpot('looks'); who.appendChild(sb); }
-  if (!canPlay(heroSel)) heroSel = 0;
+  if (SOLO) { const sb = document.createElement('button'); sb.className = 'fam spotfam'; sb.style.setProperty('--r', '4deg'); sb.setAttribute('aria-label', 'The Shop: outfits and moves');
+    sb.innerHTML = '<i></i><b>Shop</b><span id="spotDot" class="dot hidden"></span>'; sb.onclick = () => openSpot('looks'); who.appendChild(sb); }
+  if (!canPlay(heroSel)) heroSel = SOLO ? 4 : 0;
   pickFam(heroSel, false);
 }
 // where a height sits along the climb: each named stretch gets an equal share of the bar
@@ -3105,10 +3534,11 @@ function setAsk() {
 function askStep() {
   if (!askEl) return;
   const on = SOLO && state === 'title' && inRoom && !sheetUp && !SP.on && !!kids[4];
-  show(askEl, on); if (calEl) show(calEl, on); if (noteEl) show(noteEl, on); if (!on) return;
+  show(askEl, on); if (calEl) show(calEl, on); if (noteEl) show(noteEl, false); if (!on) return;
   const head = (kids[4] as CastHero).nodes?.Head; if (!head) return;
   const w = head.getWorldPosition(new THREE.Vector3()), p = toScreen(w.x + 0.05, w.y + 0.32, w.z);
-  askEl.style.left = '8px'; askEl.style.top = (p.y - 6) + 'px'; if (calEl && Math.abs(calTop - (p.y - 14)) > 10) { calTop = p.y - 14; calEl.style.top = calTop.toFixed(0) + 'px'; if (noteEl) noteEl.style.top = (calTop - 132).toFixed(0) + 'px'; }   // hung on the wall: it does not jiggle with Dad askEl.style.setProperty('--tail', Math.max(14, p.x - 18) + 'px');
+  askEl.style.left = '8px'; askEl.style.top = (p.y - 6) + 'px'; if (calEl && Math.abs(calTop - (p.y - 14)) > 10) { calTop = p.y - 14; calEl.style.top = calTop.toFixed(0) + 'px'; if (noteEl) noteEl.style.top = (calTop - 132).toFixed(0) + 'px'; }   // hung on the wall: it does not jiggle with Dad
+  askEl.style.setProperty('--tail', Math.min(120, Math.max(14, p.x - 18)) + 'px');
 }
 setPlaying(() => (heroIdxSafe() === 1 ? 'mila' : 'keira'));
 function setHome() {
@@ -3120,8 +3550,8 @@ function setHome() {
     : nz ? `${nz.m - best} m to <b>${nz.name}</b>` : SOLO && best < END_M ? `${END_M - best} m to <b>the way out</b>` : `Past <b>${zoneOf(best).name}</b>, nobody knows`;
   if (SOLO) {
     const set = (id: string, t: string) => { const el = document.getElementById(id); if (el) el.textContent = t; };
-    set('floorsN', goalsDone(goals) + '/' + FLOORS.length); set('boxN', meta.jarsFull().size + '/' + meta.JARS.length); set('shopN', String(meta.pennies()));
-    { const any = spot.somethingToBuy(); show($('shopDot'), meta.UPGRADES.some((u) => { const p = meta.upPrice(u.id); return p > 0 && p <= meta.pennies(); })); const sd = document.getElementById('spotDot'); if (sd) show(sd, any); }
+    set('floorsN', (GOALS_OFF ? (save.best > 0 ? floorAt(save.best) + 1 : 0) : goalsDone(goals)) + '/' + FLOORS.length); set('quotesN', String(banter.heardLoad().size)); set('boxN', meta.jarsFull().size + '/' + meta.JARS.length); set('shopN', String(meta.pennies()));
+    { const any = spot.clothesToBuy(); show($('shopDot'), meta.UPGRADES.some((u) => { const p = meta.upPrice(u.id); return p > 0 && p <= meta.pennies(); })); const sd = document.getElementById('spotDot'); if (sd) show(sd, any); }
     setLiftUi(); setAsk(); setCal(); setNote();
   }
   const bar = document.getElementById('bookBar'); if (bar) bar.style.width = (book.found / BOOK_TOTAL * 100).toFixed(0) + '%';
@@ -3140,36 +3570,77 @@ if (BDAY) {
 // ---- the standalone's three sheets: the floors, the Lost and Found box, and Settings (one panel, three faces)
 const sheetEl = document.getElementById('sheet');
 let sheetUp = '';
+type ScrapKind = 'box' | 'floors' | 'quotes' | 'secrets';
+let scrapLast: ScrapKind = 'box';
+const SCRAP: { k: ScrapKind; name: string; icon: string }[] = [
+  { k: 'box', name: 'Jars', icon: '<path d="M8 3.5h8M7.5 6h9l.5 2.5c1.3.9 2 2.2 2 3.7V19a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6.8c0-1.5.7-2.8 2-3.7z"/><path d="M5 13h14"/>' },
+  { k: 'floors', name: 'Floors', icon: '<path d="M7 2.5v19M17 2.5v19M7 6.5h10M7 11.5h10M7 16.5h10"/>' },
+  { k: 'quotes', name: 'Quotes', icon: '<path d="M4 5.5h16v10H11l-4.5 4v-4H4z"/>' },
+  { k: 'secrets', name: 'Secrets', icon: '<path d="M9.2 9a3 3 0 1 1 4.3 2.7c-.9.4-1.5 1.2-1.5 2.2v.6"/><path d="M12 18.4v.1"/>' },
+];
+function scrapTabs(kind: string) {
+  const el = document.getElementById('sheetTabs'); if (!el) return;
+  const on = SCRAP.some((t) => t.k === kind); show(el, on); if (!on) return;
+  scrapLast = kind as ScrapKind;
+  const cnt: Record<ScrapKind, string> = { box: `${meta.jarsFull().size}/${meta.JARS.length}`, floors: `${save.best > 0 ? floorAt(save.best) + 1 : 0}/${FLOORS.length}`, quotes: String(banter.heardLoad().size), secrets: `${pull.secretsFound().size}/${pull.SECRETS.length}` };
+  el.innerHTML = '';
+  for (const t of SCRAP) {
+    const b = document.createElement('button'); b.className = 'stab' + (t.k === kind ? ' sel' : ''); b.setAttribute('aria-label', t.name);
+    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${t.icon}</svg><b>${t.name}</b><small>${cnt[t.k]}</small>`;
+    b.onclick = () => { if (t.k !== sheetUp) openSheet(t.k); };
+    el.appendChild(b);
+  }
+}
 function closeSheet() { if (!sheetEl || !sheetUp) return; sheetUp = ''; show(sheetEl, true); show(sheetEl, false); if (state === 'title') show(ui.menu, true); }
-function openSheet(kind: 'floors' | 'box' | 'settings' | 'grown' | 'shop' | 'secrets') {
+function openSheet(kind: 'floors' | 'box' | 'settings' | 'grown' | 'shop' | 'secrets' | 'quotes') {
   if (!sheetEl) return;
   audio.unlock(); audio.click();
   sheetUp = kind; sheetEl.dataset.kind = kind;
   const body = $('sheetBody'), title = $('sheetTitle'), count = $('sheetCount'); body.innerHTML = ''; body.scrollTop = 0;
+  scrapTabs(kind);
   if (kind === 'floors') {
     const sights = pull.sightsSeen();
-    title.textContent = 'The Floors'; count.textContent = `${goalsDone(goals)} of ${FLOORS.length} goals · ${sights.size} of ${pull.SIGHTS.length} sights`;
+    title.textContent = 'Scrapbook'; count.textContent = `${GOALS_OFF ? `${save.best > 0 ? floorAt(save.best) + 1 : 0} of ${FLOORS.length} floors` : `${goalsDone(goals)} of ${FLOORS.length} goals`} · ${sights.size} of ${pull.SIGHTS.length} sights`;
     const top = floorAt(save.best);
-    for (let i = FLOORS.length - 1; i >= 0; i--) {
-      const f = FLOORS[i], seen = i <= top + 1, done = goals[i] >= f.need, d = document.createElement('div');
-      d.className = 'frow' + (done ? ' done' : '') + (i > top ? ' ahead' : '') + (seen ? '' : ' dark');
+    // round 15: the floors nobody has reached fold into one row, so the list opens on where you are, not on 13 rows of "? ? ?"
+    const hidden = FLOORS.length - 1 - (top + 1);
+    if (hidden > 0) { const d = document.createElement('div'); d.className = 'frow dark more'; d.innerHTML = `<span class="no">?</span><span class="tx"><b>${hidden} more floors</b><small>All the way up to the way out, ${END_M.toLocaleString()} m.</small></span>`; body.appendChild(d); }
+    for (let i = Math.min(FLOORS.length - 1, top + 1); i >= 0; i--) {
+      const f = FLOORS[i], seen = i <= top + 1, done = GOALS_OFF ? false : goals[i] >= f.need, d = document.createElement('div');
+      d.className = 'frow' + (done ? ' done' : '') + (i > top ? ' ahead' : '') + (seen ? '' : ' dark') + (i === top && save.best > 0 ? ' here' : '');
       const pct = Math.round(Math.min(1, goals[i] / f.need) * 100);
-      d.innerHTML = `<span class="no">${i + 1}</span><span class="tx"><b>${seen ? f.name : '? ? ?'}</b><small>${seen ? (i > top ? `Starts at ${f.m} m. ` : '') + f.goal : 'Nobody has been up this far.'}</small>`
-        + (seen && !done && f.need > 1 && i <= top ? `<i class="bar"><u style="width:${pct}%"></u></i>` : '')
-        + (sights.has(i) ? `<small class="sg">${pull.SIGHTS[i][0]}. ${pull.SIGHTS[i][1]}</small>` : i <= top ? '<small class="sg unseen">One sight here, not seen yet.</small>' : '') + `</span>` + (done ? '<em>DONE</em>' : seen && i <= top && f.need > 1 ? `<em class="n">${Math.floor(goals[i])}/${f.need}</em>` : '');
+      d.innerHTML = `<span class="no">${i + 1}</span><span class="tx"><b>${seen ? f.name : '? ? ?'}</b><small>${seen ? (GOALS_OFF ? `${i > top ? 'Starts at' : 'From'} ${f.m.toLocaleString()} m.` : (i > top ? `Starts at ${f.m} m. ` : '') + f.goal) : 'Nobody has been up this far.'}</small>`
+        + (!GOALS_OFF && seen && !done && f.need > 1 && i <= top ? `<i class="bar"><u style="width:${pct}%"></u></i>` : '')
+        + (sights.has(i) ? `<small class="sg">${pull.SIGHTS[i][0]}. ${pull.SIGHTS[i][1]}</small>` : '') + `</span>` + (done ? '<em>DONE</em>' : GOALS_OFF ? (i === top && save.best > 0 ? `<em class="here">${save.best.toLocaleString()} m</em>` : i < top ? '<em>BEEN</em>' : '') : seen && i <= top && f.need > 1 ? `<em class="n">${Math.floor(goals[i])}/${f.need}</em>` : '');
       body.appendChild(d);
     }
+  } else if (kind === 'quotes') {
+    // round 14: the quotes book. Every line the family has said, and a blank for each one still to hear
+    const all = banter.allEntries(), heard = banter.heardLoad(), got = all.filter((e) => heard.has(e.id)).length;
+    const NAME: Record<string, string> = { dad: 'DAD', mom: 'MOM', iris: 'IRIS', lulu: 'LULU', geo: 'GEORGE', me: '' };
+    const meName = (e: banter.Entry) => (e.id.startsWith('i-') ? 'IRIS' : e.id.startsWith('l-') ? 'LULU' : e.id.startsWith('m-') ? 'MOM' : e.id.startsWith('d-') ? 'DAD' : 'YOU');
+    title.textContent = 'Scrapbook'; count.textContent = `${got} of ${all.length}`;
+    const lede = document.createElement('p'); lede.className = 'lede'; lede.textContent = 'Everything the family has said. Climb higher to hear more.'; body.appendChild(lede);
+    const order = [...all.filter((e) => heard.has(e.id)), ...all.filter((e) => !heard.has(e.id))];
+    order.forEach((e, k) => {
+      const has = heard.has(e.id), d = document.createElement('div'); d.className = 'qrow' + (has ? '' : ' unk');
+      const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      d.innerHTML = `<span class="no">${k + 1}</span><span class="tx">` + (has
+        ? e.lines.map(([w, t]) => `<p><b>${w === 'me' ? meName(e) : NAME[w]}</b>${esc(t.replace('{m}', '...').replace('{find}', 'something').replace('{floor}', 'That floor').replace('{last}', '...'))}</p>`).join('')
+        : `<p>? ? ?</p><small>${e.hint}</small>`) + '</span>';
+      body.appendChild(d);
+    });
   } else if (kind === 'secrets') {
     const got = pull.secretsFound();
-    title.textContent = 'Nobody Tells You'; count.textContent = `${got.size} of ${pull.SECRETS.length}`;
-    const lede = document.createElement('p'); lede.className = 'lede'; lede.textContent = `Thirteen things the couch does that nobody tells you about. Each one found is worth ${pull.SECRET_PAY} pennies.`; body.appendChild(lede);
+    title.textContent = 'Scrapbook'; count.textContent = `${got.size} of ${pull.SECRETS.length}`;
+    const lede = document.createElement('p'); lede.className = 'lede'; lede.textContent = `${pull.SECRETS.length} things the couch does that nobody tells you. Each one is worth ${pull.SECRET_PAY} pennies.`; body.appendChild(lede);
     pull.SECRETS.forEach((sec, k) => {
       const has = got.has(sec.id), d = document.createElement('div'); d.className = 'secrow' + (has ? '' : ' unk');
       d.innerHTML = `<span class="no">${has ? k + 1 : '?'}</span><span class="tx"><b>${has ? sec.name : sec.hint}</b>${has ? `<small>${sec.what}</small>` : ''}</span>` + (has ? '<em>FOUND</em>' : '');
       body.appendChild(d);
     });
   } else if (kind === 'shop') {
-    title.textContent = 'The Penny Jar'; count.textContent = '';
+    title.textContent = 'Upgrades'; count.textContent = '';
     const head = document.createElement('div'); head.className = 'shophead'; body.appendChild(head);
     const paint = () => {
       head.innerHTML = `<span class="nut"></span>${meta.pennies()}`;
@@ -3178,7 +3649,7 @@ function openSheet(kind: 'floors' | 'box' | 'settings' | 'grown' | 'shop' | 'sec
         const lv = meta.upLevel(u.id), price = meta.upPrice(u.id), d = document.createElement('div'); d.className = 'shoprow';
         const pips = u.prices.length > 1 ? `<span class="pips">${u.prices.map((_, k) => `<i class="${k < lv ? 'on' : ''}"></i>`).join('')}</span>` : '';
         const sub = u.id === 'lift' && lv ? (save.best >= 500 ? 'Pick where to start, just above JUMP IN' : 'Reach 500 m to open the first stop') : u.what;
-        d.innerHTML = `<span class="tx"><b>${u.name}</b><small>${sub}</small>${pips}</span>`;
+        d.innerHTML = `<span class="ic">${UP_ICON[u.id]}</span><span class="tx"><b>${u.name}</b><small>${sub}</small>${pips}</span>`;
         const b = document.createElement('button');
         if (!price) { b.className = 'max'; b.textContent = u.prices.length > 1 ? 'MAX' : 'OWNED'; }
         else { b.className = price <= meta.pennies() ? '' : 'no'; b.innerHTML = `<span class="nut"></span>${price}`; b.setAttribute('aria-label', `Buy ${u.name} for ${price} pennies`); }
@@ -3194,7 +3665,7 @@ function openSheet(kind: 'floors' | 'box' | 'settings' | 'grown' | 'shop' | 'sec
   } else if (kind === 'box') {
     const box = boxLoad(), n: Record<string, number> = {}; for (const id of box) n[id] = (n[id] || 0) + 1;
     const full = meta.jarsFull(n);
-    title.textContent = 'The Jars'; count.textContent = `${full.size} of ${meta.JARS.length} full`;
+    title.textContent = 'Scrapbook'; count.textContent = `${full.size} of ${meta.JARS.length} full`;
     // every find belongs in somebody's jar; a full jar changes something in the living room
     const order = [...meta.JARS].sort((a, b) => Number(full.has(a.id)) - Number(full.has(b.id)));
     for (const j of order) {
@@ -3244,9 +3715,11 @@ function applySettings() {
 if (SOLO) {
   document.documentElement.classList.add('solo');
   applySettings();
-  for (const [id, kind] of [['floorsBtn', 'floors'], ['boxBtn', 'box'], ['gearBtn', 'settings']] as const) { const b = document.getElementById(id); if (b) { show(b, true); b.onclick = () => openSheet(kind); } }
+  // round 15: the jars, floors, quotes and secrets are four tabs of one Scrapbook (one button instead of four labels and a note)
+  { const g = document.getElementById('gearBtn'); if (g) { show(g, true); g.onclick = () => openSheet('settings'); } }
+  { const sb = document.getElementById('scrapBtn'); if (sb) { show(sb, true); sb.onclick = () => openSheet(scrapLast); } }
   document.getElementById('bookBtn')?.style.setProperty('display', 'none');
-  { const b = document.getElementById('shopBtn'); if (b) { show(b, true); b.onclick = () => openSpot('shop'); } }   // round 11: the pennies open the Workshop in the Spotlight   // round 5: the Book is a row in the Jars sheet
+  { const b = document.getElementById('shopBtn'); if (b) { show(b, true); b.onclick = () => openSheet('shop'); } }   // round 11: the pennies open the Workshop in the Spotlight   // round 5: the Book is a row in the Jars sheet
   const lb = document.getElementById('liftBtn'); if (lb) lb.onclick = () => { const st = meta.liftStops(save.best); liftSel = st[(st.indexOf(liftNow()) + 1) % st.length]; audio.click(); setLiftUi(); };
   const back = document.getElementById('sheetBack'); if (back) back.onclick = () => { audio.click(); if (sheetUp === 'grown') openSheet('settings'); else closeSheet(); };
   ui.soundBtn.style.display = 'none';
@@ -3333,7 +3806,7 @@ function hitHazard(h: Hazard) {
   if (B.hurt > 0) return;
   ev('hurt:' + h.kind); rollBreak();
   if (biting) h.t += SNAP_OPEN - (h.t % SNAP_CYCLE);   // the trap snaps shut on you
-  B.hurt = 1.2;
+  B.hurt = 1.2; if (SOLO) audio.yelp(meId());
   lastHurt = { kind: h.kind, rare: h.rare ?? '', t: time };
   runBites.push(h.rare ?? (h.kind === 'snapper' ? 'snapCushion' : h.kind === 'peeper' ? 'dustBunny' : h.kind === 'lantern' ? 'lintAngler' : h.kind));
   B.vy = -6; B.boostReady = false; perfectStreak = 0; pound = false; hold = null; (bob as any).tuck = 0; airMove = 0;
@@ -3407,6 +3880,7 @@ function hazardsAndPowers(dt: number) {
 
 function collectPower(p: Power) {
   flash(); vibrate(40);
+  if (p.kind === 'puff') { eatPuff(p); return; }
   if (p.kind === 'magnet') { audio.buy(); B.magnet = SOLO ? run.magnetT : MAGNET_TIME; pop('PENNY MAGNET!', 'perfect'); }
   else if (p.kind === 'home') {
     // a lost thing on its way home. Somebody upstairs has gone looking for it, so up it goes, and she goes with it.
@@ -3416,6 +3890,240 @@ function collectPower(p: Power) {
     audio.homeHum(); shake = 0.2;
   }
   else { audio.buy(); B.rush = RUSH_TIME; pop(BDAY ? 'WHOOSH!' : 'ROCKET RUSH!', 'super', { x: VW() / 2, y: window.innerHeight * 0.3 }); audio.dive(); shake = 0.3; }
+}
+
+// ---- round 17: what the hero says out loud mid-climb (the tape labels are for the game's own words, CHEESE BALL!, OOF!;
+// what Dad mutters is his). Round 18 (Luke: "the little comments as dad is jumping are hard to look at when he's bouncing
+// around"): the line no longer rides over his head. It sits still, low on the screen like a caption, with the speaker's
+// face beside it, and stays a little longer. Nothing about it moves once it is up.
+const HS = { el: null as HTMLElement | null, t: 0, said: {} as Record<string, number> };
+function heroSay(text: string, secs = 3, delay = 0) {
+  if (delay > 0) { setTimeout(() => { if (state === 'play' && !pit && !rst) heroSay(text, secs); }, delay * 1000); return; }
+  if (!HS.el) { HS.el = document.createElement('div'); HS.el.className = 'hsay'; HS.el.innerHTML = '<img alt=""><span></span>'; document.body.appendChild(HS.el); }
+  const mug = faces[heroIdx()] ?? '', img = HS.el.firstElementChild as HTMLImageElement; if (mug) img.src = mug; img.style.display = mug ? '' : 'none';
+  HS.el.lastElementChild!.textContent = text; HS.el.classList.remove('on'); void HS.el.offsetWidth; HS.el.classList.add('on'); HS.t = secs;
+  audio.blip(meId() === 'dad' ? 180 : meId() === 'mom' ? 330 : meId() === 'iris' ? 520 : 620);
+}
+/** one of a short list: each line in order the first time round, then now and then (so a line never wears out) */
+function heroSayOnce(key: string, lines: string[], delay = 0, later = 0.3) {
+  const n = HS.said[key] ?? 0;
+  if (n >= lines.length && Math.random() > later) return;
+  HS.said[key] = n + 1; heroSay(n < lines.length ? lines[n] : lines[Math.floor(Math.random() * lines.length)], 3, delay);
+}
+function heroSayStep(dt: number) {
+  if (!HS.el || HS.t <= 0) return;
+  HS.t -= dt; if (HS.t <= 0 || state !== 'play') { HS.t = 0; HS.el.classList.remove('on'); }
+}
+
+// ---- round 17: CHEESE PUFFS (Luke: "cheese puffs appear in game periodically and they give you an energy boost. maybe dad
+// isnt so wobbly anymore he bounces harder and with purpose"). Grab one out of the air: crunch, and for PUFF_TIME seconds
+// every bounce goes higher, he steers sharper, and Dad stops flailing and goes up straight as a post, trailing orange dust.
+const PUFF_TIME = 9, PUFF_BOUNCE = 1.2;
+let puffT = 0;
+const PUFF_LINES: Record<string, string[]> = {
+  dad: ["Cheese ball. Don't tell your mother.", 'Orange fingers. Worth it.', 'Found it in the couch. Still crunchy.', 'Dinner.', "I don't know how old that was."],
+  mom: ['Just the one.', "Oh, that's dreadful. Lovely.", 'Nobody saw that.'],
+  iris: ['Protein.', 'Ten second rule.', 'Statistically still food.'],
+  lulu: ['CHEESE!', 'My fingers are orange!', 'Mmmmore.'],
+};
+function eatPuff(p: Power) {
+  puffT = PUFF_TIME; vibrate(30); audio.crunch(); meet('freshpuff');
+  pop('CHEESE BALL!', 'perfect');
+  heroSayOnce('puff', PUFF_LINES[meId()] ?? PUFF_LINES.dad, 0.4);
+  particles.emit(p.x, p.y, 0, 18, { color: [0xff6a00, 0xff8c1a, 0xffc060], speed: 3.2, size: 0.07, life: 0.6 });
+  if (B.vy < 6) B.vy = Math.max(B.vy, 0) * 0.4 + 9;   // and a kick upward right now, so you feel it
+  launchFx(0.7);
+}
+/** called as a bounce leaves a seat: a cheesy one goes higher and leaves a puff of orange dust */
+function cheesyBounce(top: number) {
+  if (puffT <= 0) return;
+  B.vy *= PUFF_BOUNCE; launchFx(0.6);
+  particles.emit(B.x, top + 0.1, 0.2, 14, { color: [0xff8c1a, 0xffc060, 0xffe0a0], speed: 2.6, up: 2, size: 0.09, life: 0.6, spread: 1.1 });
+}
+
+// ---- round 17: DAD'S MOVES (Luke: "dads sneeze isnt funny and doesnt really work. we need a new move for him" -> "i'd like
+// to see all of the dad moves. if theyre all good then we pick one for default and the others are bought in the store").
+// All four are built and all four are free to try in the Shop for now:
+//   POP ROCKET  he shakes his can of pop and rides the fizz up (once a jump). Then he burps.
+//   BELLY FLOP  down he comes, flat, and the seat throws him back up a third higher. Flattens what he lands near.
+//   HAT TOSS    his trucker hat goes out like a frisbee and comes back: it knocks creatures off and brings pennies home.
+//   PANTS HIKE  thumbs in the belt loops, jeans up to his ribs, and a hop off nothing at all (twice a jump).
+// Round 18 (Luke: "Dads move is no good. He needs a ninja move. Upper cut or a flying horse kick"): both are built, and
+// the uppercut is what he does unless another is picked in the Shop (save dadmove.v2; v1 held the round 17 pick and is
+// left exactly as it was). The four round 17 moves are still in the Shop until Luke says whether they stay.
+//   UPPERCUT           a rising punch, fist straight up, one turn on the spot. Lifts him (once a jump) and clears what is
+//                      over and around him.
+//   FLYING HORSE KICK  laid out flat, heel first, straight across the screen. Clears everything in his way, hangs level
+//                      while he flies (once a jump), and ends in a small hop.
+type DadMove = 'upper' | 'horse' | 'rocket' | 'flop' | 'hat' | 'hike';
+const DAD_MOVES: { id: DadMove; name: string; what: string; icon: string }[] = [
+  { id: 'upper', name: 'Uppercut', what: 'A rising punch. Lifts him up', icon: 'M9 22v-7l-2-2V8a2 2 0 0 1 2-2h5a3 3 0 0 1 3 3v4l-2 2v7M10 6V3M13 6V2M16 7V4M3 4l2 2M3 10h2M21 10h-1' },
+  { id: 'horse', name: 'Horse Kick', what: 'Flies across, heel first', icon: 'M2 9h3M1 13h4M3 17h2M8 13h9l4-2v5h-4M10 13l-1-4 3-2M12 13l-2 5 3 2M8 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3' },
+  { id: 'rocket', name: 'Pop Rocket', what: 'Rides the fizz up', icon: 'M9 3h6l1 3v12a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V6zM7 22l2-2M12 23v-2M17 22l-2-2' },
+  { id: 'flop', name: 'Belly Flop', what: 'Slams down, bounces higher', icon: 'M2 9h3l3 2h8l3-2h3M8 11l-2 4M16 11l2 4M4 20h16M12 15v3' },
+  { id: 'hat', name: 'Hat Toss', what: 'Knocks things off, grabs pennies', icon: 'M3 15c0-6 3-9 8-9s7 3 7 8M2 15h20c0 2-2 3-4 3H6c-2 0-4-1-4-3z' },
+  { id: 'hike', name: 'Pants Hike', what: 'A hop off nothing, twice', icon: 'M7 3h10v7l-1 11h-3l-1-8-1 8H8L7 10zM7 6h10M12 1v2M9 1l1 2M15 1l-1 2' },
+];
+const DAD_HIT: Record<DadMove, string> = { upper: 'KAPOW!', horse: 'HI-YA!', rocket: 'FIZZ!', flop: 'SQUASH!', hat: 'HAT TRICK!', hike: 'HUP!' };
+// Luke 2026-12-03: "Drop all four". Only the two ninja moves can be picked; a saved pick of an old one falls back to the
+// uppercut. The old moves' code is left in place, unreachable, in case one is ever wanted back.
+const NINJA: DadMove[] = ['upper', 'horse'];
+const isMove = (v: unknown): v is DadMove => NINJA.includes(v as DadMove);
+let dadMove: DadMove = (() => { const q = params.get('move'); if (isMove(q)) return q; try { const v = localStorage.getItem('dadmove.v2'); if (isMove(v)) return v; } catch { /* storage blocked */ } return 'upper'; })();
+function setDadMove(m: DadMove) { dadMove = m; try { localStorage.setItem('dadmove.v2', m); } catch { /* storage blocked */ } }
+const dadMoveName = () => DAD_MOVES.find((d) => d.id === dadMove)!.name;
+const ROCKET_LINES = ['Excuse me.', 'That was the pop.', 'Better out than in.', 'Pardon.', "Don't tell your mother."];
+const FLOP_LINES = ['I meant to do that.', 'Nailed it.', 'My everything.', "That's going to bruise.", 'Ten out of ten.'];
+const HAT_LINES = ['Good hat.', 'Still got it.', "That's my good hat.", 'Fetch.'];
+const UPPER_LINES = ['Saw that on TV.', 'Yellow belt. Nineteen eighty-six.', 'I pulled something.', "Don't tell your mother I can do that.", 'My shoulder.'];
+const HORSE_LINES = ['Hi-ya. Ow.', 'I took one karate class.', "That's my good hip.", 'Felt that in my hamstring.', 'Still got it. Lost it.'];
+const R18 = { dashT: 0, dashDir: 1, hop: false, upT: 0 };
+const HIKE_LINES = ['There we go.', 'Too far.', 'Higher.', "That's better. No it isn't."];
+const R17 = { rocketT: 0, burpT: -1, hat: null as null | { m: THREE.Group; t: number; dir: number; x0: number; y0: number; x: number; y: number; hit: Set<object> }, hatMesh: null as THREE.Group | null, caps: [] as THREE.Object3D[], can: null as THREE.Object3D | null, groanT: 3, hikes: 0 };
+function dadTap() {
+  if (state !== 'play' || paused || B.rush > 0 || hold) return;
+  const who = me(), hb = bob as CastHero;
+  const dir = Math.abs(B.vx) > 0.4 ? Math.sign(B.vx) : cartDir; cartDir = dir;
+  const prelude = (reach: number, time: number) => { kickCD = Math.max(KICK_CD, time + 0.1); kickT = time; kickHits = 0; kickR = reach + (reach > 0 && run.jars.has('flannel') ? 0.7 : 0); bob.spin = 0; B.spinV = 0; spellT = 0.2; spellRing.position.set(B.x, B.y + 0.9, 0.1); show(ui.hint, false); setKickUi(); };
+  if (dadMove === 'upper') {
+    if (kickCD > 0) return;
+    prelude(who.reach + 0.25, 0.4); pound = false; hb.tuck = 0; spellRing.position.set(B.x, B.y + 1.5, 0.1);
+    hb.move('upper', 0.5, dir); audio.upper(); vibrate(18); R18.upT = 0.3;
+    if (airMove > 0) { airMove = 0; B.vy = Math.max(B.vy, 0) * 0.3 + 13; bob.kick(-7); launchFx(0.8); pop('HI-YA!', 'boost'); }
+    particles.emit(B.x, B.y + 1.2, 0.25, 12, { color: [0xffffff, 0xffe14a, 0xff8a5a], speed: 3, up: 6, size: 0.08, life: 0.35, spread: 0.7 });
+  } else if (dadMove === 'horse') {
+    if (kickCD > 0) return;
+    prelude(who.reach, 0.36); pound = false; hb.tuck = 0;
+    hb.move('horse', 0.46, dir); audio.horse(); vibrate(18);
+    R18.dashDir = dir; R18.dashT = airMove > 0 ? 0.3 : 0.14; R18.hop = airMove > 0;
+    if (airMove > 0) { airMove = 0; pop('HI-YA!', 'boost'); }
+  } else if (dadMove === 'rocket') {
+    if (kickCD > 0) return;
+    prelude(who.reach, 0.5); pound = false; hb.tuck = 0;
+    if (airMove > 0) {
+      airMove = 0; B.vy = Math.max(B.vy, 0) * 0.3 + 14; R17.rocketT = 0.55; R17.burpT = 0.95;
+      hb.move('rocket', 0.75); bob.kick(-7); audio.fizz(); vibrate(25); launchFx(0.9); shake = Math.max(shake, 0.15);
+      pop('FSSSHHH!', 'boost');
+    } else { hb.move('rocket', 0.3); audio.pfft(); particles.emit(B.x, B.y + 0.6, 0.3, 5, { color: [0xffffff, 0xffe9d0], speed: 1.2, up: -1.5, size: 0.06, life: 0.3 }); }
+  } else if (dadMove === 'flop') {
+    if (pound || kickCD > 0) return;
+    prelude(0, 0); kickT = 0; kickCD = 0.25;
+    pound = true; B.vy = Math.min(B.vy, 0) - 19; B.float = 0; hb.flopDir = dir;
+    audio.whoosh(); audio.yelp('dad'); vibrate(20); pop('TIMBER!', 'boost');
+  } else if (dadMove === 'hat') {
+    if (R17.hat) return;
+    prelude(0, 0); kickT = 0; kickCD = 0.2;
+    hatThrow(dir); hb.move('hat', 0.45, dir); audio.hatSpin(); vibrate(15);
+  } else {
+    if (kickCD > 0) return;
+    prelude(who.reach * 0.75, 0.3); pound = false; hb.tuck = 0;
+    hb.move('hike', 0.5); audio.hike(); vibrate(18);
+    if (airMove > 0 || R17.hikes < 2) {
+      airMove = 0; R17.hikes++; B.vy = Math.max(B.vy, 0) * 0.25 + (R17.hikes === 1 ? 10.5 : 8.5); bob.kick(-8); launchFx(0.5);
+      pop(R17.hikes === 1 ? 'HUP!' : 'HIGHER!', 'boost');
+      particles.emit(B.x, B.y + 0.2, 0.2, 10, { color: [0x6f8fc0, 0xffffff, 0xd9c3a0], speed: 2.2, up: -2, size: 0.07, life: 0.4, spread: 1.2 });
+      if (R17.hikes === 2) heroSayOnce('hike', HIKE_LINES, 0.25);
+    }
+  }
+}
+function capMesh() {
+  // his trucker hat, on its own: a dome, a white foam front, a peak
+  const g = new THREE.Group(), cols = { cap: 0x2c4a7c, front: 0xf4f0e4, peak: 0x2c4a7c };
+  const d = kids[4]?.root.getObjectByName('Dad_cap') as THREE.Mesh | undefined, f = kids[4]?.root.getObjectByName('Dad_capfront') as THREE.Mesh | undefined, pk = kids[4]?.root.getObjectByName('Dad_cappeak') as THREE.Mesh | undefined;
+  const colOf = (_m: THREE.Mesh | undefined, fb: number) => fb;   // the model's own cap is coloured by its texture (its material is white), so the flying one is painted to match
+  const mk = (c: number) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), mk(colOf(d, cols.cap))); dome.scale.y = 0.85; g.add(dome);
+  const front = new THREE.Mesh(new THREE.SphereGeometry(0.204, 14, 8, -Math.PI * 0.32 + Math.PI / 2, Math.PI * 0.64, 0.12, Math.PI / 2 - 0.12), mk(colOf(f, cols.front))); front.scale.y = 0.87; g.add(front);
+  const peak = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.022, 18, 1, false, -Math.PI / 2, Math.PI), mk(colOf(pk, cols.peak))); peak.position.set(0, 0.012, 0.16); peak.scale.z = 1.15; g.add(peak);
+  g.scale.setScalar(1.7);   // bigger than life, so it reads from the game camera
+  return g;
+}
+function hatThrow(dir: number) {
+  if (!R17.hatMesh) { R17.hatMesh = capMesh(); scene.add(R17.hatMesh); R17.caps = ['Dad_cap', 'Dad_capfront', 'Dad_cappatch', 'Dad_cappeak'].map((n) => kids[4].root.getObjectByName(n)).filter((o): o is THREE.Object3D => !!o); }
+  for (const c of R17.caps) { c.userData.r17vis = c.visible; c.visible = false; }
+  R17.hatMesh.visible = true;
+  R17.hat = { m: R17.hatMesh, t: 0, dir, x0: B.x, y0: B.y + 1.7, x: B.x, y: B.y + 1.7, hit: new Set() };
+}
+function hatStep(dt: number) {
+  const hh = R17.hat; if (!hh) return;
+  const DUR = 0.95, OUT = 4.6;
+  hh.t += dt; const u = Math.min(1, hh.t / DUR);
+  // out fast in a flat curve, hangs at the far end, and comes home to wherever his head is now
+  const o = Math.sin(Math.PI * Math.min(1, u * 1.08)), back = u * u * (3 - 2 * u), hx = B.x, hy = B.y + 1.7;
+  hh.x = THREE.MathUtils.lerp(hh.x0, hx, back) + hh.dir * OUT * o; hh.y = THREE.MathUtils.lerp(hh.y0, hy, back) + Math.sin(Math.PI * 2 * u) * 0.55;
+  hh.m.position.set(hh.x, hh.y, 0.25); hh.m.rotation.set(0.25, hh.t * 26, 0.12);
+  particles.emit(hh.x, hh.y, 0.1, 2, { color: [0xffffff, 0xffe9a8, 0xcfd8ea], speed: 0.5, size: 0.09, life: 0.3 });
+  for (const h of level.hazards) if (h.alive && h.kind !== 'lolly' && !hh.hit.has(h) && Math.hypot(h.x - hh.x, hazY(h) - hh.y) < 0.95) { hh.hit.add(h); kickHits = hh.hit.size - 1; kickHit(h); }
+  for (const b of level.bolts) if (b.alive && Math.hypot(b.x - hh.x, b.y - hh.y) < 0.75) { b.alive = false; pickCoin(b); }
+  for (const p of level.powers) if (p.alive && p.kind !== 'home' && Math.hypot(p.x - hh.x, p.y - hh.y) < 0.75) { p.alive = false; collectPower(p); }
+  if (u >= 1) {
+    hh.m.visible = false; for (const c of R17.caps) c.visible = c.userData.r17vis ?? true;
+    const n = hh.hit.size; R17.hat = null; audio.hatBack(); bob.kick(3);
+    if (n > 0) heroSayOnce('hat', HAT_LINES, 0.1);
+  }
+}
+function hatOff() { if (R17.hat) { R17.hat.m.visible = false; for (const c of R17.caps) c.visible = c.userData.r17vis ?? true; R17.hat = null; } }
+/** every frame of a climb: the cheese puff wearing off, the moves in flight, the brick zombie's groan */
+function r17Step(dt: number) {
+  const hb = bob as CastHero, dad = meId() === 'dad';
+  if (puffT > 0) {
+    puffT -= dt;
+    if (Math.random() < dt * 22) particles.emit(B.x + (Math.random() - 0.5) * 0.5, B.y + 0.5 + Math.random() * 0.8, -0.1, 1, { color: [0xff8c1a, 0xffc060], speed: 0.4, up: -1.2, size: 0.07, life: 0.45 });
+    if (puffT <= 0 && dad) heroSayOnce('puffend', ["That's worn off.", 'Need another one.', 'And... tired again.'], 0, 0.25);
+  }
+  hb.steady = puffT > 0 ? 1 : 0;
+  if (!dad) return;
+  if (justLanded) R17.hikes = 0;
+  // round 18: the flying horse kick carries him straight across, level, and lets him go with a small hop
+  if (R18.dashT > 0) {
+    R18.dashT -= dt; B.x += R18.dashDir * 13 * dt; B.vx = R18.dashDir * me().steer * 0.6;
+    if (R18.hop) B.vy = Math.max(B.vy, 1.2);
+    particles.emit(B.x - R18.dashDir * 0.7, B.y + 0.6 + Math.random() * 0.7, 0, 2, { color: [0xffffff, 0xffe9a8], speed: 0.6, size: 0.06, life: 0.25 });
+    if (R18.dashT <= 0 && R18.hop) { B.vy = Math.max(B.vy, 7.5); bob.kick(-4); }
+  }
+  if (R18.upT > 0) { R18.upT -= dt; particles.emit(B.x + (Math.random() - 0.5) * 0.3, B.y + 1.9, 0, 1, { color: [0xffffff, 0xffe14a], speed: 0.5, up: 2, size: 0.07, life: 0.25 }); }
+  hb.flop = pound && dadMove === 'flop' ? 1 : 0;
+  if (pound && dadMove === 'flop') {
+    // he drifts over the nearest seat under him, so a flop is a sure thing when there is a seat to hit
+    let best: Platform | null = null, bd = 1e9;
+    for (const p of level.platforms) { if (p.broken || p.gone || p.y > B.y - 0.3 || p.y < B.y - 9) continue; const d = Math.abs(p.x - B.x) + (B.y - p.y) * 0.25; if (Math.abs(p.x - B.x) < p.w / 2 + 2.4 && d < bd) { bd = d; best = p; } }
+    if (best) B.x += THREE.MathUtils.clamp(best.x - B.x, -1, 1) * Math.min(1, dt * 7) * Math.min(1, Math.abs(best.x - B.x));
+    if (Math.random() < 0.5) particles.emit(B.x + (Math.random() - 0.5) * 0.9, B.y + 1.2, 0, 1, { color: [0xffffff], speed: 0.3, up: 3, size: 0.05, life: 0.25 });
+  }
+  if (R17.rocketT > 0) {
+    R17.rocketT -= dt;
+    particles.emit(B.x + (Math.random() - 0.5) * 0.15, B.y + 0.55, 0.35, 3, { color: [0xffffff, 0xfff2dc, 0xffc98a], speed: 1.6, up: -7, size: 0.09, life: 0.4, grow: 0.8, spread: 0.5 });
+  }
+  if (R17.can) R17.can.scale.setScalar(1.45 * (hb.moveK === 'rocket' ? 1.5 : 1));
+  if (R17.burpT > 0) { R17.burpT -= dt; if (R17.burpT <= 0) { audio.burp(); hb.sneeze = 0.6; pop('BUUURP', 'zzz', toScreen(B.x + 0.5, B.y + 2.0)); particles.emit(B.x, B.y + 1.5, 0.4, 5, { color: [0xdff0c8, 0xffffff], speed: 0.8, up: 0.8, size: 0.07, life: 0.5, grow: 0.8 }); heroSayOnce('burp', ROCKET_LINES, 0.5); } }
+  hatStep(dt);
+  // a brick zombie close by moans (never more than once every few seconds)
+  R17.groanT -= dt;
+  if (R17.groanT <= 0) for (const h of level.hazards) if (h.alive && h.kind === 'brick' && Math.abs(h.x - B.x) < 2.6 && Math.abs(h.y - B.y) < 2.2) { audio.groan(); R17.groanT = 4 + Math.random() * 3; break; }
+}
+function r17Reset() { R18.dashT = 0; R18.upT = 0; puffT = 0; R17.rocketT = 0; R17.burpT = -1; R17.hikes = 0; R17.groanT = 3; hatOff(); HS.said = {}; HS.t = 0; HS.el?.classList.remove('on'); const hb = bob as CastHero; if (hb) { hb.steady = 0; hb.flop = 0; } }
+
+// ---- round 17: ONE RESTART FROM THE REST STOP. He falls, the screen blinks dark, and there he is back on the seat he
+// napped on, fast asleep. He wakes up: it was a dream. The seat is spent; the next fall is a fall.
+function cpFall() {
+  rst = { t: 0, done: false }; fadeEl?.classList.add('on'); vibrate(60); hold = null; endRide(); shove = 0; pound = false; hatOff();
+  if (kickEl) show(kickEl, false);
+}
+function rstStep(dt: number) {
+  const r = rst!; r.t += dt;
+  if (!r.done && r.t >= 0.34) {
+    r.done = true; const c = cp!; cp = null; cpChip();
+    const p = level.restartAt(c.x, c.y, c.w), top = p.y + PLAT_H / 2;
+    particles.clear(); stopRide(); tvOff(); handReset(Math.floor(maxY * METERS)); geoOff();
+    B.x = c.x; B.y = top; B.vx = 0; B.vy = BOUNCE * me().bounce * run.bounce; B.hurt = 0; B.rush = 0; B.magnet = 0; B.float = 0; stuck = 0; gum = false; puffT = 0; R17.rocketT = 0; R17.burpT = -1;
+    camY = camTargetY = top + 2.6; R10.lastTop = top; R10.close = 0;
+    level.fill(camY + 30);
+    bob.spin = 0; B.spinV = 0; (bob as any).tuck = 0; bob.root.position.set(B.x, B.y, B.z);
+    pitStart(top, p, true);
+    pitZoom = 1;   // already close on him when the dark lifts
+    setTimeout(() => fadeEl?.classList.remove('on'), 60);
+    rst = null;
+  }
 }
 
 // The comb (a ladder) and Grandpa's car keys (not yet).
@@ -3468,6 +4176,8 @@ function autopilotStep() {
 function step(dt: number) {
   if (state === 'intro') { introStage?.update(dt, introPlayer!); introPlayer?.update(dt); return; }
   time += dt;
+  if (rst) { if (state === 'play') { rstStep(dt); return; } rst = null; fadeEl?.classList.remove('on'); }
+  if (pit) { if (state === 'play') { pitStep(dt); return; } pit = null; }   // round 14: the climb holds still while he gets his breath back
   if (state === 'jumpin') jumpStep(dt);
   if (outro) outroStep(dt);
   if (state === 'title' || state === 'skins' || state === 'jumpin' || roomish()) {
@@ -3487,6 +4197,9 @@ function step(dt: number) {
       // Mila goes higher, never quite on the beat, and throws in a flip when she's the one picked.
       for (let i = 0; i < 2; i++) {
         if (i === busy || (SP.on && i === SP.who)) continue;
+        // round 14: in the Catwalk the girls sit down to watch (bouncing, they stood right behind Dad's head)
+        if (SOLO && SP.on) { const k = kids[i] as CastHero; k.seat = 'kid'; k.soft = false; k.airVy = null; k.crouchOv = null; k.spin = 0; if (k.pose !== 'idle') k.play('idle', 0.2); k.root.position.set(SPOT.kids[i].x + 0.08, ROOM_Y + SEAT_Y + 0.07 - hipH[i], SPOT.kids[i].z + 0.12);   /* round 18: a little further from Dad's elbow */ (k as any).sat14 = true; continue; }
+        if ((kids[i] as any).sat14) { (kids[i] as any).sat14 = false; (kids[i] as CastHero).seat = ''; }
         const t = hop[i], k = kids[i] as any, sel = i === heroSel;
         k.soft = true;
         if (k.pose !== 'jump') k.play('jump', 0.3);
@@ -3498,7 +4211,7 @@ function step(dt: number) {
           t.y = -0.05 * sn * t.depth;
           k.crouchOv = sn * t.depth * 0.7;
           k.airVy = (-t.vIn + (t.next + t.vIn) * ph) * 1.6;
-          if (t.wait <= 0) { t.y = 0; t.vy = t.v0 = t.next; t.n++; t.flip = i === 1 && sel && t.n % 4 === 0; }
+          if (t.wait <= 0) { t.y = 0; t.vy = t.v0 = t.next; t.n++; t.flip = i === 1 && sel && t.n % 4 === 0 && !NOFLIP; }
         } else {
           t.vy -= HOP_G * dt; t.y += t.vy * dt;
           if (t.flip) { const T = 2 * t.v0 / HOP_G, u = THREE.MathUtils.clamp((t.v0 - t.vy) / HOP_G / T, 0, 1), e2 = u * u * (3 - 2 * u); k.spin = -e2 * Math.PI * 2; }
@@ -3589,7 +4302,7 @@ function step(dt: number) {
         for (const p of level.platforms) {
           if (p.broken || p.gone) continue;
           const top = p.y + PLAT_H / 2;
-          if (prevY >= top - 0.02 && B.y <= top && Math.abs(B.x - p.x) < p.w / 2 + 0.28) { land(p); break; }
+          if (prevY >= top - 0.02 && B.y <= top && Math.abs(B.x - p.x) < p.w / 2 + 0.28 + (SOLO && pound ? 0.45 : 0)) { land(p); break; }   // round 17: a belly flop is wide
         }
         // round 9: just past the edge is a fingertip save, not a miss
         if (SOLO && !justLanded && !hold && state === 'play') for (const p of level.platforms) {
@@ -3604,7 +4317,7 @@ function step(dt: number) {
       }
       hazardsAndPowers(dt);
       if (BDAY) lostThings();
-      if (SOLO) { handStep(dt); tvStep(dt); geoStep(dt); }
+      if (SOLO) { handStep(dt); tvStep(dt); geoStep(dt); r17Step(dt); }
       if (trailT > 0) { trailT -= dt; if (B.vy > 12 && Math.random() < 0.5) particles.emit(B.x + (Math.random() - 0.5) * 0.4, B.y + 0.35, -0.1, 1, { color: SOLO ? me().color : [0xffffff], speed: 0.5, up: -2, size: 0.09, life: 0.32 }); }
       // pennies, dimes and quarters (the magnet pulls them in)
       for (const b of level.bolts) {
@@ -3634,6 +4347,7 @@ function step(dt: number) {
       if (SOLO && run.startM <= FLOORS[9].m && m >= FLOORS[9].m && goals[9] < FLOORS[9].need && m - FLOORS[9].m > goals[9]) goalSet(9, Math.min(m, FLOORS[10].m) - FLOORS[9].m);
       if (SOLO && m >= END_M && !outro && state === 'play') { goal('out', 1, END_M - 1); startOutro(); }
       if (SOLO && state === 'play') twistStep(dt, m);
+      if (SOLO && m >= restNext && m < END_M - 150) { restNext += REST_EVERY; pitDue = true; pitFloor = zoneAt(m).index; }
       if (SOLO) {
         if (R9.bestAt && !R9.passed && m > R9.bestAt) newBest();
         bestChip(m);
@@ -3641,7 +4355,7 @@ function step(dt: number) {
         sightsStep();
       }
       if (m >= nextMilestone) { bumpEl(ui.height); audio.milestone(); pop(`${nextMilestone} m!`, 'milestone', { x: VW() / 2, y: window.innerHeight * 0.25 }); nextMilestone += 100; }
-      if (B.y < camY - halfH - 1.2) { if (SOLO && run.catches > 0) catchFall(); else if (SOLO && room) startSpit(); else gameOver(); }
+      if (B.y < camY - halfH - 1.2) { if (SOLO && cp) { audio.scream(meId()); cpFall(); } else if (SOLO && run.catches > 0) catchFall(); else if (SOLO && room) startSpit(); else gameOver(); }
       // air pose
       bob.idle = false;
       (bob as any).hang = BDAY && B.rush > 0 ? 1 : 0;
@@ -3725,7 +4439,7 @@ function step(dt: number) {
 
   bob.update(dt);
   if (BDAY && (state === 'title' || state === 'skins' || state === 'jumpin' || roomish())) {
-    for (const [i, k] of kids.entries()) { if (k !== bob) k.update(dt); if (i < 2 && !(jump && jump.who === i) && !(outro && outro.who === i) && !(SP.on && SP.who === i)) k.root.position.set(TITLE_X[i], B.y + TITLE_Y[i] + (hop[i]?.y ?? 0), TITLE_Z[i] + (titleZ[i] ?? 0) * (SOLO ? 0.5 : 1)); }
+    for (const [i, k] of kids.entries()) { if (k !== bob) k.update(dt); if (i < 2 && !(jump && jump.who === i) && !(outro && outro.who === i) && !(SP.on && SP.who === i) && !(k as any).sat14) k.root.position.set(TITLE_X[i], B.y + TITLE_Y[i] + (hop[i]?.y ?? 0), TITLE_Z[i] + (titleZ[i] ?? 0) * (SOLO ? 0.5 : 1)); }
     pug.update(dt); pug.root.position.set(PUG_TITLE.x, B.y + PUG_TITLE.y, PUG_TITLE.z);
   } else {
     // Landing: she stays folded on the cushion for a few hundredths of a second, then
@@ -3737,8 +4451,10 @@ function step(dt: number) {
       if (landT < HOLD) { dy = landTop - 0.05 * (landT / HOLD) - B.y; landD = -dy; }
       else dy = -landD * Math.exp(-(landT - HOLD) * 15);
     }
+    if (pit) { (bob as any).airVy = null; } else {   // round 14: sitting out a pit stop, he stays where he sat
     bob.root.position.set(B.x, B.y + dy, B.z);
-    (bob as any).airVy = state === 'play' ? (hold?.kind === 'comb' ? 11 : hold ? -2 : landT < 0.055 ? 0 : B.vy) : state === 'dive' && BDAY ? 13 : null;
+    if (SOLO) backlight(B.y + dy);
+    (bob as any).airVy = state === 'play' ? (hold?.kind === 'comb' ? 11 : hold ? -2 : landT < 0.055 ? 0 : B.vy) : state === 'dive' && BDAY ? 13 : null; }
   }
   if (BDAY) updateRide(dt);
   if (SOLO) { pillowStep(dt); askStep(); stageStep(dt); }
@@ -3914,6 +4630,14 @@ function updateCamera(dt: number) {
     if (SP.on) { const sp = new THREE.Vector3(), sl = new THREE.Vector3(); stageCam(sp, sl); SPC.p.lerp(sp, SPC.fresh ? 1 : Math.min(1, dt * 4)); SPC.l.lerp(sl, SPC.fresh ? 1 : Math.min(1, dt * 4)); SPC.fresh = false; camera.position.copy(SPC.p); look.copy(SPC.l); }
     else SPC.fresh = true;
   }
+  // round 17: the rest stop. No cut: the camera just comes in on him a little, and goes back out when he is off again
+  pitZoom += ((pit && pit.out < 0 && state === 'play' ? 1 : 0) - pitZoom) * Math.min(1, dt * (pit ? 3.2 : 4.5));
+  if (pitZoom > 0.002 && (state === 'play' || state === 'over') && !inRoom) {
+    const z = pitZoom * pitZoom * (3 - 2 * pitZoom), d = CAM_DIST * (narrow ? 0.5 : 0.46);
+    camera.position.lerp(new THREE.Vector3(pitCam.x * 0.75, pitCam.top + 1.35, d), z); look.lerp(new THREE.Vector3(pitCam.x * 0.75, pitCam.top + 1.05, 0), z);
+  } else if (!pit) pitZoom = 0;
+  heroSayStep(dt);
+  if (SOLO && room && inRoom) famLayers(true);
   shake *= Math.exp(-dt * 9);
   const sh = shake * 0.45;   // softer shake: it read as twitchy on phones
   camera.position.x += Math.sin(time * 47) * sh;
@@ -3946,8 +4670,9 @@ function updateCamera(dt: number) {
     couchWall.mat.color.copy(z.color);
     if (SOLO) lookStep(dt, alt, z.index);
     if (z.index !== zoneIdx) {
+      // round 17: rest stops come every 500 m now (REST_EVERY), not at each new floor
       // round 6: one card per floor, not two. A floor with its goal still open gets the card with the goal on it; a finished one just its name
-      const open = SOLO && state === 'play' && goals[z.index] < FLOORS[z.index].need;
+      const open = !GOALS_OFF && SOLO && state === 'play' && goals[z.index] < FLOORS[z.index].need;
       if (z.index > zoneIdx && state === 'play' && !open) pop(z.name.toUpperCase(), 'zone', { x: VW() / 2, y: window.innerHeight * 0.3 });
       if (open) { const f = FLOORS[z.index]; toast(f.goal + (f.need > 1 ? ` (${Math.floor(goals[z.index])}/${f.need})` : ''), `Floor ${z.index + 1}: ${f.name}`, 3200); }
       zoneIdx = z.index;
@@ -3987,7 +4712,7 @@ function tapeUpdate() {
   if (key === upShown) return;
   upShown = key;
   nextEl.style.display = next ? '' : 'none';
-  if (next) { nextEl.innerHTML = `${next.pic}<span>${next.name} ${next.m}+</span>`; nextEl.classList.remove('flip'); void nextEl.offsetWidth; nextEl.classList.add('flip'); }
+  if (next) { nextEl.innerHTML = `${next.pic}<span>${next.m} m</span>`; nextEl.setAttribute('aria-label', `${next.name} from ${next.m} m`); nextEl.classList.remove('flip'); void nextEl.offsetWidth; nextEl.classList.add('flip'); }
 }
 
 let tagHint = false;
@@ -4058,6 +4783,22 @@ let last = performance.now();
 const STEP = 1 / 120;
 const DBG_PEN = params.has('pen');
 const PACE = params.has('pace') ? Number(params.get('pace')) : 0.86;
+// round 15 (readability: the player is the brightest thing on the screen): a soft warm light behind whoever climbs, so a
+// red flannel never melts into a dark red floor. Only in the climb, never in the living room.
+let glowS: THREE.Sprite | null = null;
+function backlight(y: number) {
+  if (!glowS) {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!;
+    const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,238,205,0.85)'); r.addColorStop(0.45, 'rgba(255,226,180,0.35)'); r.addColorStop(1, 'rgba(255,220,170,0)');
+    g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+    glowS = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, opacity: 0.5 }));
+    glowS.renderOrder = -1; scene.add(glowS);
+  }
+  const on = state === 'play' || state === 'dive' && !inRoom;
+  glowS.visible = on; if (!on) return;
+  const h = (STAR_H[Math.max(0, kids.indexOf(bob as Buddy))] ?? 1.5) * bob.root.scale.y;
+  glowS.position.set(B.x, y + h * 0.5, B.z - 0.3); glowS.scale.setScalar(h * 2.1);
+}
 function frame(now: number) {
   requestAnimationFrame(frame);
   let dt = Math.min(0.1, (now - last) / 1000);
@@ -4077,6 +4818,7 @@ function frame(now: number) {
   if (state === 'intro' && introStage) { introStage.render(renderer, CW(), window.innerHeight); return; }
   updateCamera(dt);
   updateHud();
+  rowPlace();
   if (useBloom) composer.render(); else draw();
 }
 
@@ -4122,14 +4864,16 @@ function warm() {
         if (SOLO) {
           // the whole family plays: Iris, Lulu, George, Mom, Dad. Nobody has rocket boots, so nobody needs their light.
           kids = cast; pug = new Pug(); pug.root.visible = false;
-          for (const c of cast) { c.root.remove(c.flameLight); hipH.push(hipHeight(c)); }
+          for (const c of cast) { c.root.remove(c.flameLight); if (c.name === 'Keira') c.update(0);   /* round 18 (Luke: Iris "is floating" on the couch): her longer legs are set on the first update, so measure after it; she sat 8 cm above the cushion */ hipH.push(hipHeight(c)); }
+          setupClip();
           room = makeRoom(await loadCouch(glb.COUCH_GLB));
           room.group.position.y = ROOM_Y; scene.add(room.group);
           rewards = makeRewards(); room.indoors.add(rewards.group); applyRewards();   // the jars' new looks first, so the snapshots wear them
           faces = snapFaces(renderer, cast, scene.environment);
           // the room's two lights live in the scene itself and are never hidden (hiding a light rebuilds every shader): they are just turned down
           for (const l of [room.lamp, room.tv]) { const w = l.getWorldPosition(new THREE.Vector3()); scene.add(l); l.position.copy(w); l.layers.enableAll(); }
-          const can = makeCan(); can.position.set(0.012, -0.085, 0.045); can.rotation.set(1.35, 0, 0.1); cast[4].nodes.Hand_R?.add(can);
+          const can = makeCan(); can.scale.setScalar(1.45); can.position.set(0.012, -0.095, 0.055); can.rotation.set(1.35, 0, 0.1);   // round 17: a bigger can (Luke: "it looks tiny")
+          cast[4].nodes.Hand_R?.add(can); R17.can = can; cast[4].can = can;   // round 18: the can stays upright (cast.ts canLayer)
         }
       } catch (e) {
         console.warn('cast models failed, using stand-ins', e);
@@ -4164,6 +4908,24 @@ function warm() {
   (window as any).__r6 = { H, hand, tv13, tv, get hitStop() { return hitStop; } };
   (window as any).__r8 = { H, get B() { return B; }, shareCard, LM, lmPut, lmReset, fam, get camY() { return camY; } };
   (window as any).__r11 = { SP, SPC, openSpot, closeSpot, dress, stageCam, get camera() { return camera; } };
+  let couchSolid: clash.Solid | null = null;
+  // round 14: the clash check (tools/solo14/clash.cjs). Everybody in the room as they are drawn right now, against the couch.
+  const clashNow = (pose: string, DEEP = 0.05) => {
+    if (!room) return [];
+    if (!couchSolid) { const sy = room.couch.scale.y; if (couchSY) room.couch.scale.y = couchSY; couchSolid = clash.solidOf(room.couch); room.couch.scale.y = sy; }
+    const out: any[] = [];
+    for (const i of [0, 1, 3, 4]) { const k = kids[i] as CastHero; if (!k?.root.visible || !k.root.parent) continue;
+      // the seat cushions are soft: cloth and legs may press up to SOFT into the top of them (arms, back and front are firm)
+      const SOFT = 0.09, soft = (p: THREE.Vector3) => (Math.abs(p.x) < ARM_X - 0.14 && p.y > ROOM_Y + SEAT_Y - 0.12 && p.z < SEAT_FRONT - 0.03 && p.z > CRACK.z ? SOFT : 0);
+      const r = clash.check(['iris', 'lulu', '', 'mom', 'dad'][i], pose, k.root, couchSolid, DEEP, soft);
+      out.push({ ...r, seat: k.seat, hipsOverSeat: +(r.hipsY - (ROOM_Y + SEAT_Y)).toFixed(3), feetOverFloor: +(r.feetY - ROOM_Y).toFixed(3) }); }
+    return out;
+  };
+  (window as any).__r14 = { get bob() { return bob; }, clash: clashNow, get solid() { return couchSolid && { n: couchSolid.n, full: couchSolid.cells.reduce((a: number, b: number) => a + b, 0) }; }, get pit() { return pit; }, arm(f = 1) { pitDue = true; pitFloor = f; }, pitTap, pitEnd, sneeze, kick, openSheet, banterAfter, get B() { return B; }, get state() { return state; } };
+  // round 17 test hooks: put a Brick Man on the seat nearest above, a cheese puff in front of the hero
+  (window as any).__r17 = { get level() { return level; }, get B() { return B; }, get puffT() { return puffT; }, get cp() { return cp; }, get pit() { return pit; }, get rst() { return rst; }, setMove: setDadMove, dadTap, roomSay, at() { return toScreen(B.x, B.y + 1.0); }, R17, heroSay, rest() { pitDue = true; pitFloor = zoneAt(Math.floor(maxY * METERS)).index; },
+    brick(dy = 3) { const p = level.platforms.filter((q) => q.type === 'normal' && !q.look && q.y > B.y + dy - 1.5).sort((a, b) => a.y - b.y)[0]; if (!p) return null; const h = makeBrickMan(p); level.hazards.push(h); level.scene.add(h.m); return { x: p.x, y: p.y }; },
+    puff(dx = 1.2, dy = 2.5) { const pw = makePower('puff', B.x + dx, B.y + dy); level.powers.push(pw); level.scene.add(pw.m); return pw; } };
   (window as any).__r9 = { trail, wind, R9, R10, run, fam, poke, secret, newBest, closeCall, sightsStep, pop, toast, get flickObj() { return flick; }, get lastMark() { return lastMark; }, frame0: () => room!.frames[0], get flick() { return flick; }, spots() { const v = new THREE.Vector3(), at = (o: THREE.Object3D, dy = 0) => { o.getWorldPosition(v); return toScreen(v.x, v.y + dy, v.z); }; const d = kids[4] as any; return { dad: at(d.nodes?.Head ?? d.root, d.nodes?.Head ? 0.05 : 1.1), george: at(kids[2].root, 0.16), picture: at(room!.frames[0], -0.35), mom: at((kids[3] as any).nodes?.Head ?? kids[3].root, (kids[3] as any).nodes?.Head ? 0.05 : 1.0) }; }, sim(secs: number) { const t0 = time; let seen = state === 'play', topT = time, top = maxY, stuck = false; while (time - t0 < secs) { step(STEP); step(STEP); updateCamera(STEP * 2); if (maxY > top + 0.5) { top = maxY; topT = time; } if (time - topT > 25) { stuck = true; break; } if (state === 'play') seen = true; else if (seen && state !== 'launch' && state !== 'dive') break; } if (stuck) return { m: Math.floor(maxY * METERS), t: time - t0, state: 'STUCK', wind: 0, last: level.platforms.filter((q) => !q.broken && Math.abs(q.y - B.y) < 9).map((q) => `${q.type}${(q as any).spare ? '*' : ''}${q.look ? ':' + q.look : ''}(${q.x.toFixed(1)},${(q.y - maxY).toFixed(1)},w${q.w.toFixed(1)})`).concat(level.combs.map((c) => `comb(${c.x.toFixed(1)},${(c.y - maxY).toFixed(1)})`), [`B(${B.x.toFixed(1)},${(B.y - maxY).toFixed(1)})`]) }; return { m: Math.floor(maxY * METERS), t: time - t0, state, wind: wind.env, saves: R9.saves, roll: R9.rollMax, last: trail.filter((e) => e.t > time - 5).map((e) => e.tag + '@' + (time - e.t).toFixed(1)) }; } };
   (window as any).__r7 = { GEO, startSpit, get outro() { return outro; } };
   (window as any).__game = { tiltOn: () => { tiltAsked = true; enableTilt(); }, get tilt() { return tilt; }, scenery, book, get daily() { return dailyRun; }, camera, gaze, curse, tag, get combo() { return combo; }, charges, hz: { makePeeper, makeMoth, makeSnapper, makeLantern, makeSockWorm, makeLolly, makeBall, makeTeeth, makeComb, makeKeys, makePower }, scene, get state() { return state; }, get kids() { return kids; }, play, boost, kick, audio, get kickCD() { return kickCD; }, B, openSkins, gameOver, startDive, level, collectPower, land, get catching() { return catching; }, STAGE, renderer, get hold() { return hold; }, get ride() { return ride; }, get camY() { return camY; }, get maxY() { return maxY; }, get runBolts() { return runBolts; }, particles };

@@ -110,6 +110,44 @@ export class Audio {
     src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.02);
   }
 
+  // ---- round 17 (Luke: "some screams and funny sfx"); round 18 (Luke: "the little sfx don't fit well"). The round 17
+  // ones were a buzzy made-up voice, and next to the rest of the game (soft round blips, whistles, thumps) they stuck out.
+  // Every one is redone here in the game's own sound: sines, triangles and a little air. Quieter too, and no buzz.
+  /** going down the couch: the slide whistle from round 6, pitched to whoever fell */
+  scream(who = 'dad') {
+    const k = who === 'dad' ? 0.7 : who === 'mom' ? 0.95 : who === 'iris' ? 1.1 : 1.2;
+    this.tone('sine', 920 * k, 150 * k, 0.6, 0.24); this.tone('triangle', 1380 * k, 220 * k, 0.6, 0.07);
+  }
+  /** a short startled "whup" (flung by something, or a near thing) */
+  yelp(who = 'dad') { const f = who === 'dad' ? 300 : who === 'mom' ? 480 : 560; this.tone('sine', f, f * 1.8, 0.11, 0.2); this.tone('triangle', f * 2, f * 3.2, 0.08, 0.05); }
+  /** a round little "blorp", not a rude one */
+  burp() { this.tone('sine', 150, 82, 0.2, 0.3); this.tone('sine', 104, 150, 0.09, 0.22, 0.17); }
+  oof() { this.tone('sine', 150, 50, 0.18, 0.5); this.hiss(0.12, 0.22, 500, 200, 0, 0.8, 'lowpass'); }
+  /** asleep on a seat: a soft breath in and a whistle out */
+  snoreZ() { this.hiss(0.7, 0.14, 240, 170, 0, 2.5); this.tone('sine', 82, 74, 0.7, 0.12); this.tone('sine', 1150, 760, 0.5, 0.05, 0.9); }
+  /** waking with a start */
+  snort() { this.hiss(0.12, 0.28, 500, 1300, 0, 2.5); this.tone('sine', 190, 300, 0.1, 0.14, 0.02); }
+  /** a shaken can let go: crack, then a rush of fizz */
+  fizz() { this.tone('square', 1900, 500, 0.04, 0.18); this.hiss(0.6, 0.36, 5200, 7600, 0.02, 0.8, 'highpass'); this.hiss(0.45, 0.2, 1800, 3200, 0.02, 1.5); this.tone('sine', 180, 520, 0.45, 0.14, 0.02); }
+  /** an empty can: a sad little spit */
+  pfft() { this.hiss(0.14, 0.22, 3200, 1500, 0, 1.2); this.tone('sine', 300, 180, 0.1, 0.1); }
+  /** the hat going round: quick chops of air */
+  hatSpin() { for (let i = 0; i < 4; i++) this.hiss(0.07, 0.22, 1500 + i * 250, 3200, i * 0.085, 2); this.tone('sine', 420, 700, 0.3, 0.07); }
+  hatBack() { this.tone('sine', 300, 200, 0.07, 0.22); this.hiss(0.05, 0.2, 900, 500, 0, 1, 'lowpass'); }
+  /** jeans hauled up: denim and a small "hup" */
+  hike() { this.hiss(0.16, 0.32, 700, 3800, 0, 2.2); this.tone('triangle', 240, 620, 0.14, 0.14); }
+  /** a cheese ball: two dry crunches and a happy little two-note */
+  crunch() { this.hiss(0.06, 0.4, 2600, 1200, 0, 1.4); this.hiss(0.08, 0.32, 2000, 800, 0.1, 1.2); this.tone('triangle', 784, 784, 0.09, 0.16, 0.16); this.tone('triangle', 1175, 1175, 0.16, 0.16, 0.24); }
+  /** the brick zombie, close by: two hollow plastic knocks (it used to moan) */
+  groan() { this.tone('square', 210, 160, 0.05, 0.1); this.tone('square', 180, 130, 0.06, 0.1, 0.16); }
+  /** a yawn and a stretch: up and over, soft */
+  yawn() { this.tone('sine', 220, 330, 0.3, 0.1); this.tone('sine', 330, 165, 0.6, 0.1, 0.28); }
+  // ---- round 18: Dad's ninja moves
+  /** the uppercut: a rising whip of air and a bright "shing" at the top */
+  upper() { this.hiss(0.24, 0.5, 600, 5200, 0, 1.3); this.tone('sine', 220, 880, 0.22, 0.26); this.tone('triangle', 1568, 2093, 0.16, 0.1, 0.16); }
+  /** the flying horse kick: a flat rush of air going past, then two hoof beats */
+  horse() { this.hiss(0.34, 0.5, 2600, 700, 0, 1); this.tone('sine', 520, 300, 0.26, 0.2); this.tone('square', 620, 460, 0.035, 0.12, 0.05); this.tone('square', 520, 380, 0.035, 0.12, 0.13); }
+
   boing(pitch = 1) {
     this.tone('sine', 180 * pitch, 620 * pitch, 0.16, 0.7);
     this.tone('triangle', 360 * pitch, 900 * pitch, 0.12, 0.25);
@@ -172,6 +210,14 @@ export class Audio {
   // stayed hidden: a soft, relieved chime
   eyeHidden() { [587, 740, 880].forEach((f, i) => this.tone('sine', f, f, 0.35, 0.22, i * 0.09)); }
   whoosh() { this.hiss(0.5, 0.5, 300, 2400, 0, 0.8); }
+  /** round 14: a breather on the way up: three puffs out */
+  pant() { for (let i = 0; i < 3; i++) this.hiss(0.16, 0.32, 900, 500, i * 0.32, 1.2, 'lowpass'); this.tone('sine', 140, 110, 0.5, 0.15, 0.1); }
+  /** round 14: Dad's big sneeze. A rising breath in ("aah"), then the burst ("CHOO"), then a little sniff */
+  sneeze() {
+    this.tone('sawtooth', 210, 330, 0.16, 0.1); this.tone('sine', 420, 640, 0.16, 0.16); this.hiss(0.16, 0.22, 700, 1500, 0, 2.5);
+    this.hiss(0.26, 0.95, 4200, 1300, 0.15, 0.9); this.tone('square', 260, 110, 0.12, 0.22, 0.15); this.tone('sine', 150, 70, 0.2, 0.4, 0.15);
+    this.hiss(0.07, 0.25, 2600, 3400, 0.5, 3);
+  }
   // ---- the lost things down the couch ----
   /** a popcorn kernel going off */
   kernel() { this.tone('square', 260, 1500, 0.05, 0.45); this.hiss(0.09, 0.7, 2400, 900, 0, 0.8); this.tone('sine', 700, 1100, 0.1, 0.25, 0.04); }

@@ -116,3 +116,95 @@ on 2026-12-01 (same as game-next then). Plan doc: https://claude.ai/artifact/Qjj
   scene; a tap skips. talk() puts a bubble over the speaker's head ('say talk' pops last as long as the line needs).
   DAD (Luke: lands on his back the odd time): cast.ts dadStyle 3, about one bounce in six after the third: he rolls over
   flat and lands with a thump and a puff (main.ts land, CastHero.flopped). Tests tools/solo11.
+- Round 13 (2026-12-02, test copy only; Luke's notes on Dad, the dive and the ticket). DAD'S MODEL (art/studio
+  characters.js, look flags `fit` and `jeans`, re-exported to public/cast/dad.glb with art/family/slim.py): a fitted
+  shirt (belly goes forward, not out into the sleeves; sharper skin weights, so raised arms no longer pull "wings"), a
+  straight hem at 0.705 above the jeans (it used to run down between the legs like a swimsuit), and plain jeans (own calf
+  and knee so the leg no longer pokes through the back, two back pockets and seams painted in). WOBBLE: DAD_WOBBLE 0.62,
+  smaller ring, slower and smaller pedalling, a big pedal one bounce in three (cast.ts). FLOATING DAD FIX: Dad's tip and
+  roll froze when the air ended (cast.ts airLayer); now they settle, and after a fall Mom and Dad drop back into their
+  own seat (main.ts outroStep, CastHero.settle). DIVE (main.ts jumpStep): a sitter stands up first, hop onto the seat,
+  turn to face the back, over head first, down into the crack; each player has a clip plane (setupClip/clipAt) that hides
+  what is inside the couch, and their own place along the crack (crackX). WAY BACK OUT: shoots straight up out of the
+  crack at full size, then the arc (a fall turns one tumble about the middle). TICKET: at most four rows (all rows have a
+  data-p), and #recap scrolls inside itself so AGAIN and home are always on screen. Tests: tools/solo13 (dive, spit,
+  recap, air; SHOTS sets the picture folder).
+- Round 14 (2026-12-02, test copy only; Luke: "make Dad the main character", pit stops, a quotes book, ridiculous outfits,
+  a new tap move, a better everyday Dad, a general fix for clashes). DAD FIRST: solo.ts unlocked(): Dad from the start,
+  Iris at 50 m, Lulu at 160 m, Mom at 400 m (JOIN_M); anybody who played before round 14 keeps both girls and Mom at
+  230 m (save `old14.v1`, decided once on first start). The story ends with the kids making Dad go in (intro_family.ts
+  beats stare/chant/sigh). THE BIG SNEEZE replaces the cannonball (main.ts sneeze(), cast.ts sneezeLayer, audio.sneeze):
+  every tap blows things away ("BLESS YOU!"), the first one of a jump lifts him a little. PIT STOPS (main.ts PIT_FLOORS,
+  pitStart/pitStep/pitEnd): on floors 3, 6, 9... the next plain seat he lands on, he sits, pants and says a line
+  (banter.PIT); the climb holds still in step(); a tap goes on. BANTER (banter.ts): HEIGHTS (new lines the first time
+  your best passes 25, 50, 100 ... 9,000 m), OPENED (the girls and Mom join in), CALLBACK (the family remembers the last
+  climb: gameOver reads pull.lastFall() before it is overwritten). QUOTES BOOK: tape button "Quotes" on the start screen,
+  openSheet('quotes'); every scene and pit line heard is saved in `quotes.v1` (new, never rename); unheard ones show
+  "? ? ?" and a hint. The Spotlight's button is now "Catwalk" (the girls sit and watch now). DAD'S OUTFITS (spot.ts):
+  Old Football Gear, Beach Day, Wedding 1975, Ski Trip '86, with their bits made in main.ts dadKit()/onBone() (helmet,
+  number 74, shades, speedo, ruffles and bow tie, goggles); new paints {solid}, {print}, {band}. DAD'S MODEL
+  (art/studio/characters.js): trucker hat fitted to the skull (no more balloon), hair to the nape under it, the check
+  woven into the shirt (finer, no raised layer), collar, placket, buttons and flap pockets, darker jeans with gold
+  topstitch, front pockets and rolled cuffs. Parts placket/pockets/flaps/collar wear what the shirt wears, cuffs what
+  the jeans wear (main.ts PART_AS). CLASH CHECK (src/clash.ts, tools/solo14/clash.cjs): the couch made solid (a 2 cm grid
+  filled by rays), every skin and cloth point of everybody in every room pose checked against it; more than 5 cm inside
+  the couch, hips off the seat or feet under the floor fails. Run it before anything goes on the test link. Debug hook
+  window.__r14. Pictures: tools/solo14/look.cjs (PART=title,fits,play,quotes).
+- Round 15 (2026-12-03, test copy only; Luke: "go through the whole game and really nit pick it... visually cohesive and
+  easy to understand... the Catwalk UI is a mess... research good practices"). keira.html `<style id="r15">` is the last
+  word on the look: one kit (paper cards, tape-label buttons at least 44 px tall (--tap), the yellow ticket only for the
+  one big action, slab type for labels and numbers, typewriter for words, a red dot for "new"). START SCREEN: the Jars,
+  Floors and Quotes labels and the secrets note on the wall are one SCRAPBOOK button (#scrapBtn) whose sheet has four
+  tabs (main.ts SCRAP, scrapTabs; #sheetTabs); top right is just pennies and the cog (the pennies sat under the cog).
+  The pennies open the upgrades sheet (openSheet('shop'), with pictures); the Catwalk is clothes only (openSpot('shop')
+  redirects). Dad's ask tail now points at Dad (it was stuck inside a comment). Snapshots bigger on tablets. CATWALK
+  (spotPaint, stageCam): name at the top, the people down the left, outfit tiles as cards with a tick for what is on and a
+  price or jar count for what is not (no lock over the picture), the TV tray hidden (it stood across the star and Mom),
+  landscape screens put the drawer at the right edge and the star in the rest (stageCam `side`). FLOORS tab opens on
+  where you are (unreached floors fold into one row, `.frow.here`). TICKET: no climb ladder, no "you climbed to", no
+  "Next:" line, no "No pennies" row. CLIMB: the tape's next thing up is its picture and height; a soft warm light behind
+  the climber (backlight(), the player is the brightest thing on screen). Text: Dad's flannel jar says Big Sneeze, not
+  cannonball. Research used (Google building for kids, NN/g children's touch targets, Apple HIG games, Unity mobile UI,
+  Xbox contrast guideline, Game Developer visual confusion): targets 44 px plus, icons with every label, one look per
+  kind of button, fewer words, the hero brightest. Pictures: tools/solo15/audit.cjs (PART, W/H, SHOTS, PORT).
+- Round 16 (2026-12-03, test copy only; Luke: "the dad seems a bit amateur... he's the main character so he's got to look
+  polished... go through each part of him"). DAD'S MODEL only (art/studio/characters.js, look flag `r16`; the girls and Mom
+  are untouched). HAT: a real trucker (a tall flat foam front, fitted panels, a fine mesh, a snap strap at the back, a curved
+  bill bent down at the sides with a green underside, a stitched orange patch with a navy pine tree). HAIR: a proper short
+  haircut under the hat (warm brown clumps, a soft fade at the neckline, stops where the beard starts). FACE: heavy sleepy
+  lids (part `lids`), a bigger rosy nose that keeps its own shading, ears, thicker brows, a groomed beard (soft clumps,
+  lighter at the chin, a clean cheek line, sideburns in front of the ear) and a moustache, a thicker neck. SHIRT: a finer
+  woven check with soft edges, sleeves rolled to mid-forearm (part `rolls`, wears what the shirt wears), a grey tee under
+  the open collar (part `tee`), a collar band all the way round. BODY: the belly grows out of the chest in one curve (no
+  ball under a shelf), sturdier forearms and bigger hands. JEANS: thicker legs, matte denim, a soft fade on the thighs and
+  knees, no gold side stripe, rolled once above the boots. SOCKS: grey ribbed wool with two red rings (part `socks`, a
+  whole foot inside, so the beach outfit paints it as bare feet; the old `sockband` part is gone). BOOTS: wheat work boots
+  (`shoes` = the leather, `soles`, `bootcollar`, `laces`), round toe cap with a stitched seam. Game (main.ts): PAINTABLE
+  adds socks and rolls, PART_AS rolls -> shirt, dadKit hides the boots for Beach Day; spot.ts outfits paint the socks.
+  Export: `cd art && node studio/studio_run.mjs '[{"export":"dad","out":"out/dad.glb","budget":40000}]' && python3
+  family/slim.py out/dad.glb ../public/cast/dad.glb` (needs `ln -s ../node_modules art/node_modules`). The studio has a
+  'fam' line-up (Dad, Mom, Iris, Lulu) for side-by-side pictures.
+- Round 15 floor spacing (Luke picked "stretch the early floors"): FLOORS m = 0, 150, 300, 500, 700, 900, 1150, 1400,
+  1700, 2000, then every 450 m from 2,300 to 9,500 (the way out still 10,000). Unlocks follow: Iris 150 (Crumb Layer),
+  Lulu 300 (The Springs), Mom 700 (The Coin Seam); pre-round-14 players keep theirs. banter HEIGHTS that talk about a
+  floor moved to its new height (ids kept, list sorted by height).
+- Round 18 (2026-12-03, Luke's notes on round 17). CHEESE BALL: the fresh puff is a round ball now, fluorescent orange
+  and lit from inside (stuff.ts ballG/freshPuff; the pickup is still PowerKind 'puff', the book id still 'freshpuff').
+  SOUNDS ("the little sfx don't fit well"): audio.ts voice() is gone; scream, yelp, burp, oof, snore, snort, yawn and the
+  brick zombie are redone with the game's own sines, triangles and air, and are quieter. COMMENTS: heroSay is a still
+  caption along the bottom edge with the speaker's face (.hsay), 3 s; nothing follows his head any more. DAD MOVES LIKE
+  LULU: solo.ts Dad steer 11.5 / grip 14 / bounce 1.03 (Lulu's numbers), cast.ts DAD_WOBBLE 0.2 and BACKFLOP off. TILT:
+  the #teach picture shows on the very first climb only, 4.5 s, as a rocking phone where tilt works (class tip), else the
+  finger; the tilt row is off the pause card (?tiltrow brings it back; Both stays the feel). NINJA MOVES: Uppercut (the
+  default, once a jump lifts him 13) and Horse Kick (0.3 s flat dash, then a hop) in main.ts dadTap, poses in cast.ts
+  moveLayer ('upper', 'horse'), save `dadmove.v2` (v1 untouched); the four round 17 moves are still in the Shop.
+  DAD'S ARMPITS: his bare upper arms came through the sleeves with his arms up; cast.ts slimUnderSleeves() thins the part
+  of Dad_arms that is always inside a sleeve. THE CAN stays upright whatever his arm does (cast.ts canLayer), and tips
+  only for a swig. THE SWIG: SIP was refitted so the can meets his lips (tools/solo18/view.ts fit()). Tools:
+  tools/solo18 (view.html close-ups under `npx vite --port 5174`: dad(), air(), ball(), row(), zoom(), fit(); play.cjs
+  PART=ball|upper|horse|hint|shop for phone pictures of the real game).
+  Luke then chose "Drop all four": only Uppercut and Horse Kick are in the Shop (main.ts NINJA); the old moves' code is unreachable.
+  Couch fixes (same round): Iris sits level with Lulu (her seat height is measured after a first pose update), the girls sit with hands
+  in their laps so no arm crosses Dad's; the couch back is three plain cushions (family.ts plainBack); seats in a row are no longer
+  counted, paid or sounded (main.ts ROLL_OFF; the 13-in-a-row secret cannot be earned while it is off); living room bubbles sit just
+  above the speaker's head and ride with it every frame (roomSay + rowPlace), the Dad Asks card hides while one is up, and a bubble slides left of the wall calendar.
