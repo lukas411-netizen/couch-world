@@ -220,13 +220,13 @@ export function rcCar(): Life {
 /** GARBAGE NIGHT: the bag that should have gone out Tuesday. It waddles. Flies come with it. */
 export function garbage(): Life {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
-  const bagM = pm(0x2b2e36, { roughness: 0.25, clearcoat: 0.9, emissiveIntensity: 0.25 });
+  const bagM = pm(0xf6f6f2, { roughness: 0.3, clearcoat: 0.8, emissiveIntensity: 0.45 });   // a white kitchen bag: Luke, "they need to pop against a dark background"
   const geo = new THREE.SphereGeometry(0.46, 24, 18); const pos = geo.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), a = Math.atan2(z, x); const k = 1 + Math.sin(a * 5 + y * 6) * 0.05 + (y < 0 ? 0.12 : -0.12 * y); pos.setXYZ(i, x * k, Math.max(y, -0.36) * 1.12, z * k * 0.85); }
   geo.computeVertexNormals();
   const bag = new THREE.Mesh(geo, bagM); bag.position.y = 0.5; body.add(bag);
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.16, 0.16, 12), bagM); neck.position.y = 1.03; body.add(neck);
-  const tie = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.025, 8, 16), pm(0xf5c531)); tie.rotation.x = Math.PI / 2; tie.position.y = 1.07; body.add(tie);
+  const tie = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.025, 8, 16), pm(0xe23b35)); tie.rotation.x = Math.PI / 2; tie.position.y = 1.07; body.add(tie);
   for (const s of [-1, 1]) { const ear = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.3, 8), bagM); ear.position.set(s * 0.12, 1.24, 0); ear.rotation.z = -s * 0.55; ear.scale.z = 0.5; body.add(ear); }
   eyes(body, 0.66, 0.36, 0.14, 0.085); brows(body, 0.77, 0.38, 0.14);
   // a banana peel and a tin poking out, stink lines, two flies
@@ -280,9 +280,9 @@ export function checkEngine(): Life {
 /** THE DISHES: "They're soaking." A stack of plates with a mug on top, wobbling along. */
 export function dishes(): Life {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
-  const china = pm(0xf7f5ee, { roughness: 0.15, clearcoat: 1 });
+  const china = pm(0xffffff, { roughness: 0.3, clearcoat: 0.6, emissiveIntensity: 0.6 });
   const offs = [0, 0.05, -0.04, 0.06, -0.02];
-  offs.forEach((o, i) => { const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.3, 0.07, 28), china); pl.position.set(o, 0.3 + i * 0.1, 0); pl.rotation.z = (i % 2 ? 1 : -1) * 0.04; body.add(pl); const rim = new THREE.Mesh(new THREE.TorusGeometry(0.455, 0.012, 6, 28), pm(0x3a6fd0)); rim.rotation.x = Math.PI / 2; rim.position.set(o, 0.335 + i * 0.1, 0); rim.rotation.y = pl.rotation.z; body.add(rim);
+  offs.forEach((o, i) => { const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.34, 0.085, 28), china); pl.position.set(o, 0.3 + i * 0.1, 0); pl.rotation.z = (i % 2 ? 1 : -1) * 0.04; body.add(pl); const rim = new THREE.Mesh(new THREE.TorusGeometry(0.475, 0.012, 6, 28), pm(0x4f8cff, { emissiveIntensity: 0.5 })); rim.rotation.x = Math.PI / 2; rim.position.set(o, 0.345 + i * 0.1, 0); rim.rotation.y = pl.rotation.z; body.add(rim);
     if (i === 1 || i === 3) { const goo = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), pm(i === 1 ? 0xc0392b : 0xd9a53a)); goo.scale.set(1.3, 0.8, 0.6); goo.position.set(o + (i === 1 ? 0.3 : -0.28), 0.28 + i * 0.1, 0.3); body.add(goo); } });
   const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.18, 0.34, 20), pm(0xd8342c, { roughness: 0.2, clearcoat: 1 })); mug.position.set(0, 0.94, 0); body.add(mug);
   const handle = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.03, 8, 14, Math.PI), pm(0xd8342c)); handle.rotation.z = -Math.PI / 2; handle.position.set(0.2, 0.94, 0); body.add(handle);
@@ -293,4 +293,79 @@ export function dishes(): Life {
   for (const [x, y, r] of [[0.52, 0.9, 0.05], [0.6, 1.08, 0.035], [-0.5, 1.0, 0.045]]) { const b = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), new THREE.MeshBasicMaterial({ color: 0xcfeeff, transparent: true, opacity: 0.8 })); b.position.set(x, y, 0.1); body.add(b); }
   legs(body, P, 0.16, 0.24);
   return { g, parts: P, h: 1.5 };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// IN THE GAME. Luke 2026-12-04: "Yeah they're all good." Ten everyday hassles, a new one every couple of floors.
+// from = world units (metres / 2). mode: walk/hop live on a seat, float/hang have a lane of air to themselves.
+import type { Hazard, Platform } from './world';
+type Mode = 'walk' | 'hop' | 'float' | 'hang';
+export interface LifeDef { id: string; make: () => Life; mode: Mode; from: number; word: string; speed: number; mid: number; k?: number }
+export const LIFE: LifeDef[] = [
+  { id: 'sock', make: sock, mode: 'hop', from: 0, word: 'SOCKED!', speed: 0.45, mid: 0.55 },
+  { id: 'honeyDo', make: honeyDo, mode: 'walk', from: 0, word: 'CHORES!', speed: 0.5, mid: 0.62 },
+  { id: 'bill', make: bill, mode: 'float', from: 0, word: 'PAST DUE!', speed: 1.1, mid: 0.7 },
+  { id: 'phone', make: buzzPhone, mode: 'walk', from: 75, word: "IT'S WORK!", speed: 0.85, mid: 0.62 },
+  { id: 'garbage', make: garbage, mode: 'walk', from: 150, word: 'GARBAGE NIGHT!', speed: 0.4, mid: 0.6 },
+  { id: 'vacuum', make: vacuum, mode: 'hang', from: 250, word: 'VACUUMED!', speed: 0.8, mid: 0.2 },
+  { id: 'alarm', make: alarm, mode: 'hop', from: 350, word: 'RISE AND SHINE!', speed: 0.7, mid: 0.6 },
+  { id: 'chirper', make: chirper, mode: 'float', from: 450, word: 'CHIRP!', speed: 0.7, mid: 0.7 },
+  { id: 'dishes', make: dishes, mode: 'walk', from: 575, word: 'YOUR TURN!', speed: 0.45, mid: 0.62, k: 0.85 },
+  { id: 'engine', make: checkEngine, mode: 'float', from: 700, word: 'CHECK ENGINE!', speed: 1.0, mid: 0.66 },
+];
+export const LIFE_WORD: Record<string, string> = Object.fromEntries(LIFE.map((d) => [d.id, d.word]));
+/** which hassle turns up at this height. The newest one that fits is twice as likely, so each floor has its own face. */
+export function pickLife(h: number, rider: boolean, r: number): LifeDef {
+  const ok = LIFE.filter((d) => d.from <= h && (d.mode === 'walk' || d.mode === 'hop') === rider);
+  const wt = ok.map((_, i) => (i === ok.length - 1 && ok.length > 1 ? 2 : 1)); let k = r * wt.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < ok.length; i++) { k -= wt[i]; if (k <= 0) return ok[i]; }
+  return ok[ok.length - 1];
+}
+export function makeLife(d: LifeDef, p: Platform | null, x: number, y: number, range: [number, number]): Hazard {
+  const t = d.make(), m = new THREE.Group(), k = kOf(d);
+  t.g.scale.setScalar(k); t.g.position.y = -d.mid * k; m.add(t.g);
+  const P = t.parts; P.model = t.g;
+  if (p) { x = p.x; y = p.y + 0.17 + d.mid * k; }
+  m.position.set(x, y, 0.15);
+  return { kind: 'life', life: d.id, x, y, vx: (Math.random() < 0.5 ? -1 : 1) * d.speed, m, alive: true, t: Math.random() * 5, range, plat: p ?? undefined, parts: P };
+}
+const SIZE = 1.25, kOf = (d: LifeDef) => (d.k ?? 1) * SIZE;   // a little bigger than modelled, so they read on a phone
+const DEF: Record<string, LifeDef> = Object.fromEntries(LIFE.map((d) => [d.id, d]));
+export function updateLife(h: Hazard, dt: number): boolean {
+  if (h.kind !== 'life' || !h.life || !h.parts) return false;
+  const d = DEF[h.life], P = h.parts, dir = Math.sign(h.vx) || 1; let lift = 0;
+  if (d.mode === 'walk' || d.mode === 'hop') {
+    const pl = h.plat;
+    if (pl) {
+      if (pl.broken || !pl.alive) { h.alive = false; return true; }
+      const half = Math.max(0.05, pl.w / 2 - 0.45);
+      const hopping = d.mode === 'hop', air = hopping ? Math.max(0, Math.sin(h.t * 5)) : 1;
+      let off = h.x - pl.x + (air > 0 ? h.vx * dt * (hopping ? 1.6 : 1) : 0);
+      if (off > half) { off = half; h.vx = -Math.abs(h.vx); }
+      if (off < -half) { off = -half; h.vx = Math.abs(h.vx); }
+      h.x = pl.x + off; h.y = pl.y + 0.17 + d.mid * kOf(d);
+      if (hopping) lift = air * 0.32;
+    }
+    const s = Math.sin(h.t * 7);
+    if (P.legL && P.legR) { P.legL.rotation.x = s * 0.6; P.legR.rotation.x = -s * 0.6; }
+    P.body.rotation.z = d.mode === 'hop' ? Math.sin(h.t * 5) * 0.12 : s * 0.06;
+    if (h.life === 'sock') P.model.scale.x = dir * Math.abs(P.model.scale.y);
+    else P.body.rotation.y += (dir * 0.35 - P.body.rotation.y) * Math.min(1, dt * 5);
+    if (h.life === 'phone') { P.tilt.rotation.z = 0.14 * Math.sign(Math.sin(h.t * 3)) + Math.sin(h.t * 60) * 0.035; P.body.position.x = Math.sin(h.t * 70) * 0.012; }
+    if (h.life === 'alarm') { P.hammer.rotation.z = Math.sin(h.t * 40) * 0.5; P.body.rotation.z += Math.sin(h.t * 45) * 0.03; }
+    if (h.life === 'honeyDo' && P.armR) P.armR.rotation.z = 2.3 + Math.sin(h.t * 4) * 0.25;
+    if (h.life === 'dishes') P.body.rotation.z = Math.sin(h.t * 3.2) * 0.1;
+  } else {
+    h.x += h.vx * dt;
+    if (h.x > h.range[1]) { h.x = h.range[1]; h.vx = -Math.abs(h.vx); }
+    if (h.x < h.range[0]) { h.x = h.range[0]; h.vx = Math.abs(h.vx); }
+    if (d.mode === 'hang') { lift = Math.sin(h.t * 1.7) * 0.22; if (P.head) P.head.rotation.z = Math.sin(h.t * 3) * 0.08; }
+    else {
+      lift = Math.sin(h.t * 2.4) * 0.12; P.body.rotation.z = (h.life === 'bill' ? -0.1 : 0) + Math.sin(h.t * 2.4 + 1) * 0.07;
+      if (P.wingL && P.wingR) { const f = Math.sin(h.t * 14) * 0.5; P.wingL.rotation.z = -0.5 - f; P.wingR.rotation.z = 0.5 + f; }
+      if (h.life === 'chirper') { const c = (h.t % 2.2) < 0.18 ? 1.12 : 1; P.body.scale.setScalar(c); }
+    }
+  }
+  h.m.position.set(h.x, h.y + lift, 0.15);
+  return true;
 }

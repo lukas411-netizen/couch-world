@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { makeFurniture, FindDef, pickFind, makeFindMesh, FINDS, KEY_M, SPECIAL } from './couch';
 import { makeBrickMan, makeCrumb, makeCrayon, updateLost } from './lost';
+import { pickLife, makeLife, updateLife } from './life';
 import { freshPuff, makeThing, updateThing, Look, makeComb, makeZipper, Comb, COMB_STEP, makeKeys, Keys, homeThing, HomeKind, HOME_KINDS, makeSockWorm, makeLolly, makeBall, makeTeeth, updateStuff } from './stuff';
 import { coinMesh, CoinValue, pennyAura, pennyShimmer } from './coins';
 
@@ -36,7 +37,7 @@ export interface Platform {
 // "bolt" is the old name for the coin; it is a penny now.
 export interface Bolt { x: number; y: number; m: THREE.Object3D; alive: boolean; t: number; vx?: number; vy?: number; v: CoinValue }
 
-export type HazardKind = 'buzzer' | 'peeper' | 'moth' | 'snapper' | 'lantern' | 'brick' | 'crumb' | 'crayon' | 'sock' | 'lolly' | 'ball' | 'teeth';
+export type HazardKind = 'buzzer' | 'peeper' | 'moth' | 'snapper' | 'lantern' | 'brick' | 'crumb' | 'crayon' | 'sock' | 'lolly' | 'ball' | 'teeth' | 'life';
 export interface Hazard {
   kind: HazardKind; x: number; y: number; vx: number; m: THREE.Group; alive: boolean; t: number; range: [number, number];
   open?: boolean;          // snapper: jaws open = it bites, closed = safe to stomp
@@ -51,6 +52,7 @@ export interface Hazard {
   fly?: number;            // kicked: sideways speed as it sails off
   big?: number;            // round 19: drawn this many times bigger (Couch World), and its reach grows with it
   lift?: number;           // ...and how far that moves its middle up (creatures that stand on a seat grow from the feet)
+  life?: string;           // round 19, the root story: which everyday hassle this is (life.ts)
   armed?: boolean;         // round 19: holds a weapon out in front, so it reaches further the way it is going
 }
 // 'rocket' is Jet Set Go's. In Couch World the big boost is 'home': a lost thing that somebody has gone looking for.
@@ -507,7 +509,7 @@ const CREATURES: [HazardKind, number, number][] = [['peeper', 0.12, 0], ['moth',
 // much other stuff in the scene"): every creature in Couch World is drawn bigger (growing from its feet if it stands on a
 // seat), sits in a soft red glow that nothing else in the couch has, and draws with the players, in front of the scenery.
 // [times bigger, where its feet are below its middle, glow size]
-const BIG: Partial<Record<HazardKind, [number, number, number]>> = { peeper: [1.5, 0, 2.3], moth: [1.2, 0, 2.6], crumb: [1.45, 0, 2.3], crayon: [1.4, 0, 2.3], ball: [1.2, 0, 2.3], sock: [1.6, -0.13, 2.0], snapper: [1.3, 0, 2.4], brick: [1, 0, 3.0] };
+const BIG: Partial<Record<HazardKind, [number, number, number]>> = { peeper: [1.5, 0, 2.3], moth: [1.2, 0, 2.6], crumb: [1.45, 0, 2.3], crayon: [1.4, 0, 2.3], ball: [1.2, 0, 2.3], sock: [1.6, -0.13, 2.0], snapper: [1.3, 0, 2.4], brick: [1, 0, 3.0], life: [1, 0, 2.7] };
 let dangerTex: THREE.CanvasTexture | null = null;
 function dangerGlow(size: number) {
   if (!dangerTex) {
@@ -813,11 +815,11 @@ export class Level {
         const fy = y - 1.3;                       // the flyer's lane: clear air between two pieces
         let hz: Hazard | null = null;
         if (rider) {
-          hz = creature === 'brick' ? makeBrickMan(p, SOLO && h > ARMED_FROM && R() < 0.5) : creature === 'sock' ? makeSockWorm(p) : creature === 'lolly' ? makeLolly(p) : makeSnapper(p); this.claim(x, y + 0.75, 0.55);
+          hz = SOLO ? makeLife(pickLife(h, true, R()), p, 0, 0, rr) : creature === 'brick' ? makeBrickMan(p, SOLO && h > ARMED_FROM && R() < 0.5) : creature === 'sock' ? makeSockWorm(p) : creature === 'lolly' ? makeLolly(p) : makeSnapper(p); this.claim(x, y + 0.75, 0.55);
           this.clearBolts((b) => Math.hypot(b.x - x, b.y - y - 0.75) < 1.0);
         }
         else if (!this.platforms.some((q) => q !== p && Math.abs(q.y - fy) < 1.25) && !this.spots.some((sp) => sp.r >= 0.3 && Math.abs(sp.y - fy) < 0.9 + sp.r)) {
-          hz = creature === 'buzzer' ? makeBuzzer(0, fy, rr)
+          hz = SOLO ? makeLife(pickLife(h, false, R()), null, rr[R() < 0.5 ? 0 : 1] * 0.8, fy, rr) : creature === 'buzzer' ? makeBuzzer(0, fy, rr)
             : creature === 'lantern' ? makeLantern(0, fy, rr)
             : creature === 'crumb' ? makeCrumb(rr[R() < 0.5 ? 0 : 1] * 0.8, fy, rr, SOLO && h > ARMED_FROM && R() < 0.5)
             : creature === 'crayon' ? makeCrayon(rr[R() < 0.5 ? 0 : 1] * 0.8, fy, rr)
@@ -999,6 +1001,7 @@ export class Level {
         continue;
       }
       const P = h.parts;
+      if (updateLife(h, dt)) continue;
       if (updateLost(h, dt)) continue;
       if (updateStuff(h, dt)) continue;
       if (h.kind === 'peeper' && P && P.face) {

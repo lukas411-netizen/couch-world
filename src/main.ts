@@ -31,6 +31,7 @@ import { Book, ENTRIES as BOOK_ENTRIES, bookId } from './book';
 const BOOK_TOTAL = BOOK_ENTRIES.length;
 import { seeded, daySeed, checkIn, finish as finishDaily, streakNow, loadDaily, today as dayKey } from './daily';
 import { makeBrickMan } from './lost';
+import { LIFE, LIFE_WORD, makeLife } from './life';
 import { makeCrumb } from './lost';
 import { standOut } from './world';
 import { Level, Platform, PLAT_H, CATCH, Hazard, Power, Bolt, setWeirdPlatforms, makePeeper, makeMoth, makeSnapper, makeLantern, makePower, makePlatform, makePenny, SNAP_CYCLE, SNAP_OPEN } from './world';
@@ -3888,16 +3889,16 @@ const STOMP_LOW = -0.3;   // coming down with his feet anywhere in the top two t
 const HIT_WORD: Record<string, string> = { snapper: 'CHOMP!', moth: 'MOTHED!', peeper: 'DUSTED!', brick: 'BONK!', crayon: 'SCRIBBLED!', crumb: 'CRUNCH!', sock: 'SOCKED!', ball: 'BOWLED OVER!' };
 function killedBy(h: Hazard) {
   if (dead > 0) return;
-  dead = 0.0001; ev('hurt:' + h.kind); ev('dead'); rollBreak();
-  lastHurt = { kind: h.kind, rare: h.rare ?? '', t: time };
-  runBites.push(h.rare ?? (h.kind === 'snapper' ? 'snapCushion' : h.kind === 'peeper' ? 'dustBunny' : h.kind));
+  dead = 0.0001; ev('hurt:' + (h.life ?? h.kind)); ev('dead'); rollBreak();
+  lastHurt = { kind: h.life ?? h.kind, rare: h.rare ?? '', t: time };
+  runBites.push(h.rare ?? h.life ?? (h.kind === 'snapper' ? 'snapCushion' : h.kind === 'peeper' ? 'dustBunny' : h.kind));
   B.vy = 6.5; B.vx = Math.sign(B.x - h.x || 1) * 2.2; B.boostReady = false; perfectStreak = 0; pound = false; hold = null; gum = false; stuck = 0; airMove = 0; kickT = 0; shove = 0;
   const hb = bob as any; hb.tuck = 0; hb.steady = 0; hb.flailOut?.(Math.sign(B.vx) || 1, 2.2, 0.6); B.spinV = 0; bob.spin = 0;
   R18.dashT = 0; R18.upT = 0; puffT = 0; hatOff();
   if (combo > 0) pop('COMBO LOST', 'zzz', toScreen(B.x, B.y + 2.4)); combo = 0; comboT = 0; setTeamUi();
   if (kickEl) show(kickEl, false);
   audio.yelp(meId()); audio.crumble(); shake = 0.55; vibrate(120); hitStop = 0.14;
-  pop((h.armed ? 'POKED!' : HIT_WORD[h.kind]) ?? 'OOF!', 'boing', toScreen(B.x, B.y + 2.2));
+  pop((h.life ? LIFE_WORD[h.life] : h.armed ? 'POKED!' : HIT_WORD[h.kind]) ?? 'OOF!', 'boing', toScreen(B.x, B.y + 2.2));
   particles.emit(B.x, B.y + 0.7, 0.2, 22, { color: [0xffe14a, 0xffffff, 0xff5a4a], speed: 6.5, size: 0.11, life: 0.5 });
 }
 function hazardsAndPowers(dt: number) {
@@ -4999,7 +5000,7 @@ function warm() {
   if (SOLO && room && (params.has('intro') || (!introSeen(FAMILY_INTRO.id) && !params.has('nointro') && !autopilot))) startStory();
   (window as any).__r19 = { get dead() { return dead; }, killedBy, undies,
     /** test hook: put a creature just above him. kind 'brick' | 'bunny' | 'crumb' */
-    spawn(kind: string, armed = false, dy = 3) { const p = level.platforms.filter((q) => q.type === 'normal' && !q.look && !q.broken && q.y > B.y + dy).sort((a, b) => a.y - b.y)[0]; if (!p) return null; for (const o of level.hazards) if (Math.abs(o.y - p.y) < 2.5) { o.alive = false; o.m.visible = false; } const h = kind === 'brick' ? makeBrickMan(p, armed) : kind === 'bunny' ? makePeeper(p.x, p.y - 1.4, [p.x - 0.6, p.x + 0.6]) : makeCrumb(p.x, p.y - 1.4, [p.x - 0.8, p.x + 0.8], armed); standOut(h); level.hazards.push(h); scene.add(h.m); return h; } };
+    spawn(kind: string, armed = false, dy = 3) { const p = level.platforms.filter((q) => q.type === 'normal' && !q.look && !q.broken && q.y > B.y + dy).sort((a, b) => a.y - b.y)[0]; if (!p) return null; for (const o of level.hazards) if (Math.abs(o.y - p.y) < 2.5) { o.alive = false; o.m.visible = false; } const ld = LIFE.find((d) => d.id === kind); const h = ld ? makeLife(ld, ld.mode === 'walk' || ld.mode === 'hop' ? p : null, p.x, p.y - 1.4, [p.x - 1.2, p.x + 1.2]) : kind === 'brick' ? makeBrickMan(p, armed) : kind === 'bunny' ? makePeeper(p.x, p.y - 1.4, [p.x - 0.6, p.x + 0.6]) : makeCrumb(p.x, p.y - 1.4, [p.x - 0.8, p.x + 0.8], armed); standOut(h); level.hazards.push(h); scene.add(h.m); return h; } };
   (window as any).__r6 = { H, hand, tv13, tv, get hitStop() { return hitStop; } };
   (window as any).__r8 = { H, get B() { return B; }, shareCard, LM, lmPut, lmReset, fam, get camY() { return camY; } };
   (window as any).__r11 = { SP, SPC, openSpot, closeSpot, dress, stageCam, get camera() { return camera; } };

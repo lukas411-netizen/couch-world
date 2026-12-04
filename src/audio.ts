@@ -1,7 +1,10 @@
 // All sound is synthesised live with Web Audio: no audio files to license or load.
 // A compressor on the master bus keeps it LOUD without clipping.
 
+import { SOLO } from './solo';
 type Osc = OscillatorType;
+// Luke 2026-12-04: "I think we lose the music. I like it but we need to calm the scene and we want the sfx to pop."
+const NO_MUSIC = SOLO;
 
 export class Audio {
   ctx?: AudioContext;
@@ -285,6 +288,7 @@ export class Audio {
   // ---- music: a bouncy 132 bpm loop, sixteenth-note scheduler ----
   startMusic(intensity: number) {
     this.intensity = intensity;
+    if (NO_MUSIC) return;
     if (!this.ctx || this.musicOn) return;
     this.musicOn = true;
     this.nextNote = this.ctx.currentTime + 0.05;

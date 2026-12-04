@@ -225,3 +225,14 @@ on 2026-12-01 (same as game-next then). Plan doc: https://claude.ai/artifact/Qjj
   one bigger (BIG table, growing from the feet on a seat), puts a red glow sprite behind it and moves it to the hero layer;
   Hazard.big / .lift feed the hit boxes (main.ts hazY). THE BRICK MONSTER replaces the brick zombie (lost.ts
   makeBrickMonster: a dozen bricks, chomping hinged jaw, eye bricks, horns, claws; still kind 'brick'). tools/solo19/foes.cjs.
+
+### Round 19, the root story and the ten hassles (Luke 2026-12-04)
+
+Luke's own words: Dad is "escaping the prison of family life ... He's not even looking for the remote anymore", and
+"the hassles of everyday life are the enemies". So the old creatures are gone from Couch World and ten hassles take
+their place (`src/life.ts`, `LIFE` table): lone sock, honey-do list, the bill, the WORK phone, garbage night, the
+vacuum hose, the alarm clock, the chirping smoke detector, the dishes, the check engine light. A new one arrives every
+couple of floors (`from`, in world units). Seat ones walk or hop, air ones float, the vacuum hangs from above. They are
+hazard kind `life` with `h.life` naming which. The music is off in Couch World (`audio.ts NO_MUSIC`): "we need to calm
+the scene and we want the sfx to pop". Pictures: `tools/solo19/life.cjs`; close-ups `window.lifeAll()` in the viewer.
+Not in the game: dog's ball and RC car (maybes), permission slip (axed), the toy monsters in `src/toys.ts`.

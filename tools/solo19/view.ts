@@ -79,3 +79,8 @@ import { garbage, chirper, checkEngine, dishes } from '../../src/life';
   [garbage(), chirper(), checkEngine(), dishes()].forEach((t, i) => { t.g.position.set((i - 1.5) * 1.75, 0.05, 0); t.g.rotation.y = ry; sc.add(t.g); });
   r.render(sc, cam);
 };
+(window as any).lifeAll = () => {
+  sc.background = new THREE.Color(0x15101f);
+  [honeyDo(), buzzPhone(), vacuum(), bill(), alarm(), sock(), garbage(), chirper(), checkEngine(), dishes()].forEach((t, i) => { t.g.position.set((i % 5 - 2) * 1.75, i < 5 ? 2.1 : 0, 0); if (i === 2) t.g.position.y -= 0.4; sc.add(t.g); });
+  r.render(sc, cam);
+};
