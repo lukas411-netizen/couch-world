@@ -207,4 +207,4 @@ on 2026-12-01 (same as game-next then). Plan doc: https://claude.ai/artifact/Qjj
   Couch fixes (same round): Iris sits level with Lulu (her seat height is measured after a first pose update), the girls sit with hands
   in their laps so no arm crosses Dad's; the couch back is three plain cushions (family.ts plainBack); seats in a row are no longer
   counted, paid or sounded (main.ts ROLL_OFF; the 13-in-a-row secret cannot be earned while it is off); living room bubbles sit just
-  above the speaker's head (roomSay), the Dad Asks card hides while one is up, and a bubble slides left of the wall calendar.
+  above the speaker's head and ride with it every frame (roomSay + rowPlace), the Dad Asks card hides while one is up, and a bubble slides left of the wall calendar.

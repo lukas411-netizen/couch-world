@@ -2863,25 +2863,33 @@ function banterIdle(dt: number) {
 // screen, and there is only ever one (the last one leaves as the next arrives), so nothing is pushed down over a face.
 const ROW_H = Number(params.get('rowh')) || 1.9;
 let rowEl: HTMLElement | null = null;
+let rowHead: THREE.Object3D | null = null, rowAt = { x: 0, z: 0 };
+const rowV = new THREE.Vector3();
 function roomSay(text: string, x: number, z: number, ms = 2100, cls = '') {
   rowEl?.remove();
-  // round 18 (Luke: "dad's comments are too high in the living room scene. They should be just above his head"): the bubble
-  // sits just over the head of whoever is nearest to where it was asked for, so Dad's (he is sunk low) come down to him
-  let hy = ROOM_Y + SEAT_Y + ROW_H;
-  if (!params.get('rowh')) { let bd = 0.45; for (const k of kids as CastHero[]) { const hd = k.nodes?.Head; if (!hd || !k.root.visible) continue; const w = hd.getWorldPosition(new THREE.Vector3()); if (Math.abs(w.y - ROOM_Y) > 4) continue; const d = Math.abs(w.x - x); if (d < bd) { bd = d; hy = w.y + 0.3; } } }
-  const p = toScreen(x, hy, z);
-  const el = popText(ui.pops, text, p.x, p.y, 'say talk row ' + cls); rowEl = el;
+  // round 18 (Luke: "dad's comments are too high in the living room scene. They should be just above his head"; then "position
+  // the dialogue boxes as a child of the character so if the character jumps the dialogue box moves with it"): the bubble belongs
+  // to whoever is nearest to where it was asked for, and rowPlace() keeps it over that head every frame
+  rowHead = null; rowAt = { x, z };
+  if (!params.get('rowh')) { let bd = 0.45; for (const k of kids as CastHero[]) { const hd = k.nodes?.Head; if (!hd || !k.root.visible) continue; const w = hd.getWorldPosition(rowV); if (Math.abs(w.y - ROOM_Y) > 4) continue; const d = Math.abs(w.x - x); if (d < bd) { bd = d; rowHead = hd; } } }
+  const el = popText(ui.pops, text, 0, 0, 'say talk row ' + cls); rowEl = el;
   el.style.setProperty('--d', (ms / 1000).toFixed(2) + 's');
+  rowPlace();
+  // the Dad Asks card lives just above his head too: it steps aside while somebody is talking
+  if (askEl) askEl.style.visibility = 'hidden';
+  setTimeout(() => { el.remove(); if (rowEl === el) { rowEl = null; rowHead = null; if (askEl) askEl.style.visibility = ''; } }, ms);
+  return el;
+}
+function rowPlace() {
+  const el = rowEl; if (!el) return;
+  let p: { x: number; y: number };
+  if (rowHead) { const w = rowHead.getWorldPosition(rowV); p = toScreen(w.x, w.y + 0.3, w.z); } else p = toScreen(rowAt.x, ROOM_Y + SEAT_Y + ROW_H, rowAt.z);
   let w = el.offsetWidth, h = el.offsetHeight, lim = w / 2 + 10; const cx = w < VW() - 20 ? THREE.MathUtils.clamp(p.x, lim, VW() - lim) : VW() / 2;
   let bx = cx; const ty = Math.max(h + 34, p.y);
   // the wall calendar draws in front of bubbles: a bubble that would run under it slides left instead (its tail stays on the speaker)
   if (calEl && !calEl.classList.contains('hidden')) { const c = calEl.getBoundingClientRect(), o = ui.pops.getBoundingClientRect(), k = o.width / (ui.pops.offsetWidth || o.width) || 1, r = { left: (c.left - o.left) / k, right: (c.right - o.left) / k, top: (c.top - o.top) / k, bottom: (c.bottom - o.top) / k }; if (c.width && ty > r.top - 6 && ty - h < r.bottom + 6 && bx + w / 2 > r.left - 8 && bx - w / 2 < r.right) { if (r.left - 8 - w / 2 < lim && r.left > 200) { el.style.maxWidth = (r.left - 18).toFixed(0) + 'px'; w = el.offsetWidth; h = el.offsetHeight; lim = w / 2 + 10; } bx = Math.max(lim, r.left - 8 - w / 2); } }
-  el.style.left = bx + 'px'; el.style.top = ty + 'px';
+  el.style.left = bx.toFixed(1) + 'px'; el.style.top = ty.toFixed(1) + 'px';
   el.style.setProperty('--tail', THREE.MathUtils.clamp(p.x - bx, -(w / 2 - 20), w / 2 - 20).toFixed(0) + 'px');
-  // the Dad Asks card lives just above his head too: it steps aside while somebody is talking
-  if (askEl) askEl.style.visibility = 'hidden';
-  setTimeout(() => { el.remove(); if (rowEl === el) { rowEl = null; if (askEl) askEl.style.visibility = ''; } }, ms);
-  return el;
 }
 function say(text: string, x: number, y: number, z = 0, top = 215) {
   if (SOLO && inRoom && room) { roomSay(text, x, z); return; }
@@ -4810,6 +4818,7 @@ function frame(now: number) {
   if (state === 'intro' && introStage) { introStage.render(renderer, CW(), window.innerHeight); return; }
   updateCamera(dt);
   updateHud();
+  rowPlace();
   if (useBloom) composer.render(); else draw();
 }
 
