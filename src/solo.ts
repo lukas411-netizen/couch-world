@@ -36,7 +36,7 @@ export const FAMILY: Member[] = [
   { id: 'lulu', name: 'Lulu', move: 'Somersault kick', feel: 'Quick and springy', steer: 11.5, grip: 14, bounce: 1.03, fall: 1, reach: 1.7, moveTime: 0.28, scale: 1, need: 'Climb to The Springs', color: [0x7fffe0, 0xffffff, 0xffe9a8] },
   { id: 'george', name: 'George', move: 'Zoomies', feel: 'Fast, and one extra hop in the air', steer: 13, grip: 16, bounce: 1, fall: 1, reach: 1.45, moveTime: 0.22, scale: 2.3, need: 'Climb to The Springs', color: [0xffc66b, 0xffffff, 0xf2a4b8] },
   { id: 'mom', name: 'Mom', move: 'Twirl', feel: 'Floats down, and a wide twirl', steer: 9.5, grip: 9, bounce: 1, fall: 0.62, reach: 2.35, moveTime: 0.42, scale: 0.9, need: 'Climb to The Coin Seam', color: [0xffd27a, 0xffffff, 0xff9fb8] },
-  { id: 'dad', name: 'Dad', move: 'Big sneeze', feel: 'Heavy. Big bounces', steer: 9, grip: 5.5, bounce: 1.07, fall: 1, reach: 2.2, moveTime: 0.3, scale: 0.86, need: '', color: [0xff8a5a, 0xffffff, 0xffe14a] },
+  { id: 'dad', name: 'Dad', move: 'Big sneeze', feel: 'Quick on his feet', steer: 11.5, grip: 14, bounce: 1.03,   /* round 18 (Luke: "make dad's movement more like lulus. She has the best feel"): Lulu's numbers exactly; he was 9 / 5.5 / 1.07 */ fall: 1, reach: 2.2, moveTime: 0.3, scale: 0.86, need: '', color: [0xff8a5a, 0xffffff, 0xffe14a] },
 ];
 export const GEORGE_M = 100, MOM_M = 230, REMOTE_M = 300;
 // Round 14 (Luke: "making dad the main character... the kids make him go and get it"): Dad plays from the very start.

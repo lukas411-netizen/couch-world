@@ -649,9 +649,11 @@
   #fsc.live .fs-new { bottom:22vh; }
   .sp-moves { border-top:2px dashed rgba(35,26,26,.18); margin-top:8px; padding-top:8px; }
   /* what the hero mutters mid-climb */
-  .hsay { position:fixed; z-index:9; background:#fbf6ea; color:var(--ink); font:400 18px/1.2 var(--type); padding:9px 13px 8px; border-radius:14px; box-shadow:0 3px 0 rgba(0,0,0,.28); width:max-content; max-width:min(70vw, 300px); text-align:center; opacity:0; pointer-events:none; transform:translate(-50%,-90%) scale(.5) rotate(1.5deg); }
-  .hsay.on { opacity:1; transform:translate(-50%,-100%) rotate(1.5deg); transition:opacity .1s, transform .2s cubic-bezier(.3,1.6,.5,1); }
-  .hsay::after { content:''; position:absolute; left:50%; bottom:-8px; margin-left:-8px; border:8px solid transparent; border-bottom:0; border-top-color:#fbf6ea; }
+  /* round 18: Dad's lines sit still along the very bottom edge, like a caption (they used to ride over his bouncing head) */
+  .hsay { position:fixed; z-index:9; left:50%; bottom:calc(var(--safe-bot) + 10px); display:flex; align-items:center; gap:9px; background:#fbf6ea; color:var(--ink); font:400 17px/1.2 var(--type); padding:6px 15px 6px 6px; border-radius:26px; box-shadow:0 3px 0 rgba(0,0,0,.28); width:max-content; max-width:min(94vw, 460px); text-align:left; opacity:0; pointer-events:none; transform:translate(-50%,8px); }
+  .hsay.on { opacity:1; transform:translate(-50%,0); transition:opacity .15s, transform .15s; }
+  .hsay img { width:34px; height:34px; border-radius:50%; flex:none; background:#e9dcc2; object-fit:cover; }
+  .hsay span { padding:2px 0; }
   /* the one restart held from a rest stop: a little pillow under the pause button */
   #cpChip { position:fixed; left:calc(50% - min(50vw, var(--colw, 50vw)) + 14px); top:calc(env(safe-area-inset-top) + 118px); width:44px; height:34px; z-index:7; opacity:0; transform:scale(.4) rotate(-8deg); transition:opacity .2s, transform .3s cubic-bezier(.3,1.6,.5,1); pointer-events:none; filter:drop-shadow(0 2px 0 rgba(0,0,0,.35)); }
   #cpChip.on { opacity:1; transform:rotate(-8deg); }
@@ -681,6 +683,11 @@
   /* round 8: the first climb is taught with a picture, not a sentence: a finger slides (steer), then taps (your move) */
   #teach { position:fixed; left:50%; bottom:calc(var(--safe-bot) + 92px); width:210px; height:64px; translate:-50% 0; z-index:6; pointer-events:none; opacity:.92; transition:opacity .5s; }
   #teach.hidden { display:block !important; opacity:0; }
+  /* round 18: where tilt works, the first climb shows a phone rocking side to side instead of the finger */
+  #teach .ph { display:none; position:absolute; left:50%; top:-6px; width:38px; height:66px; margin-left:-19px; box-sizing:border-box; border-radius:8px; background:#231a1a; border:3px solid #f4ecdc; box-shadow:0 3px 0 rgba(0,0,0,.35); transform-origin:50% 100%; animation:teachPh 1.5s infinite ease-in-out; }
+  #teach .ph::before { content:''; position:absolute; left:50%; bottom:4px; width:12px; height:3px; margin-left:-6px; border-radius:2px; background:#f4ecdc; opacity:.7; }
+  #teach.tip .ph { display:block; } #teach.tip .trk, #teach.tip .fing, #teach.tip .ring { display:none; }
+  @keyframes teachPh { 0%, 100% { transform:rotate(-24deg); } 50% { transform:rotate(24deg); } }
   #teach .trk { position:absolute; left:18px; right:18px; top:30px; height:4px; border-radius:2px; background:rgba(244,236,220,.55); animation:teachTrk 5s infinite; }
   #teach .trk::before, #teach .trk::after { content:''; position:absolute; top:-7px; border:9px solid transparent; }
   #teach .trk::before { left:-20px; border-right-color:rgba(244,236,220,.8); } #teach .trk::after { right:-20px; border-left-color:rgba(244,236,220,.8); }
@@ -943,7 +950,7 @@
 <div id="curse" class="hidden"></div>
 <div id="combo" class="hidden"><b>x2</b><span></span></div>
 <div id="hint" class="hidden">Drag to steer · Tap to kick</div>
-<div id="teach" class="hidden" aria-hidden="true"><i class="trk"></i><i class="fing"></i><i class="ring"></i></div>
+<div id="teach" class="hidden" aria-hidden="true"><i class="trk"></i><i class="fing"></i><i class="ring"></i><i class="ph"></i></div>
 
 <div id="pops" class="layer"></div>
 <div id="flash"></div>

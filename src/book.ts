@@ -51,7 +51,7 @@ export const ENTRIES: Entry[] = [
   { id: 'comb', name: 'The Comb', where: 'Above 54 m', text: 'Climb the teeth. There is a hair from everyone who ever lived here.', make: () => makeComb(0, 0, 2.2, 1).m },
   { id: 'oldremote', name: 'The Old Remote', where: 'Everywhere', text: 'From the TV before this one. Every button still works. Channel 7 has one dot too many.', make: thing('remote', 2.3) },
   { id: 'king', name: 'The Missing King', where: 'Above 60 m', text: 'Every deck in the house has fifty-one cards. This is the other one. It is always the king.', make: thing('card', 1.5, 'moving') },
-  { id: 'freshpuff', name: 'Fresh Cheese Puff', where: 'Everywhere', text: 'Grab one out of the air. Three big bounces. Orange fingers for a week.', make: freshPuff },
+  { id: 'freshpuff', name: 'Cheese Ball', where: 'Everywhere', text: 'Grab one out of the air. Big bounces for a bit. Orange fingers for a week.', make: freshPuff },
   { id: 'puff', name: 'Stale Cheese Puff', where: 'Above 120 m', text: 'It will hold you once. Orange fingers forever.', make: thing('puff', 1.3, 'crumble') },
   { id: 'tvdinner', name: 'TV Dinner, 1974', where: 'Above 72 m', text: 'Peas, mash and a brownie. Still warm. Nobody knows who is keeping it warm.', make: thing('tray', 2.5) },
   { id: 'carkeys', name: "Grandpa's Car Keys", where: 'Above 110 m', text: 'They jingle, drop a little change and slip away. Not yet, they say. Not yet.', make: carKeys },

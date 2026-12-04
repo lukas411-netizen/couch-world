@@ -83,7 +83,7 @@ function puff(p: Platform, w: number) {
   }
 }
 
-// ------------------------------------------------------------------ round 17: a fresh cheese puff (a pickup)
+// ------------------------------------------------------------------ round 17: a fresh cheese puff (a pickup); round 18: a cheese ball
 // Luke: "we also need cheese puffs". A fresh one, curly and bright, hangs in the air now and then. Grab it for a few
 // big cheesy bounces. (The stale one above is the seat that gives way.)
 const curlG = once(() => {
@@ -99,13 +99,26 @@ const curlG = once(() => {
   }
   g.computeVertexNormals(); return g;
 });
-const freshM = std(0xff8c1a, { roughness: 0.9, emissive: 0xa04200, emissiveIntensity: 0.55 });
+// round 18 (Luke: "round like a cheese ball and like fluorescent orange"): a ball now, lit from inside so it shows on any floor.
+const ballG = once(() => {
+  const g = new THREE.SphereGeometry(0.3, 36, 28);
+  const p = g.attributes.position as THREE.BufferAttribute, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    // a little knobbly, like the real thing, but still plainly a ball
+    const n = 1 + Math.sin(v.y * 31 + v.x * 23) * Math.sin(v.z * 27 + v.y * 19) * 0.035 + Math.sin(v.x * 53 + v.z * 47) * 0.012;
+    p.setXYZ(i, v.x * n, v.y * n, v.z * n);
+  }
+  g.computeVertexNormals(); return g;
+});
+const freshM = std(0xff6a00, { roughness: 0.85, emissive: 0xff4a00, emissiveIntensity: 0.85 });
+const ballDust = std(0xffa53a, { roughness: 1, emissive: 0xff6a00, emissiveIntensity: 0.6 });
 export function freshPuff() {
   const g = new THREE.Group();
-  const m = new THREE.Mesh(curlG(), freshM); m.rotation.z = -0.5; m.position.x = 0.2; g.add(m);
-  for (let k = 0; k < 9; k++) {
-    const s = new THREE.Mesh(ICO, puffDust); s.scale.setScalar(0.016 + (k % 3) * 0.005);
-    const a = (k / 8 - 0.5) * 1.8, r = 0.4 + 0.15 * ((k % 3) - 1) * 0.6; s.position.set(Math.cos(a) * r - 0.4, Math.sin(a) * r, 0.13 + (k % 2) * 0.02); m.add(s);
+  const m = new THREE.Mesh(ballG(), freshM); g.add(m);
+  for (let k = 0; k < 7; k++) {
+    const s = new THREE.Mesh(ICO, ballDust); s.scale.setScalar(0.018 + (k % 3) * 0.006);
+    const a = k * 2.4, r = 0.4 + (k % 3) * 0.05; s.position.set(Math.cos(a) * r, Math.sin(a) * r * 0.8 - 0.05, 0.1 + (k % 2) * 0.1); g.add(s);
   }
   return g;
 }

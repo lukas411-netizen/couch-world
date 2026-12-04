@@ -188,3 +188,18 @@ on 2026-12-01 (same as game-next then). Plan doc: https://claude.ai/artifact/Qjj
   1700, 2000, then every 450 m from 2,300 to 9,500 (the way out still 10,000). Unlocks follow: Iris 150 (Crumb Layer),
   Lulu 300 (The Springs), Mom 700 (The Coin Seam); pre-round-14 players keep theirs. banter HEIGHTS that talk about a
   floor moved to its new height (ids kept, list sorted by height).
+- Round 18 (2026-12-03, Luke's notes on round 17). CHEESE BALL: the fresh puff is a round ball now, fluorescent orange
+  and lit from inside (stuff.ts ballG/freshPuff; the pickup is still PowerKind 'puff', the book id still 'freshpuff').
+  SOUNDS ("the little sfx don't fit well"): audio.ts voice() is gone; scream, yelp, burp, oof, snore, snort, yawn and the
+  brick zombie are redone with the game's own sines, triangles and air, and are quieter. COMMENTS: heroSay is a still
+  caption along the bottom edge with the speaker's face (.hsay), 3 s; nothing follows his head any more. DAD MOVES LIKE
+  LULU: solo.ts Dad steer 11.5 / grip 14 / bounce 1.03 (Lulu's numbers), cast.ts DAD_WOBBLE 0.2 and BACKFLOP off. TILT:
+  the #teach picture shows on the very first climb only, 4.5 s, as a rocking phone where tilt works (class tip), else the
+  finger; the tilt row is off the pause card (?tiltrow brings it back; Both stays the feel). NINJA MOVES: Uppercut (the
+  default, once a jump lifts him 13) and Horse Kick (0.3 s flat dash, then a hop) in main.ts dadTap, poses in cast.ts
+  moveLayer ('upper', 'horse'), save `dadmove.v2` (v1 untouched); the four round 17 moves are still in the Shop.
+  DAD'S ARMPITS: his bare upper arms came through the sleeves with his arms up; cast.ts slimUnderSleeves() thins the part
+  of Dad_arms that is always inside a sleeve. THE CAN stays upright whatever his arm does (cast.ts canLayer), and tips
+  only for a swig. THE SWIG: SIP was refitted so the can meets his lips (tools/solo18/view.ts fit()). Tools:
+  tools/solo18 (view.html close-ups under `npx vite --port 5174`: dad(), air(), ball(), row(), zoom(), fit(); play.cjs
+  PART=ball|upper|horse|hint|shop for phone pictures of the real game).

@@ -1136,8 +1136,15 @@ function play(who?: number, daily?: boolean, now = false) {
   const touchy = matchMedia('(pointer: coarse)').matches;
   show(ui.hint, SOLO ? runs < 1 && !touchy : save.best < 40 || (BDAY && runs < 4));
   if (SOLO && runs < 1 && !touchy) setTimeout(() => show(ui.hint, false), 7000);
-  // round 8: the standalone teaches the first two climbs with a moving picture (a finger slides, then taps), no sentence
-  if (SOLO && teachEl) { const q = new URLSearchParams(location.search), on = runs < 2 && (touchy || q.has('teach')) && !q.has('nohint'); show(teachEl, on); clearTimeout(teachTimer); if (on) teachTimer = window.setTimeout(() => show(teachEl, false), 11000); }
+  // round 8: the standalone teaches with a moving picture, no sentence. Round 18 (Luke: "lose the tilt graphic. You can show
+  // a quick phone tilting the first time you play"): the very first climb only, for a few seconds: a phone rocking side to
+  // side where tilt works, the sliding finger where it does not. Never again after that.
+  if (SOLO && teachEl) {
+    const q = new URLSearchParams(location.search), on = (runs < 1 && touchy || q.has('teach')) && !q.has('nohint');
+    teachEl.classList.toggle('tip', tilt.active || 'DeviceOrientationEvent' in window || q.get('teach') === 'tilt');
+    show(teachEl, on); clearTimeout(teachTimer);
+    if (on) { setTimeout(() => { if (!tilt.active && q.get('teach') !== 'tilt') teachEl.classList.remove('tip'); }, 1200); teachTimer = window.setTimeout(() => show(teachEl, false), 4500); }
+  }
 }
 
 function boost() {
@@ -2448,13 +2455,13 @@ function spotPaint() {
       }
     }
     if (w === 4) {
-      // round 17: Dad's tap move. All four are free to try for now (Luke picks the default; the rest get prices after)
+      // round 17: Dad's tap move, all free to try. Round 18: the two ninja moves come first; the uppercut is the default
       const r3 = document.createElement('div'); r3.className = 'sp-ex sp-moves'; body.appendChild(r3);
       for (const mv of DAD_MOVES) {
         const b = document.createElement('button'), on2 = mv.id === dadMove; b.className = 'sp-x' + (on2 ? ' sel' : '');
         b.setAttribute('aria-label', `${mv.name}. ${mv.what}.` + (on2 ? ' Picked.' : ''));
         b.innerHTML = `<span class="pic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${mv.icon}"/></svg></span><b>${mv.name}</b>${on2 ? TICK : ''}`;
-        b.onclick = () => { setDadMove(mv.id); audio.click(); SP.hopT = 0; const h = kids[4] as CastHero; if (mv.id !== 'flop') h.move(mv.id, 0.9, 1); if (mv.id === 'rocket') audio.fizz(); else if (mv.id === 'hat') audio.hatSpin(); else if (mv.id === 'hike') audio.hike(); else audio.oof(); stageSay([mv.what + '.']); spotPaint(); };
+        b.onclick = () => { setDadMove(mv.id); audio.click(); SP.hopT = 0; const h = kids[4] as CastHero; if (mv.id !== 'flop') h.move(mv.id, 0.9, 1); if (mv.id === 'upper') audio.upper(); else if (mv.id === 'horse') audio.horse(); else if (mv.id === 'rocket') audio.fizz(); else if (mv.id === 'hat') audio.hatSpin(); else if (mv.id === 'hike') audio.hike(); else audio.oof(); stageSay([mv.what + '.']); spotPaint(); };
         r3.appendChild(b);
       }
     }
@@ -3357,7 +3364,7 @@ window.addEventListener('pointercancel', (e) => ptrs.delete(e.pointerId));
 /** round 12: the four tilt feels on the pause card, while Luke tries them (only where tilt is working, or with ?tiltrow) */
 function tiltRowPaint() {
   const row = document.getElementById('tiltRow'); if (!row) return;
-  show(row, tilt.active || params.has('tiltrow'));
+  show(row, params.has('tiltrow'));   // round 18: off the pause card (Luke: "lose the tilt graphic"); Both stays the feel. ?tiltrow brings it back for testing
   const box = row.querySelector('div')!; box.innerHTML = '';
   for (const id of ['steady', 'both', 'snappy', 'keys'] as TiltFeel[]) {
     const b = document.createElement('button'); b.textContent = TILT_FEELS[id].name; b.className = id === tiltFeel ? 'on' : '';
@@ -3864,27 +3871,27 @@ function collectPower(p: Power) {
   else { audio.buy(); B.rush = RUSH_TIME; pop(BDAY ? 'WHOOSH!' : 'ROCKET RUSH!', 'super', { x: VW() / 2, y: window.innerHeight * 0.3 }); audio.dive(); shake = 0.3; }
 }
 
-// ---- round 17: what the hero says out loud mid-climb: a speech bubble over his head (the tape labels are for the game's
-// own words, CHEESE PUFF!, OOF!; what Dad mutters is his)
+// ---- round 17: what the hero says out loud mid-climb (the tape labels are for the game's own words, CHEESE BALL!, OOF!;
+// what Dad mutters is his). Round 18 (Luke: "the little comments as dad is jumping are hard to look at when he's bouncing
+// around"): the line no longer rides over his head. It sits still, low on the screen like a caption, with the speaker's
+// face beside it, and stays a little longer. Nothing about it moves once it is up.
 const HS = { el: null as HTMLElement | null, t: 0, said: {} as Record<string, number> };
-function heroSay(text: string, secs = 2.1, delay = 0) {
+function heroSay(text: string, secs = 3, delay = 0) {
   if (delay > 0) { setTimeout(() => { if (state === 'play' && !pit && !rst) heroSay(text, secs); }, delay * 1000); return; }
-  if (!HS.el) { HS.el = document.createElement('div'); HS.el.className = 'hsay'; ui.pops.appendChild(HS.el); }
-  HS.el.textContent = text; HS.el.classList.remove('on'); void HS.el.offsetWidth; HS.el.classList.add('on'); HS.t = secs;
+  if (!HS.el) { HS.el = document.createElement('div'); HS.el.className = 'hsay'; HS.el.innerHTML = '<img alt=""><span></span>'; document.body.appendChild(HS.el); }
+  const mug = faces[heroIdx()] ?? '', img = HS.el.firstElementChild as HTMLImageElement; if (mug) img.src = mug; img.style.display = mug ? '' : 'none';
+  HS.el.lastElementChild!.textContent = text; HS.el.classList.remove('on'); void HS.el.offsetWidth; HS.el.classList.add('on'); HS.t = secs;
   audio.blip(meId() === 'dad' ? 180 : meId() === 'mom' ? 330 : meId() === 'iris' ? 520 : 620);
 }
 /** one of a short list: each line in order the first time round, then now and then (so a line never wears out) */
 function heroSayOnce(key: string, lines: string[], delay = 0, later = 0.3) {
   const n = HS.said[key] ?? 0;
   if (n >= lines.length && Math.random() > later) return;
-  HS.said[key] = n + 1; heroSay(n < lines.length ? lines[n] : lines[Math.floor(Math.random() * lines.length)], 2.1, delay);
+  HS.said[key] = n + 1; heroSay(n < lines.length ? lines[n] : lines[Math.floor(Math.random() * lines.length)], 3, delay);
 }
 function heroSayStep(dt: number) {
   if (!HS.el || HS.t <= 0) return;
-  HS.t -= dt; if (HS.t <= 0 || state !== 'play') { HS.t = 0; HS.el.classList.remove('on'); return; }
-  const head = (bob as CastHero).nodes?.Head, v = new THREE.Vector3(); if (head) head.getWorldPosition(v); else v.set(B.x, B.y + 1.6, 0);
-  const q = toScreen(v.x, v.y + 0.42, v.z);
-  HS.el.style.left = THREE.MathUtils.clamp(q.x, 120, VW() - 120) + 'px'; HS.el.style.top = Math.max(120, q.y) + 'px';
+  HS.t -= dt; if (HS.t <= 0 || state !== 'play') { HS.t = 0; HS.el.classList.remove('on'); }
 }
 
 // ---- round 17: CHEESE PUFFS (Luke: "cheese puffs appear in game periodically and they give you an energy boost. maybe dad
@@ -3893,16 +3900,16 @@ function heroSayStep(dt: number) {
 const PUFF_TIME = 9, PUFF_BOUNCE = 1.2;
 let puffT = 0;
 const PUFF_LINES: Record<string, string[]> = {
-  dad: ["Cheese puff. Don't tell your mother.", 'Orange fingers. Worth it.', 'Found it in the couch. Still crunchy.', 'Dinner.', "I don't know how old that was."],
+  dad: ["Cheese ball. Don't tell your mother.", 'Orange fingers. Worth it.', 'Found it in the couch. Still crunchy.', 'Dinner.', "I don't know how old that was."],
   mom: ['Just the one.', "Oh, that's dreadful. Lovely.", 'Nobody saw that.'],
   iris: ['Protein.', 'Ten second rule.', 'Statistically still food.'],
   lulu: ['CHEESE!', 'My fingers are orange!', 'Mmmmore.'],
 };
 function eatPuff(p: Power) {
-  puffT = PUFF_TIME; vibrate(30); audio.crunch(); audio.buy(); meet('freshpuff');
-  pop('CHEESE PUFF!', 'perfect');
+  puffT = PUFF_TIME; vibrate(30); audio.crunch(); meet('freshpuff');
+  pop('CHEESE BALL!', 'perfect');
   heroSayOnce('puff', PUFF_LINES[meId()] ?? PUFF_LINES.dad, 0.4);
-  particles.emit(p.x, p.y, 0, 18, { color: [0xff8c1a, 0xffc060, 0xffe0a0], speed: 3.2, size: 0.07, life: 0.6 });
+  particles.emit(p.x, p.y, 0, 18, { color: [0xff6a00, 0xff8c1a, 0xffc060], speed: 3.2, size: 0.07, life: 0.6 });
   if (B.vy < 6) B.vy = Math.max(B.vy, 0) * 0.4 + 9;   // and a kick upward right now, so you feel it
   launchFx(0.7);
 }
@@ -3920,21 +3927,33 @@ function cheesyBounce(top: number) {
 //   BELLY FLOP  down he comes, flat, and the seat throws him back up a third higher. Flattens what he lands near.
 //   HAT TOSS    his trucker hat goes out like a frisbee and comes back: it knocks creatures off and brings pennies home.
 //   PANTS HIKE  thumbs in the belt loops, jeans up to his ribs, and a hop off nothing at all (twice a jump).
-type DadMove = 'rocket' | 'flop' | 'hat' | 'hike';
+// Round 18 (Luke: "Dads move is no good. He needs a ninja move. Upper cut or a flying horse kick"): both are built, and
+// the uppercut is what he does unless another is picked in the Shop (save dadmove.v2; v1 held the round 17 pick and is
+// left exactly as it was). The four round 17 moves are still in the Shop until Luke says whether they stay.
+//   UPPERCUT           a rising punch, fist straight up, one turn on the spot. Lifts him (once a jump) and clears what is
+//                      over and around him.
+//   FLYING HORSE KICK  laid out flat, heel first, straight across the screen. Clears everything in his way, hangs level
+//                      while he flies (once a jump), and ends in a small hop.
+type DadMove = 'upper' | 'horse' | 'rocket' | 'flop' | 'hat' | 'hike';
 const DAD_MOVES: { id: DadMove; name: string; what: string; icon: string }[] = [
+  { id: 'upper', name: 'Uppercut', what: 'A rising punch. Lifts him up', icon: 'M9 22v-7l-2-2V8a2 2 0 0 1 2-2h5a3 3 0 0 1 3 3v4l-2 2v7M10 6V3M13 6V2M16 7V4M3 4l2 2M3 10h2M21 10h-1' },
+  { id: 'horse', name: 'Horse Kick', what: 'Flies across, heel first', icon: 'M2 9h3M1 13h4M3 17h2M8 13h9l4-2v5h-4M10 13l-1-4 3-2M12 13l-2 5 3 2M8 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3' },
   { id: 'rocket', name: 'Pop Rocket', what: 'Rides the fizz up', icon: 'M9 3h6l1 3v12a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V6zM7 22l2-2M12 23v-2M17 22l-2-2' },
   { id: 'flop', name: 'Belly Flop', what: 'Slams down, bounces higher', icon: 'M2 9h3l3 2h8l3-2h3M8 11l-2 4M16 11l2 4M4 20h16M12 15v3' },
   { id: 'hat', name: 'Hat Toss', what: 'Knocks things off, grabs pennies', icon: 'M3 15c0-6 3-9 8-9s7 3 7 8M2 15h20c0 2-2 3-4 3H6c-2 0-4-1-4-3z' },
   { id: 'hike', name: 'Pants Hike', what: 'A hop off nothing, twice', icon: 'M7 3h10v7l-1 11h-3l-1-8-1 8H8L7 10zM7 6h10M12 1v2M9 1l1 2M15 1l-1 2' },
 ];
-const DAD_HIT: Record<DadMove, string> = { rocket: 'FIZZ!', flop: 'SQUASH!', hat: 'HAT TRICK!', hike: 'HUP!' };
+const DAD_HIT: Record<DadMove, string> = { upper: 'KAPOW!', horse: 'HI-YA!', rocket: 'FIZZ!', flop: 'SQUASH!', hat: 'HAT TRICK!', hike: 'HUP!' };
 const isMove = (v: unknown): v is DadMove => DAD_MOVES.some((d) => d.id === v);
-let dadMove: DadMove = (() => { const q = params.get('move'); if (isMove(q)) return q; try { const v = localStorage.getItem('dadmove.v1'); if (isMove(v)) return v; } catch { /* storage blocked */ } return 'rocket'; })();
-function setDadMove(m: DadMove) { dadMove = m; try { localStorage.setItem('dadmove.v1', m); } catch { /* storage blocked */ } }
+let dadMove: DadMove = (() => { const q = params.get('move'); if (isMove(q)) return q; try { const v = localStorage.getItem('dadmove.v2'); if (isMove(v)) return v; } catch { /* storage blocked */ } return 'upper'; })();
+function setDadMove(m: DadMove) { dadMove = m; try { localStorage.setItem('dadmove.v2', m); } catch { /* storage blocked */ } }
 const dadMoveName = () => DAD_MOVES.find((d) => d.id === dadMove)!.name;
 const ROCKET_LINES = ['Excuse me.', 'That was the pop.', 'Better out than in.', 'Pardon.', "Don't tell your mother."];
 const FLOP_LINES = ['I meant to do that.', 'Nailed it.', 'My everything.', "That's going to bruise.", 'Ten out of ten.'];
 const HAT_LINES = ['Good hat.', 'Still got it.', "That's my good hat.", 'Fetch.'];
+const UPPER_LINES = ['Saw that on TV.', 'Yellow belt. Nineteen eighty-six.', 'I pulled something.', "Don't tell your mother I can do that.", 'My shoulder.'];
+const HORSE_LINES = ['Hi-ya. Ow.', 'I took one karate class.', "That's my good hip.", 'Felt that in my hamstring.', 'Still got it. Lost it.'];
+const R18 = { dashT: 0, dashDir: 1, hop: false, upT: 0 };
 const HIKE_LINES = ['There we go.', 'Too far.', 'Higher.', "That's better. No it isn't."];
 const R17 = { rocketT: 0, burpT: -1, hat: null as null | { m: THREE.Group; t: number; dir: number; x0: number; y0: number; x: number; y: number; hit: Set<object> }, hatMesh: null as THREE.Group | null, caps: [] as THREE.Object3D[], can: null as THREE.Object3D | null, groanT: 3, hikes: 0 };
 function dadTap() {
@@ -3942,7 +3961,19 @@ function dadTap() {
   const who = me(), hb = bob as CastHero;
   const dir = Math.abs(B.vx) > 0.4 ? Math.sign(B.vx) : cartDir; cartDir = dir;
   const prelude = (reach: number, time: number) => { kickCD = Math.max(KICK_CD, time + 0.1); kickT = time; kickHits = 0; kickR = reach + (reach > 0 && run.jars.has('flannel') ? 0.7 : 0); bob.spin = 0; B.spinV = 0; spellT = 0.2; spellRing.position.set(B.x, B.y + 0.9, 0.1); show(ui.hint, false); setKickUi(); };
-  if (dadMove === 'rocket') {
+  if (dadMove === 'upper') {
+    if (kickCD > 0) return;
+    prelude(who.reach + 0.25, 0.4); pound = false; hb.tuck = 0; spellRing.position.set(B.x, B.y + 1.5, 0.1);
+    hb.move('upper', 0.5, dir); audio.upper(); vibrate(18); R18.upT = 0.3;
+    if (airMove > 0) { airMove = 0; B.vy = Math.max(B.vy, 0) * 0.3 + 13; bob.kick(-7); launchFx(0.8); pop('HI-YA!', 'boost'); }
+    particles.emit(B.x, B.y + 1.2, 0.25, 12, { color: [0xffffff, 0xffe14a, 0xff8a5a], speed: 3, up: 6, size: 0.08, life: 0.35, spread: 0.7 });
+  } else if (dadMove === 'horse') {
+    if (kickCD > 0) return;
+    prelude(who.reach, 0.36); pound = false; hb.tuck = 0;
+    hb.move('horse', 0.46, dir); audio.horse(); vibrate(18);
+    R18.dashDir = dir; R18.dashT = airMove > 0 ? 0.3 : 0.14; R18.hop = airMove > 0;
+    if (airMove > 0) { airMove = 0; pop('HI-YA!', 'boost'); }
+  } else if (dadMove === 'rocket') {
     if (kickCD > 0) return;
     prelude(who.reach, 0.5); pound = false; hb.tuck = 0;
     if (airMove > 0) {
@@ -4019,6 +4050,14 @@ function r17Step(dt: number) {
   hb.steady = puffT > 0 ? 1 : 0;
   if (!dad) return;
   if (justLanded) R17.hikes = 0;
+  // round 18: the flying horse kick carries him straight across, level, and lets him go with a small hop
+  if (R18.dashT > 0) {
+    R18.dashT -= dt; B.x += R18.dashDir * 13 * dt; B.vx = R18.dashDir * me().steer * 0.6;
+    if (R18.hop) B.vy = Math.max(B.vy, 1.2);
+    particles.emit(B.x - R18.dashDir * 0.7, B.y + 0.6 + Math.random() * 0.7, 0, 2, { color: [0xffffff, 0xffe9a8], speed: 0.6, size: 0.06, life: 0.25 });
+    if (R18.dashT <= 0 && R18.hop) { B.vy = Math.max(B.vy, 7.5); bob.kick(-4); }
+  }
+  if (R18.upT > 0) { R18.upT -= dt; particles.emit(B.x + (Math.random() - 0.5) * 0.3, B.y + 1.9, 0, 1, { color: [0xffffff, 0xffe14a], speed: 0.5, up: 2, size: 0.07, life: 0.25 }); }
   hb.flop = pound && dadMove === 'flop' ? 1 : 0;
   if (pound && dadMove === 'flop') {
     // he drifts over the nearest seat under him, so a flop is a sure thing when there is a seat to hit
@@ -4038,7 +4077,7 @@ function r17Step(dt: number) {
   R17.groanT -= dt;
   if (R17.groanT <= 0) for (const h of level.hazards) if (h.alive && h.kind === 'brick' && Math.abs(h.x - B.x) < 2.6 && Math.abs(h.y - B.y) < 2.2) { audio.groan(); R17.groanT = 4 + Math.random() * 3; break; }
 }
-function r17Reset() { puffT = 0; R17.rocketT = 0; R17.burpT = -1; R17.hikes = 0; R17.groanT = 3; hatOff(); HS.said = {}; HS.t = 0; HS.el?.classList.remove('on'); const hb = bob as CastHero; if (hb) { hb.steady = 0; hb.flop = 0; } }
+function r17Reset() { R18.dashT = 0; R18.upT = 0; puffT = 0; R17.rocketT = 0; R17.burpT = -1; R17.hikes = 0; R17.groanT = 3; hatOff(); HS.said = {}; HS.t = 0; HS.el?.classList.remove('on'); const hb = bob as CastHero; if (hb) { hb.steady = 0; hb.flop = 0; } }
 
 // ---- round 17: ONE RESTART FROM THE REST STOP. He falls, the screen blinks dark, and there he is back on the seat he
 // napped on, fast asleep. He wakes up: it was a dream. The seat is spent; the next fall is a fall.
@@ -4292,7 +4331,7 @@ function step(dt: number) {
         sightsStep();
       }
       if (m >= nextMilestone) { bumpEl(ui.height); audio.milestone(); pop(`${nextMilestone} m!`, 'milestone', { x: VW() / 2, y: window.innerHeight * 0.25 }); nextMilestone += 100; }
-      if (B.y < camY - halfH - 1.2) { if (SOLO) audio.scream(meId()); if (SOLO && cp) cpFall(); else if (SOLO && run.catches > 0) catchFall(); else if (SOLO && room) startSpit(); else gameOver(); }
+      if (B.y < camY - halfH - 1.2) { if (SOLO && cp) { audio.scream(meId()); cpFall(); } else if (SOLO && run.catches > 0) catchFall(); else if (SOLO && room) startSpit(); else gameOver(); }
       // air pose
       bob.idle = false;
       (bob as any).hang = BDAY && B.rush > 0 ? 1 : 0;
@@ -4809,7 +4848,7 @@ function warm() {
           // the room's two lights live in the scene itself and are never hidden (hiding a light rebuilds every shader): they are just turned down
           for (const l of [room.lamp, room.tv]) { const w = l.getWorldPosition(new THREE.Vector3()); scene.add(l); l.position.copy(w); l.layers.enableAll(); }
           const can = makeCan(); can.scale.setScalar(1.45); can.position.set(0.012, -0.095, 0.055); can.rotation.set(1.35, 0, 0.1);   // round 17: a bigger can (Luke: "it looks tiny")
-          cast[4].nodes.Hand_R?.add(can); R17.can = can;
+          cast[4].nodes.Hand_R?.add(can); R17.can = can; cast[4].can = can;   // round 18: the can stays upright (cast.ts canLayer)
         }
       } catch (e) {
         console.warn('cast models failed, using stand-ins', e);

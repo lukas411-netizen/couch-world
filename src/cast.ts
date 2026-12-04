@@ -16,8 +16,12 @@ export const CAST_SCALE = 1.6 / 1.314;
 /** the flail after a fork or spoon launch: how long (s), how fast the arms go round (rad/s), how far she rocks over (rad) */
 /** how silly Dad looks in the air (0 = as tidy as everybody else) */
 // round 17 (Luke: "it looks like he's throwing it over his shoulder. lets get it into his mouth"): the hand comes across to his mouth
-const SIP = [-1.35, 0.9, 0.1, -1.85, 0, 0.5, 0.7, 0, 0];
-export const DAD_WOBBLE = 0.62;   // round 13 (Luke: "a bit too extreme"): was 1
+/** how far the can tips at the top of a swig (radians; the top goes back toward his mouth) */
+const CAN_TIP = -1.15;
+const SIP = [-0.651, 0.368, -0.392, -1.061, 0.114, 0.8, 0, 0, 0];   // round 18: fitted so the can meets his lips (tools/solo18/view.ts fit())
+/** round 18: Dad no longer tips over onto his back mid-climb (it made him hard to follow); flip to bring it back */
+const BACKFLOP = false;
+export const DAD_WOBBLE = 0.2;   // round 13 (Luke: "a bit too extreme"): was 1, then 0.62. Round 18 (Luke: "make dad's movement more like lulus"): 0.2, a trace of jiggle on Lulu's own jump
 export const FLAIL = { dur: 0.95, speed: 17, roll: 0.45 };
 const ONCE = ['crouch', 'jump', 'land', 'flip', 'cartwheel', 'wave'];
 const loader = new GLTFLoader();
@@ -88,6 +92,33 @@ export class CastHero {
       this.actions[c.name] = a;
     }
     this.actions.idle?.play();
+    if (this.name === 'Dad') this.slimUnderSleeves();
+  }
+
+  /** round 18 (Luke: "Dad's shirt has holes in the armpits when he lifts it"). The holes were his bare upper arms coming
+   *  through the sleeves when the shoulder turns right over. The part of the arm that is always inside a sleeve is drawn
+   *  thinner (pulled in toward the bone), so the sleeve has room to move round it. Forearms and hands are untouched. */
+  private slimUnderSleeves() {
+    const m = this.root.getObjectByName('Dad_arms') as THREE.SkinnedMesh | undefined; if (!m?.isSkinnedMesh) return;
+    const g = m.geometry, pos = g.attributes.position as THREE.BufferAttribute, si = g.attributes.skinIndex as THREE.BufferAttribute, sw = g.attributes.skinWeight as THREE.BufferAttribute;
+    const bones = m.skeleton.bones, inv = m.skeleton.boneInverses, bind = (i: number) => new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().copy(inv[i]).invert());
+    const idx = (n: string) => bones.findIndex((b) => b.name === n);
+    const toBind = m.bindMatrix, fromBind = m.bindMatrixInverse, v = new THREE.Vector3(), ax = new THREE.Vector3(), d = new THREE.Vector3();
+    for (const sd of ['L', 'R']) {
+      const iu = idx('UpperArm_' + sd), il = idx('LowerArm_' + sd); if (iu < 0 || il < 0) continue;
+      const a = bind(iu), b = bind(il), len = a.distanceTo(b); ax.subVectors(b, a).normalize();
+      for (let i = 0; i < pos.count; i++) {
+        let wu = 0, wl = 0; for (let k = 0; k < 4; k++) { const bi = si.getComponent(i, k), w = sw.getComponent(i, k); if (bi === iu) wu += w; else if (bi === il) wl += w; }
+        if (wu + wl < 0.5) continue;                       // a hand, or the other arm
+        v.fromBufferAttribute(pos, i).applyMatrix4(toBind);
+        const t = d.subVectors(v, a).dot(ax) / len;        // 0 at the shoulder .. 1 at the elbow
+        if (t > 0.92) continue;
+        const keep = t < 0.7 ? 0.5 : 0.5 + 0.5 * (t - 0.7) / 0.22;   // half as thick, easing back to full just above the elbow
+        d.subVectors(v, a); const along = d.dot(ax); d.addScaledVector(ax, -along).multiplyScalar(keep).addScaledVector(ax, along).add(a);
+        d.applyMatrix4(fromBind); pos.setXYZ(i, d.x, d.y, d.z);
+      }
+    }
+    pos.needsUpdate = true; g.computeVertexNormals();
   }
 
   setPalette(_id: string) { /* the cast keeps their own outfits */ }
@@ -215,7 +246,7 @@ export class CastHero {
     // he comes down pedalling; and every take-off sets his whole body ringing like a jelly. The head arrives late.
     let legBack = 0, bendFwd = 0, pedal = 0, stick = 0, hd = 0;
     if (g > 0.02) {
-      if (this.dadVy <= 0 && this.airVy > 5) { this.dadN++; this.dadSide = Math.random() < 0.7 ? -this.dadSide : this.dadSide; this.dadStyle = this.dadStyle !== 3 && this.dadN > 2 && Math.random() < 0.17 ? 3 : (this.dadStyle % 3 + 1 + (Math.random() < 0.3 ? 1 : 0)) % 3; this.dadRing = 0; }
+      if (this.dadVy <= 0 && this.airVy > 5) { this.dadN++; this.dadSide = Math.random() < 0.7 ? -this.dadSide : this.dadSide; this.dadStyle = BACKFLOP && this.dadStyle !== 3 && this.dadN > 2 && Math.random() < 0.17 ? 3 : (this.dadStyle % 3 + 1 + (Math.random() < 0.3 ? 1 : 0)) % 3; this.dadRing = 0; }
       this.dadVy = this.airVy; this.dadRing += dt;
       const ring = Math.exp(-2.4 * this.dadRing), st = this.dadStyle, sd = this.dadSide;
       // round 11 (Luke: "maybe dad lands on his back or something the odd time"): style 3, about one bounce in six, he tips
@@ -306,6 +337,17 @@ export class CastHero {
   // 'kid' sits on the edge with her legs swinging (the story). The game puts the hips where the cushion is.
   seat: '' | 'dad' | 'mom' | 'kid' = '';
   sip = 0;            // 0..1: Dad's can hand comes up to his mouth
+  /** round 18 (Luke: "he should hold the can upright so it doesn't spill"): Dad's can, in his right hand. Whatever his arm
+   *  is doing, the can stands straight up; only a swig tips it, top toward his mouth. */
+  can?: THREE.Object3D;
+  private canLayer() {
+    const can = this.can, par = can?.parent; if (!can || !par) return;
+    this.root.updateWorldMatrix(true, true);
+    const f = this.v3.set(0, 0, 1).applyQuaternion(this.root.getWorldQuaternion(this.q2)), yaw = Math.atan2(f.x, f.z);
+    const want = this.q2.setFromEuler(this.e.set(CAN_TIP * this.sip * (this.seat === 'dad' ? 1 : 0), yaw, 0, 'YXZ'));
+    can.quaternion.copy(par.getWorldQuaternion(this.q)).invert().multiply(want);
+  }
+  private v3 = new THREE.Vector3(); private q2 = new THREE.Quaternion();
   lookAt = 0;         // head turn while seated, radians (+ = to her left, the viewer's right)
   eyeShut: number | null = null;   // hold the eyelids here (1 open .. 0.1 shut) instead of blinking
   private seatLayer() {
@@ -403,9 +445,10 @@ export class CastHero {
 
   // ---- round 17: Dad's four tap moves. move('rocket' | 'hat' | 'hike') plays once; flop is held at 1 by the game while
   // he is coming down flat. MV holds the pose numbers.
-  moveK: '' | 'rocket' | 'hat' | 'hike' = ''; moveT = 9; moveDur = 0.6; moveDir = 1;
+  moveK: '' | 'rocket' | 'hat' | 'hike' | 'upper' | 'horse' = ''; moveT = 9; moveDur = 0.6; moveDir = 1;
+  private moveRoll = 0; private moveYaw = 0;   // round 18: the horse kick lays him over sideways; the uppercut turns him once
   flop = 0; flopDir = 1; private flopW = 0;
-  move(k: 'rocket' | 'hat' | 'hike', dur: number, dir = 1) { this.moveK = k; this.moveT = 0; this.moveDur = dur; this.moveDir = dir < 0 ? -1 : 1; }
+  move(k: 'rocket' | 'hat' | 'hike' | 'upper' | 'horse', dur: number, dir = 1) { this.moveK = k; this.moveT = 0; this.moveDur = dur; this.moveDir = dir < 0 ? -1 : 1; }
   private moveLayer(dt: number) {
     const cl = THREE.MathUtils.clamp, ss = (x: number) => { x = cl(x, 0, 1); return x * x * (3 - 2 * x); };
     this.flopW += (this.flop - this.flopW) * Math.min(1, dt * (this.flop ? 14 : 9));
@@ -421,6 +464,7 @@ export class CastHero {
     }
     this.moveT += dt;
     const u = this.moveT / this.moveDur, k = this.moveK;
+    this.moveRoll = 0; this.moveYaw = 0;
     if (!k || u > 1.35) { this.moveK = ''; return; }
     const w = ss(u / 0.08) * (1 - ss((u - 0.9) / 0.45)), t = this.moveT;
     if (k === 'rocket') {
@@ -439,6 +483,26 @@ export class CastHero {
         this.bend('UpperLeg_' + sd, 0.05 + sh, 0, s * (0.2 - 0.17 * up), w); this.bend('LowerLeg_' + sd, 0.05, 0, 0, w); this.bend('Foot_' + sd, 0.2 + 0.8 * up, 0, 0, w);
       }
       this.bend('Spine', -0.1 * up, 0, 0, w); this.bend('Chest', -0.12 * up, 0, 0, w); this.bend('Neck', -0.1 * up, 0, 0, w); this.bend('Head', -0.3 * up, 0, 0, w);
+    } else if (k === 'upper') {
+      // round 18, the uppercut: a short wind-up with the fist down at his hip, then it goes straight up past his ear and
+      // stays there while he turns once on the spot. Knee driven up, the other leg long, toes down, chin up.
+      const d = this.moveDir, P = d > 0 ? 'R' : 'L', O = d > 0 ? 'L' : 'R', s = d > 0 ? -1 : 1, up = ss((u - 0.08) / 0.16);
+      this.bend('UpperArm_' + P, -0.5 * (1 - up), 0, s * (0.35 + 2.65 * up), w); this.bend('LowerArm_' + P, -1.5 * (1 - up), 0, s * 0.05, w); this.bend('Hand_' + P, 0, 0, 0, w);
+      this.bend('UpperArm_' + O, 0.2, 0, -s * 0.5, w); this.bend('LowerArm_' + O, -0.3, 0, s * 1.6, w);
+      this.bend('UpperLeg_' + O, -1.05 * up, 0, -s * 0.12, w); this.bend('LowerLeg_' + O, 1.35 * up, 0, 0, w); this.bend('Foot_' + O, 0.5, 0, 0, w);
+      this.bend('UpperLeg_' + P, 0.12, 0, s * 0.04, w); this.bend('LowerLeg_' + P, 0.05, 0, 0, w); this.bend('Foot_' + P, 0.9, 0, 0, w);
+      this.bend('Spine', 0.25 * (1 - up) - 0.14 * up, 0, 0, w); this.bend('Chest', -0.1 * up, 0, s * -0.12 * up, w); this.bend('Neck', -0.12 * up, 0, 0, w); this.bend('Head', -0.38 * up, 0, 0, w);
+      this.moveYaw = d * Math.PI * 2 * (u >= 1 ? 0 : ss((u - 0.1) / 0.75));
+    } else if (k === 'horse') {
+      // round 18, the flying horse kick: laid over flat, the top leg driven straight out heel first the way he is going,
+      // the other knee tucked under him, lead fist along the leg and the back arm thrown out behind for balance
+      const d = this.moveDir, L = d > 0 ? 'L' : 'R', B = d > 0 ? 'R' : 'L', s = d > 0 ? 1 : -1, out = ss(u / 0.14);
+      this.bend('UpperLeg_' + L, -0.05, 0, s * 0.42 * out, w); this.bend('LowerLeg_' + L, 0.03, 0, 0, w); this.bend('Foot_' + L, -0.55, 0, 0, w);
+      this.bend('UpperLeg_' + B, -1.1, 0, -s * 0.25, w); this.bend('LowerLeg_' + B, 1.45, 0, 0, w); this.bend('Foot_' + B, 0.4, 0, 0, w);
+      this.bend('UpperArm_' + L, 0.3, 0, s * 0.5, w); this.bend('LowerArm_' + L, -1.1, 0, s * 0.3, w);
+      this.bend('UpperArm_' + B, 0, 0, -s * 2.0, w); this.bend('LowerArm_' + B, -0.3, 0, -s * 0.3, w);
+      this.bend('Spine', 0.05, 0, -s * 0.12, w); this.bend('Chest', 0, 0, -s * 0.1, w); this.bend('Neck', 0, 0, -s * 0.25, w); this.bend('Head', 0, 0, -s * 0.4, w);
+      this.moveRoll = d * 1.12 * out * (1 - ss((u - 0.85) / 0.4));
     } else if (k === 'hat') {
       // a frisbee throw: the arm comes across his chest and whips out flat to the side he is throwing
       const d = this.moveDir, sw = ss(u / 0.28);
@@ -508,16 +572,16 @@ export class CastHero {
     this.squash += this.squashV * dt;
     const sq = THREE.MathUtils.clamp(this.squash, -0.4, 0.55);
     this.nodes.Root?.scale.set(1 - sq * 0.4, 1 + sq, 1 - sq * 0.4);
-    const pw = this.punchW, fpw = this.flopW;
+    const pw = this.punchW, fpw = this.flopW, mr = this.moveRoll;
     if (fpw > 0.01 && this.model) {
       // belly flop: he tips forward flat and turns side-on, about his middle (so he does not swing off his seat line)
       const a = (Math.PI / 2) * fpw, hc = 0.5 * this.height * CAST_SCALE;
       this.root.rotation.order = 'ZYX'; this.root.rotation.set(a, this.flopDir * (Math.PI / 2) * 0.82 * fpw, 0);
       this.model.position.x = 0; this.model.position.y = this.baseY + hc * (Math.cos(a) - 1); this.model.position.z = -hc * Math.sin(a);
       this.punched = true;
-    } else if (pw > 0.001 && this.model) {
+    } else if ((pw > 0.001 || mr !== 0) && this.model) {
       // the sideways roll turns about her middle, not her feet, so the model is shifted to keep her where she was
-      const a = -this.punchDir * this.punchRoll + -this.lean * 0.3 * (1 - pw), b = this.twirl * (1 - pw);
+      const a = (pw > 0.001 ? -this.punchDir * this.punchRoll : 0) + mr + -this.lean * 0.3 * (1 - pw) * (mr ? 0 : 1), b = this.twirl * (1 - pw);
       this.root.rotation.order = 'ZYX'; this.root.rotation.set(0, b, a);
       const hc = 0.5 * this.height * CAST_SCALE, sa = Math.sin(a), ca = Math.cos(a);
       this.model.position.x = hc * sa; this.model.position.y = this.baseY + hc * (ca - 1); this.model.position.z = 0;
@@ -525,7 +589,7 @@ export class CastHero {
     } else {
       if (this.punched && this.model) { this.model.position.x = 0; this.model.position.z = 0; this.model.position.y = this.baseY; this.punched = false; }
       this.root.rotation.order = 'XYZ';
-      this.root.rotation.set(this.spin + this.dadPitch, this.twirl + this.kickYaw + this.twirlYaw, -this.lean * 0.3 + this.flailRoll + this.dadRoll);
+      this.root.rotation.set(this.spin + this.dadPitch, this.twirl + this.kickYaw + this.twirlYaw + this.moveYaw, -this.lean * 0.3 + this.flailRoll + this.dadRoll);
     }
 
     // blink every few seconds (George, napping, keeps them shut)
@@ -540,5 +604,6 @@ export class CastHero {
     }
     this.flameLight.intensity = on ? f * 5 : 0;
     this.thrust = Math.max(0, this.thrust - dt * 2.2);
+    this.canLayer();
   }
 }
