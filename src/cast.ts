@@ -395,7 +395,8 @@ export class CastHero {
       this.bend('Hips', -0.05, 0, 0, w); this.bend('Spine', 0.05, 0, 0, w); this.bend('Head', -0.05, this.lookAt, 0, w);
       this.bend('UpperLeg_L', -1.45, 0, 0, w); this.bend('LowerLeg_L', 1.3 + sw, 0, 0, w);
       this.bend('UpperLeg_R', -1.45, 0, 0, w); this.bend('LowerLeg_R', 1.3 - sw, 0, 0, w);
-      for (const [sd, sg] of [['L', 1], ['R', -1]] as const) { this.bend('UpperArm_' + sd, 0.25, 0, sg * 0.32, w); this.bend('LowerArm_' + sd, -0.1, 0, 0, w); }
+      // round 18 (Luke: Iris's "arm also clashes with dads"): hands in her lap, elbows in. They used to hang out wide, 30 cm either side of her
+      for (const [sd, sg] of [['L', 1], ['R', -1]] as const) { this.bend('UpperArm_' + sd, -0.35, 0, sg * 0.1, w); this.bend('LowerArm_' + sd, -0.75, 0, sg * -0.55, w); this.bend('Hand_' + sd, 0, 0, 0, w); }
     }
   }
 

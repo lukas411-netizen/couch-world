@@ -2562,6 +2562,7 @@ function secret(id: string) {
 }
 // ---- THE RUN OF FRESH SEATS. Every landing on a seat you have not sat on yet this climb adds one, and the cushions play
 // the next note up. Land on the same seat twice, or get bitten, and it is gone. Every fifth pays, a little more each time.
+const ROLL_OFF = SOLO;
 const rollEl = document.getElementById('rollChip');
 function rollChip(lost = false) {
   if (!rollEl) return;
@@ -2583,6 +2584,9 @@ function seatLanded(p: Platform) {
   // NEVER STRANDED: a rusty spring that snapped, a kernel that popped, a leap that was missed. If the second bounce in a
   // row has nothing above it within a plain bounce, the couch puffs up a way on.
   if (p.type !== 'spring' && p.type !== 'bunny' && p.type !== 'spoon' && p.type !== 'popcorn' && p.look !== 'footrest' && nextUp(p.y) > 3.3) { if (++R9.strand >= 2) { R9.strand = 0; if (wayOn(p.y, p.x)) { audio.flump(); ev('wayon'); } } } else R9.strand = 0;
+  // Luke 2026-12-03: "Let's lose the sound for seats in a row. Let's not bother counting them. It's too much." Nothing is
+  // counted, played, paid or shown for a run of fresh seats any more (the longest-run save is left as it is).
+  if (ROLL_OFF) return;
   if (!fresh) { rollBreak(); return; }
   R9.roll++; R9.rollMax = Math.max(R9.rollMax, R9.roll);
   if (R9.roll >= 2) audio.note(pull.rollPitch(R9.roll - 2));
@@ -2861,13 +2865,22 @@ const ROW_H = Number(params.get('rowh')) || 1.9;
 let rowEl: HTMLElement | null = null;
 function roomSay(text: string, x: number, z: number, ms = 2100, cls = '') {
   rowEl?.remove();
-  const p = toScreen(x, ROOM_Y + SEAT_Y + ROW_H, z);
+  // round 18 (Luke: "dad's comments are too high in the living room scene. They should be just above his head"): the bubble
+  // sits just over the head of whoever is nearest to where it was asked for, so Dad's (he is sunk low) come down to him
+  let hy = ROOM_Y + SEAT_Y + ROW_H;
+  if (!params.get('rowh')) { let bd = 0.45; for (const k of kids as CastHero[]) { const hd = k.nodes?.Head; if (!hd || !k.root.visible) continue; const w = hd.getWorldPosition(new THREE.Vector3()); if (Math.abs(w.y - ROOM_Y) > 4) continue; const d = Math.abs(w.x - x); if (d < bd) { bd = d; hy = w.y + 0.3; } } }
+  const p = toScreen(x, hy, z);
   const el = popText(ui.pops, text, p.x, p.y, 'say talk row ' + cls); rowEl = el;
   el.style.setProperty('--d', (ms / 1000).toFixed(2) + 's');
-  const w = el.offsetWidth, h = el.offsetHeight, lim = w / 2 + 10, cx = w < VW() - 20 ? THREE.MathUtils.clamp(p.x, lim, VW() - lim) : VW() / 2;
-  el.style.left = cx + 'px'; el.style.top = Math.max(h + 12, p.y) + 'px';
-  el.style.setProperty('--tail', THREE.MathUtils.clamp(p.x - cx, -(w / 2 - 20), w / 2 - 20).toFixed(0) + 'px');
-  setTimeout(() => { el.remove(); if (rowEl === el) rowEl = null; }, ms);
+  let w = el.offsetWidth, h = el.offsetHeight, lim = w / 2 + 10; const cx = w < VW() - 20 ? THREE.MathUtils.clamp(p.x, lim, VW() - lim) : VW() / 2;
+  let bx = cx; const ty = Math.max(h + 34, p.y);
+  // the wall calendar draws in front of bubbles: a bubble that would run under it slides left instead (its tail stays on the speaker)
+  if (calEl && !calEl.classList.contains('hidden')) { const c = calEl.getBoundingClientRect(), o = ui.pops.getBoundingClientRect(), k = o.width / (ui.pops.offsetWidth || o.width) || 1, r = { left: (c.left - o.left) / k, right: (c.right - o.left) / k, top: (c.top - o.top) / k, bottom: (c.bottom - o.top) / k }; if (c.width && ty > r.top - 6 && ty - h < r.bottom + 6 && bx + w / 2 > r.left - 8 && bx - w / 2 < r.right) { if (r.left - 8 - w / 2 < lim && r.left > 200) { el.style.maxWidth = (r.left - 18).toFixed(0) + 'px'; w = el.offsetWidth; h = el.offsetHeight; lim = w / 2 + 10; } bx = Math.max(lim, r.left - 8 - w / 2); } }
+  el.style.left = bx + 'px'; el.style.top = ty + 'px';
+  el.style.setProperty('--tail', THREE.MathUtils.clamp(p.x - bx, -(w / 2 - 20), w / 2 - 20).toFixed(0) + 'px');
+  // the Dad Asks card lives just above his head too: it steps aside while somebody is talking
+  if (askEl) askEl.style.visibility = 'hidden';
+  setTimeout(() => { el.remove(); if (rowEl === el) { rowEl = null; if (askEl) askEl.style.visibility = ''; } }, ms);
   return el;
 }
 function say(text: string, x: number, y: number, z = 0, top = 215) {
@@ -4177,7 +4190,7 @@ function step(dt: number) {
       for (let i = 0; i < 2; i++) {
         if (i === busy || (SP.on && i === SP.who)) continue;
         // round 14: in the Catwalk the girls sit down to watch (bouncing, they stood right behind Dad's head)
-        if (SOLO && SP.on) { const k = kids[i] as CastHero; k.seat = 'kid'; k.soft = false; k.airVy = null; k.crouchOv = null; k.spin = 0; if (k.pose !== 'idle') k.play('idle', 0.2); k.root.position.set(SPOT.kids[i].x, ROOM_Y + SEAT_Y + 0.07 - hipH[i], SPOT.kids[i].z + 0.12); (k as any).sat14 = true; continue; }
+        if (SOLO && SP.on) { const k = kids[i] as CastHero; k.seat = 'kid'; k.soft = false; k.airVy = null; k.crouchOv = null; k.spin = 0; if (k.pose !== 'idle') k.play('idle', 0.2); k.root.position.set(SPOT.kids[i].x + 0.08, ROOM_Y + SEAT_Y + 0.07 - hipH[i], SPOT.kids[i].z + 0.12);   /* round 18: a little further from Dad's elbow */ (k as any).sat14 = true; continue; }
         if ((kids[i] as any).sat14) { (kids[i] as any).sat14 = false; (kids[i] as CastHero).seat = ''; }
         const t = hop[i], k = kids[i] as any, sel = i === heroSel;
         k.soft = true;
@@ -4842,7 +4855,7 @@ function warm() {
         if (SOLO) {
           // the whole family plays: Iris, Lulu, George, Mom, Dad. Nobody has rocket boots, so nobody needs their light.
           kids = cast; pug = new Pug(); pug.root.visible = false;
-          for (const c of cast) { c.root.remove(c.flameLight); hipH.push(hipHeight(c)); }
+          for (const c of cast) { c.root.remove(c.flameLight); if (c.name === 'Keira') c.update(0);   /* round 18 (Luke: Iris "is floating" on the couch): her longer legs are set on the first update, so measure after it; she sat 8 cm above the cushion */ hipH.push(hipHeight(c)); }
           setupClip();
           room = makeRoom(await loadCouch(glb.COUCH_GLB));
           room.group.position.y = ROOM_Y; scene.add(room.group);

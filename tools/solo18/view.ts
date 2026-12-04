@@ -73,3 +73,14 @@ const MOUTH = new THREE.Vector3(0, -0.008, 0.105);
   r.render(sc, cam);
   return JSON.stringify({ S: S.map((x) => +x.toFixed(3)), best });
 };
+// ---- the couch on its own
+import { COUCH_GLB } from '../../src/cast_glb';
+import { loadCouch } from '../../src/family';
+(window as any).couch = async (ry = 0.35, hide: string[] = []) => {
+  const g = await loadCouch(COUCH_GLB); (window as any).__couch = g; sc.add(g); g.rotation.y = ry;
+  const out: string[] = []; g.traverse((o: any) => { if (hide.includes(o.name)) o.visible = false; const b = new THREE.Box3().setFromObject(o); out.push(`${'  '.repeat((() => { let d = 0, p = o; while (p.parent && p !== g) { d++; p = p.parent; } return d; })())}${o.name || '(none)'} ${o.isMesh ? 'mesh ' + o.material.name + ' v' + o.geometry.attributes.position.count : ''} y ${b.min.y.toFixed(2)}..${b.max.y.toFixed(2)} x ${b.min.x.toFixed(2)}..${b.max.x.toFixed(2)} z ${b.min.z.toFixed(2)}..${b.max.z.toFixed(2)}`); });
+  cam.left = -2.6 * W / H * 0.5; cam.right = 2.6 * W / H * 0.5; cam.top = 1.9; cam.bottom = -0.7; cam.updateProjectionMatrix(); cam.position.set(0, 2.2, 10); cam.lookAt(0, 0.6, 0); r.render(sc, cam);
+  return out.join('\n');
+};
+import { KEIRA_GLB } from '../../src/cast_glb';
+(window as any).kidsit = async () => { let i = 0; for (const [glb, ry] of [[KEIRA_GLB, 0], [MILA_GLB, 0], [KEIRA_GLB, -1.3], [KEIRA_GLB, 1.3]] as const) { const h = await mk(glb, (i++ - 1.5) * 1.5); h.seat = 'kid'; h.twirl = ry; for (let k = 0; k < 60; k++) h.update(1 / 60); } r.render(sc, cam); };
