@@ -58,3 +58,9 @@ import { chomper, robot, guy, COL } from '../../src/bricks';
   list.forEach((f, i) => { f.g.position.set((i - 2.5) * 1.12, 0.2, 0); f.g.rotation.y = i % 2 ? -ry : ry; if (f.parts.jaw && i < 2) f.parts.jaw.rotation.x = -jaw; f.parts.armL.rotation.z = -0.5; f.parts.armR.rotation.z = 0.5; f.parts.legL.rotation.x = 0.3; f.parts.legR.rotation.x = -0.3; sc.add(f.g); });
   r.render(sc, cam);
 };
+import { ghost, vampire, zombie } from '../../src/toys';
+(window as any).toys = (dark = false) => {
+  if (dark) { sc.background = new THREE.Color(0x120c18); sc.children.filter((o: any) => o.isLight).forEach((l: any) => (l.intensity *= 0.35)); }
+  [ghost(), vampire(), zombie(), ghost(), vampire(), zombie()].forEach((t, i) => { t.g.position.set((i - 2.5) * 1.05, 0.05, 0); t.g.rotation.y = i < 3 ? 0 : (i % 2 ? -0.7 : 0.7); sc.add(t.g); });
+  r.render(sc, cam);
+};
