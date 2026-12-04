@@ -136,7 +136,7 @@ export class Audio {
     s.connect(f); f.connect(g); g.connect(this.sfxBus); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.05);
   }
   private bell(f: number, at = 0, vol = 0.2, dur = 0.5) { this.t2('sine', f, f, dur, vol, at); this.t2('sine', f * 2.76, f * 2.76, dur * 0.5, vol * 0.35, at); this.t2('sine', f * 5.4, f * 5.4, dur * 0.25, vol * 0.2, at); }
-  /** an everyday hassle making its own noise, close by. Garbage night has no sound until Luke picks one. */
+  /** an everyday hassle making its own noise, close by. */
   life(id: string, level = 1) {
     const R = (a: number, b: number) => a + Math.random() * (b - a); this.lv = level;
     if (id === 'sock') { this.t2('sine', 300, 560, 0.09, 0.25); this.n2(0.08, 0.12, 'lowpass', 500, 200, 0.1); }                                    // squeaky hop
@@ -148,7 +148,20 @@ export class Audio {
     else if (id === 'chirper') { this.t2('square', 3150, 3150, 0.09, 0.16, 0, { lp: 6000, hold: true }); this.t2('square', 3150, 3150, 0.07, 0.05, 0.22, { lp: 4000 }); this.t2('square', 3150, 3150, 0.07, 0.02, 0.44, { lp: 3000 }); }   // chirp with echo
     else if (id === 'dishes') { this.bell(2100, 0, 0.18, 0.3); this.bell(2640, 0.04, 0.12, 0.25); }                                                  // plate clink
     else if (id === 'engine') { for (let i = 0; i < 3; i++) this.t2('sawtooth', 105, 72, 0.22, 0.22, i * 0.3, { lp: 700, trem: 18, tremType: 'sine' }); this.t2('sawtooth', 70, 40, 0.3, 0.15, 0.95, { lp: 400 }); }   // won't start
+    else if (id === 'garbage') { this.fly(1.3, 198, 0, 0.26); this.fly(1.0, 236, 0.2, 0.22); }                                                    // two flies
     this.lv = 1;
+  }
+  /** a housefly: a thin nasal buzz near 200 Hz whose pitch never sits still, swelling as it comes close */
+  private fly(dur: number, f: number, at: number, vol: number) {
+    const c = this.ctx; if (!c) return; vol *= this.lv; const R = (a: number, b: number) => a + Math.random() * (b - a);
+    const t = c.currentTime + at + 0.01, o = c.createOscillator(), bp = c.createBiquadFilter(), hp = c.createBiquadFilter(), g = c.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t);
+    for (let x = 0.05; x < dur; x += R(0.04, 0.09)) o.frequency.linearRampToValueAtTime(f * R(0.9, 1.14), t + x);
+    bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 0.7; hp.type = 'highpass'; hp.frequency.value = 700;
+    g.gain.setValueAtTime(0.0001, t);
+    for (let x = 0.06; x < dur - 0.08; x += R(0.1, 0.22)) g.gain.linearRampToValueAtTime(vol * R(0.25, 1), t + x);
+    g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    o.connect(bp); bp.connect(hp); hp.connect(g); g.connect(this.sfxBus); o.start(t); o.stop(t + dur + 0.05);
   }
   /** landing on a hassle from above: thwack */
   stomp() { this.n2(0.06, 0.4, 'bandpass', 1500, 600, 0, 1); this.t2('sine', 170, 55, 0.16, 0.35); }
@@ -181,7 +194,15 @@ export class Audio {
   /** jeans hauled up: denim and a small "hup" */
   hike() { this.hiss(0.16, 0.32, 700, 3800, 0, 2.2); this.tone('triangle', 240, 620, 0.14, 0.14); }
   /** a cheese ball: two dry crunches and a happy little two-note */
-  crunch() { this.hiss(0.06, 0.4, 2600, 1200, 0, 1.4); this.hiss(0.08, 0.32, 2000, 800, 0.1, 1.2); this.tone('triangle', 784, 784, 0.09, 0.16, 0.16); this.tone('triangle', 1175, 1175, 0.16, 0.16, 0.24); }
+  crunch() {
+    if (SOLO) {   // Luke's pick: One big bite. Lots of tiny sharp cracks packed close together, loud first then trailing off.
+      const R = (x: number, y: number) => x + Math.random() * (y - x), dur = 0.24, n = 18, vol = 0.55;
+      this.n2(0.03, vol, 'highpass', 1800, 1800);
+      for (let i = 0; i < n; i++) { const k = i / n; this.n2(R(0.006, 0.016), vol * (1 - k * 0.7) * R(0.5, 1), 'bandpass', R(2200, 6500), R(1500, 3000), k * dur + R(0, dur / n), R(0.6, 2)); }
+      this.n2(dur, vol * 0.12, 'lowpass', 900, 300); return;
+    }
+    this.hiss(0.06, 0.4, 2600, 1200, 0, 1.4); this.hiss(0.08, 0.32, 2000, 800, 0.1, 1.2); this.tone('triangle', 784, 784, 0.09, 0.16, 0.16); this.tone('triangle', 1175, 1175, 0.16, 0.16, 0.24);
+  }
   /** the brick zombie, close by: two hollow plastic knocks (it used to moan) */
   groan() { this.tone('square', 210, 160, 0.05, 0.1); this.tone('square', 180, 130, 0.06, 0.1, 0.16); }
   /** a yawn and a stretch: up and over, soft */
