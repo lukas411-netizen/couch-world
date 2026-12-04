@@ -3,7 +3,7 @@ import { SOLO } from './solo';
 // Platforms, pennies, hazards, power-ups and the level generator.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { makeFurniture, FindDef, pickFind, makeFindMesh, FINDS, KEY_M, SPECIAL } from './couch';
+import { makeFurniture, PLAT_STYLE, FindDef, pickFind, makeFindMesh, FINDS, KEY_M, SPECIAL } from './couch';
 import { makeBrickMan, makeCrumb, makeCrayon, updateLost } from './lost';
 import { pickLife, makeLife, updateLife } from './life';
 import { freshPuff, makeThing, updateThing, Look, makeComb, makeZipper, Comb, COMB_STEP, makeKeys, Keys, homeThing, HomeKind, HOME_KINDS, makeSockWorm, makeLolly, makeBall, makeTeeth, updateStuff } from './stuff';
@@ -591,6 +591,7 @@ export class Level {
   }
 
   add(type: PType, x: number, y: number, w: number, look?: Look, side = 1) {
+    if (PLAT_STYLE === 'b' && this.weird && type === 'normal' && !look) look = (['remote', 'book', 'tray'] as Look[])[this.colorI % 3];   // round 20 picture option: Dad's stuff
     const p = look ? makeThing(look, type, x, y, w, this.colorI++, side) : this.weird ? makeFurniture(type, x, y, w, this.colorI++) : makePlatform(type, x, y, w, this.colorI++);
     if (type === 'moving') p.vx = (this.rand() < 0.5 ? -1 : 1) * (1.2 + Math.min(2, y / 300));
     this.platforms.push(p);

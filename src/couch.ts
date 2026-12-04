@@ -204,11 +204,70 @@ export function makeRemote() {
   return g;
 }
 
+// ---------- round 20 review (Luke: "do we have the right platforms? the right look? colour?"): picture options only.
+// ?plat=a  every plain seat is a cushion off the family's own couch (one colour); colour tells you what a seat does
+// ?plat=c  the couch's insides: pine slats, a webbing strap that slides, a cracked slat, a spring on a slat
+// (?plat=b is Dad's stuff standing in for seats: world.ts add). Nothing here is on unless the address asks for it.
+export const PLAT_STYLE = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('plat') ?? '' : '';
+const COUCH_TAN = 0xd98a3a, SLIDE_TEAL = 0x2f9c93;
+function cushion(w: number, c: number) {
+  const g = new THREE.Group(); const f = fabric(c);
+  const body = new THREE.Mesh(rb(w, 0.36, D * 0.88, 0.15), f); body.position.y = TOP - 0.18; g.add(body);
+  const pipe = new THREE.Mesh(rb(w + 0.04, 0.05, D * 0.88 + 0.04, 0.02), pipeM(c)); pipe.position.y = TOP - 0.18; g.add(pipe);
+  for (const sx of [-1, 1]) { const b = new THREE.Mesh(BUTTON, pipeM(c)); b.scale.setScalar(1.5); b.position.set(sx * w * 0.22, TOP - 0.18, D * 0.44 + 0.02); g.add(b); }
+  return g;
+}
+const pipeCache = new Map<number, THREE.MeshBasicMaterial>();
+const pipeM = (c: number) => { if (!pipeCache.has(c)) pipeCache.set(c, new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(0.55) })); return pipeCache.get(c)!; };
+const pine = new THREE.MeshPhysicalMaterial({ color: 0xd9a25e, roughness: 0.7, emissive: 0x4a3010, emissiveIntensity: 0.3 });
+const pineDark = new THREE.MeshBasicMaterial({ color: 0x8a5f34 });
+const jute = new THREE.MeshPhysicalMaterial({ color: 0xcdb98a, roughness: 0.95, bumpMap: weave, bumpScale: 0.9, emissive: 0x3a3020, emissiveIntensity: 0.25 });
+const juteRed = new THREE.MeshBasicMaterial({ color: 0xb8443a });
+function slat(w: number, cracked = false) {
+  const g = new THREE.Group();
+  const pl = new THREE.Mesh(rb(w, 0.28, D * 0.72, 0.035), pine); pl.position.y = TOP - 0.14; g.add(pl);
+  for (const [gx, gw] of [[-w * 0.18, w * 0.42], [w * 0.2, w * 0.3], [-w * 0.05, w * 0.2]]) {   // grain
+    const l = new THREE.Mesh(new THREE.BoxGeometry(gw, 0.012, 0.01), pineDark); l.position.set(gx, TOP - 0.06 - Math.abs(gx) * 0.12, D * 0.36 + 0.004); g.add(l);
+  }
+  if (!cracked) for (const sx of [-1, 1]) { const n = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.02, 10), steel); n.position.set(sx * (w / 2 - 0.12), TOP + 0.005, 0.1); g.add(n); }
+  return g;
+}
+function strap(w: number) {
+  const g = new THREE.Group();
+  const b = new THREE.Mesh(rb(w, 0.2, D * 0.6, 0.05), jute); b.position.y = TOP - 0.1; g.add(b);
+  for (const z of [-0.14, 0.14]) { const s = new THREE.Mesh(new THREE.BoxGeometry(w - 0.04, 0.012, 0.05), juteRed); s.position.set(0, TOP + 0.002, z); g.add(s); }
+  const fr = new THREE.Mesh(new THREE.BoxGeometry(w - 0.04, 0.06, 0.012), juteRed); fr.position.set(0, TOP - 0.1, D * 0.3 + 0.004); g.add(fr);
+  const props: THREE.Object3D[] = [];
+  for (const sx of [-1, 1]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, D * 0.62, 12), steel); t.rotation.x = Math.PI / 2; t.position.set(sx * (w / 2 + 0.03), TOP - 0.1, 0); g.add(t); }
+  return { g, props };
+}
+function styled(type: PType, w: number, group: THREE.Group, p: Platform): boolean {
+  const a = PLAT_STYLE === 'a', c = PLAT_STYLE === 'c';
+  if (!a && !c) return false;
+  if (type === 'crumble') {
+    if (a) p.pieces = wornPieces(w, 0x9a8f86).map((m) => { group.add(m); return { m, vx: 0, vy: 0, vr: 0 }; });
+    else { const n = 3, pw = w / n; p.pieces = [0, 1, 2].map((i) => { const m = slat(pw - 0.06, true); const h = new THREE.Group(); h.add(m); h.position.set(-w / 2 + pw * (i + 0.5), (i - 1) * 0.03, 0); h.rotation.z = (i - 1) * 0.14 + 0.05; group.add(h); return { m: h, vx: 0, vy: 0, vr: 0 }; }); }
+  } else if (type === 'moving') {
+    if (a) { const g = cushion(w, SLIDE_TEAL); group.add(g); p.body = g; }
+    else { const s = strap(w); group.add(s.g); p.body = s.g; p.props = s.props; }
+  } else if (type === 'spring') {
+    const s = springSeat(Math.max(w, 1.1), a ? COUCH_TAN : 0xdcb07a);
+    if (c) { const cu = s.g.children[0] as THREE.Mesh; cu.geometry = rb(Math.max(w, 1.1), 0.2, D * 0.72, 0.035); cu.material = pine; }
+    group.add(s.g); p.body = s.g; p.spring = s.coil;
+  } else {
+    const body = a ? cushion(w, COUCH_TAN) : slat(w);
+    group.add(body); p.body = body;
+    if (type === 'star') { const rm = makeRemote(); rm.position.y = 0.95; group.add(rm); p.star = rm; }
+  }
+  return true;
+}
+
 export function makeFurniture(type: PType, x: number, y: number, w: number, ci: number): Platform {
   const group = new THREE.Group();
   const p: Platform = { type, x, y, w, vx: 0, group, alive: true, broken: false, t: Math.random() * 10, bounce: 0, props: [] };
   const c = FABRICS[ci % FABRICS.length];
-  if (type === 'crumble') {
+  if (styled(type, w, group, p)) { /* round 20 picture options */ }
+  else if (type === 'crumble') {
     p.pieces = wornPieces(w, c).map((m) => { group.add(m); return { m, vx: 0, vy: 0, vr: 0 }; });
   } else if (type === 'moving') {
     const fs = footstool(w, c, true); group.add(fs.g); p.body = fs.g; p.props = fs.props;
