@@ -2457,7 +2457,7 @@ function spotPaint() {
     if (w === 4) {
       // round 17: Dad's tap move, all free to try. Round 18: the two ninja moves come first; the uppercut is the default
       const r3 = document.createElement('div'); r3.className = 'sp-ex sp-moves'; body.appendChild(r3);
-      for (const mv of DAD_MOVES) {
+      for (const mv of DAD_MOVES.filter((d) => isMove(d.id))) {
         const b = document.createElement('button'), on2 = mv.id === dadMove; b.className = 'sp-x' + (on2 ? ' sel' : '');
         b.setAttribute('aria-label', `${mv.name}. ${mv.what}.` + (on2 ? ' Picked.' : ''));
         b.innerHTML = `<span class="pic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${mv.icon}"/></svg></span><b>${mv.name}</b>${on2 ? TICK : ''}`;
@@ -3944,7 +3944,10 @@ const DAD_MOVES: { id: DadMove; name: string; what: string; icon: string }[] = [
   { id: 'hike', name: 'Pants Hike', what: 'A hop off nothing, twice', icon: 'M7 3h10v7l-1 11h-3l-1-8-1 8H8L7 10zM7 6h10M12 1v2M9 1l1 2M15 1l-1 2' },
 ];
 const DAD_HIT: Record<DadMove, string> = { upper: 'KAPOW!', horse: 'HI-YA!', rocket: 'FIZZ!', flop: 'SQUASH!', hat: 'HAT TRICK!', hike: 'HUP!' };
-const isMove = (v: unknown): v is DadMove => DAD_MOVES.some((d) => d.id === v);
+// Luke 2026-12-03: "Drop all four". Only the two ninja moves can be picked; a saved pick of an old one falls back to the
+// uppercut. The old moves' code is left in place, unreachable, in case one is ever wanted back.
+const NINJA: DadMove[] = ['upper', 'horse'];
+const isMove = (v: unknown): v is DadMove => NINJA.includes(v as DadMove);
 let dadMove: DadMove = (() => { const q = params.get('move'); if (isMove(q)) return q; try { const v = localStorage.getItem('dadmove.v2'); if (isMove(v)) return v; } catch { /* storage blocked */ } return 'upper'; })();
 function setDadMove(m: DadMove) { dadMove = m; try { localStorage.setItem('dadmove.v2', m); } catch { /* storage blocked */ } }
 const dadMoveName = () => DAD_MOVES.find((d) => d.id === dadMove)!.name;

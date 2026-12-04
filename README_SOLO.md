@@ -203,3 +203,4 @@ on 2026-12-01 (same as game-next then). Plan doc: https://claude.ai/artifact/Qjj
   only for a swig. THE SWIG: SIP was refitted so the can meets his lips (tools/solo18/view.ts fit()). Tools:
   tools/solo18 (view.html close-ups under `npx vite --port 5174`: dad(), air(), ball(), row(), zoom(), fit(); play.cjs
   PART=ball|upper|horse|hint|shop for phone pictures of the real game).
+  Luke then chose "Drop all four": only Uppercut and Horse Kick are in the Shop (main.ts NINJA); the old moves' code is unreachable.
