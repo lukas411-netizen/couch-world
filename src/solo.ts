@@ -56,9 +56,13 @@ export function oldPlayer(best: number) {
   } catch { OLD = best > 0; }
   return OLD;
 }
+// Luke 2026-12-04: "I think he should be the only playable character, at least for now." Nothing is deleted and no save
+// is touched: flip this back and the girls and Mom unlock by height again. (?all still opens everyone, for pictures.)
+export const DAD_ONLY = true;
 /** who can be played: Dad always; Iris, Lulu and Mom as the climb gets higher (players from before round 14 keep the girls) */
 export function unlocked(best: number): Record<FamId, boolean> {
   let all = false; try { all = new URLSearchParams(location.search).has('all'); } catch { /* no page */ }
+  if (DAD_ONLY && !all) return { iris: false, lulu: false, george: false, mom: false, dad: true };
   const old = oldPlayer(best);
   return { iris: all || old || best >= IRIS_M, lulu: all || old || best >= LULU_M, george: false, mom: all || best >= (old ? MOM_M : MOM14_M), dad: true };
 }

@@ -36,7 +36,7 @@ import { makeCrumb } from './lost';
 import { standOut } from './world';
 import { Level, Platform, PLAT_H, CATCH, Hazard, Power, Bolt, setWeirdPlatforms, makePeeper, makeMoth, makeSnapper, makeLantern, makePower, makePlatform, makePenny, SNAP_CYCLE, SNAP_OPEN } from './world';
 import * as clash from './clash';
-import { SOLO, boxAdd, boxLoad, FAMILY, unlocked, FLOORS, floorAt, goalsLoad, goalsStore, goalsDone, settingsLoad, settingsStore, GEORGE_M, MOM_M, REMOTE_M, JOIN_M, oldPlayer } from './solo';
+import { SOLO, boxAdd, boxLoad, FAMILY, unlocked, FLOORS, floorAt, goalsLoad, goalsStore, goalsDone, settingsLoad, settingsStore, GEORGE_M, MOM_M, REMOTE_M, JOIN_M, oldPlayer, DAD_ONLY } from './solo';
 import type { GoalKind, Member } from './solo';
 import * as meta from './meta';
 import * as pull from './pull';
@@ -1083,7 +1083,7 @@ function play(who?: number, daily?: boolean, now = false) {
   if (SOLO && state === 'title' && !now && inRoom) {
     // the standalone: first the dive down the back of the couch, then the climb starts
     if (who === undefined) who = heroSel;
-    if (!canPlay(who)) who = 0;
+    if (!canPlay(who)) who = SOLO ? 4 : 0;
     if (!tiltAsked) { tiltAsked = true; enableTilt(); }     // has to be asked inside the tap itself
     audio.unlock(); audio.click();
     state = 'jumpin'; jump = { who, daily: !!daily, t: 0, from: kids[who].root.position.clone(), gone: false };
@@ -3528,6 +3528,7 @@ function buildPicker() {
   who.className = 'fams'; who.innerHTML = ''; if (famLine) show(famLine, true);
   const can = canList();
   FAMILY.forEach((f, i) => {
+    if (DAD_ONLY && !can[i]) return;   // Dad only for now: no locked snapshots to wonder about
     if (f.id === 'george') return;   // Luke 2026-12-01: George is not a player any more, he is the family's pug on the couch
     const b = document.createElement('button'); b.className = 'fam' + (can[i] ? '' : ' locked') + (i === heroSel ? ' sel' : '') + (justOpened.includes(i) ? ' new' : ''); b.dataset.i = String(i);
     b.style.setProperty('--r', [-4, 3, 0, 4, -3][i] + 'deg');
