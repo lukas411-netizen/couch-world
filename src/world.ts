@@ -52,7 +52,7 @@ export interface Hazard {
   fly?: number;            // kicked: sideways speed as it sails off
   big?: number;            // round 19: drawn this many times bigger (Couch World), and its reach grows with it
   lift?: number;           // ...and how far that moves its middle up (creatures that stand on a seat grow from the feet)
-  life?: string;           // round 19, the root story: which everyday hassle this is (life.ts)
+  life?: string; sfxT?: number; dv?: number;   // which hassle, when it next makes its noise, how fast it is dropping once stomped           // round 19, the root story: which everyday hassle this is (life.ts)
   armed?: boolean;         // round 19: holds a weapon out in front, so it reaches further the way it is going
 }
 // 'rocket' is Jet Set Go's. In Couch World the big boost is 'home': a lost thing that somebody has gone looking for.
@@ -991,6 +991,9 @@ export class Level {
     for (const h of this.hazards) {
       const dt = hdt;
       h.t += dt;
+      if (!h.alive && h.life && !h.fly) {   // Luke: "when they are stomped they fall downward, not poofed or exploded"
+        h.dv = (h.dv ?? 1.5) + dt * 26; h.y -= h.dv * dt; h.m.rotation.z += dt * 1.6 * (h.vx < 0 ? -1 : 1); h.m.position.set(h.x, h.y, 0.15);
+        const gl = h.m.getObjectByName('danger'); if (gl) gl.visible = false; continue; }
       if (!h.alive) { h.y -= dt * 8; if (h.fly) { h.x += h.fly * dt; h.y += dt * 11; h.fly *= Math.exp(-dt * 1.5); } h.m.rotation.z += dt * 10; h.m.position.set(h.x, h.y, 0); continue; }
       if ((h.frozen ?? 0) > 0) {
         h.frozen! -= dt;
