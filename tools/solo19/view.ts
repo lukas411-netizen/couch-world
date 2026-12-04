@@ -64,3 +64,8 @@ import { ghost, vampire, zombie } from '../../src/toys';
   [ghost(), vampire(), zombie(), ghost(), vampire(), zombie()].forEach((t, i) => { t.g.position.set((i - 2.5) * 1.05, 0.05, 0); t.g.rotation.y = i < 3 ? 0 : (i % 2 ? -0.7 : 0.7); sc.add(t.g); });
   r.render(sc, cam);
 };
+import { honeyDo, buzzPhone, vacuum } from '../../src/life';
+(window as any).life = (ry = 0) => {
+  [honeyDo(), buzzPhone(), vacuum()].forEach((t, i) => { t.g.position.set((i - 1) * 1.7, i === 2 ? -0.35 : 0.05, 0); t.g.rotation.y = ry; sc.add(t.g); });
+  r.render(sc, cam);
+};
