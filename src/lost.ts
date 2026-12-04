@@ -37,7 +37,27 @@ function brick(w: number, h: number, d: number, c: number, studs: number) {
 // round 17 (Luke: "total redo of the lego guy. maybe just a block of lego with legs and arms walking around like a
 // zombie"): one big toy brick, studs on top, a glazed face on the front, stiff little legs and both arms held straight
 // out in front. He shuffles, stops, sways, and shuffles on.
-export function makeBrickMan(p: Platform): Hazard {
+// ---------- round 19 (Luke: "give some of them a weapon"): things off the party tray ----------
+/** a plastic cocktail sword, point along +x, held at the origin */
+function cocktailSword(c: number) {
+  const g = new THREE.Group(), m = new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.15, clearcoat: 1, emissive: c, emissiveIntensity: 0.35 });
+  const blade = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.5, 4), m); blade.rotation.z = -Math.PI / 2; blade.scale.z = 0.35; blade.position.x = 0.33; g.add(blade);
+  const guard = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.018, 6, 14, Math.PI), m); guard.rotation.set(0, 0, -Math.PI / 2); guard.position.x = 0.07; g.add(guard);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.16, 8), m); grip.rotation.z = Math.PI / 2; g.add(grip);
+  const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), m); pommel.position.x = -0.09; g.add(pommel);
+  return g;
+}
+/** a party toothpick with a frill on the blunt end, point along +x, held at the origin */
+function toothpick() {
+  const g = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: 0xf0d9a8, roughness: 0.8, emissive: 0x6a5020, emissiveIntensity: 0.4 });
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.62, 6), wood); shaft.rotation.z = Math.PI / 2; shaft.position.x = 0.06; g.add(shaft);
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.1, 6), wood); tip.rotation.z = -Math.PI / 2; tip.position.x = 0.42; g.add(tip);
+  const frillM = new THREE.MeshStandardMaterial({ color: 0xe23b35, roughness: 0.6, emissive: 0xe23b35, emissiveIntensity: 0.3 });
+  for (let i = 0; i < 6; i++) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.12, 4), frillM); const a = i / 6 * Math.PI * 2; f.position.set(-0.25, Math.cos(a) * 0.035, Math.sin(a) * 0.035); f.rotation.set(a, 0, Math.PI / 2 + 0.5); g.add(f); }
+  return g;
+}
+const SWORDS = [0xf5c531, 0x35b06a, 0x2f7fe0, 0xe23b35];
+export function makeBrickMan(p: Platform, armed = false): Hazard {
   const m = new THREE.Group(); const body = new THREE.Group(); m.add(body);
   const ci = Math.floor(Math.random() * BRICK.length), c = BRICK[ci];
   const blk = brick(0.62, 0.46, 0.38, c, 4); blk.position.y = 0.02; body.add(blk);
@@ -69,7 +89,9 @@ export function makeBrickMan(p: Platform): Hazard {
   }
   const x = p.x, y = p.y + 0.17 + 0.46;
   m.position.set(x, y, 0.15);
-  return { kind: 'brick', x, y, vx: (Math.random() < 0.5 ? -1 : 1) * 0.42, m, alive: true, t: Math.random() * 5, range: [-1, 1], plat: p, parts: { body, legL: legs[0], legR: legs[1], armL: arms[0], armR: arms[1], head: blk } };
+  const parts: Record<string, THREE.Object3D> = { body, legL: legs[0], legR: legs[1], armL: arms[0], armR: arms[1], head: blk };
+  if (armed) { const sw = cocktailSword(SWORDS[(ci + 1) % SWORDS.length]); sw.scale.setScalar(1.25); m.add(sw); parts.weapon = sw; }
+  return { kind: 'brick', x, y, vx: (Math.random() < 0.5 ? -1 : 1) * 0.42, m, alive: true, t: Math.random() * 5, range: [-1, 1], plat: p, parts, armed };
 }
 
 // ---------- Crumb: a lump of old toast with skinny legs, running through the air ----------
@@ -84,7 +106,7 @@ const CRUMB_GEO = (() => {
   g.computeVertexNormals();
   return g;
 })();
-export function makeCrumb(x: number, y: number, range: [number, number]): Hazard {
+export function makeCrumb(x: number, y: number, range: [number, number], armed = false): Hazard {
   const m = new THREE.Group(); const body = new THREE.Group(); m.add(body);
   const toast = new THREE.MeshPhysicalMaterial({ color: 0xe0a04c, roughness: 0.95, flatShading: true });
   body.add(new THREE.Mesh(CRUMB_GEO, toast));
@@ -102,7 +124,8 @@ export function makeCrumb(x: number, y: number, range: [number, number]): Hazard
   const bits: THREE.Object3D[] = [];
   for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.05 - i * 0.01, 0), toast); m.add(b); bits.push(b); parts['bit' + i] = b; }
   m.position.set(x, y, 0);
-  return { kind: 'crumb', x, y, vx: 1.5 * (Math.random() < 0.5 ? -1 : 1), m, alive: true, t: Math.random() * 5, range, parts };
+  if (armed) { const tp = toothpick(); tp.scale.setScalar(1.2); m.add(tp); parts.weapon = tp; }
+  return { kind: 'crumb', x, y, vx: 1.5 * (Math.random() < 0.5 ? -1 : 1), m, alive: true, t: Math.random() * 5, range, parts, armed };
 }
 
 // ---------- Crayon Guy: a stubby crayon with a pointy hat for a head, zigzags as he goes ----------
@@ -153,6 +176,8 @@ export function updateLost(h: Hazard, dt: number): boolean {
     P.body.rotation.x = 0.08;
     P.body.rotation.y += (dir * 0.62 - P.body.rotation.y) * Math.min(1, dt * 4);
     h.m.position.set(h.x, h.y + Math.abs(s) * 0.035, 0.15);
+    // the cocktail sword: out in front in his leading hand, jabbing a little as he shuffles
+    if (P.weapon) { const w = P.weapon; w.scale.x = dir * Math.abs(w.scale.y); w.position.set(dir * (0.36 + (going ? Math.max(0, Math.sin(h.t * 4.6 + 1)) * 0.05 : 0)), -0.05 + Math.sin(h.t * 3.1) * 0.03, 0.34); w.rotation.z = dir * (0.12 + Math.sin(h.t * 3.1) * 0.06); }
     return true;
   }
   if (h.kind === 'crumb' || h.kind === 'crayon') {
@@ -165,6 +190,8 @@ export function updateLost(h: Hazard, dt: number): boolean {
       h.m.position.set(h.x, h.y + Math.abs(Math.sin(h.t * 7)) * 0.14, 0);
       P.body.rotation.z = -dir * 0.18 + Math.sin(h.t * 7) * 0.08;
       P.armL.rotation.z = -1.9 + run * 0.5; P.armR.rotation.z = 1.9 + run * 0.5;
+      // the toothpick: levelled like a lance in his leading hand
+      if (P.weapon) { const w = P.weapon, a = dir > 0 ? P.armR : P.armL; w.scale.x = dir * Math.abs(w.scale.y); w.position.set(dir * 0.4, -0.2 + run * 0.02, 0.34); w.rotation.z = dir * 0.06; a.rotation.z = dir * 0.95; }
       for (let i = 0; i < 3; i++) { const b = P['bit' + i], u = (h.t * 1.6 + i / 3) % 1; b.position.set(-dir * (0.3 + u * 0.5), -0.1 - u * u * 0.5 + Math.sin(i * 2.1) * 0.08, 0); b.scale.setScalar(1 - u); }
     } else {
       // the crayon scribbles a zigzag through the air, leaning into each stroke

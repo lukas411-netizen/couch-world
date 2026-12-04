@@ -208,3 +208,15 @@ on 2026-12-01 (same as game-next then). Plan doc: https://claude.ai/artifact/Qjj
   in their laps so no arm crosses Dad's; the couch back is three plain cushions (family.ts plainBack); seats in a row are no longer
   counted, paid or sounded (main.ts ROLL_OFF; the 13-in-a-row secret cannot be earned while it is off); living room bubbles sit just
   above the speaker's head and ride with it every frame (roomSay + rowPlace), the Dad Asks card hides while one is up, and a bubble slides left of the wall calendar.
+- Round 19 (2026-12-04, Luke's parked notes, on top of round 18). ONE RULE FOR CREATURES: touching one ends the climb
+  unless it is a stomp from above or a power move (main.ts `dead`, killedBy(), STOMP_LOW; the stomp box is wider than the
+  touch box on purpose). While `dead` runs he cannot steer, land, pick up or move, and falls out of the picture; the rest
+  stop's one dream restart still applies. The Snap Cushion no longer bites a stomp. SIMPLER: the dust bunny is a plain
+  grey bunny with two eyes that floats side to side (world.ts makeDustBunny; no more one-eyed stare, no chasing); the lint
+  angler is out of the roster. WEAPONS: from 150 m, half the brick zombies carry a cocktail sword and half the crumbs a
+  party toothpick (lost.ts; Hazard.armed reaches 0.9 instead of 0.5 the way it faces). THE EYE and its lamp beam are gone
+  from Couch World (gaze is null in SOLO). THE HAND comes at most once a climb (H.came, cleared only when a climb starts)
+  and no longer makes a fist: hand.ts pinch()/pinchAt(), cast.ts dangle, main.ts pinchHold() and `undies` (the white
+  waistband cone). Its owner says "I found a raisin."; the hero answers from PINCH_LINES, in order from climb to climb
+  (save `pinchsaid.v1`). The girls and Mom are held by the collar. Tools: tools/solo19 (view.html close-ups: foes(),
+  hands(), dangle(); hand.cjs, die.cjs for phone pictures; stats.cjs bot climbs). Debug hook window.__r19 (spawn()).

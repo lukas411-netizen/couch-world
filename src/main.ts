@@ -31,6 +31,7 @@ import { Book, ENTRIES as BOOK_ENTRIES, bookId } from './book';
 const BOOK_TOTAL = BOOK_ENTRIES.length;
 import { seeded, daySeed, checkIn, finish as finishDaily, streakNow, loadDaily, today as dayKey } from './daily';
 import { makeBrickMan } from './lost';
+import { makeCrumb } from './lost';
 import { Level, Platform, PLAT_H, CATCH, Hazard, Power, Bolt, setWeirdPlatforms, makePeeper, makeMoth, makeSnapper, makeLantern, makePower, makePlatform, makePenny, SNAP_CYCLE, SNAP_OPEN } from './world';
 import * as clash from './clash';
 import { SOLO, boxAdd, boxLoad, FAMILY, unlocked, FLOORS, floorAt, goalsLoad, goalsStore, goalsDone, settingsLoad, settingsStore, GEORGE_M, MOM_M, REMOTE_M, JOIN_M, oldPlayer } from './solo';
@@ -428,7 +429,7 @@ function pitStep(dt: number) {
 function refill() { B.boostReady = true; airMove = 1; if (BDAY) { for (let i = 0; i < charges.length; i++) charges[i] = MAX_CHARGES[i]; pugCharge = 1; } }
 function kick() {
   if (pit && state === 'play' && !paused) { pitTap(); return; }   // round 14: a tap gets him up off a pit stop
-  if (state !== 'play' || paused || kickCD > 0 || B.rush > 0 || hold) return;
+  if (state !== 'play' || paused || kickCD > 0 || B.rush > 0 || hold || dead > 0) return;
   const who = me(), id = meId();
   if (id === 'dad') return dadTap();
   kickCD = Math.max(KICK_CD, who.moveTime + 0.1); kickT = who.moveTime; kickHits = 0; kickR = who.reach;
@@ -504,7 +505,8 @@ level.weird = BDAY;
 if (SOLO) level.bias = (m) => FLAT[FLOORS[floorAt(m)].kind] ?? FLAT.none;
 // The Eye in the Seam is Harold the Finder, looking for something very small. His lamp sweeps the climb
 // now and then. He thinks anything he finds down here is lost, and he sends lost things back down.
-const gaze = BDAY ? new Gaze(scene) : null;
+// round 19 (Luke: "we should lose the eyeball that shoots the laser"): the Eye in the Seam and its lamp are gone from Couch World
+const gaze = BDAY && !SOLO ? new Gaze(scene) : null;
 type Curse = 'mirror' | 'floaty' | 'tiny' | 'rain';
 const curse = { kind: '' as Curse | '', t: 0 };
 const CURSE_TIME = 6;
@@ -513,7 +515,10 @@ const CURSE_NAMES: Record<Curse, string> = { mirror: 'BACKWARDS!', floaty: 'MOON
 const book = new Book();
 let runNew: string[] = [];
 let runCurses: string[] = [], runBites: string[] = [];
-let lastHurt = { kind: '', rare: '', t: -99 };   // what went wrong this run, for the note home
+let lastHurt = { kind: '', rare: '', t: -99 };
+// round 19 (Luke: "you should die if you make contact with the enemies unless you stomp them from above or do a power move"):
+// seconds since a creature got him (0 = fine). While it runs he is out of it: no steering, no landing, no moves, and down he goes.
+let dead = 0;   // what went wrong this run, for the note home
 book.onNew = (e) => {
   if (state !== 'play' && state !== 'dive') return;
   runNew.push(e.id);
@@ -1118,10 +1123,10 @@ function play(who?: number, daily?: boolean, now = false) {
   show(ui.menu, false);
   show(ui.over, false);
   maxY = run.base; runBolts = 0; nextMilestone = Math.floor(run.startM / 100) * 100 + 100; perfectStreak = 0;
-  runFinds = []; runNew = []; runCurses = []; runBites = []; lastHurt = { kind: '', rare: '', t: -99 };
+  runFinds = []; runNew = []; runCurses = []; runBites = []; lastHurt = { kind: '', rare: '', t: -99 }; dead = 0;
   refill(); combo = 0; comboT = 0; bestCombo = 0; pound = false; swapCD = 0; kickCD = 0; kickT = 0;
   if (SOLO) { ribbonSet(save.best); lastSet(); R10.close = 0; R10.closeT = -9; R10.lastTop = -99; R10.rollTold = false; r9Reset(); lmReset();   /* round 9: the first climb from the title never showed its floor's landmark (it was put and dropped while still in the living room) */ ui.height.classList.remove('gold'); level.kind = run.startM === 0 && !dailyRun && (pull.warmOn() || params.has('kind'));    /* round 10: the kinder start also brings one pillow that catches a fall (wider seats alone barely helped the youngest) */ }
-  hold = null; gum = false; stuck = 0; chan = SOLO ? 8 : 4; met = new Set(); stopRide(); tvOff(); handReset(run.startM); geoReset(run.startM); hitStop = 0; punch = 0; trailT = 0; goalKey = '';
+  hold = null; gum = false; stuck = 0; chan = SOLO ? 8 : 4; met = new Set(); stopRide(); tvOff(); H.came = false; handReset(run.startM); geoReset(run.startM); hitStop = 0; punch = 0; trailT = 0; goalKey = '';
   gaze?.reset(); curse.kind = ''; curse.t = 0;
   setTeamUi();
   // platforms spring into existence, bottom to top. The daily tower is built from the date.
@@ -1758,6 +1763,7 @@ function cameOut() { return !!outro && !outro.spit; }
 // up over the family and land on your own cushion, and everybody on the couch gets a jolt. Then the ticket. A tap skips it.
 const SPIT_DARK = 0.42, SPIT_POP = 1.22, SPIT_END = 2.45;
 function startSpit() {
+  if (dead > 0) { dead = 0; bob.spin = 0; }
   outro = { t: 0, who: Math.max(0, kids.indexOf(bob as Buddy)), lit: false, landed: false, spit: true };
   state = 'out'; hold = null; endRide(); shove = 0; geoOff();
   audio.fall(); vibrate(60); fadeEl?.classList.add('on');
@@ -2781,10 +2787,67 @@ function lastStep(dt: number) {
 // ================================================================ round 6
 // ---- the hand: somebody up there is feeling around for the remote (hand.ts)
 const hand = SOLO ? makeHand() : null;
-const H = { st: 'off' as 'off' | 'down' | 'grope' | 'haul' | 'up', t: 0, x: 0, hx: 0, y: 0, y0: 0, hover: 0, curl: 0, nextM: 130, who: 'dad' as 'dad' | 'mom', n: 0, to: null as Platform | null, hold: 0 };
+const H = { st: 'off' as 'off' | 'down' | 'grope' | 'haul' | 'up', t: 0, x: 0, hx: 0, y: 0, y0: 0, hover: 0, curl: 0, nextM: 130, who: 'dad' as 'dad' | 'mom', n: 0, to: null as Platform | null, hold: 0, came: false, pk: 0, dir: 1 };
 const HAUL_TIME = 1.55;
 const HAND_SAYS = { dad: ['Hm. Sticky.', 'Not my keys.', 'Is that a raisin?', 'Nope.'], mom: ["Oh. It's you.", 'Not my earring.', 'There you are.'] };
-function handReset(startM: number) { H.st = 'off'; H.n = 0; H.to = null; H.nextM = startM + 240 + Math.random() * 80; if (hand) hand.g.visible = false; }
+function handReset(startM: number) { H.st = 'off'; H.n = 0; H.to = null; H.pk = 0; H.nextM = startM + 240 + Math.random() * 80; if (hand) hand.g.visible = false; pinchOff(); }
+// ---- round 19 (Luke: "The hand should only come in once per run max. I found a raisin should be the line and maybe pinch
+// him flailing by the underpants as he's lifted. He should say something funny at that point."). The hand no longer makes
+// a fist round him: finger and thumb take hold of the back of his underpants, the waistband comes up out of his jeans, and
+// up he goes hanging from it, side-on, arms and legs going. Whoever the hand belongs to says the line; he answers.
+// (H.came is set when it first reaches down and only cleared when a new climb starts, so a dream restart does not bring it back.)
+const RAISIN = 'I found a raisin.';
+const PINCH_LINES: Record<string, string[]> = {
+  dad: ['I can taste the elastic.', 'Hi, honey.', 'Those are my good pair.', 'Put me back with the other raisins.', 'This is how I go.', 'Not a raisin. Check again.'],
+  mom: ['Unhand me, dear.', 'This is a good cardigan.', 'I am not a raisin, darling.'],
+  iris: ['I am not a raisin.', 'Wrong. Try again.', 'Put me down. Gently.'],
+  lulu: ["I'M A RAISIN!", 'HIGHER!', 'Do it again!'],
+};
+function pinchLine() {
+  // the lines go round in order from one climb to the next (the hand comes once a climb, so a per-climb list would only ever say the first)
+  const ls = PINCH_LINES[meId()] ?? PINCH_LINES.dad; let n = 0;
+  try { n = Number(localStorage.getItem('pinchsaid.v1')) || 0; localStorage.setItem('pinchsaid.v1', String(n + 1)); } catch { /* storage blocked */ }
+  return ls[n % ls.length];
+}
+// his underpants, as far as anybody sees them: a white cone of cotton from his waist up to the pinch, striped waistband at the top
+const undies = (() => {
+  if (!SOLO) return null;
+  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 256; const x = cv.getContext('2d')!;
+  x.fillStyle = '#fbfaf5'; x.fillRect(0, 0, 64, 256);
+  x.fillStyle = '#e4e2dc'; for (let i = 0; i < 64; i += 8) x.fillRect(i, 40, 2, 216);                      // ribbed cotton
+  x.fillStyle = '#ffffff'; x.fillRect(0, 0, 64, 40); x.fillStyle = '#2f62c8'; x.fillRect(0, 8, 64, 7); x.fillStyle = '#d8342c'; x.fillRect(0, 22, 64, 7);   // the waistband
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = THREE.RepeatWrapping;
+  const geo = new THREE.CylinderGeometry(0.2, 1, 1, 14, 6, true); geo.translate(0, 0.5, 0);   // base at the origin, the pinch at y = 1
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, side: THREE.DoubleSide, emissive: 0x55534e, emissiveIntensity: 0.5 }));
+  m.visible = false; m.frustumCulled = false; return m;
+})();
+const PV = { a: new THREE.Vector3(), b: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) };
+function pinchOff() { if (undies) undies.visible = false; for (const k of kids) (k as any).dangle = 0; }
+/** hold the hero by finger and thumb: k 0..1 is how far the pinch has closed. Puts the hand where the pinch meets the cloth. */
+function pinchHold(dt: number) {
+  if (!hand) return;
+  const hb = bob as CastHero, isDad = meId() === 'dad';
+  H.pk = Math.min(1, H.pk + dt * 9);
+  hb.dangle = 1; hb.dangleTip = isDad ? 1.0 : 0.15; hb.dangleDir = H.dir;
+  hb.root.updateWorldMatrix(true, true);
+  // where the cloth leaves him: the back of his waistband (the girls and Mom: the back of the collar)
+  const node = hb.nodes[isDad ? 'Hips' : 'Chest']; if (!node) return;
+  PV.a.set(0, isDad ? 0.03 : 0.16, isDad ? -0.17 : -0.1); node.localToWorld(PV.a);
+  // the waistband stretches as he bounces on the end of it
+  const len = isDad ? 1.25 + Math.sin(time * 9) * 0.1 + Math.max(0, 0.35 - H.t) * 1.2 : 0.12;
+  const tx = PV.a.x - hb.dangleDir * 0.1, ty = PV.a.y + len;
+  hand.g.rotation.z = 0.3; hand.g.position.set(H.hx, H.y, 0.2); hand.pinch(H.pk, time); hand.g.updateWorldMatrix(true, true);
+  hand.pinchAt(PV.b);
+  H.hx += tx - PV.b.x; H.y += ty - PV.b.y; hand.g.position.set(H.hx, H.y, 0.2); PV.b.set(tx, ty, PV.b.z);
+  if (undies) {
+    undies.visible = isDad;
+    if (isDad) {
+      const d = PV.b.clone().sub(PV.a), L = d.length();
+      undies.position.copy(PV.a); undies.quaternion.setFromUnitVectors(PV.up, d.normalize());
+      undies.scale.set(0.17, L, 0.15);
+    }
+  }
+}
 // ================================================================ round 11: the family talks (banter.ts)
 // After a climb the family has something to say about it, a few lines in turn; now and then on the start screen too.
 // The ticket waits for them (a tap skips straight to it).
@@ -2902,8 +2965,8 @@ function handStep(dt: number) {
   if (!hand) return;
   const m = maxY * METERS;
   if (H.st === 'off') {
-    if (m < H.nextM || B.rush > 0 || hold || B.hurt > 0 || m > END_M - 200 || state !== 'play') return;
-    H.st = 'down'; H.t = 0; H.who = meId() === 'dad' ? 'mom' : 'dad'; hand.setWho(H.who);
+    if (H.came || dead > 0 || m < H.nextM || B.rush > 0 || hold || B.hurt > 0 || m > END_M - 200 || state !== 'play') return;
+    H.st = 'down'; H.t = 0; H.came = true; H.who = meId() === 'dad' ? 'mom' : 'dad'; hand.setWho(H.who);
     H.x = THREE.MathUtils.clamp(B.x + (Math.random() * 2 - 1) * 1.5, -(playHalfW - 1.6), playHalfW - 1.6); H.hx = H.x;
     H.hover = camY + 1.2; H.y0 = camY + halfH + 5.5; H.y = H.y0; H.curl = 0;
     hand.g.visible = true; audio.whoosh(); audio.blip(H.who === 'dad' ? 196 : 392);
@@ -2918,19 +2981,17 @@ function handStep(dt: number) {
     H.hx = H.x + Math.sin(time * 1.15) * 0.9; const hy = H.y + Math.sin(time * 2.3) * 0.18;
     hand.g.position.set(H.hx, hy, -0.34); hand.g.rotation.z = Math.sin(time * 1.15 + 0.6) * 0.1;
     const cy = B.y + 0.7;
-    if (B.rush <= 0 && !hold && B.hurt <= 0 && Math.abs(B.x - H.hx) < 1.3 && cy > hy - 2.9 && cy < hy + 0.9) {
+    if (B.rush <= 0 && !hold && B.hurt <= 0 && dead <= 0 && Math.abs(B.x - H.hx) < 1.3 && cy > hy - 2.9 && cy < hy + 0.9) {
       // got you
       H.st = 'haul'; H.t = 0; H.n++; H.to = null; H.hold = 0;
       B.rush = HAUL_TIME; gum = false; pound = false; shove = 0; (bob as any).tuck = 0; kickT = 0; goal('ride');
       hitStop = 0.09; shake = Math.max(shake, 0.3); vibrate(40); audio.flump(); audio.clunk(); launchFx(0.8);
-      say('Got it!', H.hx + 1.4, hy + 2.4);
+      say(RAISIN, H.hx + (H.hx > 0 ? -1.6 : 1.6), hy + 4.2); heroSay(pinchLine(), 3.2, 0.75); audio.twang(0.8); H.pk = 0; H.y = hy; H.dir = B.x > 0 ? -1 : 1; ev('pinch');
       particles.emit(B.x, cy, 0.4, 14, { color: [0xffffff, 0xffe0a0, 0xf3d9d2], speed: 3.5, size: 0.09, life: 0.5 });
     } else if (H.st === 'grope' && H.t > 6.5) { H.st = 'up'; H.t = 0; }
   } else if (H.st === 'haul') {
     // up she goes in his fist, a long way, while he works out what he has got
-    H.curl = Math.min(1, H.curl + dt * 9);
-    H.hx += (B.x - H.hx) * Math.min(1, dt * 18); H.y = B.y + 1.25;
-    hand.g.position.set(H.hx, H.y, -0.34); hand.g.rotation.z = Math.sin(time * 9) * 0.03;
+    pinchHold(dt);
     // Luke 2026-12-02: the hand let go in the middle of nowhere and you fell. Now it never lets go over nothing: near the
     // end of the haul it picks a plain, solid seat just above, carries her across to it, and only opens over that seat.
     if (!H.to && B.rush <= 0.5) {
@@ -2955,18 +3016,18 @@ function handStep(dt: number) {
       if (H.to) { B.x = H.to.x; B.vx = 0; }
       // "...that's not the remote." Fingers open, out she pops, and whatever was in his sleeve comes with her
       H.st = 'up'; H.t = 0; B.vy = H.to ? 3.5 : 14; airMove = 1; H.to = null; ev('handdrop');
-      const lines = HAND_SAYS[H.who];
-      say(H.who === 'dad' && level.wantKey ? "That's not the remote." : lines[Math.floor(Math.random() * lines.length)], H.hx + 1.2, H.y + 2.6);
+      // the waistband goes back where it came from
+      pinchOff(); pop('SNAP!', 'boing', toScreen(B.x, B.y + 2.3)); audio.twang(0.2);
       audio.pop(); audio.jingle(); vibrate(20);
       for (let i = 0; i < (SOLO ? 2 : 9); i++) level.tryBolt(THREE.MathUtils.clamp(B.x + (Math.random() * 2 - 1) * 2.6, -playHalfW + 0.4, playHalfW - 0.4), B.y + 2.2 + Math.random() * 6, i === 0 && (!SOLO || Math.random() < 0.3) ? 25 : SOLO ? 1 : undefined);
       particles.emit(B.x, B.y + 0.8, 0.4, 18, { color: [0xe08a4f, 0xffd2a8, 0xffffff], speed: 4, up: 2, size: 0.08, life: 0.6 });
     }
   } else if (H.st === 'up') {
-    H.curl = Math.max(0, H.curl - dt * 7);
+    H.curl = Math.max(0, H.curl - dt * 7); H.pk = Math.max(0, H.pk - dt * 8);
     H.y += (5 + H.t * 34) * dt; hand.g.position.set(H.hx, H.y, -0.34);
     if (H.y > camY + halfH + 9) { H.st = 'off'; hand.g.visible = false; H.nextM = m + 900 + Math.random() * 400; }
   }
-  hand.pose(H.curl, time);
+  if (H.st !== 'haul') { if (H.pk > 0) hand.pinch(H.pk, time); else hand.pose(H.curl, time); }
 }
 
 // ---- round 7: GEORGE FELL IN. Somewhere past the springs there is a bark from above and the family's pug comes down
@@ -3161,7 +3222,7 @@ function twistStep(dt: number, m: number) {
       particles.emit(l.x, l.y, 0, 20, { color: [0xb9b2a6, 0x8c867e, 0xffffff], speed: 4.5, up: 1, size: 0.11, life: 0.6, grow: 0.6, spread: 1.2 });
       continue;
     }
-    if (d < 0.62 && B.hurt <= 0 && B.rush <= 0 && !hold) {
+    if (d < 0.62 && B.hurt <= 0 && dead <= 0 && B.rush <= 0 && !hold) {
       ev('lint'); rollBreak(); l.alive = false; B.vy = Math.min(B.vy, -2.5); shove = Math.sign(B.x - l.x || 1) * 2.2; B.hurt = 0.6; airMove = 0;
       audio.flump(); vibrate(40); shake = Math.max(shake, 0.25);
       particles.emit(l.x, l.y, 0, 22, { color: [0xb9b2a6, 0x8c867e, 0xe8e2d6], speed: 3, size: 0.12, life: 0.8, grow: 1 });
@@ -3214,7 +3275,7 @@ function dailyPay(streak: number) {
   meta.penniesAdd(pay); return pay;
 }
 function gameOver() {
-  state = 'over';
+  state = 'over'; dead = 0;
   if (teachEl) show(teachEl, false);
   overT = 0; hold = null; endRide(); for (const k of kids) (k as any).hang = 0;
   show(ui.hint, false);
@@ -3773,7 +3834,7 @@ function hitHazard(h: Hazard) {
   // stomp it from above for a bounce and a reward; touch it any other way and you get knocked down.
   // A Snapper with its jaws open can't be stomped: it bites whatever lands on it.
   const iced = (h.frozen ?? 0) > 0;
-  const biting = h.kind === 'snapper' && h.open && !iced;
+  const biting = !SOLO && h.kind === 'snapper' && h.open && !iced;   // round 19: one rule for every creature in Couch World, the Snap Cushion too
   if (iced && !(B.vy < 0 && B.y > hazY(h) + 0.05) && B.rush <= 0 && !pound) {
     // brushing a frozen creature shatters it, no bounce
     h.alive = false;
@@ -3784,7 +3845,7 @@ function hitHazard(h: Hazard) {
     return;
   }
   // the inchworm sock lives on the seat, so coming down on it at all is a stomp
-  if (B.rush > 0 || pound || (!biting && B.vy < 0 && B.y > hazY(h) + 0.05) || (h.kind === 'sock' && (B.vy < 0 || justLanded) && B.y > h.y - 0.2)) {
+  if (B.rush > 0 || pound || (!biting && B.vy < 0 && B.y > hazY(h) + (SOLO ? STOMP_LOW : 0.05)) || (h.kind === 'sock' && (B.vy < 0 || justLanded) && B.y > h.y - 0.2)) {
     h.alive = false;
     if (h.kind === 'sock') goal('sock');
     if (pound) { goal('kick'); pop('FLATTENED! +5', 'boing'); collect(5, true); addCombo(toScreen(h.x, hazY(h) + 1.4), 'SMASH'); particles.emit(h.x, h.y, 0, 20, { color: [0xff2d55, 0x3a0b63, 0xffe14a], speed: 6, size: 0.12, life: 0.6 }); shake = 0.3; return; }
@@ -3804,6 +3865,7 @@ function hitHazard(h: Hazard) {
     return;
   }
   if (B.hurt > 0) return;
+  if (SOLO) { killedBy(h); return; }
   ev('hurt:' + h.kind); rollBreak();
   if (biting) h.t += SNAP_OPEN - (h.t % SNAP_CYCLE);   // the trap snaps shut on you
   B.hurt = 1.2; if (SOLO) audio.yelp(meId());
@@ -3817,6 +3879,24 @@ function hitHazard(h: Hazard) {
   particles.emit(B.x, B.y + 0.6, 0, 16, { color: [0xffe14a, 0xffffff], speed: 6, size: 0.1, life: 0.5 });
 }
 
+/** round 19: a creature touched him and it was not a stomp or a move. That is the end of this climb: a jolt, a yelp, and he
+ *  drops out of the bottom of the picture (the rest stop's one dream restart still counts). */
+const STOMP_LOW = -0.3;   // coming down with his feet anywhere in the top two thirds of a creature is a stomp (generous on purpose)
+const HIT_WORD: Record<string, string> = { snapper: 'CHOMP!', moth: 'MOTHED!', peeper: 'DUSTED!', brick: 'BONK!', crayon: 'SCRIBBLED!', crumb: 'CRUNCH!', sock: 'SOCKED!', ball: 'BOWLED OVER!' };
+function killedBy(h: Hazard) {
+  if (dead > 0) return;
+  dead = 0.0001; ev('hurt:' + h.kind); ev('dead'); rollBreak();
+  lastHurt = { kind: h.kind, rare: h.rare ?? '', t: time };
+  runBites.push(h.rare ?? (h.kind === 'snapper' ? 'snapCushion' : h.kind === 'peeper' ? 'dustBunny' : h.kind));
+  B.vy = 6.5; B.vx = Math.sign(B.x - h.x || 1) * 2.2; B.boostReady = false; perfectStreak = 0; pound = false; hold = null; gum = false; stuck = 0; airMove = 0; kickT = 0; shove = 0;
+  const hb = bob as any; hb.tuck = 0; hb.steady = 0; hb.flailOut?.(Math.sign(B.vx) || 1, 2.2, 0.6); B.spinV = 0; bob.spin = 0;
+  R18.dashT = 0; R18.upT = 0; puffT = 0; hatOff();
+  if (combo > 0) pop('COMBO LOST', 'zzz', toScreen(B.x, B.y + 2.4)); combo = 0; comboT = 0; setTeamUi();
+  if (kickEl) show(kickEl, false);
+  audio.yelp(meId()); audio.crumble(); shake = 0.55; vibrate(120); hitStop = 0.14;
+  pop((h.armed ? 'POKED!' : HIT_WORD[h.kind]) ?? 'OOF!', 'boing', toScreen(B.x, B.y + 2.2));
+  particles.emit(B.x, B.y + 0.7, 0.2, 22, { color: [0xffe14a, 0xffffff, 0xff5a4a], speed: 6.5, size: 0.11, life: 0.5 });
+}
 function hazardsAndPowers(dt: number) {
   if (tilt.calib > 0) tilt.calib -= dt;
   if (B.hurt > 0) B.hurt -= dt;
@@ -3860,9 +3940,14 @@ function hazardsAndPowers(dt: number) {
       }
       continue;
     }
-    if (dx < (h.kind === 'lantern' ? 0.5 : 0.6) && dy < 0.85) { hitHazard(h); continue; }
+    if (SOLO) {
+      if (dead > 0) continue;
+      // a stomp counts from a little wider than the creature; a touch has to be a real touch
+      const falling = B.vy < 0 && B.y > hazY(h) + STOMP_LOW, ahead = h.armed && Math.sign(B.x - h.x) === (Math.sign(h.vx) || 1);
+      if (falling ? dx < 0.72 && dy < 0.95 : dx < (ahead ? 0.9 : h.kind === 'sock' ? 0.4 : 0.5) && dy < 0.75) { hitHazard(h); continue; }
+    } else if (dx < (h.kind === 'lantern' ? 0.5 : 0.6) && dy < 0.85) { hitHazard(h); continue; }
     // close call: skimmed past a live creature without touching it
-    if (BDAY && !h.near && B.hurt <= 0 && !((h.frozen ?? 0) > 0) && dx < 1.5 && dy < 1.25) {
+    if (BDAY && !h.near && dead <= 0 && B.hurt <= 0 && !((h.frozen ?? 0) > 0) && dx < 1.5 && dy < 1.25) {
       h.near = true;
       addCombo(toScreen(h.x, hazY(h) + 1.1), 'CLOSE CALL');
     }
@@ -3872,7 +3957,7 @@ function hazardsAndPowers(dt: number) {
   if (kickCD > 0) kickCD = Math.max(0, kickCD - dt);
   if (comboT > 0) { comboT -= dt; if (comboT <= 0) combo = 0; }
   for (const p of level.powers) {
-    if (!p.alive || Math.abs(p.x - B.x) > 0.7 || Math.abs(p.y - (B.y + 0.7)) > 0.9) continue;
+    if (dead > 0 || !p.alive || Math.abs(p.x - B.x) > 0.7 || Math.abs(p.y - (B.y + 0.7)) > 0.9) continue;
     p.alive = false;
     collectPower(p);
   }
@@ -3981,7 +4066,7 @@ const R18 = { dashT: 0, dashDir: 1, hop: false, upT: 0 };
 const HIKE_LINES = ['There we go.', 'Too far.', 'Higher.', "That's better. No it isn't."];
 const R17 = { rocketT: 0, burpT: -1, hat: null as null | { m: THREE.Group; t: number; dir: number; x0: number; y0: number; x: number; y: number; hit: Set<object> }, hatMesh: null as THREE.Group | null, caps: [] as THREE.Object3D[], can: null as THREE.Object3D | null, groanT: 3, hikes: 0 };
 function dadTap() {
-  if (state !== 'play' || paused || B.rush > 0 || hold) return;
+  if (state !== 'play' || paused || B.rush > 0 || hold || dead > 0) return;
   const who = me(), hb = bob as CastHero;
   const dir = Math.abs(B.vx) > 0.4 ? Math.sign(B.vx) : cartDir; cartDir = dir;
   const prelude = (reach: number, time: number) => { kickCD = Math.max(KICK_CD, time + 0.1); kickT = time; kickHits = 0; kickR = reach + (reach > 0 && run.jars.has('flannel') ? 0.7 : 0); bob.spin = 0; B.spinV = 0; spellT = 0.2; spellRing.position.set(B.x, B.y + 0.9, 0.1); show(ui.hint, false); setKickUi(); };
@@ -4115,7 +4200,7 @@ function rstStep(dt: number) {
     r.done = true; const c = cp!; cp = null; cpChip();
     const p = level.restartAt(c.x, c.y, c.w), top = p.y + PLAT_H / 2;
     particles.clear(); stopRide(); tvOff(); handReset(Math.floor(maxY * METERS)); geoOff();
-    B.x = c.x; B.y = top; B.vx = 0; B.vy = BOUNCE * me().bounce * run.bounce; B.hurt = 0; B.rush = 0; B.magnet = 0; B.float = 0; stuck = 0; gum = false; puffT = 0; R17.rocketT = 0; R17.burpT = -1;
+    B.x = c.x; B.y = top; B.vx = 0; B.vy = BOUNCE * me().bounce * run.bounce; B.hurt = 0; dead = 0; B.rush = 0; B.magnet = 0; B.float = 0; stuck = 0; gum = false; puffT = 0; R17.rocketT = 0; R17.burpT = -1;
     camY = camTargetY = top + 2.6; R10.lastTop = top; R10.close = 0;
     level.fill(camY + 30);
     bob.spin = 0; B.spinV = 0; (bob as any).tuck = 0; bob.root.position.set(B.x, B.y, B.z);
@@ -4128,7 +4213,7 @@ function rstStep(dt: number) {
 
 // The comb (a ladder) and Grandpa's car keys (not yet).
 function lostThings() {
-  if (!hold && B.rush <= 0 && B.hurt <= 0 && B.vy < 12) for (const c of level.combs) {
+  if (!hold && dead <= 0 && B.rush <= 0 && B.hurt <= 0 && B.vy < 12) for (const c of level.combs) {
     if (Math.abs(B.x - c.x) < 0.62 && B.y > c.y - 0.5 && B.y < c.y + c.h - 0.6) { hold = { kind: 'comb', t: 0, c, n: -99 }; gum = false; shove = 0; pound = false; meet(c.zip ? 'zipper' : 'comb'); bob.play('jump', 0.08); break; }
   }
   for (const k of level.keys) {
@@ -4269,6 +4354,7 @@ function step(dt: number) {
       if (kd) want = kd;
       else if (tilt.active) [want, gripK] = tiltWant(dt);
       else if (autopilot) want = B.steer;
+      if (dead > 0) { want = 0; B.dragDX = 0; }
       if (curse.kind === 'mirror') { want = -want; B.dragDX = -B.dragDX; }
       if (stuck > 0) { want *= 0.4; B.dragDX *= 0.4; }   // gum on her shoe
       if (B.dragDX !== 0) {
@@ -4293,12 +4379,13 @@ function step(dt: number) {
         B.float -= dt;
         B.vy = Math.max(B.vy - G * 0.25 * dt, -1.5);
         if (B.float <= 0) { bubble.visible = false; audio.pop(); particles.emit(B.x, B.y + 0.7, 0, 18, { color: [0xff7fc8, 0xffc2e4, 0xffffff], speed: 5, size: 0.1, life: 0.5 }); }
-      } else { const g = G * (curse.kind === 'floaty' ? 0.55 : 1) * (SOLO && B.vy < 0 && !pound ? me().fall : 1); B.vy -= reachG(g) * dt; }
+      } else if (dead > 0) { dead += dt; B.vy -= G * 1.5 * dt; bob.spin += dt * 7 * (Math.sign(B.vx) || 1); }
+      else { const g = G * (curse.kind === 'floaty' ? 0.55 : 1) * (SOLO && B.vy < 0 && !pound ? me().fall : 1); B.vy -= reachG(g) * dt; }
       B.y += B.vy * dt;
     }
 
     if (state === 'play') {
-      if (B.vy < 0 && B.rush <= 0) {
+      if (B.vy < 0 && B.rush <= 0 && dead <= 0) {
         for (const p of level.platforms) {
           if (p.broken || p.gone) continue;
           const top = p.y + PLAT_H / 2;
@@ -4326,13 +4413,13 @@ function step(dt: number) {
           const dx = B.x - b.x, dy = B.y + 0.7 - b.y, d = Math.hypot(dx, dy);
           if (d < (SOLO ? run.magnetR : 5)) { b.vx = 0; b.x += (dx / d) * dt * 14; b.y += (dy / d) * dt * 14; }
         }
-        if (Math.abs(b.x - B.x) < 0.6 && Math.abs(b.y - (B.y + 0.6)) < 0.8) {
+        if (dead <= 0 && Math.abs(b.x - B.x) < 0.6 && Math.abs(b.y - (B.y + 0.6)) < 0.8) {
           b.alive = false; pickCoin(b);
         }
       }
       // couch finds
       for (const f of level.finds) {
-        if (!f.alive || Math.abs(f.x - B.x) > 0.7 || Math.abs(f.y - (B.y + 0.7)) > 0.9) continue;
+        if (dead > 0 || !f.alive || Math.abs(f.x - B.x) > 0.7 || Math.abs(f.y - (B.y + 0.7)) > 0.9) continue;
         f.alive = false;
         runFinds.push(f.def.id); sendToHouse(f.def.id); book.see(f.def.id); if (f.def.id === 'key') keySync();
         if (SOLO && f.def.id === 'remote') { goal('remote', 1, REMOTE_M); keySync(); }
@@ -4358,7 +4445,7 @@ function step(dt: number) {
       if (B.y < camY - halfH - 1.2) { if (SOLO && cp) { audio.scream(meId()); cpFall(); } else if (SOLO && run.catches > 0) catchFall(); else if (SOLO && room) startSpit(); else gameOver(); }
       // air pose
       bob.idle = false;
-      (bob as any).hang = BDAY && B.rush > 0 ? 1 : 0;
+      (bob as any).hang = BDAY && B.rush > 0 && H.st !== 'haul' ? 1 : 0;
       if (B.rush > 0) bob.play(BDAY ? 'jump' : 'boost', 0.1); else if (bob.busy('flip')) { /* let the somersault finish */ } else if (B.vy < -3) bob.play('fall', 0.2); else if (B.vy > 1 && bob.pose !== 'boost') bob.play('jump', 0.12);
       bob.lean = THREE.MathUtils.clamp(B.vx / STEER_MAX, -1, 1);
       bob.twirl += (B.vx * 0.06 - bob.twirl) * Math.min(1, dt * 8);
@@ -4884,6 +4971,7 @@ function warm() {
       if (SOLO) { for (const o of [bubble, spellRing]) o.position.y = 5; }
       scene.add(owl, bubble, spellRing);
       if (hand) { onHeroLayer(hand.g); hand.g.visible = false; scene.add(hand.g); }
+      if (undies) { onHeroLayer(undies); scene.add(undies); }
       for (const k of HOME_KINDS) { const m = homeThing(k); m.visible = false; onHeroLayer(m); scene.add(m); rides[k] = m; }
       bob = kids[0];
     } else { const [{ Bob }, { default: BOB_GLB }] = await Promise.all([import('./bob'), import('./bob_glb')]); bob = await Bob.load(BOB_GLB); }
@@ -4905,6 +4993,9 @@ function warm() {
   if (BDAY && FROM_HOUSE && (heroQ === 'keira' || heroQ === 'mila')) pickHero(heroQ === 'mila' ? 1 : 0, false);
   if (BDAY && !SOLO && kids[0] instanceof CastHero && (params.has('intro') || FROM_HOUSE)) startIntro();
   if (SOLO && room && (params.has('intro') || (!introSeen(FAMILY_INTRO.id) && !params.has('nointro') && !autopilot))) startStory();
+  (window as any).__r19 = { get dead() { return dead; }, killedBy, undies,
+    /** test hook: put a creature just above him. kind 'brick' | 'bunny' | 'crumb' */
+    spawn(kind: string, armed = false, dy = 3) { const p = level.platforms.filter((q) => q.type === 'normal' && !q.look && !q.broken && q.y > B.y + dy).sort((a, b) => a.y - b.y)[0]; if (!p) return null; for (const o of level.hazards) if (Math.abs(o.y - p.y) < 2.5) { o.alive = false; o.m.visible = false; } const h = kind === 'brick' ? makeBrickMan(p, armed) : kind === 'bunny' ? makePeeper(p.x, p.y - 1.4, [p.x - 0.6, p.x + 0.6]) : makeCrumb(p.x, p.y - 1.4, [p.x - 0.8, p.x + 0.8], armed); level.hazards.push(h); scene.add(h.m); return h; } };
   (window as any).__r6 = { H, hand, tv13, tv, get hitStop() { return hitStop; } };
   (window as any).__r8 = { H, get B() { return B; }, shareCard, LM, lmPut, lmReset, fam, get camY() { return camY; } };
   (window as any).__r11 = { SP, SPC, openSpot, closeSpot, dress, stageCam, get camera() { return camera; } };

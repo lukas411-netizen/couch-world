@@ -49,6 +49,7 @@ export interface Hazard {
   lure?: boolean;          // lanternfish: its lure still has pennies to give
   seen?: boolean;          // logged in the Book of Weird Things
   fly?: number;            // kicked: sideways speed as it sails off
+  armed?: boolean;         // round 19: holds a weapon out in front, so it reaches further the way it is going
 }
 // 'rocket' is Jet Set Go's. In Couch World the big boost is 'home': a lost thing that somebody has gone looking for.
 export type PowerKind = 'magnet' | 'rocket' | 'home' | 'puff';
@@ -235,8 +236,38 @@ const FLUFF = (() => {
   g.computeVertexNormals();
   return g;
 })();
+// Round 19 (Luke: "keep them simple", "lose the eyeball"): in Couch World the dust bunny is just that. A ball of grey fluff,
+// two floppy ears, two small black eyes and a pink nose. It floats from side to side and does not come after anybody.
+function makeDustBunny(x: number, y: number, range: [number, number], golden: boolean): Hazard {
+  const m = new THREE.Group();
+  const fur = golden
+    ? new THREE.MeshPhysicalMaterial({ color: 0xd8b050, roughness: 0.9, sheen: 1, sheenColor: new THREE.Color(0xffe8a0), emissive: 0x3a2400, emissiveIntensity: 0.5 })
+    : new THREE.MeshPhysicalMaterial({ color: 0x8d8794, roughness: 1, sheen: 0.8, sheenColor: new THREE.Color(0xd8d0e0), emissive: 0x2a2630, emissiveIntensity: 0.5 });
+  m.add(new THREE.Mesh(FLUFF, fur));
+  for (let i = 0; i < 7; i++) {   // stray hairs and threads sticking out
+    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.22, 3), glow(golden ? 0xffe8a0 : 0xd8d0e0));
+    const a = i / 7 * Math.PI * 2 + 0.4; h.position.set(Math.cos(a) * 0.36, Math.sin(a) * 0.36, -0.05); h.rotation.z = a - Math.PI / 2 + 0.3; m.add(h);
+  }
+  const face = new THREE.Group(); m.add(face);
+  const black = new THREE.MeshBasicMaterial({ color: 0x15121a }), white = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  for (const s of [-1, 1]) {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), black); e.position.set(s * 0.12, 0.05, 0.31); e.scale.z = 0.6; e.name = s < 0 ? 'eL' : 'eR'; face.add(e);
+    const g = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), white); g.position.set(s * 0.12 + 0.018, 0.07, 0.345); face.add(g);
+    const br = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.028, 0.02), black); br.position.set(s * 0.115, 0.125, 0.325); br.rotation.z = -s * 0.45; face.add(br);   // a cross little frown, so nobody mistakes it for a friend
+  }
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), new THREE.MeshBasicMaterial({ color: golden ? 0xff8a5a : 0xf2a0b4 })); nose.position.set(0, -0.035, 0.345); nose.scale.set(1.2, 0.8, 0.6); face.add(nose);
+  const earM = new THREE.MeshPhysicalMaterial({ color: golden ? 0xc89a40 : 0x7d7784, roughness: 1, sheen: 0.8, sheenColor: new THREE.Color(0xd8d0e0), emissive: 0x2a2630, emissiveIntensity: 0.5 });
+  for (const s of [-1, 1]) {
+    const w = new THREE.Group(); w.name = s < 0 ? 'wL' : 'wR';
+    const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.32, 4, 8), earM); ear.position.y = 0.2; ear.scale.z = 0.5; w.add(ear);
+    w.position.set(s * 0.14, 0.26, -0.05); w.rotation.z = -s * 0.35; m.add(w);
+  }
+  m.position.set(x, y, 0);
+  return { kind: 'peeper', rare: golden ? 'golden' : undefined, x, y, vx: 0.8 * (Math.random() < 0.5 ? -1 : 1), m, alive: true, t: Math.random() * 5, range, parts: { face, wL: m.getObjectByName('wL')!, wR: m.getObjectByName('wR')! } };
+}
 // The Peeper (now a dust bunny): a clump of fluff with one heavy-lidded eye. It drifts after you and never stops staring.
 export function makePeeper(x: number, y: number, range: [number, number], golden = false): Hazard {
+  if (SOLO) return makeDustBunny(x, y, range, golden);
   const m = new THREE.Group();
   // a dust bunny: a clump of fluff and lint with one big staring eye
   const ball = new THREE.Mesh(FLUFF, golden
@@ -469,7 +500,8 @@ const THINGS: [string, number][] = [['fork', 5], ['remote', 9], ['spoon', 14], [
   // round 4 (Luke 2026-12-01), the standalone only: heights here are world units (metres / 2)
   ...(SOLO ? [['wrap', 8], ['band', 12], ['footrest', 25], ['slipper', 35], ['battery', 45], ['quarter', 60], ['zipper', 75]] as [string, number][] : [])];
 // creatures: [kind, how common, first height]
-const CREATURES: [HazardKind, number, number][] = [['peeper', 0.12, 0], ['moth', 0.11, 0], ['crumb', 0.11, 0], ['crayon', 0.11, 0], ['brick', 0.1, 0], ['snapper', 0.11, 0], ['sock', 0.1, 0], ['lolly', 0.09, 0], ['ball', 0.09, 30], ['teeth', 0.08, 40], ['lantern', 0.08, 90]].filter(([k]) => !(SOLO && k === 'teeth')) as [HazardKind, number, number][];   // Grandpa is not in the standalone
+const CREATURES: [HazardKind, number, number][] = [['peeper', 0.12, 0], ['moth', 0.11, 0], ['crumb', 0.11, 0], ['crayon', 0.11, 0], ['brick', 0.1, 0], ['snapper', 0.11, 0], ['sock', 0.1, 0], ['lolly', 0.09, 0], ['ball', 0.09, 30], ['teeth', 0.08, 40], ['lantern', 0.08, 90]].filter(([k]) => !(SOLO && (k === 'teeth' || k === 'lantern'))) as [HazardKind, number, number][];   // round 19 (Luke: "keep them simple"): the lint angler and its lure are out of Couch World too   // Grandpa is not in the standalone
+const ARMED_FROM = 75;   // world units (150 m): below this nobody carries anything
 const RIDERS: HazardKind[] = ['snapper', 'brick', 'sock', 'lolly'];
 export class Level {
   platforms: Platform[] = [];
@@ -754,13 +786,13 @@ export class Level {
         const fy = y - 1.3;                       // the flyer's lane: clear air between two pieces
         let hz: Hazard | null = null;
         if (rider) {
-          hz = creature === 'brick' ? makeBrickMan(p) : creature === 'sock' ? makeSockWorm(p) : creature === 'lolly' ? makeLolly(p) : makeSnapper(p); this.claim(x, y + 0.75, 0.55);
+          hz = creature === 'brick' ? makeBrickMan(p, SOLO && h > ARMED_FROM && R() < 0.5) : creature === 'sock' ? makeSockWorm(p) : creature === 'lolly' ? makeLolly(p) : makeSnapper(p); this.claim(x, y + 0.75, 0.55);
           this.clearBolts((b) => Math.hypot(b.x - x, b.y - y - 0.75) < 1.0);
         }
         else if (!this.platforms.some((q) => q !== p && Math.abs(q.y - fy) < 1.25) && !this.spots.some((sp) => sp.r >= 0.3 && Math.abs(sp.y - fy) < 0.9 + sp.r)) {
           hz = creature === 'buzzer' ? makeBuzzer(0, fy, rr)
             : creature === 'lantern' ? makeLantern(0, fy, rr)
-            : creature === 'crumb' ? makeCrumb(rr[R() < 0.5 ? 0 : 1] * 0.8, fy, rr)
+            : creature === 'crumb' ? makeCrumb(rr[R() < 0.5 ? 0 : 1] * 0.8, fy, rr, SOLO && h > ARMED_FROM && R() < 0.5)
             : creature === 'crayon' ? makeCrayon(rr[R() < 0.5 ? 0 : 1] * 0.8, fy, rr)
             : creature === 'ball' ? makeBall(rr[R() < 0.5 ? 0 : 1] * 0.8, fy, rr)
             : creature === 'teeth' ? makeTeeth(rr[R() < 0.5 ? 0 : 1] * 0.8, fy, rr)
@@ -942,6 +974,17 @@ export class Level {
       const P = h.parts;
       if (updateLost(h, dt)) continue;
       if (updateStuff(h, dt)) continue;
+      if (h.kind === 'peeper' && P && P.face) {
+        // Couch World's dust bunny: floats from one side to the other, looking where it is going
+        h.x += h.vx * dt;
+        if (h.x > h.range[1]) { h.x = h.range[1]; h.vx = -Math.abs(h.vx); }
+        if (h.x < h.range[0]) { h.x = h.range[0]; h.vx = Math.abs(h.vx); }
+        h.m.position.set(h.x, h.y + Math.sin(h.t * 1.7) * 0.18, 0);
+        P.face.rotation.y += ((h.vx > 0 ? 0.45 : -0.45) - P.face.rotation.y) * Math.min(1, dt * 5);
+        const blink = (h.t % 4.3) < 0.14; for (const n of ['eL', 'eR']) { const e = P.face.getObjectByName(n); if (e) e.scale.y = blink ? 0.15 : 1; }
+        P.wL.rotation.x = Math.sin(h.t * 3) * 0.3; P.wR.rotation.x = Math.sin(h.t * 3 + 1.3) * 0.3;
+        continue;
+      }
       if (h.kind === 'peeper' && P) {
         // drift toward you, slowly, and stare
         const dx = tg.x - h.x, dy = tg.y + 0.7 - h.y;

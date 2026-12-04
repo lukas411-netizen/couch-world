@@ -448,6 +448,28 @@ export class CastHero {
     this.flailRoll = -this.flailDir * (FLAIL.roll + 0.22 * Math.sin(t * 10)) * w * this.flailRollK;
   }
 
+  // ---- round 19 (Luke: "pinch him flailing by the underpants as he's lifted"): held up off his feet by the back of his
+  // waistband. He hangs side-on, tipped forward, folded a little at the middle, arms and legs going at nothing.
+  dangle = 0;        // the game holds this at 1 while the hand has him
+  dangleDir = 1;     // which way he faces while he hangs
+  dangleTip = 0.75;  // how far he tips forward (the girls and Mom are held by the collar and hang nearly upright)
+  private dangleW = 0;
+  private dangleLayer(dt: number) {
+    this.dangleW += (this.dangle - this.dangleW) * Math.min(1, dt * 12);
+    const w = this.dangleW; if (w < 0.01) return;
+    const t = this.time, F = 12;
+    for (const [sd, s] of [['L', 1], ['R', -1]] as const) {
+      const ph = t * F + (s > 0 ? 0 : 2.2);
+      this.bend('UpperArm_' + sd, 0.9 * Math.cos(ph), 0, s * (1.5 + 0.8 * Math.sin(ph)), w);
+      this.bend('LowerArm_' + sd, -0.5 - 0.4 * Math.sin(ph * 1.3), 0, s * 0.3, w);
+      const lg = t * F * 0.8 + (s > 0 ? 0 : Math.PI);
+      this.bend('UpperLeg_' + sd, -0.45 - 0.55 * Math.sin(lg), 0, s * 0.16, w);
+      this.bend('LowerLeg_' + sd, 0.7 + 0.7 * (0.5 + 0.5 * Math.cos(lg)), 0, 0, w);
+      this.bend('Foot_' + sd, 0.4, 0, 0, w);
+    }
+    this.bend('Spine', 0.3, 0, 0.08 * Math.sin(t * 7), w); this.bend('Chest', 0.2, 0, 0, w); this.bend('Head', -0.55 + 0.1 * Math.sin(t * 9), 0.25 * Math.sin(t * 5), 0, w);
+  }
+
   // ---- Dad's cannonball: knees up, arms round them, and down he comes.
   tuck = 0;          // the game holds this at 1 while he is dropping
   private tuckW = 0;
@@ -579,6 +601,7 @@ export class CastHero {
     this.punchLayer(dt);
     this.twirlLayer(dt);
     this.flailLayer(dt);
+    this.dangleLayer(dt);
     this.tuckLayer(dt);
     this.sneezeLayer(dt);
     this.moveLayer(dt);
@@ -597,9 +620,10 @@ export class CastHero {
       this.root.rotation.order = 'ZYX'; this.root.rotation.set(a, this.flopDir * (Math.PI / 2) * 0.82 * fpw, 0);
       this.model.position.x = 0; this.model.position.y = this.baseY + hc * (Math.cos(a) - 1); this.model.position.z = -hc * Math.sin(a);
       this.punched = true;
-    } else if ((pw > 0.001 || mr !== 0) && this.model) {
+    } else if ((pw > 0.001 || mr !== 0 || this.dangleW > 0.01) && this.model) {
       // the sideways roll turns about her middle, not her feet, so the model is shifted to keep her where she was
-      const a = (pw > 0.001 ? -this.punchDir * this.punchRoll : 0) + mr + -this.lean * 0.3 * (1 - pw) * (mr ? 0 : 1), b = this.twirl * (1 - pw);
+      const dg = this.dangleW, sway = dg * Math.sin(this.time * 4.3) * 0.12;
+      const a = (pw > 0.001 ? -this.punchDir * this.punchRoll : 0) + mr + -this.lean * 0.3 * (1 - pw) * (mr ? 0 : 1) * (1 - dg) - this.dangleDir * this.dangleTip * dg + sway, b = this.twirl * (1 - pw) * (1 - dg) + this.dangleDir * 1.25 * dg;
       this.root.rotation.order = 'ZYX'; this.root.rotation.set(0, b, a);
       const hc = 0.5 * this.height * CAST_SCALE, sa = Math.sin(a), ca = Math.cos(a);
       this.model.position.x = hc * sa; this.model.position.y = this.baseY + hc * (ca - 1); this.model.position.z = 0;
