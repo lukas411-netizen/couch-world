@@ -1,0 +1,10 @@
+# Level 2 mini bosses through Meshy + Blender (2026-12-05)
+Olive, pepperoni nib, dill pickle. NOT in the game yet: Luke picks from pictures first (/mnt/project-files/levels/8-*.png).
+Needs a cloud environment with api.meshy.ai (key is added by the proxy) and `pip install bpy` (5.3).
+1. tools/prompts.py: shape prompts (P) and paint prompts (TP). tools/runq.py preview|refine names: meshy-6 preview 20 credits, refine 10.
+   Kept: oliveB, nibA, pickleC (painted: meshy/*r.glb). First paint tries were wrong (red-faced olive, polka-dot nib) -> meshy/rejected thumbnails.
+   Lesson: say "the whole body and face are one uniform colour" and what NOT to paint. Shapes come out tall; fix proportions in Blender.
+2. tools/finish.py olive|nib|pickle -> out/<name>.glb (feet at 0, 1 unit tall, 12k tris, 1024 JPEG, roughness 0.28).
+   nib: lower body squashed to a stub, round top sliced on a slant and capped with a cut-salami face, red graded darker, fat flecks.
+3. Pictures: vite on 5174, `node tools/levels/shot.cjs out.png "await window.meshy(1.7, turn)" 1200 520 2` (tools/levels/view.ts).
+Credits: 190 used (280 -> 90). Resets 29 Dec 2026.

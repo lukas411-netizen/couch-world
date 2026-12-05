@@ -65,3 +65,21 @@ function wall(halfW: number, hh: number) {
   view(0, 1.45, 6.2); r.render(sc, cam);
 };
 (window as any).sc = sc; (window as any).render = () => r.render(sc, cam); (window as any).ready = true;
+// the Meshy + Blender minis (art/pipeline/minis/out) beside the hand-made ones, same height
+(window as any).meshy = async (s = 1.7, ry = 0, only = '') => {
+  const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
+  sc.background = new THREE.Color(0x24382c);
+  const fl = new THREE.Mesh(new THREE.BoxGeometry(30, 0.3, 4), new THREE.MeshStandardMaterial({ color: 0x8a5a2e, roughness: 0.8 })); fl.position.y = -0.15; sc.add(fl);
+  const hand = [olive(), pepperoniNib('cut'), pickle2('whole')], names = ['olive', 'nib', 'pickle'];
+  for (let i = 0; i < 3; i++) {
+    if (only && only !== names[i]) continue;
+    const x = only ? -1.2 : -5.1 + i * 3.8 + i * 0.35;
+    const t = hand[i]; t.g.scale.setScalar(s); t.g.position.set(x, 0, 0); t.g.rotation.y = ry; sc.add(t.g); t.g.updateMatrixWorld(true);
+    const hh = new THREE.Box3().setFromObject(P_body(t)).max.y;
+    const g = (await new GLTFLoader().loadAsync('/art/pipeline/minis/out/' + names[i] + '.glb')).scene;
+    g.scale.setScalar(hh * (names[i] === 'olive' ? 1.12 : 1)); g.position.set(x + (only ? 2.4 : 1.9), 0, 0); g.rotation.y = ry; sc.add(g);
+  }
+  if (only) view(0, 1.2, 3.2); else view(0, 1.45, 6.2);
+  r.render(sc, cam);
+};
+const P_body = (t: any) => t.g;
