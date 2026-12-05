@@ -59,6 +59,7 @@ import * as LVL from './levels';
 import { makeLevelsUi, type LevelsUi } from './levelsui';
 import { makeTruck } from './truck';
 import { makeCheese } from './cheese';
+import { makeKnife } from './knife';
 
 // ---------------------------------------------------------------- tuning
 const G = 32;            // gravity
@@ -5804,6 +5805,7 @@ function warm() {
     bossCss(); document.body.appendChild(go);
   }
   (window as any).__storm = { STORM, zapped, get stops() { return startStops(); }, get haz() { const h = level.hazards.map((z) => Math.round(z.y * METERS)); const w = window as any; w.__firstHz = w.__firstHz || []; w.__hzSeen = w.__hzSeen || new Set(); for (const z of level.hazards) if (!w.__hzSeen.has(z)) { w.__hzSeen.add(z); w.__firstHz.push(Math.round(z.y * METERS)); } return h; } };
+  (window as any).__knife = (o: any = {}) => { const k = new THREE.Group(), kk = makeKnife(); kk.position.y = o.grip ?? 0; k.add(kk); k.scale.setScalar(o.s ?? 1); if (o.hand) { const hd = (kids[4] as any)?.nodes?.[o.hand]; if (!hd) return null; hd.add(k); } else { scene.add(k); } k.position.set(o.x ?? 0, o.y ?? 0, o.z ?? 0); k.rotation.set(o.rx ?? 0, o.ry ?? 0, o.rz ?? 0); return k; };
   (window as any).__cheese = (x = 2.2, sc = 1) => { if (!arena) return null; const c = makeCheese(); c.g.position.set(x, arena.y, -0.3); c.g.scale.setScalar(sc); scene.add(c.g); return c; };
   (window as any).__truck = (x = 1.6, open = 0) => { if (!arena) return null; const t = makeTruck(); t.g.position.set(x, arena.y, -0.2); t.hood.rotation.z = -open; t.engine.visible = open > 0; scene.add(t.g); return t; };
   (window as any).__level = { get now() { return LV; }, get won() { return levelWon; }, LVL };
