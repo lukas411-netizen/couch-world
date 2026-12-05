@@ -89,7 +89,7 @@ export class Audio {
     if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, 0.02);
   }
 
-  private tone(type: Osc, f0: number, f1: number, dur: number, vol: number, when = 0, bus?: AudioNode) {
+  tone(type: Osc, f0: number, f1: number, dur: number, vol: number, when = 0, bus?: AudioNode) {
     const ctx = this.ctx; if (!ctx) return;
     const M = this.mod; f0 *= M.p; f1 *= M.p; dur = Math.max(0.012, dur * M.t); when = when * M.t + M.at; vol *= this.lv; if (M.wave) type = M.wave;
     const t = ctx.currentTime + when;
@@ -165,7 +165,10 @@ export class Audio {
   // ---- round 21 (Luke: "put that sound board in game so i can try all the sounds out in game", in the pause menu). Every
   // sound that was on the sound board, with all its options, lives in SFX below, and the game plays whichever one is picked
   // through this one door. So the pad on the pause card and the sound in the climb are the same code, note for note.
-  picks: Record<string, number> = (() => { try { const v = JSON.parse(localStorage.getItem('sfxpicks.v1') || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } })();
+  picks: Record<string, number> = (() => { try { const v = JSON.parse(localStorage.getItem('sfxpicks.v1') || '{}'); const o = v && typeof v === 'object' ? v : {};
+    // once: an earlier bounce pick on this device gives way to the original boing Luke asked to have back (he can still pick another on the board)
+    if (!localStorage.getItem('cw.bounce.orig.v1')) { delete o.bounce; localStorage.setItem('cw.bounce.orig.v1', '1'); localStorage.setItem('sfxpicks.v1', JSON.stringify(o)); }
+    return o; } catch { return {}; } })();
   pickOf(id: string) { const g = SFX_BY[id]; if (!g) return 0; const k = this.picks[id] ?? TUNE.sounds[id]?.pick; return Number.isInteger(k) && k >= 0 && k < g.opts.length ? k : g.def; }
   setPick(id: string, k: number) { this.picks[id] = k; try { localStorage.setItem('sfxpicks.v1', JSON.stringify(this.picks)); } catch { /* storage blocked */ } }
   /** play a sound-board sound: the picked option (or option k), level 0..1 (further away is quieter), p = pitch */
@@ -565,10 +568,11 @@ export const SFX: SfxGroup[] = [
     ['Thwack', (a) => { a.n2(0.07, 0.7, 'bandpass', 1700, 600, 0, 1); a.t2('sine', 200, 55, 0.2, 0.7); a.t2('square', 420, 120, 0.08, 0.2); }],
     ['Bonk', (a) => { a.t2('sine', 300, 140, 0.16, 0.7); a.t2('triangle', 600, 300, 0.08, 0.3); }],
     ['Slap', (a) => { a.n2(0.09, 0.8, 'highpass', 1500, 900, 0, 1); a.t2('sine', 150, 70, 0.1, 0.4); }]] },
-  { id: 'bounce', name: 'Bounce', def: 2, opts: [
+  { id: 'bounce', name: 'Bounce', def: 3, opts: [   // Luke 2026-12-05: "and the original sound": the first boing leads again (option 4, 'Original boing')
     ['Soft boing', (a, p) => a.t2('sine', 230 * p, 430 * p, 0.13, 0.25)],
     ['Cushion puff', (a, p) => { a.n2(0.12, 0.25, 'lowpass', 900 * p, 250 * p); a.t2('sine', 120 * p, 70 * p, 0.1, 0.2); }],
-    ['Spring', (a, p) => a.t2('triangle', 180 * p, 520 * p, 0.22, 0.2, 0, { vib: 28, vibAmt: 30 })]] },
+    ['Spring', (a, p) => a.t2('triangle', 180 * p, 520 * p, 0.22, 0.2, 0, { vib: 28, vibAmt: 30 })],
+    ['Original boing', (a, p) => { a.tone('sine', 180 * p, 620 * p, 0.16, 0.7); a.tone('triangle', 360 * p, 900 * p, 0.12, 0.25); a.tone('sine', 90, 50, 0.12, 0.6); }]] },
   { id: 'stomp', name: 'Stomp', def: 0, opts: [
     ['Thwack', (a) => { a.n2(0.06, 0.4, 'bandpass', 1500, 600, 0, 1); a.t2('sine', 170, 55, 0.16, 0.35); }],
     ['Squish pop', (a) => { a.n2(0.1, 0.25, 'lowpass', 1200, 300, 0, 3); a.t2('sine', 300, 900, 0.05, 0.25, 0.1); }],
@@ -596,6 +600,14 @@ export const SFX: SfxGroup[] = [
     ['Sad slide', (a) => a.t2('sine', 620, 290, 0.55, 0.25, 0, { vib: 6, vibAmt: 8 })],
     ['Two sighs', (a) => { a.t2('triangle', 440, 392, 0.22, 0.25); a.t2('triangle', 349, 294, 0.34, 0.25, 0.26); }],
     ['Squeaky hop', (a) => { a.t2('sine', 300, 560, 0.09, 0.25); a.n2(0.08, 0.12, 'lowpass', 500, 200, 0.1); }]] },
+  { id: 'trex', name: 'Toy T-rex', def: 0, opts: [
+    ['Squeaky roar', (a) => { a.t2('sawtooth', 520, 260, 0.34, 0.22, 0, { lp: 1800, vib: 22, vibAmt: 40 }); a.n2(0.3, 0.12, 'bandpass', 1400, 700, 0, 2); }],
+    ['Squeak squeak', (a) => { a.t2('sine', 900, 1500, 0.07, 0.3); a.t2('sine', 1000, 1650, 0.07, 0.3, 0.14); }],
+    ['Tiny stomps', (a) => { for (let i = 0; i < 3; i++) { a.t2('sine', 150, 70, 0.09, 0.4, i * 0.17); a.n2(0.04, 0.2, 'lowpass', 500, 300, i * 0.17); } }]] },
+  { id: 'cookie', name: 'Bitten cookie', def: 0, opts: [
+    ['Crunch crunch', (a) => { for (let i = 0; i < 2; i++) { a.n2(0.07, 0.4, 'bandpass', 2600, 900, i * 0.16, 2); a.n2(0.03, 0.3, 'highpass', 4500, 4500, i * 0.16 + 0.03); } }],
+    ['Crumbs falling', (a) => { for (let i = 0; i < 6; i++) a.n2(0.025, 0.25, 'highpass', R(3000, 6000), 3000, i * 0.06 + R(0, 0.02)); }],
+    ['Nom', (a) => { a.t2('triangle', 300, 180, 0.12, 0.3); a.n2(0.08, 0.3, 'bandpass', 1800, 700, 0.1, 2); }]] },
   { id: 'honeyDo', name: 'Honey-do list', def: 0, opts: [
     ['Pencil scribble', (a) => { for (let i = 0; i < 5; i++) a.n2(0.07, 0.22, 'bandpass', R(2500, 4000), R(1500, 2500), i * 0.085, 3); }],
     ['Checkbox ding', (a) => { a.bell(1320, 0, 0.22, 0.4); a.bell(1760, 0.09, 0.2, 0.5); }],

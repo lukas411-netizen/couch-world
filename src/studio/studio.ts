@@ -8,7 +8,7 @@ import { movesPanel } from './moves';
 import './retarget';
 import { TUNE, setTune, PRINTS, partsOf, type Tune, type PartTune, type Field } from '../tuning';
 
-const NAMES: Record<string, string> = { sock: 'Lone sock', honeyDo: 'Honey-do list', bill: 'The bill', phone: 'Work calling', garbage: 'Garbage night', vacuum: 'The vacuum', alarm: 'Alarm clock', chirper: 'Smoke detector', dishes: 'The dishes', engine: 'Check engine' };
+const NAMES: Record<string, string> = { trex: 'Toy T-rex', cookie: 'Bitten cookie', sock: 'Lone sock', honeyDo: 'Honey-do list', bill: 'The bill', phone: 'Work calling', garbage: 'Garbage night', vacuum: 'The vacuum', alarm: 'Alarm clock', chirper: 'Smoke detector', dishes: 'The dishes', engine: 'Check engine' };
 const SHAPES: Record<string, string> = { RoundedBoxGeometry: 'block', BoxGeometry: 'bar', SphereGeometry: 'ball', CapsuleGeometry: 'pill', CylinderGeometry: 'tube', TorusGeometry: 'ring', PlaneGeometry: 'flat piece', ConeGeometry: 'cone', ShapeGeometry: 'flat shape', TubeGeometry: 'hose', CircleGeometry: 'disc', BufferGeometry: 'fold' };
 const SWATCHES = ['#ffffff', '#f7f4ea', '#15121a', '#2a2d36', '#9aa0a8', '#d8342c', '#ff8a1f', '#ffe14a', '#35b06a', '#2f7fe0', '#7a3cff', '#ff5fa2'];
 
@@ -23,7 +23,7 @@ let savedJson = JSON.stringify(TUNE);
 let tune: Tune = JSON.parse(savedJson);
 try { const d = JSON.parse(localStorage.getItem(DRAFT) || 'null'); if (d && typeof d.hassles === 'object') { tune = { hassles: d.hassles, sounds: d.sounds ?? {}, jump: d.jump ?? {} }; setTune(tune); } } catch { /* no draft */ }
 let tab: 'hassles' | 'sounds' | 'jump' | 'moves' = 'hassles';
-let cur = 'bill';
+let cur = 'sock';
 let sel: number | null = null;
 const frame = $<HTMLIFrameElement>('game');
 const game = () => frame.contentWindow as any;
@@ -94,12 +94,18 @@ function sendOneIn() {
   if (h) sent.push(h); else { status('No free seat just above. Try again in a second'); setTimeout(() => status(), 2500); }
 }
 const sent: any[] = [];
+const SEATS: [string, string][] = [['', 'Seats: little couches (in the game)'], ...['corduroy', 'plump with a button', 'boxed with piping', 'striped', 'tufted', 'two seats', 'plaid', 'patched', 'quilted'].map((n, i) => ['&plat=a&cush=' + (i + 1), 'Seats: cushions, ' + n] as [string, string]), ['&plat=b', "Seats: Dad's stuff"], ['&plat=c', 'Seats: the couch insides'], ['&kinds=all', 'Seats: every old kind']];
+let seatPick = ''; try { const v = localStorage.getItem('cw.studio.seats') ?? ''; if (SEATS.some((x) => x[0] === v)) seatPick = v; } catch { /* storage blocked */ }
+if (seatPick) frame.src = 'keira.html?nointro&nohint&all' + seatPick;
 function stageBar() {
   const bar = $('stagebar'); bar.textContent = '';
   const size = (name: string, tablet: boolean) => { const b = el('button', { cls: 'btn small size' + ($('frame').classList.contains('tablet') === tablet ? ' on' : ''), textContent: name }); b.onclick = () => { $('frame').classList.toggle('tablet', tablet); stageBar(); }; return b; };
   const again = el('button', { cls: 'btn small', textContent: 'Start over' }); again.onclick = () => { frame.src = frame.src; };
   const send = el('button', { cls: 'btn small go', textContent: `Send in: ${NAMES[cur] ?? cur}` }); send.onclick = sendOneIn;
-  bar.append(size('Phone', false), size('Tablet', true), again);
+  // seats to try (the game's own try-out switches; this only changes what you see here, it is not saved into the game)
+  const seats = el('select', { cls: 'btn small' }); for (const [v, n] of SEATS) seats.append(el('option', { value: v, textContent: n })); seats.value = seatPick;
+  seats.onchange = () => { seatPick = seats.value; try { localStorage.setItem('cw.studio.seats', seatPick); } catch { /* storage blocked */ } frame.src = 'keira.html?nointro&nohint&all' + seatPick; };
+  bar.append(size('Phone', false), size('Tablet', true), again, seats);
   if (tab === 'hassles') bar.append(send);
 }
 

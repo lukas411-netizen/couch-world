@@ -208,7 +208,7 @@ export function makeRemote() {
 // ?plat=a  every plain seat is a cushion off the family's own couch (one colour); colour tells you what a seat does
 // ?plat=c  the couch's insides: pine slats, a webbing strap that slides, a cracked slat, a spring on a slat
 // (?plat=b is Dad's stuff standing in for seats: world.ts add). Nothing here is on unless the address asks for it.
-export const PLAT_STYLE = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('plat') ?? (SOLO ? 'a' : '') : '';   // Luke 2026-12-05: cushions are the seats (?plat=old brings the little furniture back)
+export const PLAT_STYLE = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('plat') ?? '' : '';   // Luke 2026-12-05 (later): "we go back to the original couches as platforms. it was just cooler". ?plat=a&cush=7 is the plaid cushions
 let COUCH_TAN = 0xb5713a, SLIDE_TEAL = 0x4d8a84;   // the living room couch's own rust (Luke 2026-12-05: "Couch Now over the Dusty Brown")
 /** round 20 pictures: try another pair of colours (safe, sliding) */
 export function setTone(tan: number, teal: number) { COUCH_TAN = tan; SLIDE_TEAL = teal; }

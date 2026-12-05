@@ -271,6 +271,54 @@ export function dogBall(): Life {
 }
 
 /** THE LONE SOCK: a grey work sock with a red stripe and a hole in the toe. It wants its match. Dad swears the dryer ate it. */
+// round 32 (Luke: "i like the shiny plastic look for stuff. the honey do list and the past due bill are out. they dont look
+// right. replace them with a plastic trex toy and a cookie with bit out of it").
+const shiny = (c: number) => pm(c, { roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.08, emissiveIntensity: 0.22 });
+/** THE TOY T-REX: left on the floor for a bare foot to find. Moulded green plastic, seen side on, stomping along its seat. */
+export function trex(): Life {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
+  const green = shiny(0x45c463), dk = shiny(0x2f9a4a), belly = shiny(0xd9ef9a);
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.21, 0.32, 6, 16), green); torso.rotation.z = -0.95; torso.position.set(0, 0.58, 0); body.add(torso);
+  const tum = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 10), belly); tum.scale.set(1.1, 1.25, 0.9); tum.position.set(0.1, 0.5, 0.07); body.add(tum);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.6, 12), green); tail.rotation.z = 1.95; tail.position.set(-0.44, 0.45, 0); body.add(tail);
+  const neck = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.14, 4, 12), green); neck.rotation.z = -0.5; neck.position.set(0.2, 0.83, 0); body.add(neck);
+  const head = new THREE.Group(); head.position.set(0.3, 0.98, 0); body.add(head); P.head = head;
+  const skull = new THREE.Mesh(new RoundedBoxGeometry(0.4, 0.22, 0.24, 4, 0.09), green); skull.position.set(0.1, 0.03, 0); head.add(skull);
+  const jaw = new THREE.Group(); jaw.position.set(-0.04, -0.07, 0); head.add(jaw); P.jaw = jaw;
+  const chin = new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.08, 0.2, 3, 0.035), dk); chin.position.set(0.15, -0.04, 0); jaw.add(chin);
+  const gum = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.035, 0.21), flat(0xffffff)); gum.position.set(0.15, -0.085, 0); head.add(gum);
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), flat(0xffffff)); eye.scale.z = 0.4; eye.position.set(0.05, 0.07, 0.115); head.add(eye);
+  const pup = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), flat(0x15121a)); pup.scale.z = 0.4; pup.position.set(0.065, 0.065, 0.135); head.add(pup);
+  const brow = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.03, 0.02), flat(0x15121a)); brow.position.set(0.05, 0.135, 0.125); brow.rotation.z = -0.35; head.add(brow);
+  const nos = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), flat(0x1d6a32)); nos.position.set(0.26, 0.09, 0.1); head.add(nos);
+  for (let i = 0; i < 4; i++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.11, 6), dk); sp.position.set(-0.3 + i * 0.13, 0.62 + i * 0.085, 0); sp.rotation.z = 0.55; body.add(sp); }
+  for (const z of [-0.1, 0.12]) { const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.1, 4, 8), dk); arm.position.set(0.27, 0.6, z); arm.rotation.z = -1.1; body.add(arm); }
+  for (const [n, x] of [['legL', -0.12], ['legR', 0.08]] as [string, number][]) {
+    const piv = new THREE.Group(); piv.position.set(x, 0.42, n === 'legL' ? -0.1 : 0.1); body.add(piv); P[n] = piv;
+    const th = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), green); th.scale.set(0.9, 1.2, 0.7); th.position.y = -0.06; piv.add(th);
+    const sh = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.16, 4, 8), dk); sh.position.y = -0.27; piv.add(sh);
+    const ft = new THREE.Mesh(new RoundedBoxGeometry(0.22, 0.07, 0.14, 2, 0.03), dk); ft.position.set(0.06, -0.39, 0); piv.add(ft);
+  }
+  return { g, parts: P, h: 1.15 };
+}
+/** THE COOKIE: somebody took one bite and left it on the couch. Chocolate chip, glazed shiny, crumbs coming off it. */
+export function cookie(): Life {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
+  const R0 = 0.44, bites: [number, number, number][] = [[0.3, 0.47, 0.15], [0.62, 0.46, 0.16], [0.95, 0.47, 0.14]];   // angle, how far out, radius
+  const sh = new THREE.Shape();
+  for (let i = 0; i <= 120; i++) {
+    const a = (i / 120) * Math.PI * 2, cx = Math.cos(a), cy = Math.sin(a); let r = R0 * (1 + Math.sin(a * 7) * 0.012);
+    for (const [ba, bd, br] of bites) { const bx = Math.cos(ba) * bd, by = Math.sin(ba) * bd, t = cx * bx + cy * by, d2 = bx * bx + by * by - t * t; if (d2 < br * br) { const hit = t - Math.sqrt(br * br - d2); if (hit > 0 && hit < r) r = hit; } }
+    if (i === 0) sh.moveTo(cx * r, cy * r); else sh.lineTo(cx * r, cy * r);
+  }
+  const dough = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.03, bevelSegments: 3, curveSegments: 8 }), shiny(0xdba55a)); dough.position.set(0, 0.7, -0.05); body.add(dough);
+  const chip = shiny(0x4a2a17);
+  for (const [x, y, r] of [[-0.24, 0.2, 0.065], [-0.05, -0.27, 0.07], [0.2, -0.16, 0.06], [-0.3, -0.1, 0.055], [0.02, 0.3, 0.06], [0.26, -0.32, 0.052], [-0.16, -0.33, 0.052]]) { const c = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), chip); c.scale.z = 0.55; c.position.set(x, 0.7 + y, 0.095); body.add(c); }
+  eyes(body, 0.74, 0.1, 0.12, 0.085); brows(body, 0.86, 0.11, 0.12);
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.016, 6, 12, Math.PI), flat(0x15121a)); mouth.position.set(0, 0.55, 0.1); body.add(mouth);
+  for (const [x, y, r] of [[0.52, 1.0, 0.04], [0.6, 0.86, 0.03], [0.47, 0.82, 0.025], [0.58, 1.12, 0.022]]) { const cr = new THREE.Mesh(new THREE.SphereGeometry(r, 6, 5), pm(0xdba55a)); cr.position.set(x, y, 0.05); cr.userData.soft = true; body.add(cr); }
+  return { g, parts: P, h: 1.2 };
+}
 // round 31 (Luke: "i liked our old caterpiller sock better than the new one. can we swap it back"): the inchworm sock from
 // before the hassles (stuff.ts makeSockWorm), as the sock hassle. Two halves that bunch up and reach out; it only gets
 // anywhere while it is reaching. A little bigger than it was built so it reads next to the others. parts.back / parts.front.
@@ -417,8 +465,8 @@ export const isRider = (d: LifeDef) => d.mode === 'inch' || d.mode === 'walk' ||
 export interface LifeDef { id: string; make: () => Life; mode: Mode; from: number; word: string; speed: number; mid: number; k?: number }
 export const LIFE: LifeDef[] = [
   { id: 'sock', make: sockWorm, mode: 'inch', from: 0, word: 'SOCKED!', speed: 0.3, mid: 0.2 },
-  { id: 'honeyDo', make: honeyDo, mode: 'walk', from: 0, word: 'CHORES!', speed: 0.5, mid: 0.62, k: 1.15 },
-  { id: 'bill', make: bill, mode: 'float', from: 0, word: 'PAST DUE!', speed: 1.1, mid: 0.7, k: 1.15 },
+  { id: 'trex', make: trex, mode: 'walk', from: 0, word: 'TOYS EVERYWHERE!', speed: 0.5, mid: 0.55 },
+  { id: 'cookie', make: cookie, mode: 'float', from: 0, word: 'CRUMBS!', speed: 1.0, mid: 0.7 },
   { id: 'phone', make: buzzPhone, mode: 'walk', from: 75, word: "IT'S WORK!", speed: 0.85, mid: 0.62 },
   { id: 'garbage', make: garbage, mode: 'walk', from: 150, word: 'GARBAGE NIGHT!', speed: 0.4, mid: 0.6 },
   { id: 'vacuum', make: vacuum, mode: 'sit', from: 250, word: 'VACUUMED!', speed: 0.8, mid: 0.3 },
@@ -428,7 +476,7 @@ export const LIFE: LifeDef[] = [
   { id: 'engine', make: checkEngine, mode: 'float', from: 700, word: 'CHECK ENGINE!', speed: 1.0, mid: 0.66 },
 ];
 /** how often each one makes its noise while it is on screen (seconds) */
-export const LIFE_EVERY: Record<string, number> = { sock: 1.26, honeyDo: 1.7, bill: 2.8, phone: 2.2, garbage: 2.4, vacuum: 1.7, alarm: 1.7, chirper: 2.4, dishes: 1.5, engine: 2.8 };
+export const LIFE_EVERY: Record<string, number> = { sock: 1.26, trex: 1.9, cookie: 2.6, honeyDo: 1.7, bill: 2.8, phone: 2.2, garbage: 2.4, vacuum: 1.7, alarm: 1.7, chirper: 2.4, dishes: 1.5, engine: 2.8 };
 export const LIFE_WORD: Record<string, string> = Object.fromEntries(LIFE.map((d) => [d.id, d.word]));
 /** which hassle turns up at this height. The newest one that fits is twice as likely, so each floor has its own face.
  *  Round 21 (Luke: "dont spawn the same hassle close together"): never one of the last two, while there is anything else to send. */
@@ -537,7 +585,7 @@ export function updateLife(h: Hazard, dt: number): boolean {
     const s = Math.sin(h.t * 7);
     if (P.legL && P.legR) { P.legL.rotation.x = s * 0.6; P.legR.rotation.x = -s * 0.6; }
     P.body.rotation.z = d.mode === 'hop' ? Math.sin(h.t * 5) * 0.12 : s * 0.06;
-    if (h.life === 'sock') P.model.scale.x = dir * Math.abs(P.model.scale.y);
+    if (h.life === 'trex') { P.model.scale.x = dir * Math.abs(P.model.scale.y); if (P.jaw) P.jaw.rotation.z = -0.12 - Math.max(0, Math.sin(h.t * 3)) * 0.3; if (P.head) P.head.rotation.z = Math.sin(h.t * 3) * 0.08; }
     else P.body.rotation.y += (dir * 0.35 - P.body.rotation.y) * Math.min(1, dt * 5);
     if (h.life === 'phone') { P.tilt.rotation.z = 0.14 * Math.sign(Math.sin(h.t * 3)) + Math.sin(h.t * 60) * 0.035; P.body.position.x = Math.sin(h.t * 70) * 0.012; }
     if (h.life === 'alarm') { P.hammer.rotation.z = Math.sin(h.t * 40) * 0.5; P.body.rotation.z += Math.sin(h.t * 45) * 0.03; }
