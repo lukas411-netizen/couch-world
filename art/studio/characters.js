@@ -138,10 +138,12 @@ const tint = (c, t = 0.35) => '#' + new THREE.Color(c).lerp(new THREE.Color('#ff
 // ---------------- the girls ----------------
 // Base proportions are Keira's (about 1.31 m). Mila is the same build scaled
 // to a 6-year-old (shorter body, relatively bigger head).
-function girlFrame(who) {
+function girlFrame(who, look = {}) {
   const EXTRA = { thimble: [[0.98, 0.94, 0.98], 1.02, 1.0], quill: [[0.96, 1.34, 0.96], 1.04, 1.0], brine: [[1.2, 1.1, 1.15], 1.1, 1.18], dad: [[1.3, 1.33, 1.18], 1.07, 1.2], dadClassic: [[1.3, 1.33, 1.18], 1.07, 1.2], mom: [[0.95, 1.27, 0.96], 1.02, 0.93] };
   if (EXTRA[who]) {
-    const [sb, sh, rb] = EXTRA[who];
+    let [sb, sh, rb] = EXTRA[who];
+    // the Couch World Studio's body dials (2026-12-05): taller, wider, a bigger head, chunkier arms and legs
+    sb = [sb[0] * (look.wide ?? 1), sb[1] * (look.tall ?? 1), sb[2] * (look.wide ?? 1)]; sh *= look.headSize ?? 1; rb *= look.thick ?? 1;
     const hcY = 1.09 * sb[1] + 0.08 * sh;
     return {
       S: (p) => [p[0] * sb[0], p[1] * sb[1], p[2] * sb[2]],
@@ -1450,7 +1452,7 @@ function pugClips(bones) {
 export function build(who, lookOverrides = {}, opts = {}) {
   const look = { ...LOOKS[who], ...lookOverrides };
   const isPug = who === 'george';
-  const F = isPug ? null : girlFrame(who);
+  const F = isPug ? null : girlFrame(who, look);
   const sk = makeSkeleton(isPug ? pugBones() : girlBones(F));
   const parts = isPug ? pugParts(look) : girlParts(who, look, F);
   const root = new THREE.Group();

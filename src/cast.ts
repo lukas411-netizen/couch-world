@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { unpackModel } from './unpack';
+import { TUNE, poseDadOn, poseDadOff, type PoseDid } from './tuning';
 import type { Pose } from './bob';
 
 // One shared scale for the whole cast, so Mila stays shorter than Keira and George
@@ -82,6 +83,7 @@ export class CastHero {
       if ((o as THREE.Mesh).isMesh) o.frustumCulled = false;
     });
     scene.scale.setScalar(CAST_SCALE); this.model = scene;
+    this.root.userData.studio = { kind: 'who', id: this.name };   // the Studio's "tap it in the game"
     this.root.add(scene);
     this.flameLight.position.set(0, 0.1, 0);
     this.root.add(this.flameLight);
@@ -637,8 +639,10 @@ export class CastHero {
     for (const e of this.eyes) e.scale.y = Math.min(e.scale.y, w > 0.2 ? 0.1 : 1);
   }
 
+  private poseDid: PoseDid = [];
   update(dt: number) {
     this.time += dt;
+    if (this.poseDid.length) poseDadOff(this.poseDid);   // the Studio's posture dials, taken off again before this frame's moves
     if (this.pose === 'idle') this.crossTo(this.idleClip(), 0.3);
     if (this.cartwheel > 0 && this.actions.cartwheel) { this.cartwheel = 0; this.clip = ''; this.crossTo('cartwheel', 0.08); if (this.model) this.model.scale.x = CAST_SCALE * (this.cartDir < 0 ? -1 : 1); }
     else if (this.clip === 'cartwheel' && !this.actions.cartwheel.isRunning()) { this.crossTo(this.pose === 'idle' ? this.idleClip() : this.pose, 0.15); if (this.model) this.model.scale.x = CAST_SCALE; }
@@ -655,6 +659,7 @@ export class CastHero {
     this.moveLayer(dt);
     this.seatLayer();
     this.ovLayer();
+    if (this.name === 'Dad' && TUNE.dad.pose) poseDadOn((b) => this.nodes[b], TUNE.dad.pose, this.poseDid);
     this.build();
 
     const k = 260, damp = 14;

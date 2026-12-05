@@ -623,7 +623,7 @@ export function updateLife(h: Hazard, dt: number): boolean {
 // colours, places and sizes of its parts, the writing on it (printOf, above), how big it is and how fast it moves.
 {
   const built = LIFE.map((d) => ({ k: d.k ?? 1, speed: d.speed, make: d.make, every: LIFE_EVERY[d.id] ?? 2 }));
-  LIFE.forEach((d, i) => { d.make = () => { const l = built[i].make(); applyLook(d.id, l.g); return l; }; });
+  LIFE.forEach((d, i) => { d.make = () => { const l = built[i].make(); applyLook(d.id, l.g); l.g.userData.studio = { kind: 'hassle', id: d.id }; return l; }; });
   const retune = () => LIFE.forEach((d, i) => { const t = TUNE.hassles[d.id]; d.k = built[i].k * (t?.size ?? 1); d.speed = built[i].speed * (t?.speed ?? 1); LIFE_EVERY[d.id] = built[i].every * (TUNE.sounds[d.id]?.every ?? 1); });
   retune(); onTune(retune);
 }

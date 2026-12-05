@@ -8,7 +8,7 @@ const PORT = process.env.PORT || 5199; const wait = (ms) => new Promise((r) => s
   const page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage(); const errors = [];
   page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message)); page.on('console', (m) => { if (m.type() === 'warning' && m.text().includes('moves')) errors.push(m.text().slice(0, 300)); });
   await page.goto(`http://localhost:${PORT}/studio.html`);
-  await page.click('.tab:nth-child(4)'); await page.waitForFunction(() => window.__moves.sets.length > 0, null, { timeout: 60000 }); await wait(1500);
+  await page.locator('.tab', { hasText: 'Moves' }).click(); await page.waitForFunction(() => window.__moves.sets.length > 0, null, { timeout: 60000 }); await wait(1500);
   console.log(JSON.stringify(await page.evaluate(() => window.__moves.sets.map((s) => [s.name, s.clips.map((c) => c.name)]))));
   await page.screenshot({ path: path.join(OUT, 'studio-5-moves.png') });
   const want = (process.env.CLIPS || '').split(',').filter(Boolean);
