@@ -213,7 +213,7 @@ const me = (): Member => {
 let perked: Partial<Record<string, Member>> = {};
 const run = { bounce: 1, catches: 0, magnetT: 8, magnetR: 5, kickPay: 5, sockPay: 0, launch: 19, base: 0, startM: 0, goalPay: 0, extra: 1, jars: new Set<string>() };
 function setupRun(startM: number) {
-  fbClear(); garbSaid = false;
+  fbClear(); garbSaid = false; kickSaid = false;
   const full = meta.jarsFull(), has = (id: string) => full.has(id);
   perked = {};
   for (const f of FAMILY) {
@@ -498,7 +498,7 @@ function kickHit(h: Hazard) {
   collect(h.rare === 'golden' ? 25 : h.rare === 'ghost' ? 15 : SOLO ? run.kickPay + (h.kind === 'sock' ? run.sockPay : 0) : 5, true);
   if (SOLO && h.kind === 'sock' && run.sockPay) pop('+' + run.sockPay, 'perfect', toScreen(h.x, hazY(h) + 1.2));
   book.stomp(h); addCombo(toScreen(h.x, hy + 1.5), 'KICK');
-  audio.thwack(); vibrate(35); shake = Math.max(shake, 0.3); hitStop = 0.06;
+  if (kickFoot) audio.sfx('kickHit'); else audio.thwack(); vibrate(35); shake = Math.max(shake, 0.3); hitStop = 0.06;
   if (!h.life) particles.emit(h.x, hy, 0, 22, { color: [0xffffff, 0xffe14a, 0xff2d55], speed: 7, size: 0.12, life: 0.5 });
 }
 function heroIdx() { return kids.indexOf(bob as Buddy); }
@@ -4439,7 +4439,7 @@ const ROCKET_LINES = ['Excuse me.', 'That was the pop.', 'Better out than in.', 
 const GARB_BACK: [number, string][] = [[0, 'What garbage?'], [1, 'What garbage?']];   // Luke's pick of six (2026-12-04): "maybe what garbage". The two kids take turns saying it.
 // round 27 (Luke: "when he kicks can he say something kind silly like hi ya! or karate chop!"): about one kick in three, never the same twice running
 const KICK_SAY = ['Hi-ya!', 'Karate chop!', 'Hoo-wah!', 'Take that!', 'Black belt!', 'Ka-pow!'];
-let kickSayN = -1;
+let kickSayN = -1, kickSaid = false;
 let garbSaid = false, garbN = 0;
 const FLOP_LINES = ['I meant to do that.', 'Nailed it.', 'My everything.', "That's going to bruise.", 'Ten out of ten.'];
 const HAT_LINES = ['Good hat.', 'Still got it.', "That's my good hat.", 'Fetch.'];
@@ -4500,8 +4500,9 @@ function dadTap() {
   if (dadMove === 'kick') {
     if (kickCD > 0) return;
     prelude(0, 0.3); pound = false; hb.tuck = 0; kickR = 0.42; kickFoot = { x: dir * 0.62, y: 0.55 }; spellRing.position.set(B.x + kickFoot.x, B.y + kickFoot.y, 0.1);
-    hb.move('kick', 0.34, dir); audio.swish(); vibrate(10);
-    if (HS.t <= 0 && Math.random() < 0.35) { let n = Math.floor(Math.random() * KICK_SAY.length); if (n === kickSayN) n = (n + 1) % KICK_SAY.length; kickSayN = n; heroSay(KICK_SAY[n], 1.1); }
+    hb.move('kick', 0.34, dir); audio.sfx('kick'); vibrate(10);
+    // the shout is a big word by his head (Luke could not see it as a small bubble at the bottom): always on the first kick of a climb, then about one in three
+    if (!kickSaid || Math.random() < 0.35) { kickSaid = true; let n = Math.floor(Math.random() * KICK_SAY.length); if (n === kickSayN) n = (n + 1) % KICK_SAY.length; kickSayN = n; pop(KICK_SAY[n], 'say', toScreen(B.x, B.y + 2.1)); audio.blip(260); }
   } else if (dadMove === 'upper') {
     if (kickCD > 0) return;
     prelude(who.reach + 0.25, 0.4); pound = false; hb.tuck = 0; spellRing.position.set(B.x, B.y + 1.5, 0.1);

@@ -506,6 +506,15 @@ type Opt = [string, (a: Audio, p: number) => void];
 export interface SfxGroup { id: string; name: string; def: number; opts: Opt[]; cat?: string }
 const R = (a: number, b: number) => a + Math.random() * (b - a);
 export const SFX: SfxGroup[] = [
+  // round 28 (Luke: "the kick isnt making any sounds"): the swing and the hit, each with three to pick from
+  { id: 'kick', name: 'Kick swing', def: 0, opts: [
+    ['Whoosh', (a) => { a.n2(0.2, 0.7, 'bandpass', 500, 3400, 0, 1.2); a.t2('sine', 340, 150, 0.16, 0.3); }],
+    ['Quick swish', (a) => { a.n2(0.12, 0.7, 'highpass', 1800, 5200, 0, 1); a.t2('triangle', 620, 260, 0.1, 0.2); }],
+    ['Whip', (a) => { a.n2(0.16, 0.6, 'bandpass', 900, 5000, 0, 3); a.n2(0.04, 0.5, 'highpass', 4000, 4000, 0.13, 1); }]] },
+  { id: 'kickHit', name: 'Kick lands', def: 0, opts: [
+    ['Thwack', (a) => { a.n2(0.07, 0.7, 'bandpass', 1700, 600, 0, 1); a.t2('sine', 200, 55, 0.2, 0.7); a.t2('square', 420, 120, 0.08, 0.2); }],
+    ['Bonk', (a) => { a.t2('sine', 300, 140, 0.16, 0.7); a.t2('triangle', 600, 300, 0.08, 0.3); }],
+    ['Slap', (a) => { a.n2(0.09, 0.8, 'highpass', 1500, 900, 0, 1); a.t2('sine', 150, 70, 0.1, 0.4); }]] },
   { id: 'bounce', name: 'Bounce', def: 2, opts: [
     ['Soft boing', (a, p) => a.t2('sine', 230 * p, 430 * p, 0.13, 0.25)],
     ['Cushion puff', (a, p) => { a.n2(0.12, 0.25, 'lowpass', 900 * p, 250 * p); a.t2('sine', 120 * p, 70 * p, 0.1, 0.2); }],
@@ -670,6 +679,6 @@ for (const [cat, list] of Object.entries(MORE)) for (const [id, name] of list) {
   SFX_MORE.push({ id, name, def: 0, cat, opts: [['As it is now', (a) => orig.apply(a, a.argv)]] });
   (Audio.prototype as any)[id] = function (this: Audio, ...args: any[]) { if (!this.ctx) return; this.argv = args; this.styled(id, 1, () => orig.apply(this, args)); };
 }
-for (const g of SFX) g.cat = ['bounce', 'stomp', 'caught', 'penny', 'crunch', 'wind'].includes(g.id) ? 'The basics' : 'Hassles';
+for (const g of SFX) g.cat = ['bounce', 'stomp', 'caught', 'penny', 'crunch', 'wind', 'kick', 'kickHit'].includes(g.id) ? 'The basics' : 'Hassles';
 export const SFX_ALL: SfxGroup[] = [...SFX, ...SFX_MORE];
 const SFX_BY: Record<string, SfxGroup> = Object.fromEntries(SFX_ALL.map((g) => [g.id, g]));
