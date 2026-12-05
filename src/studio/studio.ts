@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { LIFE } from '../life';
 import { Audio as GameAudio, SFX, SFX_ALL, STOCK, STYLES, type SfxGroup } from '../audio';
 import { movesPanel } from './moves';
+import './retarget';
 import { TUNE, setTune, PRINTS, partsOf, type Tune, type PartTune, type Field } from '../tuning';
 
 const NAMES: Record<string, string> = { sock: 'Lone sock', honeyDo: 'Honey-do list', bill: 'The bill', phone: 'Work calling', garbage: 'Garbage night', vacuum: 'The vacuum', alarm: 'Alarm clock', chirper: 'Smoke detector', dishes: 'The dishes', engine: 'Check engine' };
