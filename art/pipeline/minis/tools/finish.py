@@ -4,7 +4,7 @@ import bpy,bmesh,sys,os,numpy as np,colorsys,random
 from mathutils import Vector
 from PIL import Image,ImageDraw,ImageFilter
 here=os.path.dirname(os.path.abspath(__file__)); name=sys.argv[-1]
-SRC={'olive':'oliveBr','nib':'nibAr','pickle':'pickleCr'}[name]
+SRC={'olive':'oliveBr','olive2':'oliveBr','nib':'nibAr','pickle':'pickleCr'}[name]
 bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=os.path.join(here,'..','meshy',SRC+'.glb'))
 ob=[o for o in bpy.data.objects if o.type=='MESH'][0]; bpy.context.view_layer.objects.active=ob; ob.select_set(True)
 bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
@@ -43,6 +43,33 @@ if name=='nib':
     im.save('/tmp/cap.png'); ci=bpy.data.images.load('/tmp/cap.png'); ci.pack()
     capmat=bpy.data.materials.new('cut'); capmat.use_nodes=True; n=capmat.node_tree; bs=n.nodes['Principled BSDF']; t=n.nodes.new('ShaderNodeTexImage'); t.image=ci; n.links.new(t.outputs[0],bs.inputs['Base Color']); bs.inputs['Roughness'].default_value=0.3
     me.materials.append(capmat)
+extra=[]
+def plain(nm,col,rough=0.3):
+    m=bpy.data.materials.new(nm); m.use_nodes=True; b=m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(*[((c/255)**2.2) for c in col],1); b.inputs['Roughness'].default_value=rough; return m
+def prim(op,mat,**kw):
+    op(**kw); o=bpy.context.active_object; o.data.materials.append(mat); extra.append(o); return o
+if name=='olive2':
+    # in-between olive: plain fat olive, short legs, Meshy's knob and pick cut off, a proper pimento in a ring and a party pick through him
+    a,b,k=fz(0.08),fz(0.22),0.45; top=fz(0.765)
+    for v in me.vertices:
+        z=v.co.z
+        if z>b: v.co.z=a+(b-a)*k+(z-b); v.co.x*=1.2; v.co.y*=1.12
+        elif z>a: v.co.z=a+(z-a)*k
+    top-=(b-a)*(1-k)
+    bm=bmesh.new(); bm.from_mesh(me)
+    geom=list(bm.faces)+list(bm.edges)+list(bm.verts)
+    r=bmesh.ops.bisect_plane(bm,geom=geom,plane_co=(0,0,top),plane_no=(0,0,1),clear_outer=True,dist=1e-5)
+    cv=[v for v in r['geom_cut'] if isinstance(v,bmesh.types.BMVert)]; cen=sum((v.co for v in cv),Vector())/len(cv); R=max((v.co-cen).length for v in cv)
+    bm.to_mesh(me); bm.free()
+    red=plain('pimento',(226,44,38),0.22); ring=plain('ring',(84,108,30)); wood=plain('wood',(226,196,140),0.6)
+    o=prim(bpy.ops.mesh.primitive_uv_sphere_add,red,radius=R*0.92,location=(cen.x,cen.y,top+0.01),segments=24,ring_count=12); o.scale=(1,1,0.62); bpy.ops.object.shade_smooth()
+    o=prim(bpy.ops.mesh.primitive_torus_add,ring,major_radius=R*0.98,minor_radius=0.035,location=(cen.x,cen.y,top),major_segments=28,minor_segments=8); bpy.ops.object.shade_smooth()
+    import math
+    mid=Vector((0.0,0.02,fz(0.5)-(b-a)*(1-k))); ang=math.radians(-52); L=1.75; d=Vector((math.sin(-ang),0,math.cos(ang)))
+    o=prim(bpy.ops.mesh.primitive_cylinder_add,wood,radius=0.018,depth=L,location=mid,vertices=8); o.rotation_euler=(0,-ang,0)
+    o=prim(bpy.ops.mesh.primitive_cone_add,wood,radius1=0.018,radius2=0,depth=0.09,location=mid-d*(L/2+0.045),vertices=8); o.rotation_euler=(0,-ang+math.pi,0)
+    for i,col in enumerate([(245,200,40),(40,120,220),(230,60,50),(245,200,40),(40,120,220)]):
+        o=prim(bpy.ops.mesh.primitive_cone_add,plain('frill%d'%i,col,0.5),radius1=0.0,radius2=0.05,depth=0.2,location=mid+d*(L/2-0.02),vertices=6); o.rotation_euler=(math.radians(-40+i*20)*0.8,-ang+math.radians(-36+i*18),0); o.scale=(1,0.25,1)
 # texture grade
 img=bpy.data.images['Image_0']; img.file_format='PNG'; img.filepath_raw='/tmp/tex_%s.png'%name; img.save()
 im=Image.open('/tmp/tex_%s.png'%name).convert('RGB').resize((1024,1024),Image.LANCZOS); hsv=np.array(im.convert('HSV')).astype(np.float32)/255.
@@ -55,7 +82,12 @@ if name=='nib':
     fl=np.array(fl.filter(ImageFilter.GaussianBlur(0.7)))/255.
     v2=np.where(m,v*0.66,v); h2=np.where(m,0.012,h); s2=np.where(m,np.minimum(1,s*1.05),s)
     f=fl*m; s2=s2*(1-f*0.75); v2=v2*(1-f)+f*0.95; h2=np.where(f>0.3,0.06,h2); h,s,v=h2,s2,v2
-if name=='olive':
+if name=='olive2':
+    g=(s>0.35)&(h>0.2)&(h<0.4); hg,sg,vg=0.25,0.8,np.median(v[g])
+    red=(s>0.5)&((h<0.05)|(h>0.94)); v=np.where(red,v*0.8*min(1,vg/max(1e-3,np.median(v[red]))),v)
+    body=red|((h>0.07)&(h<0.45)&(s>0.18)&(v>0.18))   # belly patch, old cap and skin all become one olive green
+    h=np.where(body,hg,h); s=np.where(body,sg,s)
+if name in('olive','olive2'):
     m=(s>0.3)&(h>0.2)&(h<0.42); h=np.where(m,h-0.035,h); s=np.where(m,s*0.92,s)
 out=Image.fromarray((np.stack([h,s,v],-1)*255).clip(0,255).astype(np.uint8),'HSV').convert('RGB'); out.save('/tmp/tex2_%s.png'%name)
 ni=bpy.data.images.load('/tmp/tex2_%s.png'%name); ni.pack()
@@ -63,9 +95,11 @@ mat=ob.material_slots[0].material
 for n in mat.node_tree.nodes:
     if n.type=='TEX_IMAGE': n.image=ni
     if n.type=='BSDF_PRINCIPLED': n.inputs['Roughness'].default_value=0.28; n.inputs['Metallic'].default_value=0.0
+for o in extra: o.select_set(True)
+bpy.context.view_layer.objects.active=ob; ob.select_set(True)
+if extra: bpy.ops.object.join(); bpy.ops.object.transform_apply(location=True,rotation=True,scale=True); me=ob.data
 # feet at 0, 1 tall
 zs=[v.co.z for v in me.vertices]; zz0,zz1=min(zs),max(zs); k=1/(zz1-zz0)
 for v in me.vertices: v.co=Vector((v.co.x*k,v.co.y*k,(v.co.z-zz0)*k))
-bpy.ops.object.shade_smooth()
 bpy.ops.export_scene.gltf(filepath=os.path.join(here,'..','out',name+'.glb'),export_format='GLB',export_image_format='JPEG',export_jpeg_quality=88,export_yup=True)
 print('WROTE',name,len(me.polygons))
