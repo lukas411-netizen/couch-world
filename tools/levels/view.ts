@@ -89,7 +89,7 @@ const P_body = (t: any) => t.g;
   sc.background = new THREE.Color(0x24382c);
   const fl = new THREE.Mesh(new THREE.BoxGeometry(30, 0.3, 4), new THREE.MeshStandardMaterial({ color: 0x8a5a2e, roughness: 0.8 })); fl.position.y = -0.15; sc.add(fl);
   const mk: any = { olive: () => olive(), nib: () => pepperoniNib('cut'), pickle: () => pickle2('whole') };
-  const hs: any = { olive: 1.25, nib: 1.05, pickle: 1.55, ball: 1.5, chad: 1.9, don: 1.5 };
+  const hs: any = { olive: 1.25, nib: 1.05, pickle: 1.55, ball: 1.5, chad: 1.9, don: 0.95, onion: 1.3 };
   for (let i = 0; i < items.length; i++) {
     const x = (i - (items.length - 1) / 2) * gap, it = items[i]; let g: THREE.Object3D;
     if (it.endsWith('.glb')) { g = (await new GLTFLoader().loadAsync('/art/pipeline/minis/out/' + it)).scene; const k = it.replace(/\d*\.glb/, ''); g.scale.setScalar(s * hs[k] * (it === 'olive.glb' ? 1.25 : 1)); }

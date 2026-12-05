@@ -4,7 +4,7 @@ import bpy,bmesh,sys,os,numpy as np,colorsys,random
 from mathutils import Vector
 from PIL import Image,ImageDraw,ImageFilter
 here=os.path.dirname(os.path.abspath(__file__)); name=sys.argv[-1]
-SRC={'ball':'ballBr','chad':'chadBr','don':'donDr','olive':'oliveBr','olive2':'oliveBr','nib':'nibAr','pickle':'pickleCr'}[name]
+SRC={'onion':'onionCr','don':'donIr','ball':'ballBr','chad':'chadBr','olive':'oliveBr','olive2':'oliveBr','nib':'nibAr','pickle':'pickleCr'}[name]
 bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=os.path.join(here,'..','meshy',SRC+'.glb'))
 ob=[o for o in bpy.data.objects if o.type=='MESH'][0]; bpy.context.view_layer.objects.active=ob; ob.select_set(True)
 bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
