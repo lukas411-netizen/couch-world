@@ -2,6 +2,7 @@
 // A compressor on the master bus keeps it LOUD without clipping.
 
 import { SOLO } from './solo';
+import { TUNE } from './tuning';   // the Studio: Luke's saved pick, loudness and pitch for each sound
 type Osc = OscillatorType;
 // Luke 2026-12-04: "I think we lose the music. I like it but we need to calm the scene and we want the sfx to pop."
 const NO_MUSIC = SOLO;
@@ -145,10 +146,10 @@ export class Audio {
   // sound that was on the sound board, with all its options, lives in SFX below, and the game plays whichever one is picked
   // through this one door. So the pad on the pause card and the sound in the climb are the same code, note for note.
   picks: Record<string, number> = (() => { try { const v = JSON.parse(localStorage.getItem('sfxpicks.v1') || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } })();
-  pickOf(id: string) { const g = SFX_BY[id]; if (!g) return 0; const k = this.picks[id]; return Number.isInteger(k) && k >= 0 && k < g.opts.length ? k : g.def; }
+  pickOf(id: string) { const g = SFX_BY[id]; if (!g) return 0; const k = this.picks[id] ?? TUNE.sounds[id]?.pick; return Number.isInteger(k) && k >= 0 && k < g.opts.length ? k : g.def; }
   setPick(id: string, k: number) { this.picks[id] = k; try { localStorage.setItem('sfxpicks.v1', JSON.stringify(this.picks)); } catch { /* storage blocked */ } }
   /** play a sound-board sound: the picked option (or option k), level 0..1 (further away is quieter), p = pitch */
-  sfx(id: string, level = 1, p = 1, k = this.pickOf(id)) { const g = SFX_BY[id]; if (!g || !this.ctx) return; this.lv = level; try { g.opts[k][1](this, p); } finally { this.lv = 1; } }
+  sfx(id: string, level = 1, p = 1, k = this.pickOf(id)) { const g = SFX_BY[id]; if (!g || !this.ctx) return; const t = TUNE.sounds[id]; this.lv = level * (t?.vol ?? 1); try { g.opts[k][1](this, p * (t?.pitch ?? 1)); } finally { this.lv = 1; } }
   /** a chip breaking: lots of tiny sharp cracks packed close together, loud first then trailing off */
   bite(at = 0, dur = 0.2, n = 14, vol = 0.5) { const R = (x: number, y: number) => x + Math.random() * (y - x); this.n2(0.03, vol, 'highpass', 1800, 1800, at); for (let i = 0; i < n; i++) { const k = i / n; this.n2(R(0.006, 0.016), vol * (1 - k * 0.7) * R(0.5, 1), 'bandpass', R(2200, 6500), R(1500, 3000), at + k * dur + R(0, dur / n), R(0.6, 2)); } this.n2(dur, vol * 0.12, 'lowpass', 900, 300, at); }
   /** the other chip: thousands of tiny snaps built into the sound itself */

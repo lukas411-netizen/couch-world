@@ -453,8 +453,8 @@ export function updateLife(h: Hazard, dt: number): boolean {
 // ---- THE STUDIO (Luke 2026-12-05). Every hassle is made as it was built, then Luke's saved changes go on top (tuning.json):
 // colours, places and sizes of its parts, the writing on it (printOf, above), how big it is and how fast it moves.
 {
-  const built = LIFE.map((d) => ({ k: d.k ?? 1, speed: d.speed, make: d.make }));
+  const built = LIFE.map((d) => ({ k: d.k ?? 1, speed: d.speed, make: d.make, every: LIFE_EVERY[d.id] ?? 2 }));
   LIFE.forEach((d, i) => { d.make = () => { const l = built[i].make(); applyLook(d.id, l.g); return l; }; });
-  const retune = () => LIFE.forEach((d, i) => { const t = TUNE.hassles[d.id]; d.k = built[i].k * (t?.size ?? 1); d.speed = built[i].speed * (t?.speed ?? 1); });
+  const retune = () => LIFE.forEach((d, i) => { const t = TUNE.hassles[d.id]; d.k = built[i].k * (t?.size ?? 1); d.speed = built[i].speed * (t?.speed ?? 1); LIFE_EVERY[d.id] = built[i].every * (TUNE.sounds[d.id]?.every ?? 1); });
   retune(); onTune(retune);
 }

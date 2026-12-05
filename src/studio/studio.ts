@@ -3,6 +3,7 @@
 // Luke's PC: it is not part of the built game.
 import * as THREE from 'three';
 import { LIFE } from '../life';
+import { Audio as GameAudio, SFX } from '../audio';
 import { TUNE, setTune, PRINTS, partsOf, type Tune, type PartTune, type Field } from '../tuning';
 
 const NAMES: Record<string, string> = { sock: 'Lone sock', honeyDo: 'Honey-do list', bill: 'The bill', phone: 'Work calling', garbage: 'Garbage night', vacuum: 'The vacuum', alarm: 'Alarm clock', chirper: 'Smoke detector', dishes: 'The dishes', engine: 'Check engine' };
@@ -42,6 +43,10 @@ function prune() {
     }
     if (!Object.keys(h).length) delete tune.hassles[id];
   }
+  for (const [id, s] of Object.entries(tune.sounds)) {
+    for (const a of ['vol', 'pitch', 'every']) if (s[a] !== undefined && Math.abs(s[a] - 1) < 0.005) delete s[a];
+    if (!Object.keys(s).length) delete tune.sounds[id];
+  }
 }
 let pushT = 0;
 function changed() {
@@ -65,6 +70,7 @@ function dispose(o: THREE.Object3D) {
 function pushToGame(only?: string) {
   const w = game(); if (!w?.__tune) return;
   w.__tune.set(tune);
+  if (tune.jump.steer) feelToGame();
   const g = w.__game, r = w.__r20; if (!g?.level || !r?.makeLife) return;
   for (const h of g.level.hazards) {
     if (h.kind !== 'life' || !h.alive || (only && h.life !== only)) continue;
@@ -205,12 +211,55 @@ function panel() {
     for (const d of LIFE) { const b = el('button', { cls: 'chip' + (d.id === cur ? ' on' : '') + (tune.hassles[d.id] ? ' touched' : ''), textContent: NAMES[d.id] ?? d.id }); b.dataset.id = d.id; b.onclick = () => { cur = d.id; sel = null; for (const o of Array.from(chips.children)) o.classList.toggle('on', o === b); controls(); drawLook(); stageBar(); }; chips.append(b); }
     p.append(chips, canvas, el('div', { cls: 'hint', textContent: 'Tap a part to pick it. Drag to move it. The game on the left changes as you go.' }), el('div', { id: 'controls' }));
     controls(); drawLook();
-  } else p.append(el('div', { cls: 'soon', textContent: tab === 'sounds' ? 'The sound board is coming here next.' : 'The jump feels are coming here next.' }));
+  } else if (tab === 'sounds') soundPanel(p); else jumpPanel(p);
   stageBar();
 }
 function tabs() {
   const t = $('tabs'); t.textContent = '';
   for (const [id, name] of [['hassles', 'Hassles'], ['sounds', 'Sounds'], ['jump', 'Jump feel']] as const) { const b = el('button', { cls: 'tab' + (tab === id ? ' on' : ''), textContent: name }); b.onclick = () => { tab = id; tabs(); panel(); }; t.append(b); }
+}
+
+// ---------------------------------------------------------------- the sound board (round 21's sounds, played here through the game's own sound code)
+const ear = new GameAudio();
+const HASSLE = new Set(LIFE.map((d) => d.id));
+const pickNow = (id: string) => { const g = SFX.find((x) => x.id === id)!, k = tune.sounds[id]?.pick; return Number.isInteger(k) && k >= 0 && k < g.opts.length ? (k as number) : ear.pickOf(id); };
+function hear(id: string, k = pickNow(id)) { ear.unlock(); ear.sfx(id, 1, 1, k); }
+function soundPanel(p: HTMLElement) {
+  p.append(el('div', { cls: 'hint', textContent: 'Tap a sound to hear it and use it. The game on the left uses your pick straight away.' }));
+  for (const g of SFX) {
+    const s = () => (tune.sounds[g.id] ??= {}), now = tune.sounds[g.id];
+    const opts = el('div', { cls: 'opts' });
+    g.opts.forEach(([name], k) => { const b = el('button', { cls: 'btn small' + (pickNow(g.id) === k ? ' on' : ''), textContent: name }); b.onclick = () => { s().pick = k; ear.setPick(g.id, k); try { game()?.__game?.audio?.setPick(g.id, k); } catch { /* game not up yet */ } changed(); hear(g.id, k); for (const o of Array.from(opts.children)) o.classList.toggle('on', o === b); }; opts.append(b); });
+    const kids: Node[] = [opts, slider('Loudness', now?.vol ?? 1, 0, 2.5, 0.01, (v) => { s().vol = v; changed(); }, pct)];
+    if (g.opts.some((o) => o[1].length >= 2)) kids.push(slider('Pitch', now?.pitch ?? 1, 0.5, 2, 0.01, (v) => { s().pitch = v; changed(); }, pct));
+    if (HASSLE.has(g.id)) kids.push(slider('Wait between', now?.every ?? 1, 0.4, 3, 0.01, (v) => { s().every = v; changed(); }, pct));
+    const play = el('button', { cls: 'btn small go', textContent: 'Play' }); play.onclick = () => hear(g.id);
+    const c = card(g.name, ...kids); c.querySelector('h3')!.append(play); p.append(c);
+  }
+  const back = el('button', { cls: 'btn small', textContent: 'Put all the sounds back how they were' }); back.onclick = () => { for (const g of SFX) { ear.setPick(g.id, g.def); try { game()?.__game?.audio?.setPick(g.id, g.def); } catch { /* game not up yet */ } } tune.sounds = {}; changed(); panel(); };
+  p.append(el('div', { cls: 'btns' }, back));
+}
+
+// ---------------------------------------------------------------- jump feel (round 21's ten feels, and sliders to make your own)
+const TILT_NAMES: Record<string, string> = { both: 'Steady, fast on a big lean', snappy: 'Snappy', steady: 'Steady', now: 'Plain', keys: 'All or nothing', doodle: 'The lean is the speed' };
+function feelToGame() { const w = game(), j = tune.jump; if (!w?.__r21) return; w.__r21.feelSet(j.steer ? { id: 'studio', name: 'Studio', tilt: j.tilt ?? 'both', steer: j.steer, grip: j.grip ?? 1, tempo: j.tempo ?? 1, bounce: j.bounce ?? 1 } : w.__r21.FEELS[0]); }
+function jumpPanel(p: HTMLElement) {
+  const feels = game()?.__r21?.FEELS as any[] | undefined;
+  if (!feels) { p.append(el('div', { cls: 'soon', textContent: 'Waiting for the game to load...' })); setTimeout(() => { if (tab === 'jump') panel(); }, 600); return; }
+  const j = tune.jump, set = (o: Record<string, any>) => { const c = tune.jump; tune.jump = { from: c.from ?? 'now', tilt: c.tilt ?? 'both', steer: c.steer ?? 1, grip: c.grip ?? 1, tempo: c.tempo ?? 1, bounce: c.bounce ?? 1, ...o }; changed(); feelToGame(); };
+  p.append(el('div', { cls: 'hint', textContent: 'Pick a feel to start from, then nudge the sliders. Play on the left to feel it: arrow keys on the PC, tilt on a phone.' }));
+  const row = el('div', { cls: 'opts' });
+  for (const f of feels) { const b = el('button', { cls: 'btn small' + ((j.from ?? 'now') === f.id ? ' on' : ''), textContent: f.name }); b.onclick = () => { if (f.id === 'now') { tune.jump = {}; changed(); feelToGame(); } else set({ from: f.id, tilt: f.tilt, steer: f.steer, grip: f.grip, tempo: f.tempo, bounce: f.bounce }); panel(); }; row.append(b); }
+  p.append(card('Start from', row));
+  p.append(card('Make it yours',
+    slider('Sideways speed', j.steer ?? 1, 0.5, 2, 0.01, (v) => set({ steer: v }), pct),
+    slider('Grip', j.grip ?? 1, 0.2, 3.5, 0.01, (v) => set({ grip: v }), pct),
+    slider('Tempo', j.tempo ?? 1, 0.7, 1.4, 0.01, (v) => set({ tempo: v }), pct),
+    slider('Bounce height', j.bounce ?? 1, 1, 1.25, 0.005, (v) => set({ bounce: v }), pct),
+    el('div', { cls: 'hint', textContent: 'Grip is how fast he gets up to speed. Low is slidey, high is tight. Tempo is how quick the whole jump plays.' })));
+  const tr = el('div', { cls: 'opts two' });
+  for (const t of Array.from(new Set(feels.map((f) => f.tilt as string)))) { const b = el('button', { cls: 'btn small' + ((j.tilt ?? 'both') === t ? ' on' : ''), textContent: TILT_NAMES[t] ?? t }); b.onclick = () => { set({ tilt: t }); panel(); }; tr.append(b); }
+  p.append(card('How tilting steers (phones and tablets)', tr));
 }
 
 // ---------------------------------------------------------------- save
