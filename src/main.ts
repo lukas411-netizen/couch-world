@@ -5177,12 +5177,13 @@ const BOSS_RUN = 6.2, BOSS_JUMP = 12, BOSS_FLOOR = 2.9;   // run speed, jump spe
 // Luke 2026-12-05 (later): "the jump feels terrible and floaty ... i wish we just had a physics framework in place that things follow so consistency
 // runs through the game with things like falling and jumping". So Dad falls under the SAME gravity here as in the climb (G), up and down, and
 // the jump is a short hop (12: about 2.25 high, 0.75 s) because a tap on the ground is now a jump AND a kick in one (see bossTap).
-const BOSS_G_UP = G, BOSS_G_DOWN = G;   // Luke 2026-12-05 asked for a snappier jump and a quicker fall; 46 and 66 was "way worse" and left no time to kick in the air. This is 0.81 s in the air (the first build was 0.9 s at 32 both ways)
+const BOSS_G_UP = G, BOSS_G_DOWN = G;
+const STAND_TIP = +(params.get('standtip') ?? 0.04);   // Luke 2026-12-05 ("when he stops he's tilted"): stood still on straight legs he needs next to no forward pitch, whichever way he is turned   // Luke 2026-12-05 asked for a snappier jump and a quicker fall; 46 and 66 was "way worse" and left no time to kick in the air. This is 0.81 s in the air (the first build was 0.9 s at 32 both ways)
 let bossCp = params.has('bossm') ? 0 : meta.bossDone();                        // the last boss beaten since the game was opened: climbs start there (not saved: gone when the game is closed)
 const bossBeat = new Set<number>();
 let arena: null | { m: number; y: number; g: THREE.Group; seat: boolean; over: boolean; done: boolean } = null;
 let BOSS: BossFight | RemoteFight | null = null; const bossSeen = new Set<number>();
-const BF = { ground: true, hurt: 0, runT: 0, end: '' as '' | 'win' | 'lose', cheer: false, legs: { UpperLeg_L: [0, 0, 0], UpperLeg_R: [0, 0, 0], LowerLeg_L: [0, 0, 0], LowerLeg_R: [0, 0, 0], Spine: [0.1, 0, 0] } as Record<string, [number, number, number]>, stand: { UpperLeg_L: [-0.04, 0, 0], UpperLeg_R: [-0.04, 0, 0], LowerLeg_L: [0.06, 0, 0], LowerLeg_R: [0.06, 0, 0], Spine: [0.04, 0, 0] } as Record<string, [number, number, number]> };
+const BF = { ground: true, hurt: 0, runT: 0, end: '' as '' | 'win' | 'lose', cheer: false, legs: { Hips: [0, 0, 0], UpperLeg_L: [0, 0, 0], UpperLeg_R: [0, 0, 0], LowerLeg_L: [0, 0, 0], LowerLeg_R: [0, 0, 0], Spine: [0.1, 0, 0] } as Record<string, [number, number, number]>, stand: { Hips: [0, 0, 0], UpperLeg_L: [-0.04, 0, 0], UpperLeg_R: [-0.04, 0, 0], LowerLeg_L: [0.06, 0, 0], LowerLeg_R: [0.06, 0, 0], Spine: [0.04, 0, 0] } as Record<string, [number, number, number]> };
 function bossOff() {
   if (BOSS) { BOSS.dispose(); BOSS = null; (bob as CastHero).ov = null; (bob as CastHero).tip = 0; }
   if (arena) { scene.remove(arena.g); arena = null; }
@@ -5315,7 +5316,7 @@ function bossStep(dt: number) {
     const face = moving ? cartDir * (0.75 + 0.45 * Math.min(1, Math.abs(B.vx) / 3)) : BF.ground ? THREE.MathUtils.clamp((f.x - B.x) * 0.4, -0.5, 0.5) : cartDir * 0.35;
     bob.twirl += (face - bob.twirl) * Math.min(1, dt * 12);
     // side on, his easy slouch reads as falling over backwards: he is tipped forward the way he faces, more when he runs
-    h.tip += ((BF.ground ? (moving ? 0.1 : 0.2) + Math.abs(bob.twirl) * (moving ? 0.42 : 0.3) : 0.1) - h.tip) * Math.min(1, dt * 12); if (Math.abs(h.tip) < 0.004) h.tip = 0;
+    h.tip += ((BF.ground ? (moving ? 0.08 + Math.abs(bob.twirl) * 0.16 : STAND_TIP) : 0.1) - h.tip) * Math.min(1, dt * 12); if (Math.abs(h.tip) < 0.004) h.tip = 0;
   } else { h.tip = 0; h.ov = null; bob.play('fall', 0.1); (bob as any).airVy = B.vy; }
   camTargetY = F + halfH - BOSS_FLOOR;
   level.target.x = B.x; level.target.y = B.y; level.view.x = camera.position.x; level.view.y = camera.position.y; level.view.d = camera.position.z;
