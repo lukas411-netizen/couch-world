@@ -1594,6 +1594,7 @@ const CATCH_MIN_G = 0.4;    // never ease gravity below this share (a late sidew
 let catching = false;
 function reachG(g: number) {
   catching = false;
+  if (SOLO) return g;   // round 22 (Luke: "it looks like the game automatically floats you up to it and it doesnt look good"): honest jumps, no help up
   if (B.vy <= 0 || state !== 'play' || B.rush > 0) return g;
   const apex = B.y + (B.vy * B.vy) / (2 * g);
   let best = Infinity;

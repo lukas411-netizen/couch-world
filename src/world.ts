@@ -642,7 +642,7 @@ export class Level {
   private claim(x: number, y: number, r: number) { this.spots.push({ x, y, r }); }
   /** would a seat here hang just out of reach straight above a seat below it? */
   nearMiss(x: number, y: number, w: number) {
-    const lo = APEX + CATCH, hi = lo + MISS_BAND;
+    const lo = SOLO ? APEX - 0.15 : APEX + CATCH, hi = APEX + CATCH + MISS_BAND;   // round 22: no help up any more, so 'just out of reach' starts at the top of a plain bounce
     for (let i = this.platforms.length - 1, n = 0; i >= 0 && n < 12; i--, n++) {
       const p = this.platforms[i];
       if (p.broken || p.type === 'moving') continue;
