@@ -25,6 +25,14 @@ let savedJson = JSON.stringify(TUNE);
 let tune: Tune = JSON.parse(savedJson);
 try { const d = JSON.parse(localStorage.getItem(DRAFT) || 'null'); if (d && typeof d.hassles === 'object') { tune = { hassles: d.hassles, sounds: d.sounds ?? {}, jump: d.jump ?? {}, dad: d.dad ?? {} }; setTune(tune); } } catch { /* no draft */ }
 let tab: 'dad' | 'hassles' | 'sounds' | 'jump' | 'moves' | 'ideas' = 'hassles';
+let tapping = false;
+$('tapper').onclick = (e) => {
+  const r = $('tapper').getBoundingClientRect(), hit = (() => { try { return game()?.__pick?.(((e.clientX - r.left) / r.width) * 2 - 1, -(((e.clientY - r.top) / r.height) * 2 - 1)) ?? null; } catch { return null; } })();
+  if (!hit) { status('Nothing to change there. Tap Dad or a hassle.'); setTimeout(() => status(), 2500); return; }
+  tapping = false; $('tapper').classList.remove('on');
+  if (hit.kind === 'hassle') { tab = 'hassles'; cur = hit.id; sel = null; } else if (hit.id === 'Dad') tab = 'dad'; else { status(hit.id + ' is not in the Studio yet'); setTimeout(() => status(), 2500); stageBar(); return; }
+  tabs(); panel();
+};
 const gamePhoto = (): string | null => { try { return game()?.__snap?.() ?? null; } catch { return null; } };
 const ideaCtx = { gamePhoto, dadPhoto, changes: () => tune, say: (m: string) => { status(m); setTimeout(() => status(), 2500); } };
 const dadKey = (d: any) => JSON.stringify({ look: d?.look ?? {}, hat: d?.hat ?? {} });   // what his model file is built from (his pose is not: the game reads that itself)
@@ -109,7 +117,7 @@ function stageBar() {
   const bar = $('stagebar'); bar.textContent = '';
   if (tab === 'ideas') return;
   // a photo of what is on screen, straight onto the idea board
-  const snap = el('button', { cls: 'btn small', textContent: '📷 Photo to idea board' }); snap.onclick = () => { const s = tab === 'dad' ? dadPhoto() : gamePhoto(); if (s) { addPhoto(s); ideaCtx.say('Photo is on the idea board'); } };
+  const snap = el('button', { cls: 'btn small', textContent: '📷 Photo for Ideas', title: 'Puts a photo of this on the idea board' }); snap.onclick = () => { const s = tab === 'dad' ? dadPhoto() : gamePhoto(); if (s) { addPhoto(s); ideaCtx.say('Photo is on the idea board'); } };
   if (tab === 'dad') { dadBar(bar); bar.append(snap); return; }
   const size = (name: string, tablet: boolean) => { const b = el('button', { cls: 'btn small size' + ($('frame').classList.contains('tablet') === tablet ? ' on' : ''), textContent: name }); b.onclick = () => { $('frame').classList.toggle('tablet', tablet); stageBar(); }; return b; };
   const again = el('button', { cls: 'btn small', textContent: 'Start over' }); again.onclick = () => { frame.src = frame.src; };
@@ -119,7 +127,9 @@ function stageBar() {
   seats.onchange = () => { seatPick = seats.value; try { localStorage.setItem('cw.studio.seats', seatPick); } catch { /* storage blocked */ } frame.src = 'keira.html?nointro&nohint&all&kick' + seatPick; };
   bar.append(size('Phone', false), size('Tablet', true), again, seats);
   if (tab === 'hassles') bar.append(send);
-  bar.append(snap);
+  // tap it in the game: the next tap on the game picks the thing under it and opens its controls
+  const tapB = el('button', { cls: 'btn small' + (tapping ? ' go' : ''), textContent: tapping ? '👆 Now tap Dad or a hassle' : '👆 Tap to change' }); tapB.onclick = () => { tapping = !tapping; $('tapper').classList.toggle('on', tapping); stageBar(); };
+  bar.append(tapB, snap);
 }
 
 // ---------------------------------------------------------------- the close-up picture (tap a part to pick it, drag to move it)

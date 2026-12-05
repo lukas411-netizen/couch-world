@@ -151,6 +151,19 @@ function draw() {
 const useBloom = new URLSearchParams(location.search).has('bloom'); // off: washed the scene out; revisit with selective bloom
 const composer = new EffectComposer(renderer);
 // the Studio's idea board asks for a photo of the game as it is right now
+// the Studio's "tap it in the game": what is under this point of the screen (-1..1 each way)? A few rays close together, so a near miss still counts.
+(window as any).__pick = (nx: number, ny: number): { kind: string; id: string } | null => {
+  const rc = new THREE.Raycaster(); rc.layers.enableAll(); const best: Record<string, number> = {}, what: Record<string, { kind: string; id: string }> = {};
+  for (const [dx, dy] of [[0, 0], [0.04, 0], [-0.04, 0], [0, 0.03], [0, -0.03], [0.08, 0], [-0.08, 0], [0, 0.06], [0, -0.06]]) {
+    rc.setFromCamera(new THREE.Vector2(nx + dx, ny + dy), camera);
+    for (const hit of rc.intersectObjects(scene.children, true)) {
+      let o: THREE.Object3D | null = hit.object, vis = true; for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible) vis = false; if (!vis) continue;
+      while (o && !o.userData?.studio) o = o.parent; if (!o) continue;
+      const s = o.userData.studio as { kind: string; id: string }, k = s.kind + ':' + s.id; best[k] = (best[k] ?? 0) + (dx === 0 && dy === 0 ? 3 : 1); what[k] = s; break;
+    }
+  }
+  const top = Object.entries(best).sort((a, b) => b[1] - a[1])[0]; return top ? what[top[0]] : null;
+};
 (window as any).__snap = () => { if (useBloom) composer.render(); else draw(); return canvas.toDataURL('image/jpeg', 0.9); };
 composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.35, 0.3, 1.6);

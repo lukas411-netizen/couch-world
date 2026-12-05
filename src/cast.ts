@@ -83,6 +83,7 @@ export class CastHero {
       if ((o as THREE.Mesh).isMesh) o.frustumCulled = false;
     });
     scene.scale.setScalar(CAST_SCALE); this.model = scene;
+    this.root.userData.studio = { kind: 'who', id: this.name };   // the Studio's "tap it in the game"
     this.root.add(scene);
     this.flameLight.position.set(0, 0.1, 0);
     this.root.add(this.flameLight);

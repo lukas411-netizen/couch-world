@@ -6,7 +6,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   page.on('pageerror', (e) => errors.push('PAGE ' + e.message)); page.on('console', (m) => { if (m.type() === 'error' && !/404/.test(m.text())) errors.push('CONSOLE ' + m.text()); });
   await page.addInitScript(`try { localStorage.setItem('cw.km.intros.v1', JSON.stringify({ family: 1 })); if (!sessionStorage.getItem('once')) { localStorage.removeItem('cw.studio.draft.v1'); localStorage.removeItem('cw.studio.ideas.v1'); sessionStorage.setItem('once', '1'); } } catch {}`);
   await page.goto('http://localhost:5199/studio.html'); await page.waitForTimeout(7000);
-  await page.locator('#stagebar .btn', { hasText: 'Photo to idea board' }).click(); await page.waitForTimeout(400);
+  await page.locator('#stagebar .btn', { hasText: 'Photo for Ideas' }).click(); await page.waitForTimeout(400);
   await page.locator('.tab', { hasText: 'Dad' }).click(); await page.waitForTimeout(400); await page.waitForFunction(() => !window.__dad.busy, null, { timeout: 60000 }); await page.waitForTimeout(800);
   await page.locator('.tab', { hasText: 'Ideas' }).click(); await page.waitForTimeout(500);
   await page.locator('.tile', { hasText: 'Dad photo' }).click(); await page.waitForTimeout(500);
