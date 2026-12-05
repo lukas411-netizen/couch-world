@@ -53,6 +53,7 @@ import { popKernel, SPOON_HOLD, spoonDip, COMB_STEP, Comb, homeThing, HOME_KINDS
 import { SKINS, ALL_PALETTES } from './palettes';
 import { load as loadSave, store, K, STAGE } from './save';
 import { fontsReady } from './fonts';
+import { BossFight, makeArena, bossCss } from './boss';
 
 // ---------------------------------------------------------------- tuning
 const G = 32;            // gravity
@@ -459,6 +460,7 @@ function pitStep(dt: number) {
 function refill() { B.boostReady = true; airMove = 1; if (BDAY) { for (let i = 0; i < charges.length; i++) charges[i] = MAX_CHARGES[i]; pugCharge = 1; } }
 function kick() {
   if (pit && state === 'play' && !paused) { pitTap(); return; }   // round 14: a tap gets him up off a pit stop
+  if (BOSS && state === 'play' && !paused) { if (!bossTap()) return; }   // the boss fight: a tap on the ground is a jump; in the air it is his move
   if (state !== 'play' || paused || kickCD > 0 || B.rush > 0 || hold || dead > 0) return;
   const who = me(), id = meId();
   if (id === 'dad') return dadTap();
@@ -841,7 +843,7 @@ function vibrate(ms: number) { try { navigator.vibrate?.(ms); } catch { /* not s
 
 // ---------------------------------------------------------------- run control
 function toTitle() {
-  state = 'title'; fbClear();
+  state = 'title'; fbClear(); bossOff();
   keySync(); level.reset(1.2);
   particles.clear();
   B.x = 0; B.y = 0; B.z = 0; B.vx = 0; B.vy = 0; B.steer = 0; B.magnet = 0; B.rush = 0; B.hurt = 0; shove = 0;
@@ -1369,7 +1371,7 @@ function play(who?: number, daily?: boolean, now = false) {
   outro = null;
   if (SOLO) {
     // out of the living room and onto the big sofa at the bottom of the couch (or, by the elevator, at a 500 m mark)
-    setupRun(dailyRun ? 0 : liftNow());
+    setupRun(dailyRun ? 0 : BOSS_LINK ? BOSS_MARKS[0] - 24 : Math.max(liftNow(), bossCp));   // ?boss: just under the boss. A boss beaten since the game was opened: from its cushion
     leaveRoom();
     kids.forEach((k, i) => { k.root.visible = i === who; });
     bob.root.scale.setScalar(me().scale); bob.root.position.set(0, run.base, 0);
@@ -1396,8 +1398,8 @@ function play(who?: number, daily?: boolean, now = false) {
   // platforms spring into existence, bottom to top. The daily tower is built from the date.
   level.rand = BDAY && dailyRun ? seeded(daySeed()) : Math.random;
   if (BDAY && dailyRun) { const c = checkIn(); if (c.grew && c.streak > 1) setTimeout(() => toast(`${c.streak} days in a row!`, "Today's couch"), 1400); }
-  keySync(); level.reset(run.base + 1.2); tapeMarks();
-  level.fill(camY + 30);
+  keySync(); level.reset(run.base + 1.2); tapeMarks(); bossArm();
+  level.fill(camY + 30); bossClear();
   level.platforms.forEach((p, i) => { p.group.scale.setScalar(0.001); (p as any).born = -0.04 * i; });
   level.bolts.forEach((b) => b.m.scale.setScalar(0.001));
   ui.hint.textContent = BDAY ? (tilt.active || matchMedia('(pointer: coarse)').matches ? `Tilt to steer · Tap to ${moveWord()}` : `Arrows to steer · Space to ${moveWord()}`) : tilt.active ? 'Tilt to steer · Tap to fire your rocket boots' : (matchMedia('(pointer: coarse)').matches ? 'Tilt or drag to steer · Tap to fire your rocket boots' : 'Arrows to steer · Space to fire your rocket boots');
@@ -3707,7 +3709,7 @@ const keys: Record<string, boolean> = {};
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
-    e.preventDefault();
+    e.preventDefault(); if (BOSS && e.repeat) return;   // a held key is one jump, not a jump and a kick
     if (state === 'intro') { introPlayer?.next(); return; }
     if (state === 'title') play(); else if (state === 'over' && overT > 1) play(); else boost();
   }
@@ -3788,7 +3790,7 @@ function togglePause(force?: boolean) {
   paused = force ?? !paused;
   show(ui.pause, paused);
   if (paused) { tiltRowPaint(); pauseBox(''); }
-  if (paused) audio.stopMusic(); else { audio.startMusic(1); tiltRecenter(); }
+  if (paused) { audio.stopMusic(); audio.stopBoss(); } else { audio.startMusic(1); tiltRecenter(); if (BOSS && BOSS.phase === 'fight') audio.startBoss(); }
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) togglePause(true); });
 // Ship round 8, the game as an app (src/app.ts, the same file as the house's). Going to the background pauses a run
@@ -4711,6 +4713,7 @@ function step(dt: number) {
   time += dt;
   if (rst) { if (state === 'play') { rstStep(dt); return; } rst = null; fadeEl?.classList.remove('on'); }
   if (pit) { if (state === 'play') { pitStep(dt); return; } pit = null; }   // round 14: the climb holds still while he gets his breath back
+  if (BOSS) { if (state === 'play') { bossStep(dt); return; } bossOff(); }   // the boss fight: no bounce, he runs and jumps on the one long cushion
   if (state === 'jumpin') jumpStep(dt);
   if (outro) outroStep(dt);
   if (state === 'title' || state === 'skins' || state === 'jumpin' || roomish()) {
@@ -4852,6 +4855,12 @@ function step(dt: number) {
       B.y += B.vy * dt * vt;
     }
 
+    if (state === 'play' && arena && dead <= 0) {
+      if (!arena.done) {
+        if (!arena.over && B.y > arena.y + 0.3) { arena.over = true; if (B.rush > 0) B.rush = 0.001; if (H.st !== 'off') handReset(arena.m); }
+        if (arena.over && B.vy <= 0 && B.y <= arena.y && B.rush <= 0) { bossBegin(); return; }
+      } else if (B.vy < 0 && prevY >= arena.y - 0.02 && B.y <= arena.y) { B.y = arena.y; B.vy = BOUNCE * me().bounce * run.bounce; bob.kick(9); audio.sfx('bounce'); refill(); landT = 0; landTop = arena.y; }
+    }
     if (state === 'play') {
       if (B.vy < 0 && B.rush <= 0 && dead <= 0) {
         for (const p of level.platforms) {
@@ -4933,6 +4942,7 @@ function step(dt: number) {
     }
     if (B.spinV) { bob.spin += B.spinV * dt; if (bob.spin >= Math.PI * 2) { bob.spin = 0; B.spinV = 0; } }
     camTargetY = Math.max(camTargetY, B.y + 2.6);
+    if (arena && !arena.done) camTargetY = Math.min(camTargetY, arena.y + halfH - BOSS_FLOOR);   // the camera stops at the boss's cushion
   }
 
   if (state === 'dive') {
@@ -4999,6 +5009,7 @@ function step(dt: number) {
   if (state === 'play' || state === 'dive') {
     level.fill(camY + halfH + 14);
     level.cull(camY - halfH - 3);
+    if (arena) bossClear();
   }
 
   bob.update(dt);
@@ -5045,6 +5056,168 @@ function step(dt: number) {
   if (state === 'play' || state === 'dive') bob.root.visible = !(B.hurt > 0 && Math.floor(time * 20) % 2 === 0);
   particles.update(dt);
 }
+
+// ---------------------------------------------------------------- THE BOSS FIGHT (src/boss.ts is the boss; this is Dad)
+// Luke 2026-12-05: "every 1000 meters you reach a new Hassle ... one big platform stretching the full distance of the
+// screen ... you lose your bounce and youre just running along the screen either left or right with tilt or arrow keys.
+// tap is now jump and whatever weapon you have you can use ... if you die start over, if you win a celebration and keep
+// going. now you start at that level until you exit the game." One boss so far, at 1000 m. ?boss goes straight to it.
+// Claude's reading of the tap: on the ground a tap jumps; in the air a tap is his kick (or the football).
+const BOSS_MARKS = [Math.max(20, Number(params.get("bossm")) || 1000)];   // ?bossm=60 puts it at 60 m, for trying the walk up to it
+const BOSS_LINK = SOLO && params.has('boss');
+const BOSS_RUN = 6.2, BOSS_JUMP = 14.4, BOSS_FLOOR = 2.9;   // run speed, jump speed (about 3.2 high), how far the cushion sits above the bottom of the screen
+let bossCp = 0;                        // the last boss beaten since the game was opened: climbs start there (not saved: gone when the game is closed)
+const bossBeat = new Set<number>();
+let arena: null | { m: number; y: number; g: THREE.Group; seat: boolean; over: boolean; done: boolean } = null;
+let BOSS: BossFight | null = null, bossSeen = false;
+const BF = { ground: true, hurt: 0, runT: 0, end: '' as '' | 'win' | 'lose', cheer: false, legs: { UpperLeg_L: [0, 0, 0], UpperLeg_R: [0, 0, 0], LowerLeg_L: [0, 0, 0], LowerLeg_R: [0, 0, 0], Spine: [0.1, 0, 0] } as Record<string, [number, number, number]> };
+function bossOff() {
+  if (BOSS) { BOSS.dispose(); BOSS = null; (bob as CastHero).ov = null; (bob as CastHero).tip = 0; }
+  if (arena) { scene.remove(arena.g); arena = null; }
+  document.body.classList.remove('bossing'); audio.stopBoss();
+}
+/** a climb is starting: is there a boss up ahead? */
+function bossArm() {
+  bossOff();
+  if (!SOLO || dailyRun) return;
+  const m = BOSS_MARKS.find((k) => k > run.startM && (BOSS_LINK || !bossBeat.has(k)));
+  if (m === undefined) return;
+  const y = m / METERS; arena = { m, y, g: makeArena(y, wrapW), seat: false, over: false, done: false }; scene.add(arena.g);
+}
+/** nothing but the one long cushion round the boss: the couch's own seats, hassles and pennies are cleared away above it,
+ *  and there is always a plain seat just under it to come up from */
+function bossClear() {
+  const a = arena; if (!a) return;
+  if (a.done) { if (camY - halfH - 5 > a.y) { scene.remove(a.g); arena = null; } return; }
+  if (level.topY < a.y - 8) return;
+  const lo = a.y - 1.7, hi = a.y + 14;
+  const kill = <T extends { y: number }>(list: T[], obj: (o: T) => THREE.Object3D, from = lo) => { for (let i = list.length - 1; i >= 0; i--) { const o = list[i]; if (o.y > from && o.y < hi) { level.scene.remove(obj(o)); list.splice(i, 1); } } };
+  kill(level.platforms, (p) => p.group); kill(level.hazards, (h) => h.m, a.y - 6); kill(level.bolts, (b) => b.m); kill(level.powers, (p) => p.m); kill(level.combs, (c) => c.m, a.y - 6); kill(level.keys, (k) => k.m);
+  for (let i = level.finds.length - 1; i >= 0; i--) { const o = level.finds[i]; if (o.y > lo && o.y < hi) { if (o.def.id === level.sureId) { o.y = hi + 1.2; o.m.position.y = o.y; } else { level.scene.remove(o.m); level.finds.splice(i, 1); } } }   // the one sure find (his remote) waits just past the boss
+  if (!a.seat && level.topY > a.y) {
+    a.seat = true;
+    if (!level.platforms.some((p) => p.y > a.y - 3.3 && p.y <= lo && (p.type === 'normal' || p.type === 'spring') && p.fade === undefined && !p.drift)) level.add('normal', 0, a.y - 2.3, 2.4);
+  }
+}
+/** he has come down onto the long cushion: the bounce is gone and the boss is on its way */
+function bossBegin() {
+  const a = arena!, h = bob as CastHero;
+  B.y = a.y; B.vy = 0; B.vx = 0; shove = 0; hold = null; pound = false; h.tuck = 0; kickT = 0; kickCD = 0.25; B.rush = 0; B.magnet = 0; B.float = 0; B.hurt = 0; stuck = 0; gum = false; puffT = 0; curse.kind = ''; curse.t = 0;
+  stopRide(); tvOff(); handReset(a.m); geoOff(); hatOff(); fbClear(); bubble.visible = false;
+  pitDue = false; if (restNext <= a.m + 20) restNext = a.m + REST_EVERY;   // no nap straight after a boss
+  bob.spin = 0; B.spinV = 0; h.settle?.(); h.play('idle', 0.1); bob.kick(8);
+  BF.ground = true; BF.hurt = 0; BF.end = ''; BF.cheer = false; BF.runT = 0;
+  audio.flump(); shake = Math.max(shake, 0.35); vibrate(40);
+  particles.emit(B.x, a.y + 0.05, 0.3, 16, { color: [0xd9c3a0, 0xf2e6cf, 0xffffff], speed: 2.4, up: 1.2, size: 0.12, life: 0.6, grow: 0.8, spread: 1.2 });
+  document.body.classList.add('bossing'); show(ui.hint, false); if (teachEl) show(teachEl, false);
+  camTargetY = a.y + halfH - BOSS_FLOOR;
+  BOSS = new BossFight({
+    scene, audio, pops: ui.pops, emit: (x, y, z, n, o) => particles.emit(x, y, z, n, o), toScreen,
+    shake: (k) => { shake = Math.max(shake, k); }, vibrate, hitStop: (t) => { hitStop = Math.max(hitStop, t); },
+    floorY: a.y, halfW: () => playHalfW, say: (text, secs = 2, who = -1) => heroSay(text, secs, 0, who),
+    mug: faces[heroIdx()] ?? '', name: me().name.toUpperCase(), short: bossSeen,
+    dadHurt: (dir) => {
+      const f = BOSS; if (!f || f.phase !== 'fight' || BF.hurt > 0) return;
+      BF.hurt = 1.3; BF.ground = false; B.vx = dir * 6.5; B.vy = 8.5; kickT = 0; h.flailOut?.(dir, 0.4, 0.6);
+      particles.emit(B.x, B.y + 0.8, 0.3, 12, { color: [0xffe14a, 0xffffff, 0xe0352f], speed: 5, size: 0.1, life: 0.45 });
+      f.dadWasHit(); if ((f.phase as string) === 'lose') { B.vy = 14; B.vx = dir * 3; }
+    },
+    reward: (n) => { collect(n, true); pop('+' + n, 'perfect', toScreen(B.x, B.y + 2.4)); },
+    end: (won) => { BF.end = won ? 'win' : 'lose'; },
+  });
+  bossSeen = true;
+}
+/** a tap in the boss fight. true = it is his weapon's turn (he is in the air) */
+function bossTap(): boolean {
+  const f = BOSS!; if (f.tap()) return false;
+  if (BF.hurt > 0.9) return false;
+  if (BF.ground) {
+    BF.ground = false; B.vy = BOSS_JUMP; bob.kick(-7); audio.sfx('dadJump'); vibrate(8);
+    particles.emit(B.x, B.y + 0.05, 0.3, 6, { color: [0xd9c3a0, 0xf2e6cf], speed: 1.6, up: 0.6, size: 0.09, life: 0.35, spread: 0.6 });
+    return false;
+  }
+  return true;
+}
+function bossStep(dt: number) {
+  const f = BOSS!, a = arena!, h = bob as CastHero, F = a.y, W = playHalfW - 0.15, lost = f.phase === 'lose' || f.phase === 'done' && BF.end === 'lose';
+  if (tilt.calib > 0) tilt.calib -= dt;
+  // left and right
+  const kd = (keys['ArrowRight'] || keys['KeyD'] ? 1 : 0) - (keys['ArrowLeft'] || keys['KeyA'] ? 1 : 0);
+  let want = 0, gripK = 1;
+  if (kd) want = kd; else if (tilt.active) [want, gripK] = tiltWant(dt);
+  if (lost || BF.hurt > 0.95) { want = 0; B.dragDX = 0; gripK = 0.15; }
+  if (B.dragDX !== 0) { B.x += B.dragDX; B.vx = THREE.MathUtils.clamp(B.dragDX / Math.max(dt, 1e-4), -BOSS_RUN, BOSS_RUN) * 0.5 + B.vx * 0.5; B.dragDX = 0; }
+  else { B.vx += (want * BOSS_RUN - B.vx) * Math.min(1, dt * (BF.ground ? 16 : 10) * gripK); B.x += B.vx * dt; }
+  if (!lost && Math.abs(B.x) > W) { B.x = Math.sign(B.x) * W; B.vx = 0; }
+  if (Math.abs(B.vx) > 0.5) cartDir = Math.sign(B.vx);
+  // up and down: no bounce here, only the jump
+  const prevY = B.y;
+  if (!BF.ground || lost) { B.vy -= G * dt; B.y += B.vy * dt; }
+  if (lost) bob.spin += dt * 8 * (Math.sign(B.vx) || 1);
+  else if (!BF.ground && B.vy <= 0 && B.y <= F) {
+    B.y = F; B.vy = 0; BF.ground = true; bob.kick(6); audio.sfx('bounce', 0.5, 0.7);
+    particles.emit(B.x, F + 0.05, 0.3, 5, { color: [0xd9c3a0, 0xf2e6cf], speed: 1.4, up: 0.5, size: 0.08, life: 0.3, spread: 0.6 });
+  }
+  if (BF.hurt > 0) BF.hurt -= dt;
+  // his kick, his football, and coming down on its head
+  if (kickT > 0) {
+    if (kickHits === 0) {
+      const fx = kickFoot ? B.x + kickFoot.x : B.x, fy = kickFoot ? B.y + kickFoot.y : B.y + 0.7, r = kickFoot ? kickR + 0.12 : kickR * 0.6;
+      const hit = f.strike(fx, fy, r, cartDir);
+      if (hit) { kickHits++; audio.sfx('kickHit'); if (hit === 'boss') { B.vy = Math.max(B.vy, 5); B.vx = -cartDir * 3; } }
+    }
+    kickT -= dt;
+  }
+  if (kickCD > 0) kickCD = Math.max(0, kickCD - dt);
+  if (FB.length || fbDue) { fbStep(dt); for (let i = FB.length - 1; i >= 0; i--) { const b = FB[i]; if (f.strike(b.x, b.y, 0.3, Math.sign(b.vx) || 1)) { audio.sfx('kickHit'); scene.remove(b.m); FB.splice(i, 1); } } }
+  if (!BF.ground && B.vy < 0 && !lost && f.stomp(B.x, prevY, B.y)) { B.vy = 12.5; refill(); bob.kick(9); audio.stomp(); }
+  f.update(dt, { x: B.x, y: B.y, safe: BF.hurt > 0 });
+  // how he looks: stood, running, or in the air
+  if (!lost) {
+    const moving = BF.ground && Math.abs(B.vx) > 0.7;
+    if (f.beaten && !BF.cheer) { BF.cheer = true; h.play('cheer', 0.1); bob.kick(-9); }
+    if (BF.ground) {
+      if (!(f.beaten && h.busy('cheer'))) h.play('idle', 0.12);
+      if (moving) {
+        BF.runT += dt * (5 + Math.abs(B.vx) * 1.6); const p = BF.runT, L = BF.legs;
+        L.UpperLeg_L[0] = -0.2 - Math.sin(p) * 0.85; L.UpperLeg_R[0] = -0.2 + Math.sin(p) * 0.85;
+        L.LowerLeg_L[0] = 0.3 + Math.max(0, Math.cos(p)) * 1.0; L.LowerLeg_R[0] = 0.3 + Math.max(0, -Math.cos(p)) * 1.0;
+        h.ov = L; h.ovW = 1;
+        if (Math.floor(p / Math.PI) !== Math.floor((p - dt * 12) / Math.PI) && Math.random() < 0.5) particles.emit(B.x - cartDir * 0.2, F + 0.04, 0.3, 1, { color: [0xd9c3a0, 0xf2e6cf], speed: 0.6, up: 0.5, size: 0.07, life: 0.3 });
+      } else h.ov = null;
+      (bob as any).airVy = null;
+    } else { h.ov = null; if (!h.moveK) bob.play(B.vy > 1 ? 'jump' : 'fall', 0.1); (bob as any).airVy = B.vy; }
+    bob.idle = false; bob.lean = BF.ground ? 0 : THREE.MathUtils.clamp(B.vx / STEER_MAX, -1, 1) * 0.5;   // on the ground he is turned side on, and the climb's sideways lean would tip him over backwards
+    const face = moving ? cartDir * 1.2 : BF.ground ? THREE.MathUtils.clamp((f.x - B.x) * 0.4, -0.5, 0.5) : cartDir * 0.5;
+    bob.twirl += (face - bob.twirl) * Math.min(1, dt * 12);
+    // side on, his easy slouch reads as falling over backwards: he is tipped forward the way he faces, more when he runs
+    h.tip += ((BF.ground ? Math.abs(bob.twirl) * (moving ? 0.46 : 0.3) : 0) - h.tip) * Math.min(1, dt * 12); if (Math.abs(h.tip) < 0.004) h.tip = 0;
+  } else { h.tip = 0; h.ov = null; bob.play('fall', 0.1); (bob as any).airVy = B.vy; }
+  camTargetY = F + halfH - BOSS_FLOOR;
+  level.target.x = B.x; level.target.y = B.y; level.view.x = camera.position.x; level.view.y = camera.position.y; level.view.d = camera.position.z;
+  level.update(dt, time);
+  bob.update(dt);
+  bob.root.position.set(B.x, B.y, B.z); backlight(B.y);
+  bob.root.visible = !(BF.hurt > 0 && !lost && Math.floor(time * 20) % 2 === 0);
+  particles.update(dt);
+  if (BF.end === 'win') bossWon(); else if (BF.end === 'lose' && B.y < camY - halfH - 1.5) bossLost();
+}
+/** all ten ticked off: the bounce comes back, the couch's seats go on up from here, and climbs start here from now on */
+function bossWon() {
+  const a = arena!, h = bob as CastHero;
+  bossBeat.add(a.m); bossCp = Math.max(bossCp, a.m); BF.end = ''; a.done = true;
+  BOSS!.dispose(); BOSS = null; document.body.classList.remove('bossing');
+  h.ov = null; h.tip = 0; bob.twirl = 0; bob.root.visible = true;
+  level.fill(a.y + 40);
+  const above = level.platforms.filter((p) => p.y > a.y + 13.9).sort((p, q) => p.y - q.y)[0], top = (above?.y ?? a.y + 16) - 1.7;
+  for (let y = a.y + 2.9, i = 0; y < top; y += 2.8, i++) { const p = level.add('normal', (i % 2 ? 1 : -1) * Math.min(1.5, playHalfW - 1.4), y, 2.1); p.group.scale.setScalar(0.001); (p as any).born = -0.08 * i; }
+  B.y = a.y; B.vy = 21; BF.ground = false; bob.play('jump', 0.05); bob.kick(-9); audio.spring(); launchFx(1); shake = Math.max(shake, 0.3); refill(); vibrate(40);
+  particles.emit(B.x, a.y, 0.2, 20, { color: [0xf3d9d2, 0xffffff, 0xe8c8a0], speed: 3.5, up: 1, size: 0.12, life: 0.5, grow: 1, spread: 1.6 });
+  handReset(a.m); tiltRecenter(); tilt.calib = 0;
+  heroSay('And the bounce is back.', 2.2, 0.5);
+}
+/** out of health: he is knocked off the cushion and the climb is over, the same as any fall */
+function bossLost() { bossOff(); BF.end = ''; bob.root.visible = true; gameOver(); }
 
 // ---------------------------------------------------------------- companions
 function updateCompanions(dt: number) {
@@ -5471,7 +5644,15 @@ function warm() {
   const heroQ = new URLSearchParams(location.search).get('hero');
   if (BDAY && FROM_HOUSE && (heroQ === 'keira' || heroQ === 'mila')) pickHero(heroQ === 'mila' ? 1 : 0, false);
   if (BDAY && !SOLO && kids[0] instanceof CastHero && (params.has('intro') || FROM_HOUSE)) startIntro();
-  if (SOLO && room && (params.has('intro') || (!introSeen(FAMILY_INTRO.id) && !params.has('nointro') && !autopilot))) startStory();
+  if (SOLO && room && !BOSS_LINK && (params.has('intro') || (!introSeen(FAMILY_INTRO.id) && !params.has('nointro') && !autopilot))) startStory();
+  // ?boss (Luke: "create a link straight to the boss for me"): one tap (the phone needs a tap for sound and tilt) and Dad
+  // starts a few seats under the boss. Falling or losing and pressing AGAIN comes back to the same place.
+  if (BOSS_LINK) {
+    const go = document.createElement('button'); go.id = 'bossGo'; go.innerHTML = '<i>HASSLE No. 1</i><b>THE<br>HONEY-DO<br>LIST</b><u>TAP TO FIGHT</u>';
+    go.onclick = () => { go.remove(); tiltAsked = true; enableTilt(); audio.unlock(); play(4, false, true); };
+    bossCss(); document.body.appendChild(go);
+  }
+  (window as any).__boss = { get fight() { return BOSS; }, get arena() { return arena; }, BF, get cp() { return bossCp; }, begin() { if (arena && !BOSS) { B.x = 0; arena.over = true; bossBegin(); } }, hit(n = 1) { for (let i = 0; i < n; i++) { if (BOSS) { if (BOSS.phase === 'fight') (BOSS as any).damage(1); } } } };
   (window as any).__r19 = { get dead() { return dead; }, killedBy, undies,
     /** test hook: put a creature just above him. kind 'brick' | 'bunny' | 'crumb' */
     spawn(kind: string, armed = false, dy = 3) { const p = level.platforms.filter((q) => q.type === 'normal' && !q.look && !q.broken && q.y > B.y + dy).sort((a, b) => a.y - b.y)[0]; if (!p) return null; for (const o of level.hazards) if (Math.abs(o.y - p.y) < 2.5) { o.alive = false; o.m.visible = false; } const ld = LIFE.find((d) => d.id === kind); const h = ld ? makeLife(ld, ld.mode !== 'float' && ld.mode !== 'hang' ? p : null, p.x, p.y - 1.4, [p.x - 1.2, p.x + 1.2]) : kind === 'brick' ? makeBrickMan(p, armed) : kind === 'bunny' ? makePeeper(p.x, p.y - 1.4, [p.x - 0.6, p.x + 0.6]) : makeCrumb(p.x, p.y - 1.4, [p.x - 0.8, p.x + 0.8], armed); standOut(h); level.hazards.push(h); scene.add(h.m); return h; } };

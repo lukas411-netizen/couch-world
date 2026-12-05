@@ -318,3 +318,27 @@ Not in the game: dog's ball and RC car (maybes), permission slip (axed), the toy
   17 degrees into his travel; a phone leaned 5 degrees was a sixth of that, so he stood bolt upright. On tilt his body lean now
   follows the phone's lean (main.ts leanV). tools/solo21/lean.cjs makes the side by side.
 - Tools: tools/solo21 (crops, boxes, spawn, lean, pause, talk). Debug hook window.__r21.
+
+### The boss fight (Luke 2026-12-05)
+Luke: "every 1000 meters you reach a new Hassle ... one big platform stretching the full distance of the screen ... you lose your
+bounce and youre just running along the screen ... tap is now jump and whatever weapon you have you can use. health bars for both
+... music qued. the first boss will be maybe 10 hits ... if you die start over, if you win a celebration and keep going. now you
+start at that level until you exit the game." One boss so far.
+- WHERE: `BOSS_MARKS` in main.ts (1000 m). `?boss` is the link straight to it (one tap, then Dad starts 24 m under it, and AGAIN
+  comes back there). `?bossm=60` puts it at 60 m in a normal climb.
+- THE BOSS is `src/boss.ts`: THE HONEY-DO LIST, the list off the fridge with a pen. Ten chores (`CHORES`), one ticked off per hit.
+  Moves: sticky notes thrown at marked spots, a red line ruled along the floor (jump it), a slam that leaves it stuck and dizzy
+  (the opening), and coming down to gloat (also an opening). It is out of reach while it hovers. Three ticks an opening at most.
+  At five left: PAGE TWO (quicker, five notes, two lines). All its words are in the lists at the top of the file.
+- DAD in the fight is main.ts (`bossBegin`, `bossStep`, `bossTap`, `bossWon`, `bossLost`). No bounce: he runs (keys, tilt or drag)
+  and a tap on the ground is a jump; a tap in the air is his usual move (kick, or the football with that outfit). Coming down on
+  its head counts too. Five health; a hit makes him safe for 1.3 s. There is no run animation in his model, so the run is a leg
+  cycle laid over his idle (`BF.legs`) and he is tipped forward with `tip`.
+- THE CUSHION: `arena` (made by `bossArm` at the start of a climb). `bossClear` keeps seats, hassles and pennies away from it and
+  makes sure there is a plain seat 2.3 under it. The camera stops there. Coming down onto it starts the fight.
+- WIN: paper burst, LIST DONE card, 25 pennies, lines from Dad and Mom, then a big bounce; seats are put in up to the couch's own;
+  the cushion stays as a trampoline. `bossCp` = climbs start there until the page is closed (not saved). LOSE: the usual ticket.
+- SOUND: audio.ts `BOSS_TUNES` (three, picked as the sound "Boss music"), `startBoss` / `stopBoss` on the music bus (the Music
+  switch still turns it off), and 14 sounds in `SFX` under the Studio shelf "Boss fight".
+- Tools: tools/boss (fight.cjs the whole fight in pictures, LOSE=1 to lose; climb.cjs the walk up to it, the new start, AGAIN;
+  stance.cjs close-ups of Dad). Debug hook window.__boss (`begin()`, `hit(n)`).

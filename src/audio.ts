@@ -405,6 +405,38 @@ export class Audio {
   lift = 0;
   stopMusic() { this.musicOn = false; if (this.timer) clearTimeout(this.timer); }
 
+  // ---- THE BOSS FIGHT's own music (Luke 2026-12-05: "music qued"). The climb has no music in Couch World; a boss does.
+  // Three tunes to pick from in the Studio (sound "Boss music"); the Music switch in Settings still turns it off.
+  private bossOn = false; private bossTimer?: number; private bossNext = 0; private bossI = 0;
+  /** one sixteenth of a boss tune, 'when' seconds from now */
+  bossNote(tn: BossTune, i: number, when: number, bus: AudioNode) {
+    const n = tn.lead.length, k = ((i % n) + n) % n, sd = 60 / tn.bpm / 4, hz = (st: number, base: number) => base * Math.pow(2, st / 12);
+    const ld = tn.lead[k]; if (ld !== null) { this.tone(tn.wave, hz(ld, tn.root * 4), hz(ld, tn.root * 4), sd * tn.len, 0.2, when, bus); this.tone('triangle', hz(ld + 12, tn.root * 4), hz(ld + 12, tn.root * 4), sd * tn.len * 0.6, 0.06, when, bus); }
+    if (k % 2 === 0) { const b = tn.bass[(k / 2) % tn.bass.length]; if (b !== null) this.tone('triangle', hz(b, tn.root), hz(b, tn.root), sd * 1.7, 0.42, when, bus), this.tone('square', hz(b, tn.root), hz(b, tn.root), sd * 1.2, 0.07, when, bus); }
+    const d = tn.drum[k % tn.drum.length];
+    if (d === 'k') this.tone('sine', 150, 45, 0.13, 0.6, when, bus);
+    else if (d === 's') { this.hiss(0.11, 0.3, 2400, 900, when, 0.8, 'bandpass', bus); this.tone('triangle', 220, 140, 0.06, 0.2, when, bus); }
+    else if (d === 'h') this.hiss(0.03, 0.1, 8000, 7000, when, 1, 'highpass', bus);
+  }
+  startBoss() {
+    if (!this.ctx || this.bossOn) return;
+    this.bossOn = true; this.bossNext = this.ctx.currentTime + 0.06; this.bossI = 0;
+    const tick = () => {
+      if (!this.ctx || !this.bossOn) return;
+      const tn = BOSS_TUNES[this.pickOf('bossMusic')] ?? BOSS_TUNES[0], sp = TUNE.sounds.bossMusic?.speed ?? 1;
+      if (this.bossNext < this.ctx.currentTime - 0.25) this.bossNext = this.ctx.currentTime + 0.05;
+      while (this.ctx.state === 'running' && this.bossNext < this.ctx.currentTime + 0.12) {
+        const when = Math.max(0, this.bossNext - this.ctx.currentTime), i = this.bossI;
+        this.styled('bossMusic', 1, () => this.bossNote(tn, i, when, this.musicBus));
+        this.bossNext += 60 / tn.bpm / 4 / Math.max(0.4, sp); this.bossI++;
+      }
+      this.bossTimer = window.setTimeout(tick, 25);
+    };
+    tick();
+  }
+  stopBoss() { this.bossOn = false; if (this.bossTimer) clearTimeout(this.bossTimer); }
+  get bossPlaying() { return this.bossOn; }
+
   // slow-attack pad voice: two detuned oscillators through a lowpass
   private pad(f: number, dur: number, vol: number, when: number, bus: AudioNode) {
     const ctx = this.ctx!; const t = ctx.currentTime + when;
@@ -503,6 +535,24 @@ export class Audio {
 // THE SOUND BOARD (round 19's artifact, brought into the game in round 21). One entry per sound, each with its options;
 // def is Luke's pick so far. On the pause card: Sounds. Saved in sfxpicks.v1 (never rename).
 type Opt = [string, (a: Audio, p: number) => void];
+// ---- boss music: lead and bass are semitones from the root (null = rest); lead and drum are sixteenths, bass is eighths
+export interface BossTune { name: string; bpm: number; root: number; wave: Osc; len: number; lead: (number | null)[]; bass: (number | null)[]; drum: string }
+const _ = null;
+export const BOSS_TUNES: BossTune[] = [
+  { name: 'Showdown', bpm: 150, root: 110, wave: 'square', len: 1.6,
+    lead: [0, _, _, 3, _, _, 7, _, 6, _, 7, _, _, _, _, _, 0, _, _, 3, _, _, 7, _, 10, _, 9, _, 8, _, 7, _, -4, _, _, 0, _, _, 3, _, 2, _, 3, _, _, _, 0, _, -5, _, -1, _, 2, _, 5, _, 3, _, 2, _, -1, _, -5, _],
+    bass: [0, 12, 0, 12, 0, 12, 0, 12, 0, 12, 0, 12, 0, 12, 3, 2, -4, 8, -4, 8, -4, 8, -4, 8, -5, 7, -5, 7, -5, -4, -3, -2],
+    drum: 'k.h.s.h.k.k.s.h.' },
+  { name: 'Sneaking up on you', bpm: 116, root: 98, wave: 'triangle', len: 0.9,
+    lead: [0, _, _, _, 1, _, _, _, 0, _, _, _, -2, _, 3, _, 0, _, _, _, 1, _, _, _, 3, _, 1, _, 0, _, _, _, 5, _, _, _, 6, _, _, _, 5, _, _, _, 3, _, 8, _, 7, _, 6, _, 5, _, 3, _, 1, _, 0, _, -1, _, _, _],
+    bass: [0, _, 7, _, 0, _, 6, _, 0, _, 7, _, 1, _, 6, _, 5, _, 12, _, 5, _, 11, _, 7, _, 6, _, 5, _, 1, _],
+    drum: 'k...h...k.h.h...' },
+  { name: 'Chore polka', bpm: 164, root: 130.8, wave: 'square', len: 1.1,
+    lead: [4, _, 4, _, 7, _, 4, _, 0, _, 0, _, 4, _, _, _, 5, _, 5, _, 9, _, 5, _, 2, _, 2, _, 5, _, _, _, 7, _, 7, _, 11, _, 7, _, 5, _, 4, _, 2, _, _, _, 0, _, 4, _, 7, _, 12, _, 11, _, 7, _, 12, _, _, _],
+    bass: [0, 7, 0, 7, 0, 7, 0, 7, 5, 12, 5, 12, 5, 12, 5, 12, 7, 14, 7, 14, 7, 14, 7, 14, 0, 7, 0, 7, 0, 7, 7, 11],
+    drum: 'k.h.s.h.k.h.s.s.' },
+];
+const tunePreview = (i: number): Opt => [BOSS_TUNES[i].name, (a) => { const tn = BOSS_TUNES[i], sd = 60 / tn.bpm / 4; for (let k = 0; k < 32; k++) a.bossNote(tn, k, k * sd, a.sfxBus); }];
 export interface SfxGroup { id: string; name: string; def: number; opts: Opt[]; cat?: string }
 const R = (a: number, b: number) => a + Math.random() * (b - a);
 export const SFX: SfxGroup[] = [
@@ -585,6 +635,64 @@ export const SFX: SfxGroup[] = [
     ['Dash ding', (a) => { for (let i = 0; i < 3; i++) a.bell(830, i * 0.42, 0.22, 0.4); }],
     ['Sputter', (a) => { for (let i = 0; i < 7; i++) { const at = i * 0.09 + R(0, 0.03); a.t2('sawtooth', R(55, 75), 45, 0.07, 0.3, at, { lp: 500 }); a.n2(0.05, 0.12, 'lowpass', 700, 300, at); } }],
     ["Won't start", (a) => { for (let i = 0; i < 3; i++) a.t2('sawtooth', 105, 72, 0.22, 0.22, i * 0.3, { lp: 700, trem: 18, tremType: 'sine' }); a.t2('sawtooth', 70, 40, 0.3, 0.15, 0.95, { lp: 400 }); }]] },
+  // ---- THE BOSS FIGHT (2026-12-05). Everything the boss fight plays, so all of it can be swapped in the Studio.
+  { id: 'bossMusic', name: 'Boss music', def: 0, opts: [tunePreview(0), tunePreview(1), tunePreview(2)] },
+  { id: 'bossLaugh', name: 'Boss laughs', def: 0, opts: [
+    ['Mwah ha ha', (a) => { a.t2('sawtooth', 150, 120, 0.3, 0.3, 0, { lp: 900, vib: 6, vibAmt: 8 }); for (let i = 0; i < 4; i++) a.t2('sawtooth', 260 - i * 26, 200 - i * 24, 0.13, 0.32, 0.36 + i * 0.17, { lp: 1300 }); }],
+    ['Hee hee hee', (a) => { for (let i = 0; i < 5; i++) a.t2('square', 620 - i * 30, 700 - i * 30, 0.08, 0.14, i * 0.11, { lp: 2400 }); }],
+    ['Ho ho ho', (a) => { for (let i = 0; i < 3; i++) a.t2('sawtooth', 120 - i * 12, 84 - i * 8, 0.2, 0.36, i * 0.27, { lp: 600 }); }]] },
+  { id: 'bossAppear', name: 'Boss arrives', def: 0, opts: [
+    ['Rumble and sting', (a) => { a.n2(1.1, 0.5, 'lowpass', 90, 240, 0, 1, { attack: 0.5 }); a.t2('sawtooth', 55, 110, 1.1, 0.3, 0, { lp: 500, attack: 0.6 }); a.t2('square', 220, 220, 0.5, 0.2, 1.1, { lp: 1800 }); a.t2('square', 207.6, 207.6, 0.7, 0.2, 1.1, { lp: 1800 }); }],
+    ['Dun dun DUN', (a) => { a.t2('sawtooth', 147, 147, 0.2, 0.3, 0, { lp: 1200 }); a.t2('sawtooth', 147, 147, 0.2, 0.3, 0.28, { lp: 1200 }); a.t2('sawtooth', 110, 104, 0.9, 0.4, 0.56, { lp: 1400 }); a.t2('square', 220, 208, 0.9, 0.12, 0.56, { lp: 1600 }); }],
+    ['Paper unrolling', (a) => { a.n2(0.8, 0.4, 'bandpass', 1400, 3800, 0, 1.4, { attack: 0.1 }); a.t2('triangle', 200, 620, 0.8, 0.12); }]] },
+  { id: 'bossTick', name: 'Chore ticked off', def: 0, opts: [
+    ['Pen tick and ding', (a) => { a.n2(0.07, 0.5, 'bandpass', 2600, 4200, 0, 3); a.n2(0.1, 0.5, 'bandpass', 3400, 1800, 0.07, 3); a.bell(1568, 0.14, 0.25, 0.45); a.t2('sine', 190, 60, 0.16, 0.5); }],
+    ['Rubber stamp', (a) => { a.t2('sine', 170, 50, 0.2, 0.8); a.n2(0.08, 0.5, 'lowpass', 1200, 400); a.bell(1175, 0.1, 0.16, 0.3); }],
+    ['Two bells', (a) => { a.bell(1319, 0, 0.25, 0.3); a.bell(1760, 0.1, 0.25, 0.5); a.t2('sine', 200, 70, 0.14, 0.4); }]] },
+  { id: 'bossOw', name: 'Boss is hit', def: 0, opts: [
+    ['Squawk', (a) => a.t2('sawtooth', 420, 180, 0.24, 0.3, 0, { lp: 1700, vib: 22, vibAmt: 40 })],
+    ['Oof', (a) => a.t2('sawtooth', 190, 90, 0.2, 0.36, 0, { lp: 800 })],
+    ['Paper rip', (a) => { a.n2(0.22, 0.5, 'bandpass', 1500, 4800, 0, 2.2); a.t2('sawtooth', 300, 160, 0.14, 0.14, 0.04, { lp: 1200 }); }]] },
+  { id: 'bossThrow', name: 'Boss throws notes', def: 0, opts: [
+    ['Paper flutter', (a) => { for (let i = 0; i < 4; i++) a.n2(0.07, 0.3, 'bandpass', 1800 + i * 500, 3600, i * 0.06, 2); a.t2('sine', 420, 760, 0.2, 0.14); }],
+    ['Whip', (a) => { a.n2(0.16, 0.5, 'bandpass', 900, 5000, 0, 3); }],
+    ['Pew pew pew', (a) => { for (let i = 0; i < 3; i++) a.t2('square', 900, 300, 0.1, 0.14, i * 0.11, { lp: 2600 }); }]] },
+  { id: 'bossNote', name: 'Note lands', def: 0, opts: [
+    ['Pat', (a) => { a.n2(0.05, 0.35, 'bandpass', 1300, 700, 0, 1.2); a.t2('sine', 160, 90, 0.07, 0.3); }],
+    ['Splat', (a) => { a.n2(0.12, 0.4, 'lowpass', 1400, 300, 0, 3); a.t2('sine', 240, 80, 0.1, 0.3); }],
+    ['Tick', (a) => a.t2('triangle', 1200, 900, 0.04, 0.25)]] },
+  { id: 'bossPen', name: 'Boss underlines', def: 0, opts: [
+    ['Scribble', (a) => { for (let i = 0; i < 7; i++) a.n2(0.08, 0.34, 'bandpass', i % 2 ? 2600 : 1700, i % 2 ? 1700 : 2900, i * 0.075, 4); a.t2('sawtooth', 130, 260, 0.55, 0.12, 0, { lp: 700 }); }],
+    ['Zip', (a) => { a.t2('sawtooth', 200, 1400, 0.4, 0.2, 0, { lp: 2400 }); a.n2(0.4, 0.2, 'bandpass', 800, 4000, 0, 2); }],
+    ['Laser pen', (a) => a.t2('square', 1300, 240, 0.45, 0.16, 0, { lp: 3000, vib: 30, vibAmt: 60 })]] },
+  { id: 'bossSlam', name: 'Boss slams down', def: 0, opts: [
+    ['Big thud', (a) => { a.t2('sine', 130, 34, 0.42, 1); a.n2(0.3, 0.6, 'lowpass', 700, 120); a.n2(0.1, 0.4, 'bandpass', 2400, 900, 0, 1); }],
+    ['Slap of paper', (a) => { a.n2(0.12, 0.9, 'highpass', 1300, 800, 0, 1); a.t2('sine', 170, 55, 0.2, 0.6); }],
+    ['Gong', (a) => { a.bell(196, 0, 0.5, 1.2); a.t2('sine', 98, 92, 1.0, 0.5); }]] },
+  { id: 'bossDizzy', name: 'Boss is dizzy', def: 0, opts: [
+    ['Birdies', (a) => { for (let i = 0; i < 6; i++) a.t2('sine', 1900 + (i % 3) * 320, 2300 + (i % 3) * 320, 0.07, 0.1, i * 0.12); }],
+    ['Cuckoo', (a) => { a.t2('sine', 784, 784, 0.16, 0.2, 0, { hold: true }); a.t2('sine', 622, 622, 0.26, 0.2, 0.2); }],
+    ['Wobble', (a) => a.t2('triangle', 500, 300, 0.6, 0.18, 0, { vib: 9, vibAmt: 60 })]] },
+  { id: 'bossPage', name: 'Page two', def: 0, opts: [
+    ['Riffle and sting', (a) => { for (let i = 0; i < 9; i++) a.n2(0.04, 0.3, 'bandpass', 1600 + i * 260, 2400 + i * 260, i * 0.045, 3); a.t2('sawtooth', 147, 139, 0.8, 0.34, 0.45, { lp: 1300 }); a.t2('square', 294, 277, 0.8, 0.12, 0.45, { lp: 1800 }); }],
+    ['Dun dun DUN', (a) => { a.t2('sawtooth', 147, 147, 0.18, 0.3, 0, { lp: 1200 }); a.t2('sawtooth', 147, 147, 0.18, 0.3, 0.24, { lp: 1200 }); a.t2('sawtooth', 104, 98, 0.8, 0.4, 0.48, { lp: 1400 }); }],
+    ['Thunder', (a) => { a.n2(1.0, 0.7, 'lowpass', 500, 70, 0, 1); a.n2(0.08, 0.6, 'highpass', 3000, 3000, 0, 1); }]] },
+  { id: 'dadJump', name: 'Dad jumps (boss fight)', def: 0, opts: [
+    ['Hop', (a) => a.t2('sine', 250, 520, 0.14, 0.24)],
+    ['Sneaker squeak', (a) => { a.t2('sine', 1500, 2100, 0.06, 0.12); a.t2('sine', 240, 480, 0.12, 0.18, 0.02); }],
+    ['Grunt and hop', (a) => { a.t2('sawtooth', 150, 110, 0.09, 0.2, 0, { lp: 600 }); a.t2('sine', 260, 500, 0.12, 0.2, 0.05); }]] },
+  { id: 'dadOuch', name: 'Dad is hit (boss fight)', def: 0, opts: [
+    ['Ow', (a) => { a.t2('triangle', 420, 190, 0.26, 0.3, 0, { vib: 12, vibAmt: 18 }); a.n2(0.06, 0.3, 'bandpass', 1800, 900); }],
+    ['Paper cut', (a) => { a.n2(0.07, 0.5, 'highpass', 4200, 6000, 0, 1); a.t2('triangle', 520, 330, 0.2, 0.26, 0.06); }],
+    ['Bonk', (a) => { a.t2('sine', 300, 140, 0.16, 0.6); a.t2('triangle', 600, 300, 0.08, 0.26); }]] },
+  { id: 'bossWin', name: 'Boss beaten', def: 0, opts: [
+    ['Ta-da fanfare', (a) => { const n = [523, 659, 784, 1047]; n.forEach((f, i) => { a.t2('square', f, f, 0.14, 0.16, i * 0.13, { lp: 2600, hold: true }); a.t2('triangle', f / 2, f / 2, 0.14, 0.2, i * 0.13); }); for (const f of [523, 659, 784, 1047]) a.t2('square', f, f, 0.9, 0.11, 0.56, { lp: 2400 }); a.t2('triangle', 131, 131, 0.9, 0.3, 0.56); a.bell(2093, 0.56, 0.16, 0.9); }],
+    ['Old video game win', (a) => { const n = [392, 523, 659, 784, 659, 784, 1047]; n.forEach((f, i) => a.t2('square', f, f, i === 6 ? 0.6 : 0.09, 0.16, i * 0.1, { lp: 3000, hold: true })); a.t2('triangle', 196, 262, 1.2, 0.22); }],
+    ['Bells', (a) => { [784, 988, 1175, 1568].forEach((f, i) => a.bell(f, i * 0.12, 0.26, 0.9)); }]] },
+  { id: 'bossLose', name: 'Boss beats Dad', def: 0, opts: [
+    ['Sad trombone', (a) => { [311, 294, 277, 262].forEach((f, i) => a.t2('sawtooth', f, f * 0.97, i === 3 ? 0.8 : 0.3, 0.2, i * 0.33, { lp: 1000, vib: i === 3 ? 6 : 0, vibAmt: 9 })); }],
+    ['Uh oh', (a) => { a.t2('triangle', 392, 392, 0.16, 0.25, 0, { hold: true }); a.t2('triangle', 294, 277, 0.3, 0.25, 0.2); }],
+    ['Down the drain', (a) => a.t2('triangle', 700, 80, 0.9, 0.22, 0, { vib: 9, vibAmt: 20 })]] },
 ];
 // ---------------------------------------------------------------------------------------------------------------------
 // THE STUDIO's sound shelf. STYLES change any sound; STOCK is a shelf of ready sounds that can stand in for any sound;
@@ -679,6 +787,6 @@ for (const [cat, list] of Object.entries(MORE)) for (const [id, name] of list) {
   SFX_MORE.push({ id, name, def: 0, cat, opts: [['As it is now', (a) => orig.apply(a, a.argv)]] });
   (Audio.prototype as any)[id] = function (this: Audio, ...args: any[]) { if (!this.ctx) return; this.argv = args; this.styled(id, 1, () => orig.apply(this, args)); };
 }
-for (const g of SFX) g.cat = ['bounce', 'stomp', 'caught', 'penny', 'crunch', 'wind', 'kick', 'kickHit'].includes(g.id) ? 'The basics' : 'Hassles';
+for (const g of SFX) g.cat = ['bounce', 'stomp', 'caught', 'penny', 'crunch', 'wind', 'kick', 'kickHit'].includes(g.id) ? 'The basics' : /^(boss|dadJump|dadOuch)/.test(g.id) ? 'Boss fight' : 'Hassles';
 export const SFX_ALL: SfxGroup[] = [...SFX, ...SFX_MORE];
 const SFX_BY: Record<string, SfxGroup> = Object.fromEntries(SFX_ALL.map((g) => [g.id, g]));
