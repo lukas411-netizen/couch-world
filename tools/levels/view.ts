@@ -163,3 +163,16 @@ const P_body = (t: any) => t.g;
   g.position.set(x - ((b.min.x + b.max.x) / 2) * s, -b.min.y * s, -((b.min.z + b.max.z) / 2) * s); g.rotation.y = ry; sc.add(g);
   view(0, cy, half); r.render(sc, cam);
 };
+
+// studio look: soft room reflections + satin vinyl material, like the Meshy product pictures
+(window as any).studio = async (file: string, ry = 0, cy = 0.5, half = 0.6, rough = 0.38) => {
+  const { RoomEnvironment } = await import('three/examples/jsm/environments/RoomEnvironment.js');
+  const pm = new THREE.PMREMGenerator(r); sc.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+  sc.children.filter((o: any) => o.isLight).forEach((o) => sc.remove(o));
+  const k = new THREE.DirectionalLight(0xffffff, 1.3); k.position.set(1.5, 3, 4); sc.add(k);
+  r.toneMappingExposure = (window as any).EXPO || 1.05;
+  await (window as any).raw(file, ry, cy, half);
+  sc.background = new THREE.Color(0xe6e6e6);
+  if (rough > 0) sc.traverse((o: any) => { if (o.isMesh) { const m = o.material; o.material = new THREE.MeshPhysicalMaterial({ map: m.map, normalMap: m.normalMap, roughness: rough, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.25, sheen: 0.3, envMapIntensity: 1.0 }); } });
+  r.render(sc, cam);
+};
