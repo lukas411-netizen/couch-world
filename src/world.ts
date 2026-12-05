@@ -516,6 +516,7 @@ const CREATURES: [HazardKind, number, number][] = [['peeper', 0.12, 0], ['moth',
 // seat), sits in a soft red glow that nothing else in the couch has, and draws with the players, in front of the scenery.
 // [times bigger, where its feet are below its middle, glow size]
 const BIG: Partial<Record<HazardKind, [number, number, number]>> = { peeper: [1.5, 0, 2.3], moth: [1.2, 0, 2.6], crumb: [1.45, 0, 2.3], crayon: [1.4, 0, 2.3], ball: [1.2, 0, 2.3], sock: [1.6, -0.13, 2.0], snapper: [1.3, 0, 2.4], brick: [1, 0, 3.0], life: [1, 0, 2.7] };
+const GLOW_ON = new URLSearchParams(location.search).has('glow');   // the old red glow, kept only for comparing
 let dangerTex: THREE.CanvasTexture | null = null;
 function dangerGlow(size: number) {
   if (!dangerTex) {
@@ -532,7 +533,12 @@ export function standOut(h: Hazard) {
   for (const c of [...h.m.children]) inner.add(c);
   inner.scale.setScalar(k); inner.position.y = feet * (1 - k); h.m.add(inner);
   h.big = k; h.lift = (h.lift ?? 0) + feet * (1 - k);
-  const sp = dangerGlow(glow); sp.position.y = h.lift + (h.kind === 'snapper' ? 0.3 : 0); h.m.add(sp);
+  // round 33 (Luke: "remove the red glow from the enemy guys... whatever you've done with the vacuum copy that"): no glow.
+  // The vacuum reads because it is glossy, strongly coloured plastic with dark trim. Every hassle gets that finish.
+  if (GLOW_ON) { const sp = dangerGlow(glow); sp.position.y = h.lift + (h.kind === 'snapper' ? 0.3 : 0); h.m.add(sp); }
+  else h.m.traverse((o) => { const mt = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial | undefined; if (!mt || !mt.isMeshPhysicalMaterial || mt.transparent || mt.userData.pop) return; mt.userData.pop = 1;
+    const c = { h: 0, s: 0, l: 0 }; mt.color.getHSL(c); if (c.s > 0.12) mt.color.setHSL(c.h, Math.min(1, c.s * 1.25), c.l);
+    mt.roughness = Math.min(mt.roughness, 0.2); mt.clearcoat = 1; mt.clearcoatRoughness = Math.min(mt.clearcoatRoughness, 0.1); mt.emissive.copy(mt.color); mt.emissiveIntensity = Math.max(mt.emissiveIntensity, 0.2); });
   h.m.traverse((o) => o.layers.set(1));   // main.ts HERO_LAYER
   return h;
 }

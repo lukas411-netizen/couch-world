@@ -317,6 +317,13 @@ export function cookie(): Life {
   eyes(body, 0.74, 0.1, 0.12, 0.085); brows(body, 0.86, 0.11, 0.12);
   const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.016, 6, 12, Math.PI), flat(0x15121a)); mouth.position.set(0, 0.55, 0.1); body.add(mouth);
   for (const [x, y, r] of [[0.52, 1.0, 0.04], [0.6, 0.86, 0.03], [0.47, 0.82, 0.025], [0.58, 1.12, 0.022]]) { const cr = new THREE.Mesh(new THREE.SphereGeometry(r, 6, 5), pm(0xdba55a)); cr.position.set(x, y, 0.05); cr.userData.soft = true; body.add(cr); }
+  // round 33 (Luke: "cookie should be on a platform and have arms and legs")
+  legs(body, P, 0.15, 0.32, 0x4a2a17);
+  for (const [n, sd] of [['armL', -1], ['armR', 1]] as [string, number][]) {
+    const piv = new THREE.Group(); piv.position.set(sd * 0.4, 0.68, 0); piv.rotation.z = sd * 0.9; body.add(piv); P[n] = piv;
+    const am = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.18, 4, 8), pm(0x4a2a17)); am.position.y = -0.12; piv.add(am);
+    const hd = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), shiny(0xffffff)); hd.position.y = -0.25; hd.userData.soft = true; piv.add(hd);
+  }
   return { g, parts: P, h: 1.2 };
 }
 // round 31 (Luke: "i liked our old caterpiller sock better than the new one. can we swap it back"): the inchworm sock from
@@ -466,7 +473,7 @@ export interface LifeDef { id: string; make: () => Life; mode: Mode; from: numbe
 export const LIFE: LifeDef[] = [
   { id: 'sock', make: sockWorm, mode: 'inch', from: 0, word: 'SOCKED!', speed: 0.3, mid: 0.2 },
   { id: 'trex', make: trex, mode: 'walk', from: 0, word: 'TOYS EVERYWHERE!', speed: 0.5, mid: 0.55 },
-  { id: 'cookie', make: cookie, mode: 'float', from: 0, word: 'CRUMBS!', speed: 1.0, mid: 0.7 },
+  { id: 'cookie', make: cookie, mode: 'walk', from: 0, word: 'CRUMBS!', speed: 0.4, mid: 0.6 },
   { id: 'phone', make: buzzPhone, mode: 'walk', from: 75, word: "IT'S WORK!", speed: 0.85, mid: 0.62 },
   { id: 'garbage', make: garbage, mode: 'walk', from: 150, word: 'GARBAGE NIGHT!', speed: 0.4, mid: 0.6 },
   { id: 'vacuum', make: vacuum, mode: 'sit', from: 250, word: 'VACUUMED!', speed: 0.8, mid: 0.3 },

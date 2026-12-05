@@ -546,18 +546,21 @@ export const SFX: SfxGroup[] = [
     ['Long whoosh', (a) => { a.n2(1.3, 0.3, 'bandpass', 300, 1500, 0, 0.8, { attack: 0.7 }); a.n2(1.6, 0.26, 'bandpass', 1500, 380, 1.0, 0.8, { attack: 0.35 }); }],
     ['Soft gust', (a) => { a.n2(2.2, 0.34, 'lowpass', 700, 260, 0, 0.7, { attack: 0.8 }); }],
     ['Whistling draft', (a) => { a.n2(2.2, 0.2, 'bandpass', 500, 1200, 0, 0.8, { attack: 0.7 }); a.t2('sine', 720, 980, 1.1, 0.05, 0.3, { attack: 0.5, vib: 5, vibAmt: 14 }); a.t2('sine', 980, 640, 1.0, 0.05, 1.3, { attack: 0.2, vib: 5, vibAmt: 14 }); }]] },
-  { id: 'sock', name: 'Lone sock', def: 2, opts: [
+  { id: 'sock', name: 'Lone sock', def: 3, opts: [
     ['Sad slide', (a) => a.t2('sine', 620, 290, 0.55, 0.25, 0, { vib: 6, vibAmt: 8 })],
     ['Two sighs', (a) => { a.t2('triangle', 440, 392, 0.22, 0.25); a.t2('triangle', 349, 294, 0.34, 0.25, 0.26); }],
-    ['Squeaky hop', (a) => { a.t2('sine', 300, 560, 0.09, 0.25); a.n2(0.08, 0.12, 'lowpass', 500, 200, 0.1); }]] },
-  { id: 'trex', name: 'Toy T-rex', def: 0, opts: [
+    ['Squeaky hop', (a) => { a.t2('sine', 300, 560, 0.09, 0.25); a.n2(0.08, 0.12, 'lowpass', 500, 200, 0.1); }],
+    ['Stretch and squeak', (a) => { a.t2('sine', 230, 470, 0.17, 0.32, 0, { hold: true }); a.t2('sine', 330, 680, 0.17, 0.32, 0.22, { hold: true }); a.t2('sine', 1250, 1700, 0.06, 0.2, 0.42); }]] },
+  { id: 'trex', name: 'Toy T-rex', def: 3, opts: [
     ['Squeaky roar', (a) => { a.t2('sawtooth', 520, 260, 0.34, 0.22, 0, { lp: 1800, vib: 22, vibAmt: 40 }); a.n2(0.3, 0.12, 'bandpass', 1400, 700, 0, 2); }],
     ['Squeak squeak', (a) => { a.t2('sine', 900, 1500, 0.07, 0.3); a.t2('sine', 1000, 1650, 0.07, 0.3, 0.14); }],
-    ['Tiny stomps', (a) => { for (let i = 0; i < 3; i++) { a.t2('sine', 150, 70, 0.09, 0.4, i * 0.17); a.n2(0.04, 0.2, 'lowpass', 500, 300, i * 0.17); } }]] },
-  { id: 'cookie', name: 'Bitten cookie', def: 0, opts: [
+    ['Tiny stomps', (a) => { for (let i = 0; i < 3; i++) { a.t2('sine', 150, 70, 0.09, 0.4, i * 0.17); a.n2(0.04, 0.2, 'lowpass', 500, 300, i * 0.17); } }],
+    ['Little big roar', (a) => { a.t2('sine', 720, 1150, 0.06, 0.22); a.t2('sawtooth', 150, 88, 0.75, 0.24, 0.07, { lp: 1500, vib: 30, vibAmt: 22, hold: true }); a.n2(0.75, 0.16, 'bandpass', 950, 480, 0.07, 1.2, { hold: true }); }]] },
+  { id: 'cookie', name: 'Bitten cookie', def: 3, opts: [
     ['Crunch crunch', (a) => { for (let i = 0; i < 2; i++) { a.n2(0.07, 0.4, 'bandpass', 2600, 900, i * 0.16, 2); a.n2(0.03, 0.3, 'highpass', 4500, 4500, i * 0.16 + 0.03); } }],
     ['Crumbs falling', (a) => { for (let i = 0; i < 6; i++) a.n2(0.025, 0.25, 'highpass', R(3000, 6000), 3000, i * 0.06 + R(0, 0.02)); }],
-    ['Nom', (a) => { a.t2('triangle', 300, 180, 0.12, 0.3); a.n2(0.08, 0.3, 'bandpass', 1800, 700, 0.1, 2); }]] },
+    ['Nom', (a) => { a.t2('triangle', 300, 180, 0.12, 0.3); a.n2(0.08, 0.3, 'bandpass', 1800, 700, 0.1, 2); }],
+    ['Three big crunches', (a) => { for (let i = 0; i < 3; i++) { const at = i * 0.17; a.n2(0.1, 0.5, 'bandpass', 3400, 1100, at, 1.4); a.n2(0.025, 0.4, 'highpass', 5200, 5200, at); a.t2('triangle', 240, 150, 0.05, 0.3, at); } }]] },
   { id: 'honeyDo', name: 'Honey-do list', def: 0, opts: [
     ['Pencil scribble', (a) => { for (let i = 0; i < 5; i++) a.n2(0.07, 0.22, 'bandpass', R(2500, 4000), R(1500, 2500), i * 0.085, 3); }],
     ['Checkbox ding', (a) => { a.bell(1320, 0, 0.22, 0.4); a.bell(1760, 0.09, 0.2, 0.5); }],
@@ -566,37 +569,43 @@ export const SFX: SfxGroup[] = [
     ['Paper flap', (a) => { for (let i = 0; i < 3; i++) a.n2(0.09, 0.25, 'bandpass', 700, 2200, i * 0.13, 1.2); }],
     ['Ka-ching', (a) => { a.n2(0.05, 0.25, 'highpass', 3000, 3000); a.bell(1568, 0.06, 0.2, 0.5); a.bell(2093, 0.14, 0.2, 0.7); }],
     ['Sad trombone', (a) => { a.t2('sawtooth', 311, 300, 0.28, 0.2, 0, { lp: 900 }); a.t2('sawtooth', 277, 196, 0.6, 0.2, 0.3, { lp: 800, vib: 5, vibAmt: 5 }); }]] },
-  { id: 'phone', name: 'Work calling', def: 1, opts: [
+  { id: 'phone', name: 'Work calling', def: 3, opts: [
     ['Buzz on the table', (a) => { for (let i = 0; i < 2; i++) { a.t2('square', 155, 155, 0.42, 0.22, i * 0.62, { trem: 28, lp: 600, hold: true }); a.n2(0.42, 0.06, 'bandpass', 1800, 1800, i * 0.62, 2, { hold: true }); } }],
     ['Old ring', (a) => { for (let i = 0; i < 2; i++) { a.t2('sine', 440, 440, 0.4, 0.14, i * 0.55, { trem: 20, tremType: 'sine', hold: true }); a.t2('sine', 480, 480, 0.4, 0.14, i * 0.55, { trem: 20, tremType: 'sine', hold: true }); } }],
-    ['Ringtone', (a) => { [659, 784, 988, 784, 659, 784, 988, 1175].forEach((f, i) => a.t2('triangle', f, f, 0.12, 0.2, i * 0.1)); }]] },
-  { id: 'garbage', name: 'Garbage night', def: 1, opts: [
+    ['Ringtone', (a) => { [659, 784, 988, 784, 659, 784, 988, 1175].forEach((f, i) => a.t2('triangle', f, f, 0.12, 0.2, i * 0.1)); }],
+    ['Ring ring', (a) => { for (let i = 0; i < 2; i++) { const at = i * 0.5; a.t2('triangle', 880, 880, 0.38, 0.2, at, { trem: 22, hold: true }); a.t2('triangle', 1108, 1108, 0.38, 0.17, at, { trem: 22, hold: true }); a.n2(0.02, 0.2, 'highpass', 4000, 4000, at); } }]] },
+  { id: 'garbage', name: 'Garbage night', def: 6, opts: [
     ['One fly', (a) => a.fly(1.2, 205, 0, 0.3)],
     ['Two flies', (a) => { a.fly(1.3, 198, 0, 0.26); a.fly(1.0, 236, 0.2, 0.22); }],
     ['Bzz bzz bzz', (a) => { a.fly(0.22, 215, 0, 0.3); a.fly(0.18, 228, 0.32, 0.3); a.fly(0.45, 208, 0.6, 0.3); }],
     ['Squelch', (a) => { a.n2(0.3, 0.3, 'lowpass', 1400, 200, 0, 4); a.t2('sine', 150, 70, 0.3, 0.25, 0.02); }],
     ['Flies (first try)', (a) => { a.t2('sawtooth', 190, 215, 0.8, 0.1, 0, { vib: 34, vibAmt: 18, lp: 1600, hold: true }); a.t2('sawtooth', 238, 205, 0.6, 0.07, 0.15, { vib: 41, vibAmt: 20, lp: 1600 }); }],
-    ['Bag and thud', (a) => { for (let i = 0; i < 3; i++) a.n2(0.06, 0.2, 'highpass', 3500, 3500, i * 0.06); a.t2('sine', 110, 50, 0.22, 0.35, 0.2); a.n2(0.12, 0.15, 'lowpass', 300, 150, 0.2); }]] },
+    ['Bag and thud', (a) => { for (let i = 0; i < 3; i++) a.n2(0.06, 0.2, 'highpass', 3500, 3500, i * 0.06); a.t2('sine', 110, 50, 0.22, 0.35, 0.2); a.n2(0.12, 0.15, 'lowpass', 300, 150, 0.2); }],
+    ['Lid clang and flies', (a) => { a.n2(0.03, 0.4, 'highpass', 2500, 2500); a.bell(540, 0, 0.3, 0.5); a.bell(797, 0, 0.2, 0.4); a.t2('square', 1410, 1380, 0.3, 0.07, 0, { lp: 3000 }); a.fly(0.9, 205, 0.3, 0.34); a.fly(0.7, 240, 0.45, 0.28); }]] },
   { id: 'vacuum', name: 'The vacuum', def: 1, opts: [
     ['Roar', (a) => { a.n2(1.1, 0.28, 'bandpass', 350, 900, 0, 0.8, { attack: 0.25, hold: true }); a.t2('sawtooth', 95, 125, 1.1, 0.12, 0, { attack: 0.25, lp: 700, hold: true }); }],
     ['Whine up', (a) => { a.t2('sawtooth', 180, 880, 0.9, 0.1, 0, { attack: 0.1, lp: 2400, hold: true }); a.n2(0.9, 0.16, 'highpass', 1200, 3000, 0, 1, { attack: 0.2, hold: true }); }],
     ['Slurp', (a) => { a.n2(0.3, 0.3, 'bandpass', 300, 2600, 0, 5, { attack: 0.05 }); a.t2('sine', 420, 900, 0.06, 0.25, 0.31); }]] },
-  { id: 'alarm', name: 'Alarm clock', def: 1, opts: [
+  { id: 'alarm', name: 'Alarm clock', def: 3, opts: [
     ['Bell ring', (a) => { for (let i = 0; i < 16; i++) a.t2('square', i % 2 ? 2350 : 1980, i % 2 ? 2350 : 1980, 0.05, 0.1, i * 0.045, { lp: 5000 }); }],
     ['Beep beep', (a) => { for (let i = 0; i < 4; i++) a.t2('square', 1040, 1040, 0.09, 0.14, i * 0.17, { lp: 3000, hold: true }); }],
-    ['Tick tock ring', (a) => { a.n2(0.02, 0.3, 'bandpass', 2600, 2600, 0, 6); a.n2(0.02, 0.3, 'bandpass', 1900, 1900, 0.22, 6); for (let i = 0; i < 9; i++) a.t2('square', i % 2 ? 2350 : 1980, i % 2 ? 2350 : 1980, 0.05, 0.1, 0.45 + i * 0.045, { lp: 5000 }); }]] },
-  { id: 'chirper', name: 'Smoke detector', def: 1, opts: [
+    ['Tick tock ring', (a) => { a.n2(0.02, 0.3, 'bandpass', 2600, 2600, 0, 6); a.n2(0.02, 0.3, 'bandpass', 1900, 1900, 0.22, 6); for (let i = 0; i < 9; i++) a.t2('square', i % 2 ? 2350 : 1980, i % 2 ? 2350 : 1980, 0.05, 0.1, 0.45 + i * 0.045, { lp: 5000 }); }],
+    ['Wake up beeps', (a) => { for (let j = 0; j < 2; j++) for (let i = 0; i < 4; i++) a.t2('square', 2050, 2050, 0.06, 0.15, j * 0.6 + i * 0.11, { lp: 5000, hold: true }); }]] },
+  { id: 'chirper', name: 'Smoke detector', def: 3, opts: [
     ['One chirp', (a) => a.t2('square', 3150, 3150, 0.09, 0.16, 0, { lp: 6000, hold: true })],
     ['Chirp with echo', (a) => { a.t2('square', 3150, 3150, 0.09, 0.16, 0, { lp: 6000, hold: true }); a.t2('square', 3150, 3150, 0.07, 0.05, 0.22, { lp: 4000 }); a.t2('square', 3150, 3150, 0.07, 0.02, 0.44, { lp: 3000 }); }],
-    ['Double chirp', (a) => { a.t2('sine', 2500, 2700, 0.07, 0.2); a.t2('sine', 2500, 2700, 0.07, 0.2, 0.13); }]] },
-  { id: 'dishes', name: 'The dishes', def: 0, opts: [
+    ['Double chirp', (a) => { a.t2('sine', 2500, 2700, 0.07, 0.2); a.t2('sine', 2500, 2700, 0.07, 0.2, 0.13); }],
+    ['Loud chirp', (a) => { a.t2('square', 3150, 3150, 0.13, 0.24, 0, { lp: 7000, hold: true }); a.t2('sine', 3150, 3150, 0.3, 0.1, 0.02); a.t2('square', 3150, 3150, 0.08, 0.07, 0.3, { lp: 4000 }); }]] },
+  { id: 'dishes', name: 'The dishes', def: 3, opts: [
     ['Plate clink', (a) => { a.bell(2100, 0, 0.18, 0.3); a.bell(2640, 0.04, 0.12, 0.25); }],
     ['Stack clatter', (a) => { for (let i = 0; i < 6; i++) a.bell(R(1700, 3200), i * R(0.05, 0.08), 0.13, 0.2); a.n2(0.25, 0.08, 'highpass', 4000, 4000, 0, 1); }],
-    ['Splash and clink', (a) => { a.n2(0.35, 0.22, 'bandpass', 2400, 600, 0, 0.7); a.bell(2300, 0.2, 0.15, 0.3); }]] },
-  { id: 'engine', name: 'Check engine', def: 2, opts: [
+    ['Splash and clink', (a) => { a.n2(0.35, 0.22, 'bandpass', 2400, 600, 0, 0.7); a.bell(2300, 0.2, 0.15, 0.3); }],
+    ['Plates rattling', (a) => { [2600, 2150, 2900, 1950, 2400, 2700].forEach((f, i) => { a.bell(f, i * 0.075, 0.2, 0.22); a.n2(0.015, 0.22, 'highpass', 5000, 5000, i * 0.075); }); a.bell(1700, 0.5, 0.2, 0.5); }]] },
+  { id: 'engine', name: 'Check engine', def: 3, opts: [
     ['Dash ding', (a) => { for (let i = 0; i < 3; i++) a.bell(830, i * 0.42, 0.22, 0.4); }],
     ['Sputter', (a) => { for (let i = 0; i < 7; i++) { const at = i * 0.09 + R(0, 0.03); a.t2('sawtooth', R(55, 75), 45, 0.07, 0.3, at, { lp: 500 }); a.n2(0.05, 0.12, 'lowpass', 700, 300, at); } }],
-    ["Won't start", (a) => { for (let i = 0; i < 3; i++) a.t2('sawtooth', 105, 72, 0.22, 0.22, i * 0.3, { lp: 700, trem: 18, tremType: 'sine' }); a.t2('sawtooth', 70, 40, 0.3, 0.15, 0.95, { lp: 400 }); }]] },
+    ["Won't start", (a) => { for (let i = 0; i < 3; i++) a.t2('sawtooth', 105, 72, 0.22, 0.22, i * 0.3, { lp: 700, trem: 18, tremType: 'sine' }); a.t2('sawtooth', 70, 40, 0.3, 0.15, 0.95, { lp: 400 }); }],
+    ['Cranks then dings', (a) => { for (let i = 0; i < 3; i++) { const at = i * 0.24; a.n2(0.03, 0.3, 'bandpass', 1400, 900, at, 2); a.t2('sawtooth', 120, 78, 0.19, 0.3, at, { lp: 1300, trem: 24, hold: true }); } a.bell(830, 0.78, 0.26, 0.45); a.bell(830, 1.08, 0.2, 0.45); }]] },
 ];
 // ---------------------------------------------------------------------------------------------------------------------
 // THE STUDIO's sound shelf. STYLES change any sound; STOCK is a shelf of ready sounds that can stand in for any sound;
