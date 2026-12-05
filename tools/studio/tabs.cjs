@@ -19,8 +19,8 @@ const PORT = process.env.PORT || 5199; const wait = (ms) => new Promise((r) => s
   const cats = await page.locator('#panel .chip').count(); let played = 0;
   for (let c = 0; c < cats; c++) { await page.locator('#panel .chip').nth(c).click(); const n = await page.locator('#soundList .card h3 .go').count(); for (let i = 0; i < n; i++) { await page.locator('#soundList .card h3 .go').nth(i).click(); played++; await wait(30); } }
   console.log('played', played, 'groups in', cats, 'categories');
-  await page.locator('#panel .chip').nth(1).click(); await page.click('#soundList >> text=The bill'); await page.click('text=Ka-ching'); await setRange('Loudness', 1.4); await wait(300);
-  await page.locator('#panel .chip', { hasText: 'Seats' }).click(); await page.click('#soundList >> text=Spring'); await setRange('Swap for', 'Kazoo'); await setRange('Style', 'echo'); await setRange('Pitch', 1.2); await wait(500);
+  await page.locator('#panel .chip').nth(1).click(); await page.locator('#soundList .card', { hasText: 'The bill' }).locator('text=Change').click(); await page.click('text=Ka-ching'); await setRange('Loudness', 1.4); await wait(300);
+  await page.locator('#panel .chip', { hasText: 'Seats' }).click(); await page.locator('#soundList .card', { hasText: 'Spring' }).first().locator('text=Change').click(); await setRange('Swap for', 'Kazoo'); await setRange('Style', 'echo'); await setRange('Pitch', 1.2); await wait(500);
   await page.screenshot({ path: path.join(OUT, 'studio-3-sounds.png') });
   console.log('game sound', JSON.stringify(await game().evaluate(() => { const a = window.__game.audio; a.unlock(); a.spring(); a.click(); a.boing(1.1); a.life('bill', 0.6); a.snore(); return [window.__tune.get().sounds, a.pickOf('bill'), a.ctx.state]; })));
   await page.click('.tab:nth-child(3)'); await wait(900);
