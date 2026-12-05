@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { LIFE } from '../life';
 import { Audio as GameAudio, SFX } from '../audio';
+import { movesPanel } from './moves';
 import { TUNE, setTune, PRINTS, partsOf, type Tune, type PartTune, type Field } from '../tuning';
 
 const NAMES: Record<string, string> = { sock: 'Lone sock', honeyDo: 'Honey-do list', bill: 'The bill', phone: 'Work calling', garbage: 'Garbage night', vacuum: 'The vacuum', alarm: 'Alarm clock', chirper: 'Smoke detector', dishes: 'The dishes', engine: 'Check engine' };
@@ -20,7 +21,7 @@ const DRAFT = 'cw.studio.draft.v1';
 let savedJson = JSON.stringify(TUNE);
 let tune: Tune = JSON.parse(savedJson);
 try { const d = JSON.parse(localStorage.getItem(DRAFT) || 'null'); if (d && typeof d.hassles === 'object') { tune = { hassles: d.hassles, sounds: d.sounds ?? {}, jump: d.jump ?? {} }; setTune(tune); } } catch { /* no draft */ }
-let tab: 'hassles' | 'sounds' | 'jump' = 'hassles';
+let tab: 'hassles' | 'sounds' | 'jump' | 'moves' = 'hassles';
 let cur = 'bill';
 let sel: number | null = null;
 const frame = $<HTMLIFrameElement>('game');
@@ -211,12 +212,12 @@ function panel() {
     for (const d of LIFE) { const b = el('button', { cls: 'chip' + (d.id === cur ? ' on' : '') + (tune.hassles[d.id] ? ' touched' : ''), textContent: NAMES[d.id] ?? d.id }); b.dataset.id = d.id; b.onclick = () => { cur = d.id; sel = null; for (const o of Array.from(chips.children)) o.classList.toggle('on', o === b); controls(); drawLook(); stageBar(); }; chips.append(b); }
     p.append(chips, canvas, el('div', { cls: 'hint', textContent: 'Tap a part to pick it. Drag to move it. The game on the left changes as you go.' }), el('div', { id: 'controls' }));
     controls(); drawLook();
-  } else if (tab === 'sounds') soundPanel(p); else jumpPanel(p);
+  } else if (tab === 'sounds') soundPanel(p); else if (tab === 'jump') jumpPanel(p); else movesPanel(p);
   stageBar();
 }
 function tabs() {
   const t = $('tabs'); t.textContent = '';
-  for (const [id, name] of [['hassles', 'Hassles'], ['sounds', 'Sounds'], ['jump', 'Jump feel']] as const) { const b = el('button', { cls: 'tab' + (tab === id ? ' on' : ''), textContent: name }); b.onclick = () => { tab = id; tabs(); panel(); }; t.append(b); }
+  for (const [id, name] of [['hassles', 'Hassles'], ['sounds', 'Sounds'], ['jump', 'Jump feel'], ['moves', 'Moves']] as const) { const b = el('button', { cls: 'tab' + (tab === id ? ' on' : ''), textContent: name }); b.onclick = () => { tab = id; tabs(); panel(); }; t.append(b); }
 }
 
 // ---------------------------------------------------------------- the sound board (round 21's sounds, played here through the game's own sound code)
