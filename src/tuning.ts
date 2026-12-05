@@ -8,13 +8,30 @@ import saved from './tuning.json';
 /** one part of a hassle (a mesh), found by its place in the model. sig makes sure it is still the same part after the model's code changes. */
 export interface PartTune { sig: string; color?: string; dx?: number; dy?: number; dz?: number; s?: number; hide?: boolean }
 export interface HassleTune { size?: number; speed?: number; print?: Record<string, string | number>; parts?: Record<string, PartTune> }
-export interface Tune { hassles: Record<string, HassleTune>; sounds: Record<string, any>; jump: Record<string, any> }
+/** Dad himself: the sculpting dials that differ from how he was made (art/studio/characters.js), and where his hat sits. The game does not read this; the Studio rebuilds his model file from it on Save. */
+export interface DadTune { look?: Record<string, any>; hat?: Record<string, number>; pose?: Record<string, number> }
+/** Dad's posture: each dial turns a few of his bones a little, on top of whatever move he is doing. [bone, axis, which way] */
+export const DAD_POSE: Record<string, [string, 'x' | 'y' | 'z', number][]> = {
+  headNod: [['Head', 'x', 1]], headTilt: [['Head', 'z', 1]], lean: [['Spine', 'x', 1]], chest: [['Chest', 'x', 1]],
+  armsOut: [['UpperArm_L', 'z', 1], ['UpperArm_R', 'z', -1]], armsFwd: [['UpperArm_L', 'x', -1], ['UpperArm_R', 'x', -1]], elbows: [['LowerArm_L', 'x', -1], ['LowerArm_R', 'x', -1]],
+  legsApart: [['UpperLeg_L', 'z', 1], ['UpperLeg_R', 'z', -1]], knees: [['UpperLeg_L', 'x', -1], ['UpperLeg_R', 'x', -1], ['LowerLeg_L', 'x', 1.9], ['LowerLeg_R', 'x', 1.9], ['Foot_L', 'x', -0.9], ['Foot_R', 'x', -0.9]],
+};
+const AX = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
+export type PoseDid = [THREE.Object3D, THREE.Quaternion][];
+/** take last frame's posture turns off again, before this frame's moves (a bone no move touches would otherwise keep turning) */
+export function poseDadOff(did: PoseDid) { for (const [b, q] of did) b.quaternion.multiply(q.invert()); did.length = 0; }
+/** turn his bones by the posture dials, on top of whatever move he is doing; remembers what it did in `did` */
+export function poseDadOn(find: (bone: string) => THREE.Object3D | undefined, pose: Record<string, number> | undefined, did: PoseDid) {
+  if (!pose) return;
+  for (const [k, v] of Object.entries(pose)) { if (!v) continue; for (const [bone, ax, sign] of DAD_POSE[k] ?? []) { const b = find(bone); if (!b) continue; const q = new THREE.Quaternion().setFromAxisAngle(AX[ax], v * sign); b.quaternion.multiply(q); did.push([b, q]); } }
+}
+export interface Tune { hassles: Record<string, HassleTune>; sounds: Record<string, any>; jump: Record<string, any>; dad: DadTune }
 
-const clean = (t: any): Tune => ({ hassles: { ...(t?.hassles ?? {}) }, sounds: { ...(t?.sounds ?? {}) }, jump: { ...(t?.jump ?? {}) } });
+const clean = (t: any): Tune => ({ hassles: { ...(t?.hassles ?? {}) }, sounds: { ...(t?.sounds ?? {}) }, jump: { ...(t?.jump ?? {}) }, dad: { ...(t?.dad ?? {}) } });
 export const TUNE: Tune = clean(JSON.parse(JSON.stringify(saved)));
 const subs: (() => void)[] = [];
 /** the Studio changing things live */
-export function setTune(t: Tune) { const c = clean(JSON.parse(JSON.stringify(t))); TUNE.hassles = c.hassles; TUNE.sounds = c.sounds; TUNE.jump = c.jump; for (const f of subs) f(); }
+export function setTune(t: Tune) { const c = clean(JSON.parse(JSON.stringify(t))); TUNE.hassles = c.hassles; TUNE.sounds = c.sounds; TUNE.jump = c.jump; TUNE.dad = c.dad; for (const f of subs) f(); }
 export function onTune(f: () => void) { subs.push(f); }
 
 // ---- the writing printed on a hassle. One list per hassle: what can be changed, its plain name, and how it was built.

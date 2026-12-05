@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { LIFE } from '../life';
 import { Audio as GameAudio, SFX, SFX_ALL, STOCK, STYLES, type SfxGroup } from '../audio';
 import { movesPanel } from './moves';
+import { dadPanel, dadStage, dadBar, dadFile, pruneDad } from './dad';
 import './retarget';
 import { TUNE, setTune, PRINTS, partsOf, type Tune, type PartTune, type Field } from '../tuning';
 
@@ -21,8 +22,11 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLEl
 const DRAFT = 'cw.studio.draft.v1';
 let savedJson = JSON.stringify(TUNE);
 let tune: Tune = JSON.parse(savedJson);
-try { const d = JSON.parse(localStorage.getItem(DRAFT) || 'null'); if (d && typeof d.hassles === 'object') { tune = { hassles: d.hassles, sounds: d.sounds ?? {}, jump: d.jump ?? {} }; setTune(tune); } } catch { /* no draft */ }
-let tab: 'hassles' | 'sounds' | 'jump' | 'moves' = 'hassles';
+try { const d = JSON.parse(localStorage.getItem(DRAFT) || 'null'); if (d && typeof d.hassles === 'object') { tune = { hassles: d.hassles, sounds: d.sounds ?? {}, jump: d.jump ?? {}, dad: d.dad ?? {} }; setTune(tune); } } catch { /* no draft */ }
+let tab: 'dad' | 'hassles' | 'sounds' | 'jump' | 'moves' = 'hassles';
+const dadKey = (d: any) => JSON.stringify({ look: d?.look ?? {}, hat: d?.hat ?? {} });   // what his model file is built from (his pose is not: the game reads that itself)
+let savedDad = dadKey(TUNE.dad);
+const dadCtx = { get: () => (tune.dad ??= {}), changed: () => changed() };
 let cur = 'sock';
 let sel: number | null = null;
 const frame = $<HTMLIFrameElement>('game');
@@ -30,6 +34,7 @@ const game = () => frame.contentWindow as any;
 
 /** throw away anything that is back to how it was built, so the saved file only holds real changes */
 function prune() {
+  pruneDad(tune.dad ??= {});
   for (const [id, h] of Object.entries(tune.hassles)) {
     if (h.size !== undefined && Math.abs(h.size - 1) < 0.005) delete h.size;
     if (h.speed !== undefined && Math.abs(h.speed - 1) < 0.005) delete h.speed;
@@ -99,6 +104,7 @@ let seatPick = ''; try { const v = localStorage.getItem('cw.studio.seats') ?? ''
 if (seatPick) frame.src = 'keira.html?nointro&nohint&all&kick' + seatPick;
 function stageBar() {
   const bar = $('stagebar'); bar.textContent = '';
+  if (tab === 'dad') { dadBar(bar); return; }
   const size = (name: string, tablet: boolean) => { const b = el('button', { cls: 'btn small size' + ($('frame').classList.contains('tablet') === tablet ? ' on' : ''), textContent: name }); b.onclick = () => { $('frame').classList.toggle('tablet', tablet); stageBar(); }; return b; };
   const again = el('button', { cls: 'btn small', textContent: 'Start over' }); again.onclick = () => { frame.src = frame.src; };
   const send = el('button', { cls: 'btn small go', textContent: `Send in: ${NAMES[cur] ?? cur}` }); send.onclick = sendOneIn;
@@ -219,12 +225,14 @@ function panel() {
     for (const d of LIFE) { const b = el('button', { cls: 'chip' + (d.id === cur ? ' on' : '') + (tune.hassles[d.id] ? ' touched' : ''), textContent: NAMES[d.id] ?? d.id }); b.dataset.id = d.id; b.onclick = () => { cur = d.id; sel = null; for (const o of Array.from(chips.children)) o.classList.toggle('on', o === b); controls(); drawLook(); stageBar(); }; chips.append(b); }
     p.append(chips, canvas, el('div', { cls: 'hint', textContent: 'Tap a part to pick it. Drag to move it. The game on the left changes as you go.' }), el('div', { id: 'controls' }));
     controls(); drawLook();
-  } else if (tab === 'sounds') soundPanel(p); else if (tab === 'jump') jumpPanel(p); else movesPanel(p);
+  } else if (tab === 'sounds') soundPanel(p); else if (tab === 'jump') jumpPanel(p); else if (tab === 'dad') dadPanel(p, dadCtx); else movesPanel(p);
+  document.body.classList.toggle('dadtab', tab === 'dad');
+  if (tab === 'dad') dadStage($('dadstage'), dadCtx);
   stageBar();
 }
 function tabs() {
   const t = $('tabs'); t.textContent = '';
-  for (const [id, name] of [['hassles', 'Hassles'], ['sounds', 'Sounds'], ['jump', 'Jump feel'], ['moves', 'Moves']] as const) { const b = el('button', { cls: 'tab' + (tab === id ? ' on' : ''), textContent: name }); b.onclick = () => { tab = id; tabs(); panel(); }; t.append(b); }
+  for (const [id, name] of [['dad', 'Dad'], ['hassles', 'Hassles'], ['sounds', 'Sounds'], ['jump', 'Jump feel'], ['moves', 'Moves']] as const) { const b = el('button', { cls: 'tab' + (tab === id ? ' on' : ''), textContent: name }); b.onclick = () => { tab = id; tabs(); panel(); }; t.append(b); }
 }
 
 // ---------------------------------------------------------------- the sound board: every sound the game makes
@@ -301,6 +309,15 @@ async function save() {
     const r = await fetch('/__studio/save', { method: 'POST', headers: { 'content-type': 'application/json', 'x-studio': '1' }, body });
     if (!r.ok) throw new Error(String(r.status));
     savedJson = body; try { localStorage.removeItem(DRAFT); } catch { /* storage blocked */ }
+    // Dad himself changed: build his model file at full quality and hand it to the game (an untouched Dad puts the shipped one back)
+    const dadNow = dadKey(tune.dad);
+    if (dadNow !== savedDad) {
+      status('Building Dad for the game...'); await new Promise((r2) => setTimeout(r2, 50));
+      const file = dadNow === dadKey({}) ? new ArrayBuffer(0) : await dadFile(tune.dad);
+      const r3 = await fetch('/__studio/dad', { method: 'POST', headers: { 'content-type': 'application/octet-stream', 'x-studio': '1' }, body: file });
+      if (!r3.ok) throw new Error('dad ' + r3.status);
+      savedDad = dadNow; setTimeout(() => { frame.src = frame.src; }, 400);
+    }
     status('Saved into the game'); setTimeout(() => status(), 2500);
   } catch { status('Could not save. Is the Studio running on the PC?'); }
 }
