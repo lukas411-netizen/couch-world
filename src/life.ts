@@ -271,6 +271,27 @@ export function dogBall(): Life {
 }
 
 /** THE LONE SOCK: a grey work sock with a red stripe and a hole in the toe. It wants its match. Dad swears the dryer ate it. */
+// round 31 (Luke: "i liked our old caterpiller sock better than the new one. can we swap it back"): the inchworm sock from
+// before the hassles (stuff.ts makeSockWorm), as the sock hassle. Two halves that bunch up and reach out; it only gets
+// anywhere while it is reaching. A little bigger than it was built so it reads next to the others. parts.back / parts.front.
+const WORM_L = 0.34, WORM_R = 0.13, WORM_K = 1.55;
+const WORM_COL: [number, number][] = [[0xf2ead6, 0xe23b35], [0x4a8ad8, 0xfbf8f0], [0xf5c531, 0x39b86a]];
+export function sockWorm(): Life {
+  const g = new THREE.Group(), body = new THREE.Group(); body.scale.setScalar(WORM_K); body.position.y = WORM_R * WORM_K; g.add(body);
+  const [c, st] = WORM_COL[Math.floor(Math.random() * WORM_COL.length)];
+  const wool = pm(c, { roughness: 1, clearcoat: 0, emissiveIntensity: 0.2 }), stripe = pm(st, { roughness: 1, clearcoat: 0, emissiveIntensity: 0.22 });
+  const half = (front: boolean) => {
+    const h = new THREE.Group();
+    const tube = new THREE.Mesh(new THREE.CapsuleGeometry(WORM_R, WORM_L, 4, 10), wool); tube.rotation.z = Math.PI / 2; tube.position.x = (front ? -1 : 1) * WORM_L / 2; h.add(tube);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(WORM_R + 0.012, WORM_R + 0.012, 0.07, 12), stripe); band.rotation.z = Math.PI / 2; band.position.x = (front ? -1 : 1) * WORM_L * 0.55; h.add(band);
+    if (front) { const toe = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), stripe); toe.scale.set(WORM_R * 0.9, WORM_R * 1.02, WORM_R * 1.02); toe.position.x = 0.07; h.add(toe);
+      const face = new THREE.Group(); face.position.x = -0.02; h.add(face); eyes(face, 0.1, WORM_R * 0.8, 0.07, 0.05); }
+    else { const cuff = new THREE.Mesh(new THREE.CylinderGeometry(WORM_R + 0.02, WORM_R + 0.02, 0.1, 12), stripe); cuff.rotation.z = Math.PI / 2; cuff.position.x = -0.06; h.add(cuff); }
+    return h;
+  };
+  const back = half(false), front = half(true); back.position.x = -WORM_L; front.position.x = WORM_L; body.add(back, front);
+  return { g, parts: { body, back, front }, h: 0.45 };
+}
 export function sock(): Life {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
   const wool = pm(0x9aa0a8, { roughness: 1, clearcoat: 0 }), cream = pm(0xf2ecdc, { roughness: 1, clearcoat: 0 });
@@ -390,12 +411,12 @@ export function dishes(): Life {
 // IN THE GAME. Luke 2026-12-04: "Yeah they're all good." Ten everyday hassles, a new one every couple of floors.
 // from = world units (metres / 2). mode: walk/hop live on a seat, float/hang have a lane of air to themselves.
 import type { Hazard, Platform } from './world';
-type Mode = 'walk' | 'hop' | 'float' | 'hang' | 'sit';
+type Mode = 'inch' | 'walk' | 'hop' | 'float' | 'hang' | 'sit';
 /** lives on a seat (the others have a lane of air to themselves) */
-export const isRider = (d: LifeDef) => d.mode === 'walk' || d.mode === 'hop' || d.mode === 'sit';
+export const isRider = (d: LifeDef) => d.mode === 'inch' || d.mode === 'walk' || d.mode === 'hop' || d.mode === 'sit';
 export interface LifeDef { id: string; make: () => Life; mode: Mode; from: number; word: string; speed: number; mid: number; k?: number }
 export const LIFE: LifeDef[] = [
-  { id: 'sock', make: sock, mode: 'hop', from: 0, word: 'SOCKED!', speed: 0.45, mid: 0.55 },
+  { id: 'sock', make: sockWorm, mode: 'inch', from: 0, word: 'SOCKED!', speed: 0.3, mid: 0.2 },
   { id: 'honeyDo', make: honeyDo, mode: 'walk', from: 0, word: 'CHORES!', speed: 0.5, mid: 0.62, k: 1.15 },
   { id: 'bill', make: bill, mode: 'float', from: 0, word: 'PAST DUE!', speed: 1.1, mid: 0.7, k: 1.15 },
   { id: 'phone', make: buzzPhone, mode: 'walk', from: 75, word: "IT'S WORK!", speed: 0.85, mid: 0.62 },
@@ -486,6 +507,21 @@ export function updateLife(h: Hazard, dt: number): boolean {
     if (P.arm) P.arm.rotation.z = Math.sin(h.t * 1.5) * 1.2;
     if (P.head) P.head.rotation.z = Math.sin(h.t * 1.5 + 0.9) * 0.25;
     P.body.position.x = Math.sin(h.t * 55) * 0.008;
+  } else if (d.mode === 'inch') {
+    // the inchworm sock: bunch up, reach out. It only gets anywhere while it is reaching.
+    const pl = h.plat, ph = (h.t * 0.9) % 1, th = 0.95 * Math.sin(ph * Math.PI) ** 2, moving = ph > 0.5 ? 1.8 : 0.2;
+    if (pl) {
+      if (pl.broken || !pl.alive) { h.alive = false; return true; }
+      const half = Math.min(0.5, Math.max(0.05, pl.w / 2 - 0.6));
+      let off = h.x - pl.x + h.vx * moving * dt;
+      if (off > half) { off = half; h.vx = -Math.abs(h.vx); }
+      if (off < -half) { off = -half; h.vx = Math.abs(h.vx); }
+      h.x = pl.x + off; h.y = pl.y + 0.17 + d.mid * kOf(d);
+    }
+    const c = Math.cos(th), sx = P.body.scale.y;
+    P.back.position.set(-WORM_L * c, 0, 0); P.back.rotation.z = th;
+    P.front.position.set(WORM_L * c, 0, 0); P.front.rotation.z = -th;
+    P.body.scale.x += (dir * sx - P.body.scale.x) * Math.min(1, dt * 10);
   } else if (d.mode === 'walk' || d.mode === 'hop') {
     const pl = h.plat;
     if (pl) {
