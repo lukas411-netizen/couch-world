@@ -84,6 +84,7 @@ const MAGNET_TIME = 8;
 const RUSH_TIME = 2.6;  // being carried: a rocket in Jet Set Go, a lost thing going home in Couch World
 const RUSH_SPEED = 20;
 const HOME_TIME = 1.6;  // how long a lost thing going home carries her (about 64 m)
+const HEAR_M = 8;        // a hassle is heard from this many metres above the top of the screen
 const METERS = 2;        // world units → displayed metres
 
 // ---------------------------------------------------------------- renderer & scene
@@ -4619,9 +4620,17 @@ function r17Step(dt: number) {
   R17.groanT -= dt;
   // round 19 (Luke: "we need them to keep making their sfx when they are in the scene"): every hassle on screen makes
   // its own noise on its own beat, quieter the further off it is
-  if (!dead) for (const h of level.hazards) if (h.alive && h.life && Math.abs(h.y - camY) < halfH + 0.5) {
-    h.sfxT = (h.sfxT ?? Math.random() * 0.5) - dt;
-    if (h.sfxT <= 0) { audio.life(h.life, Math.max(0.22, 1 - Math.hypot(h.x - B.x, (h.y - B.y) * 0.8) / 9)); h.sfxT = LIFE_EVERY[h.life] ?? 2; }
+  // round 29 (Luke: "i dont hear anything alerting me to a hassle. it should start slightly before you can even see the hassle
+  // at hassle - X meters"): each one is heard from HEAR_M metres above the top of the screen (the Studio can set it per hassle),
+  // at once when it comes into earshot, and louder the nearer Dad gets. It was on-screen only, and down to a fifth of full at a distance.
+  if (!dead) for (const h of level.hazards) if (h.alive && h.life) {
+    const lead = (TUNE.sounds[h.life]?.lead ?? HEAR_M) / METERS, top = camY + halfH;
+    if (h.y > top + lead || h.y < camY - halfH - 0.5) continue;
+    h.sfxT = (h.sfxT ?? 0) - dt;
+    if (h.sfxT <= 0) {
+      const near = 1 - Math.min(1, Math.max(0, Math.hypot(h.x - B.x, (h.y - B.y) * 0.8) - 1.5) / ((halfH * 1.5 + lead) * 0.8));
+      audio.life(h.life, 0.3 + near); h.sfxT = (LIFE_EVERY[h.life] ?? 2) * (h.y > top ? 0.7 : 1);   // a little more often while it is still out of sight
+    }
   }
 }
 function r17Reset() { R18.dashT = 0; R18.upT = 0; puffT = 0; R17.rocketT = 0; R17.burpT = -1; R17.hikes = 0; R17.groanT = 3; hatOff(); HS.said = {}; HS.t = 0; HS.el?.classList.remove('on'); const hb = bob as CastHero; if (hb) { hb.steady = 0; hb.flop = 0; } }
@@ -5488,7 +5497,7 @@ function warm() {
     brick(dy = 3) { const p = level.platforms.filter((q) => q.type === 'normal' && !q.look && q.y > B.y + dy - 1.5).sort((a, b) => a.y - b.y)[0]; if (!p) return null; const h = makeBrickMan(p); level.hazards.push(h); level.scene.add(h.m); return { x: p.x, y: p.y }; },
     puff(dx = 1.2, dy = 2.5) { const pw = makePower('puff', B.x + dx, B.y + dy); level.powers.push(pw); level.scene.add(pw.m); return pw; } };
   (window as any).__r20 = { makeLife, LIFE, standOut };
-  (window as any).__r21 = { lifeBoxes, lifeTouch, FEELS, feelSet, pauseBox, togglePause, H, get feel() { return FEEL; }, get level() { return level; }, get B() { return B; }, get scene() { return scene; }, get dead() { return dead; }, get camY() { return camY; } };   // round 20 review pictures
+  (window as any).__r21 = { audio, get halfH() { return halfH; }, lifeBoxes, lifeTouch, FEELS, feelSet, pauseBox, togglePause, H, get feel() { return FEEL; }, get level() { return level; }, get B() { return B; }, get scene() { return scene; }, get dead() { return dead; }, get camY() { return camY; } };   // round 20 review pictures
   (window as any).__r9 = { trail, wind, R9, R10, run, fam, poke, secret, newBest, closeCall, sightsStep, pop, toast, get flickObj() { return flick; }, get lastMark() { return lastMark; }, frame0: () => room!.frames[0], get flick() { return flick; }, spots() { const v = new THREE.Vector3(), at = (o: THREE.Object3D, dy = 0) => { o.getWorldPosition(v); return toScreen(v.x, v.y + dy, v.z); }; const d = kids[4] as any; return { dad: at(d.nodes?.Head ?? d.root, d.nodes?.Head ? 0.05 : 1.1), george: at(kids[2].root, 0.16), picture: at(room!.frames[0], -0.35), mom: at((kids[3] as any).nodes?.Head ?? kids[3].root, (kids[3] as any).nodes?.Head ? 0.05 : 1.0) }; }, sim(secs: number) { const t0 = time; let seen = state === 'play', topT = time, top = maxY, stuck = false; while (time - t0 < secs) { step(STEP); step(STEP); updateCamera(STEP * 2); if (maxY > top + 0.5) { top = maxY; topT = time; } if (time - topT > 25) { stuck = true; break; } if (state === 'play') seen = true; else if (seen && state !== 'launch' && state !== 'dive') break; } if (stuck) return { m: Math.floor(maxY * METERS), t: time - t0, state: 'STUCK', wind: 0, last: level.platforms.filter((q) => !q.broken && Math.abs(q.y - B.y) < 9).map((q) => `${q.type}${(q as any).spare ? '*' : ''}${q.look ? ':' + q.look : ''}(${q.x.toFixed(1)},${(q.y - maxY).toFixed(1)},w${q.w.toFixed(1)})`).concat(level.combs.map((c) => `comb(${c.x.toFixed(1)},${(c.y - maxY).toFixed(1)})`), [`B(${B.x.toFixed(1)},${(B.y - maxY).toFixed(1)})`]) }; return { m: Math.floor(maxY * METERS), t: time - t0, state, wind: wind.env, saves: R9.saves, roll: R9.rollMax, last: trail.filter((e) => e.t > time - 5).map((e) => e.tag + '@' + (time - e.t).toFixed(1)) }; } };
   (window as any).__r7 = { GEO, startSpit, get outro() { return outro; } };
   (window as any).__game = { tiltOn: () => { tiltAsked = true; enableTilt(); }, get tilt() { return tilt; }, scenery, book, get daily() { return dailyRun; }, camera, gaze, curse, tag, get combo() { return combo; }, charges, hz: { makePeeper, makeMoth, makeSnapper, makeLantern, makeSockWorm, makeLolly, makeBall, makeTeeth, makeComb, makeKeys, makePower }, scene, get state() { return state; }, get kids() { return kids; }, play, boost, kick, audio, get kickCD() { return kickCD; }, B, openSkins, gameOver, startDive, level, collectPower, land, get catching() { return catching; }, STAGE, renderer, get hold() { return hold; }, get ride() { return ride; }, get camY() { return camY; }, get maxY() { return maxY; }, get runBolts() { return runBolts; }, particles };

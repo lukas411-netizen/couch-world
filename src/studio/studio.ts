@@ -246,7 +246,8 @@ function soundCard(g: SfxGroup): HTMLElement {
     slider('Loudness', now?.vol ?? 1, 0, 2.5, 0.01, (v) => { s().vol = v; changed(); }, pct),
     slider('Pitch', now?.pitch ?? 1, 0.4, 2.5, 0.01, (v) => { s().pitch = v; changed(); }, pct),
     slider('Speed', now?.speed ?? 1, 0.4, 2.5, 0.01, (v) => { s().speed = v; changed(); }, pct));
-  if (HASSLE.has(g.id)) c.append(slider('Wait between', now?.every ?? 1, 0.4, 3, 0.01, (v) => { s().every = v; changed(); }, pct));
+  if (HASSLE.has(g.id)) c.append(slider('Wait between', now?.every ?? 1, 0.4, 3, 0.01, (v) => { s().every = v; changed(); }, pct),
+    slider('Heard from (metres above the screen)', now?.lead ?? 8, 0, 20, 0.5, (v) => { s().lead = v; changed(); }, (v) => v.toFixed(1) + ' m'));
   const again = el('button', { cls: 'btn small go', textContent: 'Play it' }); again.onclick = () => hear(g);
   const back = el('button', { cls: 'btn small', textContent: 'Put it back' }); back.onclick = () => { delete tune.sounds[g.id]; gamePick(g.id, g.def); changed(); redo(); };
   c.append(el('div', { cls: 'btns' }, again, back));
