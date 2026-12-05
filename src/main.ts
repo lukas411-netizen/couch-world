@@ -4283,7 +4283,7 @@ function hazardsAndPowers(dt: number) {
     }
     const dx = Math.abs(h.x - B.x), dy = Math.abs(hazY(h) - (B.y + 0.7));
     if (kickT > 0 && kickFoot) {
-      if (kickT < 0.2) { const fx = B.x + kickFoot.x, fy = B.y + kickFoot.y;   // the foot is out for the last part of the move
+      if (kickT < 0.26) { const fx = B.x + kickFoot.x, fy = B.y + kickFoot.y;   // the foot is out for the last part of the move
         const near = h.shape ? lifeBoxes(h).some((b) => Math.hypot(Math.max(b[0] - fx, 0, fx - b[2]), Math.max(b[1] - fy, 0, fy - b[3])) < kickR) : Math.hypot(h.x - fx, hazY(h) + 0.3 - fy) < kickR + 0.35;
         if (near) { kickHit(h); continue; } }
     } else if (kickT > 0 && Math.hypot(dx, dy) < kickR) { kickHit(h); continue; }

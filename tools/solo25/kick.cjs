@@ -14,7 +14,7 @@ const save = `try { const s = (k, v) => localStorage.setItem('cw.' + k, typeof v
   const shots = [];
   await page.keyboard.down('ArrowRight'); await page.clock.runFor(150); await page.keyboard.up('ArrowRight');
   await page.mouse.click(195, 500);
-  for (const ms of [40, 60, 60, 60, 60, 80]) { await page.clock.runFor(ms); shots.push(await crop()); }
+  for (const ms of [30, 30, 40, 60, 80, 100]) { await page.clock.runFor(ms); shots.push(await crop()); }
   await page.clock.runFor(600);
   for (const [name, ox, oy, want] of [['at his foot', 0.95, 0.3, false], ['above his head', 0, 2.3, true]]) {
     let ok = false; for (let i = 0; i < 6 && !ok; i++) { ok = await page.evaluate(() => { const h = window.__r19.spawn('engine', false, 3); window.__h = h; return !!h; }); if (!ok) await page.clock.runFor(600); }
