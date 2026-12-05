@@ -1125,6 +1125,8 @@ function legSkin(on: boolean) { const o = kids[4]?.root.getObjectByName('Dad_ski
 const BUM = { g: null as THREE.Group | null };
 /** in his hip bone's own units (about 1.2 of them to the metre): where a cheek sits (x to the side, y up, z forward) and how big */
 const BUM_AT = [0.062, -0.035, -0.05], BUM_R = [0.08, 0.09, 0.085];
+/** the pocket on a cheek's own picture: centre u, centre v, width, height (0..1) */
+const BUM_POCKET = [0.75, 0.58, 0.22, 0.3, 0.06];   // ... and how far the denim is lifted toward grey-white to match his lit jeans
 function bumSet(k: number) {
   const h = kids[4] as CastHero | undefined, hips = h?.nodes?.Hips; if (!h || !hips) return;
   if (!BUM.g) {
@@ -1137,6 +1139,19 @@ function bumSet(k: number) {
       const n: Record<string, number> = {}; let best = '', bi = 0;
       for (let i = 0; i < col.count; i++) { const k = Math.round(col.getX(i) * 24) + ',' + Math.round(col.getY(i) * 24) + ',' + Math.round(col.getZ(i) * 24); if ((n[k] = (n[k] ?? 0) + 1) > (n[best] ?? 0)) { best = k; bi = i; } }
       mat.vertexColors = false; mat.color.setRGB(col.getX(bi), col.getY(bi), col.getZ(bi));
+    }
+    // Luke 2026-12-04: "his bum ... doesn't have the pockets anymore and it looks like his blue underwear are showing through".
+    // The round cheeks covered the pockets, so each cheek now wears its own back pocket: the denim painted into a little
+    // picture with a pale stitched pocket on the side that faces backwards.
+    {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d')!;
+      mat.color.lerp(new THREE.Color(0xc8d2e6), BUM_POCKET[4]);
+      const den = '#' + mat.color.getHexString(), lite = '#' + mat.color.clone().lerp(new THREE.Color(0xffffff), 0.1).getHexString(), edge = '#' + mat.color.clone().lerp(new THREE.Color(0xffffff), 0.55).getHexString();
+      g.fillStyle = den; g.fillRect(0, 0, 256, 256);
+      const cx = BUM_POCKET[0] * 256, cy = BUM_POCKET[1] * 256, w = BUM_POCKET[2] * 256, hh = BUM_POCKET[3] * 256;
+      g.beginPath(); g.moveTo(cx - w / 2, cy - hh / 2); g.lineTo(cx + w / 2, cy - hh / 2); g.lineTo(cx + w / 2, cy + hh * 0.3); g.lineTo(cx, cy + hh / 2); g.lineTo(cx - w / 2, cy + hh * 0.3); g.closePath();
+      g.fillStyle = lite; g.fill(); g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = edge; g.stroke();
+      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; mat.map = t; mat.color.set(0xffffff); mat.needsUpdate = true;
     }
     const geo = new THREE.SphereGeometry(1, 20, 14), grp = new THREE.Group();
     for (const sd of [-1, 1]) { const m = new THREE.Mesh(geo, mat); m.position.set(sd * BUM_AT[0], BUM_AT[1], BUM_AT[2]); m.scale.set(BUM_R[0], BUM_R[1], BUM_R[2]); grp.add(m); }
@@ -4686,7 +4701,9 @@ function step(dt: number) {
       // Oh, that's nice. Then a phone rings somewhere up above. Nope. And he is off.
       const T = 0.75, u = Math.min(1, launchT / T), h = bob as CastHero;
       h.settle(); h.play('idle', 0.1); h.seat = 'kid'; h.eyeShut = 1.3; h.twirl = 0.38; h.spin = 0; h.root.position.y = run.base - (hipH[4] ?? 0.8) * bob.root.scale.y + 0.04 + 7 * (1 - u) * (1 - u * 0.4); h.root.position.z = B.z + PIT_Z;   // he comes down sat, the way he will land
-      if (u >= 1) { firstInside = false; state = 'play'; B.y = run.base; B.vy = run.launch; h.root.position.y = run.base; shake = 0.25; vibrate(40); pitStart(run.base, undefined, false, true); }
+      if (u >= 1) { firstInside = false; state = 'play'; B.y = run.base; B.vy = run.launch; h.root.position.y = run.base; shake = 0.25; vibrate(40); pitStart(run.base, undefined, false, true);
+        // the same switch-on the normal launch does (it was missing: no height bar, and the camera never took up the climb, so the game only got going after a fall)
+        show(ui.hud, true); show($('wallet'), false); camBlendTarget = 1; }
     } else
     if (launchT < 0.35) { bob.play('crouch', 0.1); bob.thrust = BDAY ? 0 : (launchT / 0.35) * 0.5; bob.twirl *= 0.85; }
     else {
@@ -5398,7 +5415,7 @@ function warm() {
   };
   (window as any).__r14 = { get bob() { return bob; }, clash: clashNow, get solid() { return couchSolid && { n: couchSolid.n, full: couchSolid.cells.reduce((a: number, b: number) => a + b, 0) }; }, get pit() { return pit; }, arm(f = 1) { pitDue = true; pitFloor = f; }, pitTap, pitEnd, sneeze, kick, openSheet, banterAfter, get B() { return B; }, get state() { return state; } };
   // round 17 test hooks: put a Brick Man on the seat nearest above, a cheese puff in front of the hero
-  (window as any).__e20 = { ACT, E, CANP, BUM, BUM_AT, BUM_R, kids, actStart, actStep, dadSitPose, get jump() { return jump; }, get outro() { return outro; }, get first() { return firstInside; }, ROOM_Y, hipH, hold(id: string, from = 'kneel') { const h = kids[4] as any; ACT.kind = 'in'; ACT.steps = [{ to: id, dur: 1 }]; ACT.i = 0; ACT.st = 1; ACT.dur = 1; ACT.over = false; ACT.from = actPose(from); ACT.to = actPose(id); E.lerpPose(ACT.from, ACT.to, 1, ACT.cur); ACT.cur.clip = ACT.to.clip; ACT.freeze = 1; h.play('idle', 0); canPark(); } };
+  (window as any).__e20 = { ACT, E, CANP, BUM, BUM_AT, BUM_R, BUM_POCKET, kids, actStart, actStep, dadSitPose, get jump() { return jump; }, get outro() { return outro; }, get first() { return firstInside; }, ROOM_Y, hipH, hold(id: string, from = 'kneel') { const h = kids[4] as any; ACT.kind = 'in'; ACT.steps = [{ to: id, dur: 1 }]; ACT.i = 0; ACT.st = 1; ACT.dur = 1; ACT.over = false; ACT.from = actPose(from); ACT.to = actPose(id); E.lerpPose(ACT.from, ACT.to, 1, ACT.cur); ACT.cur.clip = ACT.to.clip; ACT.freeze = 1; h.play('idle', 0); canPark(); } };
   (window as any).__r17 = { get level() { return level; }, get B() { return B; }, get puffT() { return puffT; }, get cp() { return cp; }, get pit() { return pit; }, get rst() { return rst; }, setMove: setDadMove, dadTap, roomSay, at() { return toScreen(B.x, B.y + 1.0); }, R17, heroSay, rest() { pitDue = true; pitFloor = zoneAt(Math.floor(maxY * METERS)).index; },
     brick(dy = 3) { const p = level.platforms.filter((q) => q.type === 'normal' && !q.look && q.y > B.y + dy - 1.5).sort((a, b) => a.y - b.y)[0]; if (!p) return null; const h = makeBrickMan(p); level.hazards.push(h); level.scene.add(h.m); return { x: p.x, y: p.y }; },
     puff(dx = 1.2, dy = 2.5) { const pw = makePower('puff', B.x + dx, B.y + dy); level.powers.push(pw); level.scene.add(pw.m); return pw; } };
