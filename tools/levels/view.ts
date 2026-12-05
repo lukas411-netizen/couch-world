@@ -1,0 +1,54 @@
+// Level pictures (npx vite --port 5174, tools/levels/shot.cjs): window.lineup() the level 2 mini bosses beside Dad,
+// window.play() a mock of level 2 in play on a phone. Pictures for Luke before anything is built into the game.
+import * as THREE from 'three';
+import '../../src/fonts';
+import { CastHero } from '../../src/cast';
+import { DAD_GLB } from '../../src/cast_glb';
+import { olive, pepperoni, pickle, cracker, type CrackerKind } from '../../src/board';
+const W = innerWidth, H = innerHeight;
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(devicePixelRatio); r.setSize(W, H); document.body.appendChild(r.domElement);
+r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace;
+const sc = new THREE.Scene(); sc.background = new THREE.Color(0x1d2a22);
+sc.add(new THREE.HemisphereLight(0xfff4e0, 0x403050, 1.6)); const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(2, 4, 5); sc.add(d);
+const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+const view = (cx: number, cy: number, halfW: number) => { const hh = halfW * H / W; cam.left = -halfW; cam.right = halfW; cam.top = hh; cam.bottom = -hh; cam.updateProjectionMatrix(); cam.position.set(cx, cy, 20); cam.lookAt(cx, cy, 0); };
+const dad = async (x: number, y: number, pose = 'idle', vy = 0) => { const h = await CastHero.load(DAD_GLB); h.showRockets = false; for (const [n, o] of Object.entries(h.nodes)) if (/_(shades|lenses|nozzles|jets|flame_[LR])$/.test(n)) o.visible = false; h.root.position.set(x, y, 0); h.play(pose as any, 0); (h as any).airVy = vy; for (let k = 0; k < 40; k++) h.update(1 / 60); sc.add(h.root); return h; };
+const glow = (x: number, y: number, rad: number, col = 0xff3020, op = 0.2) => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!; const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, '#fff'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); const m = new THREE.Mesh(new THREE.PlaneGeometry(rad * 2, rad * 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: col, transparent: true, opacity: op, depthWrite: false })); m.position.set(x, y, -1); sc.add(m); };
+
+(window as any).lineup = async (ry = 0.0, s = 1.5) => {
+  sc.background = new THREE.Color(0x24382c);
+  const fl = new THREE.Mesh(new THREE.BoxGeometry(30, 0.3, 4), new THREE.MeshStandardMaterial({ color: 0x8a5a2e, roughness: 0.8 })); fl.position.y = -0.15; sc.add(fl);
+  await dad(-4.2, 0);
+  [olive(), pepperoni(), pickle()].forEach((t, i) => { t.g.scale.setScalar(s); t.g.position.set(-1.3 + i * 2.6, 0, 0); t.g.rotation.y = ry; sc.add(t.g); });
+  view(0, 1.25, 6.2); r.render(sc, cam);
+};
+
+// the inside of the couch at level 2: pine green quilting, a string of Christmas lights left over from the party
+function wall(halfW: number, hh: number) {
+  const c = document.createElement('canvas'); c.width = 780; c.height = Math.round(780 * hh / halfW); const g = c.getContext('2d')!, CW = c.width, CH = c.height;
+  g.fillStyle = '#12261c'; g.fillRect(0, 0, CW, CH);
+  const T = 130; g.strokeStyle = '#0a1710'; g.lineWidth = 5;
+  for (let i = -CH; i < CW + CH; i += T) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + CH, CH); g.stroke(); g.beginPath(); g.moveTo(i, 0); g.lineTo(i - CH, CH); g.stroke(); }
+  g.strokeStyle = 'rgba(70,120,90,0.16)'; g.lineWidth = 2; for (let i = -CH; i < CW + CH; i += T) { g.beginPath(); g.moveTo(i + 5, 0); g.lineTo(i + 5 + CH, CH); g.stroke(); g.beginPath(); g.moveTo(i + 5, 0); g.lineTo(i + 5 - CH, CH); g.stroke(); }
+  g.fillStyle = '#0a1710'; for (let y = 0; y < CH + T; y += T / 2) for (let x = (Math.round(y / (T / 2)) % 2) * (T / 2); x < CW + T; x += T) { g.beginPath(); g.arc(x, y, 7, 0, 6.283); g.fill(); }
+  // two swags of lights
+  const cols = ['#ff4a3d', '#ffd23f', '#3ddc6a', '#4aa8ff', '#ff7ad1'];
+  for (const [y0, sag, ph] of [[CH * 0.2, 90, 0], [CH * 0.63, 70, 2]] as number[][]) {
+    g.strokeStyle = '#06100b'; g.lineWidth = 4; g.beginPath(); for (let x = -20; x <= CW + 20; x += 10) { const y = y0 + Math.sin((x / CW) * Math.PI * 2 + ph) * sag * 0.5 + (x / CW) * 60; x < 0 ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke();
+    for (let k = 0; k < 9; k++) { const x = 30 + k * (CW - 60) / 8, y = y0 + Math.sin((x / CW) * Math.PI * 2 + ph) * sag * 0.5 + (x / CW) * 60 + 14; const col = cols[k % 5];
+      const gr = g.createRadialGradient(x, y, 0, x, y, 70); gr.addColorStop(0, col + '66'); gr.addColorStop(1, col + '00'); g.fillStyle = gr; g.fillRect(x - 70, y - 70, 140, 140);
+      g.fillStyle = col; g.beginPath(); g.ellipse(x, y, 8, 12, 0, 0, 6.283); g.fill(); g.fillStyle = '#06100b'; g.fillRect(x - 5, y - 17, 10, 7); }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+(window as any).play = async () => {
+  const halfW = 3.9, hh = halfW * H / W, cy = hh;
+  const bg = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 2, hh * 2), new THREE.MeshBasicMaterial({ map: wall(halfW, hh) })); bg.position.set(0, cy, -3); sc.add(bg);
+  const seats: [CrackerKind, number, number, number][] = [['saltine', -1.9, 1.6, 1.7], ['round', 1.7, 3.5, 1.5], ['wheat', -0.6, 5.6, 1.7], ['jelly', 2.2, 7.6, 1.5], ['saltine', -2.1, 9.3, 2.3], ['round', 1.6, 11.3, 1.5], ['wheat', -1.2, 13.2, 1.7], ['saltine', 2.0, 14.9, 1.7]];
+  for (const [k, x, y, w] of seats) { const m = cracker(k, w); m.position.set(x, y, 0); sc.add(m); }
+  const o = olive(); o.g.scale.setScalar(1.45); o.g.position.set(-2.1, 9.42, 0.2); glow(-2.1, 10.4, 1.9); sc.add(o.g);
+  await dad(-0.35, 6.6, 'jump', 5);
+  // a party pick and a button to collect
+  view(0, cy, halfW); r.render(sc, cam);
+};
+(window as any).sc = sc; (window as any).render = () => r.render(sc, cam); (window as any).ready = true;
