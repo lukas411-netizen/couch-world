@@ -58,7 +58,7 @@
   #stagebar select { color:var(--ink); background:#17121c; max-width:100%; }
   .row select { grid-column:2 / 4; min-height:42px; border-radius:10px; border:1px solid var(--line); background:#17121c; color:var(--ink); padding:0 10px; font:inherit; font-weight:600; }
   /* the Dad tab: a big picture of him where the game was, and big simple controls */
-  #dadstage { display:none; flex:1; min-height:0; width:100%; position:relative; } body.dadtab #dadstage { display:block; } body.dadtab #frame { display:none; }
+  #dadstage { display:none; flex:1; min-height:0; width:100%; position:relative; } body.dadtab #dadstage { display:block; } body.dadtab #frame, body.ideatab #frame { position:absolute; left:-300vw; height:80vh; }
   #dadLook { width:100%; height:100%; display:block; touch-action:none; cursor:grab; }
   .dadnote { position:absolute; top:14px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,.6); padding:8px 18px; border-radius:20px; font-weight:600; opacity:0; transition:opacity .2s; pointer-events:none; } .dadnote.on { opacity:1; }
   .tiles { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:12px; }
@@ -72,6 +72,17 @@
   .dot { width:44px; height:44px; border-radius:50%; border:3px solid #17121c; cursor:pointer; padding:0; } .dot.on { outline:3px solid var(--gold); }
   .dots input[type=color] { width:52px; height:44px; border-radius:12px; border:1px solid var(--line); background:#17121c; padding:3px; cursor:pointer; }
   .onoff { display:flex; align-items:center; gap:8px; margin-bottom:16px; } .onoff .nm { flex:1; margin:0; } .onoff .btn { min-width:72px; }
+  /* the Ideas tab: a board for photos, drawing and notes */
+  #ideastage { display:none; flex:1; min-height:0; width:100%; align-items:center; justify-content:center; } body.ideatab #ideastage { display:flex; }
+  #ideaboard { position:relative; aspect-ratio:3/2; width:min(100%, calc((100vh - 100px) * 1.5)); background:#f4ecdf; border-radius:18px; overflow:hidden; box-shadow:0 12px 40px rgba(0,0,0,.5); touch-action:none; container-type:inline-size; }
+  #ideaboard .ink { position:absolute; inset:0; width:100%; height:100%; } #ideaboard.drawing { cursor:crosshair; }
+  #ideaboard .it { position:absolute; cursor:grab; user-select:none; } #ideaboard .it.sel { outline:4px solid var(--gold); }
+  #ideaboard .pic { border-radius:1.3cqw; box-shadow:0 4px 14px rgba(0,0,0,.35); }
+  #ideaboard .note { width:21.7%; color:#3a2f12; font:600 1.85cqw 'Segoe Print', 'Comic Sans MS', cursive; box-shadow:0 .5cqw 1.2cqw rgba(0,0,0,.3); }
+  #ideaboard .note .grip { font:600 1.1cqw system-ui, sans-serif; opacity:.45; padding:.3cqw 1.1cqw 0; } #ideaboard .note .txt { min-height:5cqw; padding:.4cqw 1.1cqw 1.1cqw; outline:none; cursor:text; user-select:text; white-space:pre-wrap; }
+  .ideaempty { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:10%; color:#8a7f70; font-size:20px; font-weight:600; pointer-events:none; }
+  .ideatext { width:100%; min-height:84px; border-radius:14px; border:1px solid var(--line); background:#17121c; color:var(--ink); font-family:inherit; padding:12px; font-size:16px; resize:vertical; margin-bottom:10px; }
+  .sendbig { width:100%; min-height:72px; border-radius:18px; border:0; background:var(--go); color:#fff; font-weight:800; font-size:22px; cursor:pointer; margin-bottom:8px; } .sendbig:disabled { opacity:.5; }
   .card.shut { padding:8px 12px; margin-bottom:8px; } .card.shut h3 { margin:0; text-transform:none; letter-spacing:0; color:var(--ink); font-size:16px; }
   .soon { color:var(--dim); padding:30px 10px; text-align:center; }
   #drawer { display:none; }
@@ -99,6 +110,7 @@
 <main>
   <section id="stage">
     <div id="dadstage"></div>
+    <div id="ideastage"></div>
     <div id="frame"><iframe id="game" title="The game" src="keira.html?nointro&nohint&all&kick"></iframe></div>
     <div id="stagebar"></div>
   </section>

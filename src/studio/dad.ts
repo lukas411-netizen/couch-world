@@ -184,4 +184,6 @@ export function dadPanel(p: HTMLElement, ctx: DadCtx) {
   const all = el('button', 'btn', 'Put Dad back how he was'); all.onclick = () => { delete d.look; delete d.hat; delete d.pose; ctx.changed(); show({}); p.textContent = ''; dadPanel(p, ctx); };
   p.append(el('div', 'hint', group === 'pose' ? 'His pose changes in the game as you drag. It sits on top of every move he does. Save keeps it.' : 'Drag Dad to turn him. Let go of a slider and he is rebuilt in about a second. Save puts him in the game.'), all);
 }
+/** a photo of him as he is in the picture, for the idea board */
+export function dadPhoto(): string | null { if (!S.r || !S.root) return null; S.r.render(S.scene, S.cam); const w = Math.min(canvas.width, Math.round(canvas.height * 0.62)), c = document.createElement('canvas'); c.width = w; c.height = canvas.height; c.getContext('2d')!.drawImage(canvas, (canvas.width - w) / 2, 0, w, canvas.height, 0, 0, w, canvas.height); return c.toDataURL('image/png'); }   // just him, not the empty space either side
 (window as any).__dad = S;

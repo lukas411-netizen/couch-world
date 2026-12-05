@@ -7,3 +7,5 @@ src/cast_glb.ts
 src/crop_glb.ts
 art/out/
 art/node_modules
+# ideas Luke sends from the Studio's idea board (pictures and notes, on his PC)
+ideas/

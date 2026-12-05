@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { LIFE } from '../life';
 import { Audio as GameAudio, SFX, SFX_ALL, STOCK, STYLES, type SfxGroup } from '../audio';
 import { movesPanel } from './moves';
-import { dadPanel, dadStage, dadBar, dadFile, pruneDad } from './dad';
+import { dadPanel, dadStage, dadBar, dadFile, pruneDad, dadPhoto } from './dad';
+import { ideaPanel, ideaStage, addPhoto } from './ideas';
 import './retarget';
 import { TUNE, setTune, PRINTS, partsOf, type Tune, type PartTune, type Field } from '../tuning';
 
@@ -23,7 +24,9 @@ const DRAFT = 'cw.studio.draft.v1';
 let savedJson = JSON.stringify(TUNE);
 let tune: Tune = JSON.parse(savedJson);
 try { const d = JSON.parse(localStorage.getItem(DRAFT) || 'null'); if (d && typeof d.hassles === 'object') { tune = { hassles: d.hassles, sounds: d.sounds ?? {}, jump: d.jump ?? {}, dad: d.dad ?? {} }; setTune(tune); } } catch { /* no draft */ }
-let tab: 'dad' | 'hassles' | 'sounds' | 'jump' | 'moves' = 'hassles';
+let tab: 'dad' | 'hassles' | 'sounds' | 'jump' | 'moves' | 'ideas' = 'hassles';
+const gamePhoto = (): string | null => { try { return game()?.__snap?.() ?? null; } catch { return null; } };
+const ideaCtx = { gamePhoto, dadPhoto, changes: () => tune, say: (m: string) => { status(m); setTimeout(() => status(), 2500); } };
 const dadKey = (d: any) => JSON.stringify({ look: d?.look ?? {}, hat: d?.hat ?? {} });   // what his model file is built from (his pose is not: the game reads that itself)
 let savedDad = dadKey(TUNE.dad);
 const dadCtx = { get: () => (tune.dad ??= {}), changed: () => changed() };
@@ -104,7 +107,10 @@ let seatPick = ''; try { const v = localStorage.getItem('cw.studio.seats') ?? ''
 if (seatPick) frame.src = 'keira.html?nointro&nohint&all&kick' + seatPick;
 function stageBar() {
   const bar = $('stagebar'); bar.textContent = '';
-  if (tab === 'dad') { dadBar(bar); return; }
+  if (tab === 'ideas') return;
+  // a photo of what is on screen, straight onto the idea board
+  const snap = el('button', { cls: 'btn small', textContent: '📷 Photo to idea board' }); snap.onclick = () => { const s = tab === 'dad' ? dadPhoto() : gamePhoto(); if (s) { addPhoto(s); ideaCtx.say('Photo is on the idea board'); } };
+  if (tab === 'dad') { dadBar(bar); bar.append(snap); return; }
   const size = (name: string, tablet: boolean) => { const b = el('button', { cls: 'btn small size' + ($('frame').classList.contains('tablet') === tablet ? ' on' : ''), textContent: name }); b.onclick = () => { $('frame').classList.toggle('tablet', tablet); stageBar(); }; return b; };
   const again = el('button', { cls: 'btn small', textContent: 'Start over' }); again.onclick = () => { frame.src = frame.src; };
   const send = el('button', { cls: 'btn small go', textContent: `Send in: ${NAMES[cur] ?? cur}` }); send.onclick = sendOneIn;
@@ -113,6 +119,7 @@ function stageBar() {
   seats.onchange = () => { seatPick = seats.value; try { localStorage.setItem('cw.studio.seats', seatPick); } catch { /* storage blocked */ } frame.src = 'keira.html?nointro&nohint&all&kick' + seatPick; };
   bar.append(size('Phone', false), size('Tablet', true), again, seats);
   if (tab === 'hassles') bar.append(send);
+  bar.append(snap);
 }
 
 // ---------------------------------------------------------------- the close-up picture (tap a part to pick it, drag to move it)
@@ -225,14 +232,16 @@ function panel() {
     for (const d of LIFE) { const b = el('button', { cls: 'chip' + (d.id === cur ? ' on' : '') + (tune.hassles[d.id] ? ' touched' : ''), textContent: NAMES[d.id] ?? d.id }); b.dataset.id = d.id; b.onclick = () => { cur = d.id; sel = null; for (const o of Array.from(chips.children)) o.classList.toggle('on', o === b); controls(); drawLook(); stageBar(); }; chips.append(b); }
     p.append(chips, canvas, el('div', { cls: 'hint', textContent: 'Tap a part to pick it. Drag to move it. The game on the left changes as you go.' }), el('div', { id: 'controls' }));
     controls(); drawLook();
-  } else if (tab === 'sounds') soundPanel(p); else if (tab === 'jump') jumpPanel(p); else if (tab === 'dad') dadPanel(p, dadCtx); else movesPanel(p);
+  } else if (tab === 'sounds') soundPanel(p); else if (tab === 'jump') jumpPanel(p); else if (tab === 'dad') dadPanel(p, dadCtx); else if (tab === 'ideas') ideaPanel(p, ideaCtx); else movesPanel(p);
   document.body.classList.toggle('dadtab', tab === 'dad');
+  document.body.classList.toggle('ideatab', tab === 'ideas');
   if (tab === 'dad') dadStage($('dadstage'), dadCtx);
+  if (tab === 'ideas') ideaStage($('ideastage'));
   stageBar();
 }
 function tabs() {
   const t = $('tabs'); t.textContent = '';
-  for (const [id, name] of [['dad', 'Dad'], ['hassles', 'Hassles'], ['sounds', 'Sounds'], ['jump', 'Jump feel'], ['moves', 'Moves']] as const) { const b = el('button', { cls: 'tab' + (tab === id ? ' on' : ''), textContent: name }); b.onclick = () => { tab = id; tabs(); panel(); }; t.append(b); }
+  for (const [id, name] of [['dad', 'Dad'], ['hassles', 'Hassles'], ['sounds', 'Sounds'], ['jump', 'Jump feel'], ['moves', 'Moves'], ['ideas', 'Ideas']] as const) { const b = el('button', { cls: 'tab' + (tab === id ? ' on' : ''), textContent: name }); b.onclick = () => { tab = id; tabs(); panel(); }; t.append(b); }
 }
 
 // ---------------------------------------------------------------- the sound board: every sound the game makes

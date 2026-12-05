@@ -150,6 +150,8 @@ function draw() {
 // glow: anything bright (rocket flames, jelly cores, stars, trims) blooms
 const useBloom = new URLSearchParams(location.search).has('bloom'); // off: washed the scene out; revisit with selective bloom
 const composer = new EffectComposer(renderer);
+// the Studio's idea board asks for a photo of the game as it is right now
+(window as any).__snap = () => { if (useBloom) composer.render(); else draw(); return canvas.toDataURL('image/jpeg', 0.9); };
 composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.35, 0.3, 1.6);
 composer.addPass(bloom);
