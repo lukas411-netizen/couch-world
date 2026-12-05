@@ -499,6 +499,7 @@ export const SNAP_CYCLE = 3.0, SNAP_OPEN = 1.6;
 export const MAX_STEP = 3.25;
 const SPRING_CLEAR = 8;    // no spring within this far below or above a hassle (16 m), so it has to be steered round or stomped
 const HASSLE_CLEAR = 3.6;   // clear air kept over a hassle (a plain bounce tops out 3.9 above a seat, so Dad can always come down on it)
+const ALL_KINDS = typeof location !== 'undefined' && new URLSearchParams(location.search).get('kinds') === 'all';   // ?kinds=all: every old kind of seat again, to compare
 const RIDER_STEP = 2.6;   // the most a hassle's seat sits above the one below it (round 20)
 /** No near misses (Luke): a jump that tops out up to CATCH short of a seat it is under still makes it (main.ts reachG).
  *  Above that, a seat straight overhead would still look nearly reachable until it clears her head and hands by a good way,
@@ -721,7 +722,7 @@ export class Level {
       this.sinceStar += gap; this.sinceThing += gap;
       // Jet Set Go's star seat comes round often. In Couch World it is the warm breath from below: rare, and giant.
       // round 20 (Luke: "too many at 18. i like safe sliding breaking and spring. we can add to it later"): cushions only come in those four
-      const four = SOLO && this.weird && PLAT_STYLE === 'a';
+      const four = SOLO && this.weird && !ALL_KINDS;   // whichever look the seats have (the original couches again since 2026-12-05)
       if (!four && h > 60 && this.sinceStar > (this.weird ? 250 + R() * 100 : 130 + R() * 60)) { type = 'star'; this.sinceStar = 0; }
       else if (r < 0.07 + (h > 50 ? 0.05 : 0) + (this.bias?.(h * 2).spring ?? 0)) type = 'spring';
       else if (h > 30 && r < 0.13 + 0.16 * d + (kn?.moving ?? 0)) type = 'moving';

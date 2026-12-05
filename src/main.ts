@@ -1725,7 +1725,7 @@ function land(p: Platform) {
     particles.emit(B.x, top, 0.1, 6, { color: [0xd8b898, 0xeee2cc], speed: 1.5, up: 0.6, size: 0.1, life: 0.5, grow: 1 });
     return;
   }
-  if (p.type === 'spring' && !(PLAT_STYLE === 'a' && SOLO && Math.abs(B.x - p.x) > SPRING_HALF)) {   // round 20 (Luke: "if you land beside it's a normal bounce")
+  if (p.type === 'spring' && !(SOLO && !p.look && Math.abs(B.x - p.x) > SPRING_HALF)) {   // round 20 (Luke: "if you land beside it's a normal bounce")
     B.vy = SPRING; gum = false; goal('spring'); launchFx();
     if (SOLO && meta.knobs(top * METERS).snap) {
       // round 5: rusty springs. One good bounce and it snaps
