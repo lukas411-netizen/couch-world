@@ -192,8 +192,8 @@ async function rebuild() {
   $('busy').hidden = false; await sleep(30);
   for (const a of actors) scene.remove(a.root);
   actors = [];
-  const list = who === 'all' ? ['keira', 'mila', 'george'] : who === 'cast' ? ['keira', 'wren', 'dot', 'odd', 'opal', 'proof', 'mila'] : [who];
-  const xs = who === 'all' ? [-0.38, 0.2, 0.72] : who === 'cast' ? [-1.55, -1.1, -0.6, -0.1, 0.36, 0.9, 1.5] : [0];
+  const list = who === 'fam' ? ['dad', 'mom', 'keira', 'mila'] : who === 'all' ? ['keira', 'mila', 'george'] : who === 'cast' ? ['keira', 'wren', 'dot', 'odd', 'opal', 'proof', 'mila'] : [who];
+  const xs = who === 'fam' ? [-0.75, 0, 0.62, 1.1] : who === 'all' ? [-0.38, 0.2, 0.72] : who === 'cast' ? [-1.55, -1.1, -0.6, -0.1, 0.36, 0.9, 1.5] : [0];
   let tris = 0;
   list.forEach((w, i) => {
     const c = build(w, overrides[w], { budget: detail === 'game' ? 30000 : 0, simplify });

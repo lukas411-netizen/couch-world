@@ -16,7 +16,10 @@ export type Who = 0 | 1 | 3 | 4;
 export const PREFIX: Record<Who, string> = { 0: 'Keira', 1: 'Mila', 3: 'Mom', 4: 'Dad' };
 
 /** a colour, or two colours in stripes across the body */
-export type Paint = number | { stripes: [number, number]; n: number };
+export type Paint = number | { stripes: [number, number]; n: number }
+  // round 14: one flat colour (the check doesn't show through); a loud print (flowers of two colours on a ground);
+  // two colours, one above a height and one below it (0..1 up the part: a speedo, bare legs underneath)
+  | { solid: number } | { print: [number, number, number] } | { band: [number, number]; at: number };
 export interface Fit {
   id: string; who: Who; name: string;
   /** model part (without the person's prefix) -> paint. 'hue' shifts the part's own colours instead (Dad's check) */
@@ -45,6 +48,12 @@ export const FITS: Fit[] = [
   { id: 'usual-4', who: 4, name: 'Everyday', parts: {}, chip: [0xb8312c, 0x2a2420] },
   { id: 'flannel', who: 4, name: 'New Flannel', jar: 'flannel', parts: { plaid: { hue: 0.42, sat: 0.8, light: 0.85 }, shirt: { hue: 0.42, sat: 0.8, light: 0.85 } }, chip: [0x2f6a4c, 0x23324a] },
   { id: 'dad-blue', who: 4, name: 'Blue Check', price: 30, parts: { plaid: { hue: 0.6, sat: 0.75, light: 0.9 }, shirt: { hue: 0.6, sat: 0.75, light: 0.9 } }, chip: [0x2f4f8c, 0x1d2233] },
+  // round 14 (Luke: "things that make him look a bit ridiculous"): Dad's old football gear, a beach day, his 1975 wedding
+  // suit, and a ski trip from 1986. Each has its own bits (helmet, shades, bow tie, goggles: main.ts dadKit)
+  { id: 'dad-football', who: 4, name: 'Old Football Gear', price: 60, parts: { plaid: { solid: 0x7a1f2b }, shirt: { solid: 0x7a1f2b }, shorts: { solid: 0xe8e1cf }, shoes: 0x2a2420, socks: { band: [0x7a1f2b, 0x7a1f2b], at: 2 }, sockband: 0x7a1f2b }, chip: [0x7a1f2b, 0xe0b23a] },
+  { id: 'dad-beach', who: 4, name: 'Beach Day', price: 40, parts: { plaid: { print: [0x1f8fa0, 0xf2c94c, 0xef6f5c] }, shirt: { print: [0x1f8fa0, 0xf2c94c, 0xef6f5c] }, shorts: { band: [0xe6b998, 0xe6b998], at: 2 }, shoes: 0xe6b998, socks: { band: [0xe8b996, 0xe8b996], at: 2 }, sockband: 0xe6b998, cap: 0xf4f0e4, capfront: 0xf4f0e4, cappeak: 0x1f8fa0 }, chip: [0x1f8fa0, 0xf2c94c] },
+  { id: 'dad-wedding', who: 4, name: 'Wedding 1975', price: 90, parts: { plaid: { solid: 0x9cc3e0 }, shirt: { solid: 0x9cc3e0 }, shorts: { solid: 0x9cc3e0 }, shoes: 0xf4f1ea, socks: { solid: 0xf4f1ea }, sockband: 0xf4f1ea, cap: 0x9cc3e0, capfront: 0x9cc3e0, cappeak: 0x9cc3e0 }, chip: [0x9cc3e0, 0x7a2440] },
+  { id: 'dad-ski', who: 4, name: "Ski Trip '86", price: 120, parts: { plaid: { stripes: [0x2fd3c2, 0xf0459a], n: 7 }, shirt: { stripes: [0x2fd3c2, 0xf0459a], n: 7 }, shorts: { solid: 0x3b2b7a }, shoes: 0xf4f1ea, sockband: 0xf0459a, cap: 0xf2e03a, capfront: 0xf2e03a, cappeak: 0x3b2b7a }, chip: [0x2fd3c2, 0xf0459a] },
   { id: 'dad-hivis', who: 4, name: 'Hi-Vis', price: 150, parts: { plaid: { hue: 0.065, sat: 1.15, light: 1.35 }, shirt: { hue: 0.065, sat: 1.15, light: 1.35 }, cap: 0xf06a1c, capfront: 0xf06a1c }, chip: [0xf26a1b, 0x2a2420] },
 ];
 
@@ -99,4 +108,6 @@ export function somethingToBuy() {
   return meta.UPGRADES.some((u) => { const c = meta.upPrice(u.id); return c > 0 && c <= p; })
     || [...FITS, ...EXTRAS].some((x) => x.price && !bought().has(x.id) && x.price <= p);
 }
+/** round 15: the Catwalk is clothes only, so its dot is only for clothes you can afford */
+export function clothesToBuy() { const p = meta.pennies(); return [...FITS, ...EXTRAS].some((x) => x.price && !bought().has(x.id) && x.price <= p); }
 export const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
