@@ -7,4 +7,4 @@ Needs a cloud environment with api.meshy.ai (key is added by the proxy) and `pip
 2. tools/finish.py olive|nib|pickle -> out/<name>.glb (feet at 0, 1 unit tall, 12k tris, 1024 JPEG, roughness 0.28).
    nib: lower body squashed to a stub, round top sliced on a slant and capped with a cut-salami face, red graded darker, fat flecks.
 3. Pictures: vite on 5174, `node tools/levels/shot.cjs out.png "await window.meshy(1.7, turn)" 1200 520 2` (tools/levels/view.ts).
-Credits: 229 used (280 -> 51). Resets 29 Dec 2026.
+Credits: about 220 used here on 2026-12-05; another thread used ~50 the same day. 9 left. Resets 29 Dec 2026.

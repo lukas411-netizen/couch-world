@@ -43,7 +43,7 @@ if name=='nib':
     im.save('/tmp/cap.png'); ci=bpy.data.images.load('/tmp/cap.png'); ci.pack()
     capmat=bpy.data.materials.new('cut'); capmat.use_nodes=True; n=capmat.node_tree; bs=n.nodes['Principled BSDF']; t=n.nodes.new('ShaderNodeTexImage'); t.image=ci; n.links.new(t.outputs[0],bs.inputs['Base Color']); bs.inputs['Roughness'].default_value=0.3
     me.materials.append(capmat)
-extra=[]
+extra=[]; BROW=0.75; BROW_IT=int(os.environ.get('BROW_IT','18'))
 def plain(nm,col,rough=0.3):
     m=bpy.data.materials.new(nm); m.use_nodes=True; b=m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(*[((c/255)**2.2) for c in col],1); b.inputs['Roughness'].default_value=rough; return m
 def prim(op,mat,**kw):
@@ -59,7 +59,11 @@ if name=='olive2':
     bm=bmesh.new(); bm.from_mesh(me)
     geom=list(bm.faces)+list(bm.edges)+list(bm.verts)
     r=bmesh.ops.bisect_plane(bm,geom=geom,plane_co=(0,0,top),plane_no=(0,0,1),clear_outer=True,dist=1e-5)
-    cv=[v for v in r['geom_cut'] if isinstance(v,bmesh.types.BMVert)]; cen=sum((v.co for v in cv),Vector())/len(cv); R=max((v.co-cen).length for v in cv)
+    # Luke: lose the heavy brow -> melt the sculpted brow ridge down to a soft one
+    bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=1e-5)
+    zb0=min(v.co.z for v in bm.verts); zb1=max(v.co.z for v in bm.verts); bv=[v for v in bm.verts if v.co.y<-0.05 and BROW<(v.co.z-zb0)/(zb1-zb0)<0.975]
+    for _ in range(BROW_IT): bmesh.ops.smooth_vert(bm,verts=bv,factor=0.5,use_axis_x=True,use_axis_y=True,use_axis_z=True)
+    cv=[v for v in bm.verts if v.is_valid and abs(v.co.z-top)<1e-4]; cen=sum((v.co for v in cv),Vector())/len(cv); R=max((v.co-cen).length for v in cv)
     bm.to_mesh(me); bm.free()
     red=plain('pimento',(226,44,38),0.22); ring=plain('ring',(84,108,30)); wood=plain('wood',(226,196,140),0.6)
     o=prim(bpy.ops.mesh.primitive_uv_sphere_add,red,radius=R*0.92,location=(cen.x,cen.y,top+0.01),segments=24,ring_count=12); o.scale=(1,1,0.62); bpy.ops.object.shade_smooth()
@@ -74,6 +78,18 @@ if name=='olive2':
 img=bpy.data.images['Image_0']; img.file_format='PNG'; img.filepath_raw='/tmp/tex_%s.png'%name; img.save()
 im=Image.open('/tmp/tex_%s.png'%name).convert('RGB').resize((1024,1024),Image.LANCZOS); hsv=np.array(im.convert('HSV')).astype(np.float32)/255.
 h,s,v=hsv[...,0],hsv[...,1],hsv[...,2]
+def posmap(N=1024):
+    # where on the model each texture pixel sits (Blender x, y, z; front is -y); nan where the texture is unused
+    pm=np.full((N,N,3),np.nan,np.float32); uvl=me.uv_layers.active.data
+    for poly in me.polygons:
+        if poly.material_index!=0 or len(poly.loop_indices)!=3: continue
+        uv=np.array([[uvl[i].uv[0]*N,(1-uvl[i].uv[1])*N] for i in poly.loop_indices]); P3=np.array([me.vertices[me.loops[i].vertex_index].co[:] for i in poly.loop_indices])
+        x0,y0=np.floor(uv.min(0)-1).astype(int).clip(0,N-1); x1,y1=np.ceil(uv.max(0)+1).astype(int).clip(0,N-1)
+        xs,ys=np.meshgrid(np.arange(x0,x1+1)+0.5,np.arange(y0,y1+1)+0.5); T=np.array([uv[1]-uv[0],uv[2]-uv[0]]).T; det=np.linalg.det(T)
+        if abs(det)<1e-9: continue
+        q=np.linalg.solve(T,np.stack([xs.ravel()-uv[0,0],ys.ravel()-uv[0,1]])); b,c=q; a=1-b-c; ok=(a>=-0.6/ max(1,abs(det))**0.5-0.02)&(b>=-0.05)&(c>=-0.05)&(a>=-0.05)
+        pts=np.outer(a,P3[0])+np.outer(b,P3[1])+np.outer(c,P3[2]); yy=ys.ravel().astype(int)[ok]; xx=xs.ravel().astype(int)[ok]; pm[yy,xx]=pts[ok]
+    return pm
 if name=='nib':
     m=(s>0.45)&((h<0.06)|(h>0.93))
     rnd=np.random.default_rng(3); fl=Image.new('L',(1024,1024),0); d=ImageDraw.Draw(fl)
@@ -84,9 +100,32 @@ if name=='nib':
     f=fl*m; s2=s2*(1-f*0.75); v2=v2*(1-f)+f*0.95; h2=np.where(f>0.3,0.06,h2); h,s,v=h2,s2,v2
 if name=='olive2':
     g=(s>0.35)&(h>0.2)&(h<0.4); hg,sg,vg=0.25,0.8,np.median(v[g])
-    red=(s>0.5)&((h<0.05)|(h>0.94)); v=np.where(red,v*0.8*min(1,vg/max(1e-3,np.median(v[red]))),v)
+    h0,s0,v0=h.copy(),s.copy(),v.copy()
+    red=(s>0.5)&((h<0.05)|(h>0.94))
     body=red|((h>0.07)&(h<0.45)&(s>0.18)&(v>0.18))   # belly patch, old cap and skin all become one olive green
-    h=np.where(body,hg,h); s=np.where(body,sg,s)
+    pm=posmap(); zs_=[v_.co.z for v_ in me.vertices]; zmn=min(zs_); zH=max(zs_)-zmn; zf=(pm[...,2]-zmn)/zH; front=pm[...,1]<-0.05; X=pm[...,0]; Z=pm[...,2]
+    white=(s0<0.22)&(v0>0.7)&front&(zf>0.5)
+    cs=[]; 
+    for sgn in (-1,1):
+        m_=white&(X*sgn>0.02); cx,cz=np.median(X[m_]),np.median(Z[m_]); Re=np.percentile(np.hypot(X[m_]-cx,Z[m_]-cz),90); cs.append((cx,cz,Re))
+    Re=min(c[2] for c in cs); d=np.minimum(*[np.hypot(X-c[0],Z-c[1]) for c in cs]); ezf=(np.mean([c[1] for c in cs])-zmn)/zH
+    ineye=front&(white|((d<Re*0.7)&((v0<0.5)|(h0>0.2)))&(d<Re*1.3))
+    # one colour everywhere; a little of the painted shading kept on the face only
+    keep=np.clip((zf-0.5)/0.12,0,1)*0.45; keep=np.nan_to_num(keep)
+    h=np.where(body,hg,h); s=np.where(body,sg,s); v=np.where(body,vg+(np.where(red,vg,v0)-vg)*keep,v)
+    brow=(v0<0.5)&front&(zf>ezf-0.04)&~ineye          # the black brow and lashes become plain skin
+    h=np.where(brow,hg,h); s=np.where(brow,sg,s); v=np.where(brow,vg,v)
+    # the painted eyes go (skin colour); real toy eyeballs are set into the sockets below
+    eyeall=front&(d<Re*1.45)&(zf>ezf-0.12)
+    h=np.where(eyeall,hg,h); s=np.where(eyeall,sg,s); v=np.where(eyeall,vg*0.9,v)
+    EY=[(c[0],float(np.nanmedian(pm[...,1][white&(np.hypot(X-c[0],Z-c[1])<Re)])),c[1]) for c in cs]; ER=Re
+    # texture gutters (pixels no triangle covers) take their neighbour's colour so no dark seams show
+    ok=~np.isnan(pm[...,0])
+    for _ in range(6):
+        for dy,dx in ((0,1),(0,-1),(1,0),(-1,0)):
+            src=np.roll(ok,(dy,dx),(0,1))&~ok
+            for arr in (h,s,v): arr[src]=np.roll(arr,(dy,dx),(0,1))[src]
+            ok=ok|src
 if name in('olive','olive2'):
     m=(s>0.3)&(h>0.2)&(h<0.42); h=np.where(m,h-0.035,h); s=np.where(m,s*0.92,s)
 out=Image.fromarray((np.stack([h,s,v],-1)*255).clip(0,255).astype(np.uint8),'HSV').convert('RGB'); out.save('/tmp/tex2_%s.png'%name)
@@ -95,6 +134,18 @@ mat=ob.material_slots[0].material
 for n in mat.node_tree.nodes:
     if n.type=='TEX_IMAGE': n.image=ni
     if n.type=='BSDF_PRINCIPLED': n.inputs['Roughness'].default_value=0.28; n.inputs['Metallic'].default_value=0.0
+if name=='olive2':
+    wh=plain('eyewhite',(250,250,246),0.15); iri=plain('iris',(96,58,24),0.2); blk=plain('pupil',(8,8,8),0.1)
+    for (ex,ey,ez) in EY:
+        r_=ER*1.0; inx=-0.12*ex
+        o=prim(bpy.ops.mesh.primitive_uv_sphere_add,wh,radius=r_,location=(ex,ey+r_*0.25,ez),segments=20,ring_count=12); o.scale=(1,0.6,1.05); bpy.ops.object.shade_smooth()
+        o=prim(bpy.ops.mesh.primitive_uv_sphere_add,iri,radius=r_*0.5,location=(ex+inx,ey-r_*0.22,ez-r_*0.1),segments=16,ring_count=10); o.scale=(1,0.45,1); bpy.ops.object.shade_smooth()
+        o=prim(bpy.ops.mesh.primitive_uv_sphere_add,blk,radius=r_*0.27,location=(ex+inx,ey-r_*0.36,ez-r_*0.1),segments=14,ring_count=8); o.scale=(1,0.4,1); bpy.ops.object.shade_smooth()
+if name=='olive2':
+    bro=plain('brow',(70,90,24),0.3)
+    for (ex,ey,ez) in EY:
+        sg_=1 if ex>0 else -1
+        o=prim(bpy.ops.mesh.primitive_uv_sphere_add,bro,radius=ER*0.75,location=(ex*0.9,ey-ER*0.05,ez+ER*1.3),segments=16,ring_count=8); o.scale=(1,0.9,0.17); o.rotation_euler=(0.35,sg_*0.28,sg_*0.3); bpy.ops.object.shade_smooth()
 for o in extra: o.select_set(True)
 bpy.context.view_layer.objects.active=ob; ob.select_set(True)
 if extra: bpy.ops.object.join(); bpy.ops.object.transform_apply(location=True,rotation=True,scale=True); me=ob.data
