@@ -5164,7 +5164,7 @@ let bossCp = params.has('bossm') ? 0 : meta.bossDone();                        /
 const bossBeat = new Set<number>();
 let arena: null | { m: number; y: number; g: THREE.Group; seat: boolean; over: boolean; done: boolean } = null;
 let BOSS: BossFight | RemoteFight | null = null; const bossSeen = new Set<number>();
-const BF = { ground: true, hurt: 0, runT: 0, end: '' as '' | 'win' | 'lose', cheer: false, legs: { UpperLeg_L: [0, 0, 0], UpperLeg_R: [0, 0, 0], LowerLeg_L: [0, 0, 0], LowerLeg_R: [0, 0, 0], Spine: [0.1, 0, 0] } as Record<string, [number, number, number]> };
+const BF = { ground: true, hurt: 0, runT: 0, end: '' as '' | 'win' | 'lose', cheer: false, legs: { UpperLeg_L: [0, 0, 0], UpperLeg_R: [0, 0, 0], LowerLeg_L: [0, 0, 0], LowerLeg_R: [0, 0, 0], Spine: [0.1, 0, 0] } as Record<string, [number, number, number]>, stand: { UpperLeg_L: [-0.04, 0, 0], UpperLeg_R: [-0.04, 0, 0], LowerLeg_L: [0.06, 0, 0], LowerLeg_R: [0.06, 0, 0], Spine: [0.04, 0, 0] } as Record<string, [number, number, number]> };
 function bossOff() {
   if (BOSS) { BOSS.dispose(); BOSS = null; (bob as CastHero).ov = null; (bob as CastHero).tip = 0; }
   if (arena) { scene.remove(arena.g); arena = null; }
@@ -5290,14 +5290,14 @@ function bossStep(dt: number) {
         L.LowerLeg_L[0] = 0.3 + Math.max(0, Math.cos(p)) * 1.0; L.LowerLeg_R[0] = 0.3 + Math.max(0, -Math.cos(p)) * 1.0;
         h.ov = L; h.ovW = 1;
         if (Math.floor(p / Math.PI) !== Math.floor((p - dt * 12) / Math.PI) && Math.random() < 0.5) particles.emit(B.x - cartDir * 0.2, F + 0.04, 0.3, 1, { color: [0xd9c3a0, 0xf2e6cf], speed: 0.6, up: 0.5, size: 0.07, life: 0.3 });
-      } else h.ov = null;
+      } else { h.ov = BF.stand; h.ovW = 1; }   // Luke 2026-12-05 ("he looks like he's sitting on the couch"): stood still in a boss fight his legs are straight under him, not the easy slouch
       (bob as any).airVy = null;
     } else { h.ov = null; if (!h.moveK) bob.play(B.vy > 1 ? 'jump' : 'fall', 0.1); (bob as any).airVy = B.vy; }
     bob.idle = false; { const want = BF.ground ? 0 : cartDir * Math.max(0.38, Math.min(0.85, Math.abs(B.vx) / BOSS_RUN)); bob.lean += (want - bob.lean) * Math.min(1, dt * 14); }   // Luke 2026-12-05 ("he's back to jumping leaned back"): in the air he always leans into the way he faces, as much as in a climb, however slowly he is moving   // on the ground he is turned side on, and the climb's sideways lean would tip him over backwards
     const face = moving ? cartDir * (0.75 + 0.45 * Math.min(1, Math.abs(B.vx) / 3)) : BF.ground ? THREE.MathUtils.clamp((f.x - B.x) * 0.4, -0.5, 0.5) : cartDir * 0.35;
     bob.twirl += (face - bob.twirl) * Math.min(1, dt * 12);
     // side on, his easy slouch reads as falling over backwards: he is tipped forward the way he faces, more when he runs
-    h.tip += ((BF.ground ? 0.1 + Math.abs(bob.twirl) * (moving ? 0.42 : 0.26) : 0.1) - h.tip) * Math.min(1, dt * 12); if (Math.abs(h.tip) < 0.004) h.tip = 0;
+    h.tip += ((BF.ground ? (moving ? 0.1 : 0.2) + Math.abs(bob.twirl) * (moving ? 0.42 : 0.3) : 0.1) - h.tip) * Math.min(1, dt * 12); if (Math.abs(h.tip) < 0.004) h.tip = 0;
   } else { h.tip = 0; h.ov = null; bob.play('fall', 0.1); (bob as any).airVy = B.vy; }
   camTargetY = F + halfH - BOSS_FLOOR;
   level.target.x = B.x; level.target.y = B.y; level.view.x = camera.position.x; level.view.y = camera.position.y; level.view.d = camera.position.z;
@@ -5759,7 +5759,7 @@ function warm() {
     bossCss(); document.body.appendChild(go);
   }
   (window as any).__storm = { STORM, zapped, get stops() { return startStops(); }, get haz() { const h = level.hazards.map((z) => Math.round(z.y * METERS)); const w = window as any; w.__firstHz = w.__firstHz || []; w.__hzSeen = w.__hzSeen || new Set(); for (const z of level.hazards) if (!w.__hzSeen.has(z)) { w.__hzSeen.add(z); w.__firstHz.push(Math.round(z.y * METERS)); } return h; } };
-  (window as any).__truck = (x = 1.6, open = 0) => { if (!arena) return null; const t = makeTruck(); t.g.position.set(x, arena.y, -0.4); t.hood.rotation.z = -open; t.engine.visible = open > 0; scene.add(t.g); return t; };
+  (window as any).__truck = (x = 1.6, open = 0) => { if (!arena) return null; const t = makeTruck(); t.g.position.set(x, arena.y, -0.2); t.hood.rotation.z = -open; t.engine.visible = open > 0; scene.add(t.g); return t; };
   (window as any).__boss = { get fight() { return BOSS; }, get arena() { return arena; }, BF, get cp() { return bossCp; }, begin() { if (arena && !BOSS) { B.x = 0; arena.over = true; bossBegin(); } }, hit(n = 1) { for (let i = 0; i < n; i++) { if (BOSS) { if (BOSS.phase === 'fight') (BOSS as any).damage(1); } } } };
   (window as any).__r19 = { get dead() { return dead; }, killedBy, undies,
     /** test hook: put a creature just above him. kind 'brick' | 'bunny' | 'crumb' */
