@@ -41,7 +41,10 @@ export const AFTER: Scene[] = [
   { id: 'd-springs', when: (c) => c.me === 'dad', lines: [['dad', 'Who put springs in there?'], ['iris', "It's a couch, Dad. Couches have springs."], ['dad', '...Huh.']] },
   { id: 'd-pulled', when: (c) => c.me === 'dad', lines: [['dad', 'I think I pulled something.'], ['mom', 'You pulled the cushion off, dear.'], ['dad', 'That too.']] },
   { id: 'd-short', when: (c) => c.me === 'dad' && short(c), lines: [['iris', 'That was {m} metres.'], ['dad', 'Felt like more.'], ['lulu', 'It was not more.']] },
-  { id: 'd-long', when: (c) => c.me === 'dad' && long(c), lines: [['mom', 'Where on earth have you been?'], ['dad', 'Up.'], ['mom', 'Up where?'], ['dad', 'Just... up.']] },
+  // Luke 2026-12-04: "we need a new line instead of ... up... just up. lets keep the Where have you been." He picked these two
+  // from ten ("haha i love ... lets use them both"); the picker takes them in turns.
+  { id: 'd-long', when: (c) => c.me === 'dad' && long(c), lines: [['mom', 'Where have you been?'], ['dad', "Deep. There's a whole economy down there."]] },
+  { id: 'd-long2', when: (c) => c.me === 'dad' && long(c), lines: [['mom', 'Where have you been?'], ['dad', 'I was gone five minutes.'], ['iris', "It's Tuesday."]] },
   { id: 'd-best', when: (c) => c.me === 'dad' && c.best, lines: [['lulu', 'DAD! That is your best ever!'], ['dad', 'Is it?'], ['dad', 'Write it down. Nobody will believe me.']] },
   { id: 'd-work', when: (c) => c.me === 'dad', lines: [['dad', 'I worked all day for this.'], ['mom', 'You worked all day so you could fall into a couch?'], ['dad', 'Apparently.']] },
   { id: 'd-dog', when: (c) => c.me === 'dad', lines: [['geo', 'Woof.'], ['dad', "Don't you start."]] },
