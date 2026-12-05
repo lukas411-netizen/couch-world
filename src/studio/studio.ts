@@ -94,12 +94,18 @@ function sendOneIn() {
   if (h) sent.push(h); else { status('No free seat just above. Try again in a second'); setTimeout(() => status(), 2500); }
 }
 const sent: any[] = [];
+const SEATS: [string, string][] = [['', 'Seats: little couches (in the game)'], ...['corduroy', 'plump with a button', 'boxed with piping', 'striped', 'tufted', 'two seats', 'plaid', 'patched', 'quilted'].map((n, i) => ['&plat=a&cush=' + (i + 1), 'Seats: cushions, ' + n] as [string, string]), ['&plat=b', "Seats: Dad's stuff"], ['&plat=c', 'Seats: the couch insides'], ['&kinds=all', 'Seats: every old kind']];
+let seatPick = ''; try { const v = localStorage.getItem('cw.studio.seats') ?? ''; if (SEATS.some((x) => x[0] === v)) seatPick = v; } catch { /* storage blocked */ }
+if (seatPick) frame.src = 'keira.html?nointro&nohint&all' + seatPick;
 function stageBar() {
   const bar = $('stagebar'); bar.textContent = '';
   const size = (name: string, tablet: boolean) => { const b = el('button', { cls: 'btn small size' + ($('frame').classList.contains('tablet') === tablet ? ' on' : ''), textContent: name }); b.onclick = () => { $('frame').classList.toggle('tablet', tablet); stageBar(); }; return b; };
   const again = el('button', { cls: 'btn small', textContent: 'Start over' }); again.onclick = () => { frame.src = frame.src; };
   const send = el('button', { cls: 'btn small go', textContent: `Send in: ${NAMES[cur] ?? cur}` }); send.onclick = sendOneIn;
-  bar.append(size('Phone', false), size('Tablet', true), again);
+  // seats to try (the game's own try-out switches; this only changes what you see here, it is not saved into the game)
+  const seats = el('select', { cls: 'btn small' }); for (const [v, n] of SEATS) seats.append(el('option', { value: v, textContent: n })); seats.value = seatPick;
+  seats.onchange = () => { seatPick = seats.value; try { localStorage.setItem('cw.studio.seats', seatPick); } catch { /* storage blocked */ } frame.src = 'keira.html?nointro&nohint&all' + seatPick; };
+  bar.append(size('Phone', false), size('Tablet', true), again, seats);
   if (tab === 'hassles') bar.append(send);
 }
 
