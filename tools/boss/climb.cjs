@@ -19,6 +19,7 @@ const save = `try { const s = (k, v) => localStorage.setItem('cw.' + k, typeof v
     await page.evaluate(() => window.__boss.hit(10)); for (let i = 0; i < 40; i++) { await page.mouse.click(200, 400); await page.clock.runFor(400); if (!(await st()).fight) break; }
     console.log('won', JSON.stringify(await st())); await page.clock.runFor(1500); await page.screenshot({ path: path.join(OUT, 'c2-won.png') });
     for (let i = 0; i < 16; i++) { await page.clock.runFor(500); s = await st(); } console.log('climbing on', JSON.stringify(s));
+    for (let i = 0; i < 60; i++) { await page.clock.runFor(500); s = await st(); if (s.fight || s.state !== 'play') break; } console.log('second boss in the same climb', JSON.stringify(s)); await page.screenshot({ path: path.join(OUT, 'c2b-second.png') });
     await page.evaluate(() => window.__game.gameOver()); await page.clock.runFor(3000); await page.evaluate(() => window.__game.play(4, false, true)); await page.clock.runFor(1500);
     console.log('next climb', JSON.stringify(await st())); await page.screenshot({ path: path.join(OUT, 'c3-next.png') });
   }

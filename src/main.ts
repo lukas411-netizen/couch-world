@@ -54,6 +54,7 @@ import { SKINS, ALL_PALETTES } from './palettes';
 import { load as loadSave, store, K, STAGE } from './save';
 import { fontsReady } from './fonts';
 import { BossFight, makeArena, bossCss } from './boss';
+import { VacuumFight } from './boss2';
 
 // ---------------------------------------------------------------- tuning
 const G = 32;            // gravity
@@ -460,7 +461,8 @@ function pitStep(dt: number) {
 function refill() { B.boostReady = true; airMove = 1; if (BDAY) { for (let i = 0; i < charges.length; i++) charges[i] = MAX_CHARGES[i]; pugCharge = 1; } }
 function kick() {
   if (pit && state === 'play' && !paused) { pitTap(); return; }   // round 14: a tap gets him up off a pit stop
-  if (BOSS && state === 'play' && !paused) { if (!bossTap()) return; }   // the boss fight: a tap on the ground is a jump; in the air it is his move
+  if (BOSS && state === 'play' && !paused) { if (!bossTap()) return; }
+  if (!kickOwned()) return;   // the kick is won from the first boss   // the boss fight: a tap on the ground is a jump; in the air it is his move
   if (state !== 'play' || paused || kickCD > 0 || B.rush > 0 || hold || dead > 0) return;
   const who = me(), id = meId();
   if (id === 'dad') return dadTap();
@@ -1373,7 +1375,7 @@ function play(who?: number, daily?: boolean, now = false) {
   outro = null;
   if (SOLO) {
     // out of the living room and onto the big sofa at the bottom of the couch (or, by the elevator, at a 500 m mark)
-    setupRun(dailyRun ? 0 : BOSS_LINK ? BOSS_MARKS[0] - 6 : Number(params.get('from')) || liftNow());   // ?boss: just under the boss. A boss beaten since the game was opened: from its cushion
+    setupRun(dailyRun ? 0 : BOSS_LINK ? BOSS_MARKS[BOSS_N] - 6 : Number(params.get('from')) || liftNow());   // ?boss: just under the boss. A boss beaten since the game was opened: from its cushion
     leaveRoom();
     kids.forEach((k, i) => { k.root.visible = i === who; });
     bob.root.scale.setScalar(me().scale); bob.root.position.set(0, run.base, 0);
@@ -3992,7 +3994,7 @@ function nearJar() {
 }
 let liftSel = -1;
 /** where a climb may start: the bottom, and nothing else until the first boss is beaten. After that its cushion, and (with the elevator) the stops above it */
-function startStops() { if (!SOLO || !bossCp) return [0]; return [0, bossCp, ...(meta.upLevel('lift') ? meta.liftStops(save.best).filter((s2) => s2 > bossCp) : [])]; }
+function startStops() { if (!SOLO || !bossCp) return [0]; return [0, ...BOSS_MARKS.filter((k) => k <= bossCp)]; }
 function liftNow() { if (!SOLO) return 0; const st = startStops(); return st.includes(liftSel) ? liftSel : st[st.length - 1]; }
 function setLiftUi() {
   const b = document.getElementById('liftBtn'); if (!b) return;
@@ -5148,14 +5150,19 @@ function step(dt: number) {
 // tap is now jump and whatever weapon you have you can use ... if you die start over, if you win a celebration and keep
 // going. now you start at that level until you exit the game." One boss so far, at 1000 m. ?boss goes straight to it.
 // Claude's reading of the tap: on the ground a tap jumps; in the air a tap is his kick (or the football).
-const BOSS_MARKS = [Math.max(20, Number(params.get("bossm")) || 1000)];   // ?bossm=60 puts it at 60 m, for trying the walk up to it
+// Luke 2026-12-05: "also do another boss for 2000 meters ... the first boss earns you the kick". Two bosses: the list at 1000 m,
+// the vacuum at 2000 m. ?boss is the first, ?boss=2 the second (he has the kick there). ?bossm=40 puts them at 40 m and 80 m.
+const BOSS_MARKS = params.has('bossm') ? [Math.max(20, Number(params.get('bossm')) || 40), Math.max(20, Number(params.get('bossm')) || 40) * 2] : [1000, 2000];
+const BOSS_N = params.get('boss') === '2' ? 1 : 0;
+/** his kick is the prize for the first boss: before that a tap in a climb does nothing */
+function kickOwned() { return !SOLO || bossCp >= BOSS_MARKS[0] || (BOSS_LINK && BOSS_N >= 1) || params.has('kick'); }   // ?bossm=60 puts it at 60 m, for trying the walk up to it
 const BOSS_LINK = SOLO && params.has('boss');
 const BOSS_RUN = 6.2, BOSS_JUMP = 15, BOSS_FLOOR = 2.9;   // run speed, jump speed (about 3.1 high), how far the cushion sits above the bottom of the screen
 const BOSS_G_UP = 36, BOSS_G_DOWN = 40;   // Luke 2026-12-05 asked for a snappier jump and a quicker fall; 46 and 66 was "way worse" and left no time to kick in the air. This is 0.81 s in the air (the first build was 0.9 s at 32 both ways)
 let bossCp = params.has('bossm') ? 0 : meta.bossDone();                        // the last boss beaten since the game was opened: climbs start there (not saved: gone when the game is closed)
 const bossBeat = new Set<number>();
 let arena: null | { m: number; y: number; g: THREE.Group; seat: boolean; over: boolean; done: boolean } = null;
-let BOSS: BossFight | null = null, bossSeen = false;
+let BOSS: BossFight | VacuumFight | null = null; const bossSeen = new Set<number>();
 const BF = { ground: true, hurt: 0, runT: 0, end: '' as '' | 'win' | 'lose', cheer: false, legs: { UpperLeg_L: [0, 0, 0], UpperLeg_R: [0, 0, 0], LowerLeg_L: [0, 0, 0], LowerLeg_R: [0, 0, 0], Spine: [0.1, 0, 0] } as Record<string, [number, number, number]> };
 function bossOff() {
   if (BOSS) { BOSS.dispose(); BOSS = null; (bob as CastHero).ov = null; (bob as CastHero).tip = 0; }
@@ -5165,6 +5172,7 @@ function bossOff() {
 /** a climb is starting: is there a boss up ahead? */
 function bossArm() {
   bossOff();
+  if (SOLO && ui.hint) ui.hint.textContent = kickOwned() ? 'Drag to steer · Tap to kick' : 'Drag to steer';
   if (!SOLO || dailyRun) return;
   const m = BOSS_MARKS.find((k) => k > run.startM && true);
   if (m === undefined) return;
@@ -5174,7 +5182,13 @@ function bossArm() {
  *  and there is always a plain seat just under it to come up from */
 function bossClear() {
   const a = arena; if (!a) return;
-  if (a.done) { if (camY - halfH - 5 > a.y) { scene.remove(a.g); arena = null; } return; }
+  if (a.done) {
+    if (camY - halfH - 5 > a.y) {   // that one is behind him: the next boss up the couch, if there is one, is armed for this same climb
+      scene.remove(a.g); arena = null;
+      const m = BOSS_MARKS.find((k) => k > a.m); if (m !== undefined) { const y = m / METERS; arena = { m, y, g: makeArena(y, wrapW), seat: false, over: false, done: false }; scene.add(arena.g); }
+    }
+    return;
+  }
   if (level.topY < a.y - 8) return;
   const lo = a.y - 1.7, hi = a.y + 14;
   const kill = <T extends { y: number }>(list: T[], obj: (o: T) => THREE.Object3D, from = lo) => { for (let i = list.length - 1; i >= 0; i--) { const o = list[i]; if (o.y > from && o.y < hi) { level.scene.remove(obj(o)); list.splice(i, 1); } } };
@@ -5197,11 +5211,13 @@ function bossBegin() {
   particles.emit(B.x, a.y + 0.05, 0.3, 16, { color: [0xd9c3a0, 0xf2e6cf, 0xffffff], speed: 2.4, up: 1.2, size: 0.12, life: 0.6, grow: 0.8, spread: 1.2 });
   document.body.classList.add('bossing'); show(ui.hint, false); if (teachEl) show(teachEl, false);
   camTargetY = a.y + halfH - BOSS_FLOOR;
-  BOSS = new BossFight({
+  const bi = Math.max(0, BOSS_MARKS.indexOf(a.m));
+  BOSS = new (bi === 1 ? VacuumFight : BossFight)({
+    kick: kickOwned(),
     scene, audio, pops: ui.pops, emit: (x, y, z, n, o) => particles.emit(x, y, z, n, o), toScreen,
     shake: (k) => { shake = Math.max(shake, k); }, vibrate, hitStop: (t) => { hitStop = Math.max(hitStop, t); },
     floorY: a.y, halfW: () => playHalfW, say: (text, secs = 2, who = -1) => heroSay(text, secs, 0, who),
-    mug: faces[heroIdx()] ?? '', name: me().name.toUpperCase(), short: bossSeen,
+    mug: faces[heroIdx()] ?? '', name: me().name.toUpperCase(), short: bossSeen.has(bi),
     dadHurt: (dir) => {
       const f = BOSS; if (!f || f.phase !== 'fight' || BF.hurt > 0) return;
       BF.hurt = 1.3; BF.ground = false; B.vx = dir * 6.5; B.vy = 8.5; kickT = 0; h.flailOut?.(dir, 0.4, 0.6);
@@ -5211,7 +5227,7 @@ function bossBegin() {
     reward: (n) => { buttonGot(n, B.x, B.y + 1.8); },
     end: (won) => { BF.end = won ? 'win' : 'lose'; },
   });
-  bossSeen = true;
+  bossSeen.add(bi);
 }
 /** a tap in the boss fight. true = it is his weapon's turn (he is in the air) */
 function bossTap(): boolean {
@@ -5238,8 +5254,10 @@ function bossStep(dt: number) {
   if (Math.abs(B.vx) > 0.5) cartDir = Math.sign(B.vx);
   // up and down: no bounce here, only the jump
   const prevY = B.y;
+  if (f.pullV && !lost) B.x = THREE.MathUtils.clamp(B.x + f.pullV * dt, -W, W);
   if (!BF.ground || lost) { B.vy -= (lost ? G : B.vy > 0 ? BOSS_G_UP : BOSS_G_DOWN) * dt; B.y += B.vy * dt; }
   if (lost) bob.spin += dt * 8 * (Math.sign(B.vx) || 1);
+  else if (!BF.ground && B.vy < 0 && f.stomp(B.x, prevY, B.y)) { B.y = Math.max(B.y, F + 0.3); B.vy = 12.5; refill(); bob.kick(9); audio.stomp(); }
   else if (!BF.ground && B.vy <= 0 && B.y <= F) {
     B.y = F; B.vy = 0; BF.ground = true; bob.kick(6); audio.sfx('bounce', 0.5, 0.7);
     particles.emit(B.x, F + 0.05, 0.3, 5, { color: [0xd9c3a0, 0xf2e6cf], speed: 1.4, up: 0.5, size: 0.08, life: 0.3, spread: 0.6 });
@@ -5256,7 +5274,6 @@ function bossStep(dt: number) {
   }
   if (kickCD > 0) kickCD = Math.max(0, kickCD - dt);
   if (FB.length || fbDue) { fbStep(dt); for (let i = FB.length - 1; i >= 0; i--) { const b = FB[i]; if (f.strike(b.x, b.y, 0.3, Math.sign(b.vx) || 1)) { audio.sfx('kickHit'); scene.remove(b.m); FB.splice(i, 1); } } }
-  if (!BF.ground && B.vy < 0 && !lost && f.stomp(B.x, prevY, B.y)) { B.vy = 12.5; refill(); bob.kick(9); audio.stomp(); }
   f.update(dt, { x: B.x, y: B.y, safe: BF.hurt > 0 });
   // how he looks: stood, running, or in the air
   if (!lost) {
@@ -5734,7 +5751,7 @@ function warm() {
   // ?boss (Luke: "create a link straight to the boss for me"): one tap (the phone needs a tap for sound and tilt) and Dad
   // starts a few seats under the boss. Falling or losing and pressing AGAIN comes back to the same place.
   if (BOSS_LINK) {
-    const go = document.createElement('button'); go.id = 'bossGo'; go.innerHTML = '<i>HASSLE No. 1</i><b>THE<br>HONEY-DO<br>LIST</b><u>TAP TO FIGHT</u>';
+    const go = document.createElement('button'); go.id = 'bossGo'; go.innerHTML = BOSS_N === 1 ? '<i>HASSLE No. 2</i><b>THE<br>VACUUM</b><u>TAP TO FIGHT</u>' : '<i>HASSLE No. 1</i><b>THE<br>HONEY-DO<br>LIST</b><u>TAP TO FIGHT</u>';
     go.onclick = () => { go.remove(); tiltAsked = true; enableTilt(); audio.unlock(); play(4, false, true); };
     bossCss(); document.body.appendChild(go);
   }

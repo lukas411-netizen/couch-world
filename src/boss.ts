@@ -21,7 +21,7 @@ import type { Audio } from './audio';
 
 // Luke 2026-12-04: "i like the shiny plastic look for stuff" (and the flat paper list hassle "didn't look right"). So the boss
 // is a chunky toy: the list is clipped to a fat glossy clipboard, with a chrome clip, a glossy pen and glossy gloves.
-const gloss = (color: number, o: THREE.MeshPhysicalMaterialParameters = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.22, clearcoat: 0.8, clearcoatRoughness: 0.2, envMapIntensity: 0.6, ...o });
+export const gloss = (color: number, o: THREE.MeshPhysicalMaterialParameters = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.22, clearcoat: 0.8, clearcoatRoughness: 0.2, envMapIntensity: 0.6, ...o });
 
 export const CHORES = ['Gutters', 'Garbage', 'Lawn', 'Leaky tap', 'Garage', 'Squeaky door', 'Light bulb', 'Dishes', 'Call your mom', 'Get off the couch'];
 export const BOSS_NAME = 'THE HONEY-DO LIST';
@@ -37,6 +37,8 @@ export interface BossEnv {
   say(text: string, secs?: number, who?: number): void;
   mug: string; name: string; short: boolean;
   dadHurt(dir: number): void; reward(n: number): void; end(won: boolean): void;
+  /** does Dad have his kick yet? (Luke 2026-12-05: "the first boss earns you the kick") Without it the only way to hurt the list is to jump on it */
+  kick: boolean;
 }
 export interface DadAt { x: number; y: number; safe: boolean }
 
@@ -138,7 +140,8 @@ export class BossFight {
   g = new THREE.Group();
   phase: 'intro' | 'fight' | 'win' | 'lose' | 'done' = 'intro';
   hp = CHORES.length; hpMax = CHORES.length; dadHp = DAD_HP;
-  x = 0; y = 0; t = 0;
+  x = 0; y = 0; t = 0; pullV = 0;
+  private flat = 0;   // 0 upright, 1 lying face down on the cushion (a slam, while he has no kick: something to jump on)
   private mode: Mode = 'enter'; private mt = 0; private seq = 0; private page2 = false; private page2Due = false;
   private inv = 0; private flash = 0; private opening = 0; private stuck = 0; private fell = false; private recoil = 0;
   private notes: Note[] = []; private waves: Wave[] = []; private wavesLeft = 0; private waveT = 0; private penSide = 1;
@@ -249,7 +252,7 @@ export class BossFight {
   /** Dad coming down on its head */
   stomp(x: number, prevY: number, y: number): boolean {
     if (!this.canHit) return false;
-    const top = this.y + HH + 0.1;
+    const top = this.flat > 0.6 ? this.env.floorY + 0.5 : this.y + HH + 0.1;
     if (Math.abs(x - this.x) > HW + 0.15 || prevY < top - 0.15 || y > top) return false;
     this.damage(Math.sign(this.x - x) || 1); return true;
   }
@@ -274,7 +277,8 @@ export class BossFight {
     this.steps = [
       { who: 'boss', text: 'IMPOSSIBLE! NOBODY... FINISHES... THE LIST!', dur: 1.7, fn: () => e.audio.sfx('bossOw') },
       { who: 'card', dur: 1.9, fn: () => this.burst() },
-      { who: 'dad', text: 'All done. Somebody tell your mother.', dur: 2.1 },
+      ...(e.kick ? [] : [{ who: 'card', dur: 2.6, fn: () => { this.card('NEW MOVE: TAP TO KICK', 'THE KICK!', 'win'); e.audio.sfx('kick'); e.audio.sfx('bossAppear', 0.6); } }] as Step[]),
+      { who: 'dad', text: e.kick ? 'All done. Somebody tell your mother.' : 'Still got it. Hi-ya!', dur: 2.1 },
       { who: 'mom', text: "Proud of you, hon! There's a page three.", dur: 2.3 },
       { who: 'dad', text: 'There it is.', dur: 1.2 }];
     this.si = -1; this.next();
@@ -342,6 +346,7 @@ export class BossFight {
   update(dt: number, dad: DadAt) {
     const e = this.env, F = e.floorY, W = e.halfW(); this.t += dt; this.mt += dt; this.st += dt;
     if (this.inv > 0) this.inv -= dt; if (this.flash > 0) this.flash = Math.max(0, this.flash - dt * 4);
+    let wantFlat = 0;
     let tx = this.x, ty = this.hoverY, rate = 3, tiltZ = 0, armUpL = 0.6, armUpR = 0.6, anger = 0.42, eyeSpin = false;
     const P2 = this.page2;
 
@@ -383,14 +388,14 @@ export class BossFight {
         const aim = P2 ? 0.8 : 1.05, hang = 0.32;
         if (this.stuck > 0) {
           // flat out and seeing stars: this is the opening
-          this.stuck -= dt; tx = this.x; ty = F + HH; tiltZ = Math.sin(this.t * 7) * 0.07; anger = -0.35; eyeSpin = true; this.stars.visible = true; armUpL = armUpR = 0.25;
+          this.stuck -= dt; tx = this.x; ty = e.kick ? F + HH : F + 0.34; rate = 9; wantFlat = e.kick ? 0 : 1; tiltZ = e.kick ? Math.sin(this.t * 7) * 0.07 : 0; anger = -0.35; eyeSpin = true; this.stars.visible = true; armUpL = armUpR = 0.25;
           if (this.stuck <= 0) this.setMode('hover');
         } else if (this.mt < aim) { tx = THREE.MathUtils.clamp(dad.x, -W + 1, W - 1); ty = this.hoverY - 0.6; rate = 3.2; armUpL = armUpR = 2.7; }
         else if (this.mt < aim + hang) { tx = this.x + Math.sin(this.t * 70) * 0.05; ty = this.y; armUpL = armUpR = 2.9; }
         else {
           this.y -= 30 * dt; tx = this.x; ty = this.y; rate = 0;
           if (this.y <= F + HH) {
-            this.y = F + HH; this.stuck = P2 ? 1.9 : 2.5; e.audio.sfx('bossSlam'); e.shake(0.8); e.vibrate(70); setTimeout(() => { if (this.stuck > 0) e.audio.sfx('bossDizzy', 0.7); }, 350);
+            this.y = F + HH; this.stuck = e.kick ? (P2 ? 1.9 : 2.5) : (P2 ? 2.9 : 3.4); if (!e.kick && !this.said.jumpOn) { this.said.jumpOn = 1; setTimeout(() => { if (this.stuck > 0) e.say("It's down. Jump on it!", 2.2); }, 250); } e.audio.sfx('bossSlam'); e.shake(0.8); e.vibrate(70); setTimeout(() => { if (this.stuck > 0) e.audio.sfx('bossDizzy', 0.7); }, 350);
             e.emit(this.x, F + 0.1, 0.6, 22, { color: [0xd9c3a0, 0xf2e6cf, 0xffffff], speed: 4, up: 1.4, size: 0.16, life: 0.6, spread: 1.8, grow: 0.8 });
             if (!dad.safe && Math.abs(dad.x - this.x) < HW + 0.2 && dad.y < F + 2.6) e.dadHurt(Math.sign(dad.x - this.x) || 1);
           }
@@ -409,6 +414,7 @@ export class BossFight {
     this.x = THREE.MathUtils.clamp(this.x, -W + HW * 0.6, W - HW * 0.6);
     this.g.position.set(this.x, this.y, -0.2);
     this.g.rotation.z += (tiltZ - this.g.rotation.z) * Math.min(1, dt * 10);
+    this.flat += (wantFlat - this.flat) * Math.min(1, dt * 12); this.g.rotation.x = -this.flat * 1.42;
     const sq = 1 + this.flash * 0.12; this.g.scale.set(sq * S, (2 - sq) * S, S);
     // the paper ripples, more toward the bottom
     const pos = this.paper.geometry.attributes.position as THREE.BufferAttribute, a = pos.array as Float32Array, r = this.rest;

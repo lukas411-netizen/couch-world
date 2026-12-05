@@ -358,3 +358,13 @@ penny payouts (kicks, goals, secrets, sights, Dad's ask, jars) pay nothing; `cw.
 The Workshop is closed (`meta.UPGRADES` is empty, `upLevel` is 0): no springier cushions, magnet upgrade or elevator.
 The shop is the Spotlight with four shirts for Dad (`spot.FITS`): Classic Red, Green, Blue, Yellow, 10 buttons each (`SHIRT_PRICE`).
 No other outfits, extras or move picker; Dad's move is the kick. The first boss pays 5 buttons. Button drawing: `coins.ts buttonFace`.
+
+### The second boss and the kick (Luke 2026-12-05)
+"also do another boss for 2000 meters. it can be a totally different setup. the first boss earns you the kick."
+- The kick is won from the first boss (`kickOwned()` in main.ts: a boss beaten, kept in `cw.boss.v1`). Before that a tap in a climb does
+  nothing, and the Honey-Do List is beaten by jumping on it: its slam leaves it lying flat on the cushion for about three seconds.
+- THE VACUUM at 2000 m (`src/boss2.ts`, same outside shape as `BossFight`): it stays on the floor. It charges wall to wall (jump it) and
+  dazes itself on the wall, spits dust bunnies (kick them back into it), and sucks him toward its mouth (run), then chokes on a sock.
+  Its bag is the soft spot: a kick from behind any time, anywhere while it sees stars. 8 hits, turbo at half. Pays 5 buttons.
+- `?boss=2` goes straight to it (with the kick). `?bossm=40` puts the two bosses at 40 m and 80 m. Test: `tools/boss/fight2.cjs` (`ONE=1`).
+- Its sounds are on the Studio's "Boss fight" shelf (ids starting `vac`); its music is the next boss tune along from the one picked.
