@@ -562,7 +562,7 @@ export class CastHero {
     } else if (k === 'kick') {
       // round 25 (Luke: "just be a little kick knee up and kick nothing too special"): the knee comes up on the side he is
       // going, then the shin snaps out. Hands stay up in front of him, the other leg hangs. No spin, no lift.
-      const d = this.moveDir, L = d > 0 ? 'L' : 'R', O = d > 0 ? 'R' : 'L', s = d > 0 ? 1 : -1, up = ss(u / 0.08), ext = ss((u - 0.07) / 0.13);   // Luke: "the kick isnt firing off fast enough": the foot is out in about 0.07 s and stays out
+      const d = this.moveDir, L = d > 0 ? 'L' : 'R', O = d > 0 ? 'R' : 'L', s = d > 0 ? 1 : -1, up = ss(u / 0.04), ext = ss(u / 0.1);   // Luke: "the kick isnt firing off fast enough": the foot is out in about 0.07 s and stays out
       this.bend('UpperLeg_' + L, -0.55 * up * (1 - ext), 0, s * (0.75 * up + 0.5 * ext), w); this.bend('LowerLeg_' + L, 1.5 * up * (1 - ext) + 0.04, 0, 0, w); this.bend('Foot_' + L, -0.4 * ext, 0, 0, w);
       this.bend('UpperLeg_' + O, 0.1, 0, -s * 0.05, w); this.bend('LowerLeg_' + O, 0.15, 0, 0, w); this.bend('Foot_' + O, 0.6, 0, 0, w);
       this.bend('UpperArm_' + L, 0.2, 0, s * 0.45, w); this.bend('LowerArm_' + L, -1.2, 0, s * 0.3, w);

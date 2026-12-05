@@ -497,6 +497,7 @@ export const SNAP_CYCLE = 3.0, SNAP_OPEN = 1.6;
 // ---------- level generator ----------
 /** the most one piece may sit above the last solid one: a normal bounce tops out at 3.75 */
 export const MAX_STEP = 3.25;
+const SPRING_CLEAR = 8;    // no spring within this far below or above a hassle (16 m), so it has to be steered round or stomped
 const HASSLE_CLEAR = 3.6;   // clear air kept over a hassle (a plain bounce tops out 3.9 above a seat, so Dad can always come down on it)
 const RIDER_STEP = 2.6;   // the most a hassle's seat sits above the one below it (round 20)
 /** No near misses (Luke): a jump that tops out up to CATCH short of a seat it is under still makes it (main.ts reachG).
@@ -759,6 +760,8 @@ export class Level {
       else if (!four && this.weird && type === 'crumble' && R() < 0.5) look = 'puff';
       else if (this.weird && type === 'star') { look = 'breath'; w = Math.max(w, 1.7); }
       // a spring, a spoon or a dust bunny sometimes has a long empty stretch above it: only the bounce gets you there
+      // round 30 (Luke: "when a monster appears lets not have any springs spawning nearby. you should have to maneuve around it")
+      if (SOLO && type === 'spring' && this.hazards.some((z) => z.life && z.alive && z.y > this.topY - SPRING_CLEAR)) type = 'normal';
       const leap = (type === 'spring' && h > 50 && R() < 0.6) || (type === 'spoon' && R() < 0.6) || type === 'bunny' || (look === 'footrest' && R() < 0.7);
 
       // which creature, if any, comes with this piece. Flyers patrol a lane of their own in
@@ -767,7 +770,7 @@ export class Level {
       this.rows++;
       let lifeDef: LifeDef | null = null;
       if (SOLO) {
-        if (this.rows >= this.nextHz && type === 'normal' && !thing) { lifeDef = pickLife(h, this.recent, R()); creature = 'life'; }
+        if (this.rows >= this.nextHz && type === 'normal' && !thing && !this.platforms.slice(-10).some((q) => q.type === 'spring' && q.y > this.topY - SPRING_CLEAR)) { /* never just above a spring: it waits a row or two */ lifeDef = pickLife(h, this.recent, R()); creature = 'life'; }
       } else if (h > (this.kind ? 40 : 25) && type === 'normal' && !thing && R() < (0.16 + d * 0.16) * (kn?.creature ?? 1)) {
         if (this.weird) {
           const fav = this.bias?.(h * 2).creature, wt = (c: [HazardKind, number, number]) => (c[0] === fav ? c[1] * 7 : c[1]);
@@ -1048,6 +1051,15 @@ export class Level {
       if (!h.alive && h.life && !h.fly) {   // Luke: "when they are stomped they fall downward, not poofed or exploded"
         h.dv = (h.dv ?? 1.5) + dt * 26; h.y -= h.dv * dt; h.m.rotation.z += dt * 1.6 * (h.vx < 0 ? -1 : 1); h.m.position.set(h.x, h.y, 0.15);
         const gl = h.m.getObjectByName('danger'); if (gl) gl.visible = false; continue; }
+      // round 30 (Luke: "if i kick a hassle it just spins endlessly in the game. it should fall in the direction of the kick and
+      // down with gravity, then when its out of the scene terminate it"). It used to drift UP as it spun, so it never left by the
+      // bottom and was never cleared. Now: knocked the way of the kick with a small hop, then gravity; gone once it is off a side.
+      if (!h.alive && h.life && h.fly) {
+        h.dv = (h.dv ?? -4.5) + dt * 26; h.y -= h.dv * dt; h.x += h.fly * 0.55 * dt; h.fly *= Math.exp(-dt * 0.6);
+        h.m.rotation.z -= dt * 7 * Math.sign(h.fly); h.m.position.set(h.x, h.y, 0.15);
+        const gl = h.m.getObjectByName('danger'); if (gl) gl.visible = false;
+        if (Math.abs(h.x) > 7) h.y = -1e6;   // off the side: the sweep below takes it away
+        continue; }
       if (!h.alive) { h.y -= dt * 8; if (h.fly) { h.x += h.fly * dt; h.y += dt * 11; h.fly *= Math.exp(-dt * 1.5); } h.m.rotation.z += dt * 10; h.m.position.set(h.x, h.y, 0); continue; }
       if ((h.frozen ?? 0) > 0) {
         h.frozen! -= dt;

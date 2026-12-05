@@ -4155,6 +4155,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) audio
 
 // ---------------------------------------------------------------- wrap, hazards, power-ups
 function wrapFx() {
+  if (SOLO) return;   // Luke 2026-12-04: "lose the sfx and the sparkle or explosion thing that happens when you slide out of the screen and come in the other way"
   audio.whoosh();
   particles.emit(B.x, B.y + 0.6, 0, 10, { color: [0xff3d8b, 0x2fd4ff, 0xffffff], speed: 3, size: 0.1, life: 0.4 });
 }
@@ -4284,7 +4285,7 @@ function hazardsAndPowers(dt: number) {
     }
     const dx = Math.abs(h.x - B.x), dy = Math.abs(hazY(h) - (B.y + 0.7));
     if (kickT > 0 && kickFoot) {
-      if (kickT < 0.26) { const fx = B.x + kickFoot.x, fy = B.y + kickFoot.y;   // the foot is out for the last part of the move
+      { const fx = B.x + kickFoot.x, fy = B.y + kickFoot.y;   // the foot is out for the last part of the move
         const near = h.shape ? lifeBoxes(h).some((b) => Math.hypot(Math.max(b[0] - fx, 0, fx - b[2]), Math.max(b[1] - fy, 0, fy - b[3])) < kickR) : Math.hypot(h.x - fx, hazY(h) + 0.3 - fy) < kickR + 0.35;
         if (near) { kickHit(h); continue; } }
     } else if (kickT > 0 && Math.hypot(dx, dy) < kickR) { kickHit(h); continue; }
@@ -4500,7 +4501,7 @@ function dadTap() {
   const prelude = (reach: number, time: number) => { kickFoot = null; kickCD = Math.max(KICK_CD, time + 0.1); kickT = time; kickHits = 0; kickR = reach + (reach > 0 && run.jars.has('flannel') ? 0.7 : 0); bob.spin = 0; B.spinV = 0; spellT = 0.2; spellRing.position.set(B.x, B.y + 0.9, 0.1); show(ui.hint, false); setKickUi(); };
   if (dadMove === 'kick') {
     if (kickCD > 0) return;
-    prelude(0, 0.3); pound = false; hb.tuck = 0; kickR = 0.42; kickFoot = { x: dir * 0.62, y: 0.55 }; spellRing.position.set(B.x + kickFoot.x, B.y + kickFoot.y, 0.1);
+    prelude(0, 0.3); pound = false; hb.tuck = 0; kickR = 0.56; kickFoot = { x: dir * 0.62, y: 0.55 }; spellRing.position.set(B.x + kickFoot.x, B.y + kickFoot.y, 0.1);
     hb.move('kick', 0.34, dir); audio.sfx('kick'); vibrate(10);
     // the shout is a big word by his head (Luke could not see it as a small bubble at the bottom): always on the first kick of a climb, then about one in three
     if (!kickSaid || Math.random() < 0.35) { kickSaid = true; let n = Math.floor(Math.random() * KICK_SAY.length); if (n === kickSayN) n = (n + 1) % KICK_SAY.length; kickSayN = n; pop(KICK_SAY[n], 'say', toScreen(B.x, B.y + 2.1)); audio.blip(260); }
