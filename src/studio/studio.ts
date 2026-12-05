@@ -3,7 +3,7 @@
 // Luke's PC: it is not part of the built game.
 import * as THREE from 'three';
 import { LIFE } from '../life';
-import { Audio as GameAudio, SFX } from '../audio';
+import { Audio as GameAudio, SFX, SFX_ALL, STOCK, STYLES, type SfxGroup } from '../audio';
 import { movesPanel } from './moves';
 import { TUNE, setTune, PRINTS, partsOf, type Tune, type PartTune, type Field } from '../tuning';
 
@@ -45,7 +45,7 @@ function prune() {
     if (!Object.keys(h).length) delete tune.hassles[id];
   }
   for (const [id, s] of Object.entries(tune.sounds)) {
-    for (const a of ['vol', 'pitch', 'every']) if (s[a] !== undefined && Math.abs(s[a] - 1) < 0.005) delete s[a];
+    for (const a of ['vol', 'pitch', 'speed', 'every']) if (s[a] !== undefined && Math.abs(s[a] - 1) < 0.005) delete s[a];
     if (!Object.keys(s).length) delete tune.sounds[id];
   }
 }
@@ -220,24 +220,44 @@ function tabs() {
   for (const [id, name] of [['hassles', 'Hassles'], ['sounds', 'Sounds'], ['jump', 'Jump feel'], ['moves', 'Moves']] as const) { const b = el('button', { cls: 'tab' + (tab === id ? ' on' : ''), textContent: name }); b.onclick = () => { tab = id; tabs(); panel(); }; t.append(b); }
 }
 
-// ---------------------------------------------------------------- the sound board (round 21's sounds, played here through the game's own sound code)
+// ---------------------------------------------------------------- the sound board: every sound the game makes
+// (round 21's sound board, plus every other sound, each with a shelf of stock sounds and styles to try on it)
 const ear = new GameAudio();
 const HASSLE = new Set(LIFE.map((d) => d.id));
-const pickNow = (id: string) => { const g = SFX.find((x) => x.id === id)!, k = tune.sounds[id]?.pick; return Number.isInteger(k) && k >= 0 && k < g.opts.length ? (k as number) : ear.pickOf(id); };
-function hear(id: string, k = pickNow(id)) { ear.unlock(); ear.sfx(id, 1, 1, k); }
+const CATS = Array.from(new Set(SFX_ALL.map((g) => g.cat ?? 'Other')));
+let soundCat = CATS[0], soundOpen = '';
+const pickNow = (g: SfxGroup) => { const k = tune.sounds[g.id]?.pick; return typeof k === 'string' ? -1 : Number.isInteger(k) && k >= 0 && k < g.opts.length ? (k as number) : ear.pickOf(g.id); };
+function hear(g: SfxGroup) { ear.unlock(); if (g.opts.length > 1 || SFX.includes(g)) ear.sfx(g.id, 1, 1, Math.max(0, pickNow(g))); else (ear as any)[g.id](); }
+function gamePick(id: string, k: number) { ear.setPick(id, k); try { game()?.__game?.audio?.setPick(id, k); } catch { /* game not up yet */ } }
+function selectRow(label: string, value: string, items: [string, string][], on: (v: string) => void) { const sel = el('select'); for (const [v, n] of items) sel.append(el('option', { value: v, textContent: n })); sel.value = value; sel.onchange = () => on(sel.value); return el('div', { cls: 'row' }, el('label', { textContent: label }), sel); }
+function soundCard(g: SfxGroup): HTMLElement {
+  const s = () => (tune.sounds[g.id] ??= {}), now = tune.sounds[g.id], open = soundOpen === g.id;
+  const redo = () => { c.replaceWith(soundCard(g)); };
+  const name = el('span', { textContent: g.name + (now ? '  •' : '') }); name.style.cursor = 'pointer'; name.style.flex = '1';
+  const play = el('button', { cls: 'btn small go', textContent: 'Play' }); play.onclick = () => hear(g);
+  const head = el('h3', {}, name, play); name.onclick = () => { soundOpen = open ? '' : g.id; soundList(); };
+  const c = el('div', { cls: 'card' + (open ? '' : ' shut') }, head);
+  if (!open) return c;
+  if (g.opts.length > 1) { const opts = el('div', { cls: 'opts' }); g.opts.forEach(([n], k) => { const b = el('button', { cls: 'btn small' + (pickNow(g) === k ? ' on' : ''), textContent: n }); b.onclick = () => { s().pick = k; gamePick(g.id, k); changed(); hear(g); redo(); }; opts.append(b); }); c.append(opts); }
+  c.append(
+    selectRow('Swap for', typeof now?.pick === 'string' ? now.pick : '', [['', g.opts.length > 1 ? 'Its own sound (above)' : 'Its own sound'], ...STOCK.map((o) => [o[0], o[0]] as [string, string])], (v) => { if (v) s().pick = v; else delete s().pick; changed(); hear(g); redo(); }),
+    selectRow('Style', now?.style ?? '', [['', 'Plain'], ...STYLES.map((x) => [x.id, x.name] as [string, string])], (v) => { if (v) s().style = v; else delete s().style; changed(); hear(g); }),
+    slider('Loudness', now?.vol ?? 1, 0, 2.5, 0.01, (v) => { s().vol = v; changed(); }, pct),
+    slider('Pitch', now?.pitch ?? 1, 0.4, 2.5, 0.01, (v) => { s().pitch = v; changed(); }, pct),
+    slider('Speed', now?.speed ?? 1, 0.4, 2.5, 0.01, (v) => { s().speed = v; changed(); }, pct));
+  if (HASSLE.has(g.id)) c.append(slider('Wait between', now?.every ?? 1, 0.4, 3, 0.01, (v) => { s().every = v; changed(); }, pct));
+  const again = el('button', { cls: 'btn small go', textContent: 'Play it' }); again.onclick = () => hear(g);
+  const back = el('button', { cls: 'btn small', textContent: 'Put it back' }); back.onclick = () => { delete tune.sounds[g.id]; gamePick(g.id, g.def); changed(); redo(); };
+  c.append(el('div', { cls: 'btns' }, again, back));
+  return c;
+}
+function soundList() { const box = $('soundList'); if (!box) return; box.textContent = ''; for (const g of SFX_ALL) if ((g.cat ?? 'Other') === soundCat) box.append(soundCard(g)); }
 function soundPanel(p: HTMLElement) {
-  p.append(el('div', { cls: 'hint', textContent: 'Tap a sound to hear it and use it. The game on the left uses your pick straight away.' }));
-  for (const g of SFX) {
-    const s = () => (tune.sounds[g.id] ??= {}), now = tune.sounds[g.id];
-    const opts = el('div', { cls: 'opts' });
-    g.opts.forEach(([name], k) => { const b = el('button', { cls: 'btn small' + (pickNow(g.id) === k ? ' on' : ''), textContent: name }); b.onclick = () => { s().pick = k; ear.setPick(g.id, k); try { game()?.__game?.audio?.setPick(g.id, k); } catch { /* game not up yet */ } changed(); hear(g.id, k); for (const o of Array.from(opts.children)) o.classList.toggle('on', o === b); }; opts.append(b); });
-    const kids: Node[] = [opts, slider('Loudness', now?.vol ?? 1, 0, 2.5, 0.01, (v) => { s().vol = v; changed(); }, pct)];
-    if (g.opts.some((o) => o[1].length >= 2)) kids.push(slider('Pitch', now?.pitch ?? 1, 0.5, 2, 0.01, (v) => { s().pitch = v; changed(); }, pct));
-    if (HASSLE.has(g.id)) kids.push(slider('Wait between', now?.every ?? 1, 0.4, 3, 0.01, (v) => { s().every = v; changed(); }, pct));
-    const play = el('button', { cls: 'btn small go', textContent: 'Play' }); play.onclick = () => hear(g.id);
-    const c = card(g.name, ...kids); c.querySelector('h3')!.append(play); p.append(c);
-  }
-  const back = el('button', { cls: 'btn small', textContent: 'Put all the sounds back how they were' }); back.onclick = () => { for (const g of SFX) { ear.setPick(g.id, g.def); try { game()?.__game?.audio?.setPick(g.id, g.def); } catch { /* game not up yet */ } } tune.sounds = {}; changed(); panel(); };
+  const chips = el('div', { cls: 'chips' });
+  for (const cat of CATS) { const n = SFX_ALL.filter((g) => (g.cat ?? 'Other') === cat).length; const b = el('button', { cls: 'chip' + (cat === soundCat ? ' on' : ''), textContent: `${cat} (${n})` }); b.onclick = () => { soundCat = cat; soundOpen = ''; for (const o of Array.from(chips.children)) o.classList.toggle('on', o === b); soundList(); }; chips.append(b); }
+  p.append(chips, el('div', { cls: 'hint', textContent: `Every sound in the game (${SFX_ALL.length}). Play one, or tap its name to change it: swap it for any of ${STOCK.length} stock sounds, put a style on it, and set loudness, pitch and speed. The game on the left uses it straight away.` }), el('div', { id: 'soundList' }));
+  soundList();
+  const back = el('button', { cls: 'btn small', textContent: 'Put all the sounds back how they were' }); back.onclick = () => { for (const g of SFX) gamePick(g.id, g.def); tune.sounds = {}; changed(); panel(); };
   p.append(el('div', { cls: 'btns' }, back));
 }
 
