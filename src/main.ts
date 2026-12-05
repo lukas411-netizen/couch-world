@@ -5149,7 +5149,8 @@ function step(dt: number) {
 // Claude's reading of the tap: on the ground a tap jumps; in the air a tap is his kick (or the football).
 const BOSS_MARKS = [Math.max(20, Number(params.get("bossm")) || 1000)];   // ?bossm=60 puts it at 60 m, for trying the walk up to it
 const BOSS_LINK = SOLO && params.has('boss');
-const BOSS_RUN = 6.2, BOSS_JUMP = 14.4, BOSS_FLOOR = 2.9;   // run speed, jump speed (about 3.2 high), how far the cushion sits above the bottom of the screen
+const BOSS_RUN = 6.2, BOSS_JUMP = 17, BOSS_FLOOR = 2.9;   // run speed, jump speed (about 3.1 high), how far the cushion sits above the bottom of the screen
+const BOSS_G_UP = 46, BOSS_G_DOWN = 66;   // Luke 2026-12-05: "the jump in the boss level has to be a little snappier. and gravity pulls you down quicker": up in 0.37 s, down in 0.31 (it was 0.45 each way)
 let bossCp = params.has('bossm') ? 0 : meta.bossDone();                        // the last boss beaten since the game was opened: climbs start there (not saved: gone when the game is closed)
 const bossBeat = new Set<number>();
 let arena: null | { m: number; y: number; g: THREE.Group; seat: boolean; over: boolean; done: boolean } = null;
@@ -5236,7 +5237,7 @@ function bossStep(dt: number) {
   if (Math.abs(B.vx) > 0.5) cartDir = Math.sign(B.vx);
   // up and down: no bounce here, only the jump
   const prevY = B.y;
-  if (!BF.ground || lost) { B.vy -= G * dt; B.y += B.vy * dt; }
+  if (!BF.ground || lost) { B.vy -= (lost ? G : B.vy > 0 ? BOSS_G_UP : BOSS_G_DOWN) * dt; B.y += B.vy * dt; }
   if (lost) bob.spin += dt * 8 * (Math.sign(B.vx) || 1);
   else if (!BF.ground && B.vy <= 0 && B.y <= F) {
     B.y = F; B.vy = 0; BF.ground = true; bob.kick(6); audio.sfx('bounce', 0.5, 0.7);
