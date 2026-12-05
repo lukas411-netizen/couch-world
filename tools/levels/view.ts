@@ -58,4 +58,10 @@ function wall(halfW: number, hh: number) {
   [pepperoniNib('cut'), pepperoniNib('tied'), pickle2('whole'), pickle2('bitten')].forEach((t, i) => { t.g.scale.setScalar(s); t.g.position.set(-2.6 + i * 2.3 + (i > 1 ? 0.5 : 0), 0, 0); sc.add(t.g); });
   view(0, 1.25, 6.2); r.render(sc, cam);
 };
+(window as any).faces = async (s = 1.7, ry = 0) => {
+  sc.background = new THREE.Color(0x24382c);
+  const fl = new THREE.Mesh(new THREE.BoxGeometry(30, 0.3, 4), new THREE.MeshStandardMaterial({ color: 0x8a5a2e, roughness: 0.8 })); fl.position.y = -0.15; sc.add(fl);
+  [olive(), olive(true), pepperoniNib('cut'), pepperoniNib('cut', true), pickle2('whole'), pickle2('whole', true)].forEach((t, i) => { t.g.scale.setScalar(s); t.g.position.set(-5.1 + i * 1.9 + Math.floor(i / 2) * 0.35, 0, 0); t.g.rotation.y = ry; sc.add(t.g); });
+  view(0, 1.45, 6.2); r.render(sc, cam);
+};
 (window as any).sc = sc; (window as any).render = () => r.render(sc, cam); (window as any).ready = true;

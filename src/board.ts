@@ -42,7 +42,7 @@ function pick(len: number, frill = 0xe23b35) {
 }
 
 /** THE OLIVE: stuffed, on a party pick since the party, and carrying a spare one like a sword. Thinks he is the classy one. */
-export function olive(): Life {
+export function olive(sculpt = false): Life {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
   const green = shiny(0x7f9a2c, { emissiveIntensity: 0.3 });
   const o = new THREE.Mesh(new THREE.SphereGeometry(0.42, 32, 24), green); o.scale.set(1, 1.14, 0.92); o.position.y = 0.74; body.add(o);
@@ -51,8 +51,10 @@ export function olive(): Life {
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.03, 8, 24), shiny(0x5c7420)); ring.rotation.x = Math.PI / 2; ring.position.set(0.02, 1.17, 0.03); body.add(ring);
   // shine
   const sh = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 })); sh.scale.set(0.6, 1.5, 0.2); sh.position.set(-0.25, 0.95, 0.26); sh.rotation.z = 0.5; body.add(sh);
+  if (sculpt) { const f = face3d({ skin: 0x7f9a2c, dark: 0x4f6418, gap: 0.14, eye: 0.1, iris: 0x4a3212, mood: 'snooty' }); f.position.set(0, 0.86, 0.365); body.add(f); P.face = f; } else {
   eyes(body, 0.84, 0.36, 0.14, 0.1); brows(body, 0.99, 0.37, 0.14, 0.18, -0.38, 0.04);
   const m = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.018, 6, 12, Math.PI), flat(INK)); m.position.set(0, 0.56, 0.37); body.add(m);   // a frown
+  }
   // skewered through since the party
   const sk = pick(1.25, 0x2f7de0); sk.rotation.z = 0.5; sk.position.set(0.02, 0.76, -0.05); body.add(sk);
   legs(body, P, 0.15, 0.3, 0x3d4a14, 0x2a2d36);
@@ -169,7 +171,7 @@ function speck(w: number, h: number, base: string, draw: (x: CanvasRenderingCont
 const texMat = (t: THREE.Texture, o: Partial<THREE.MeshPhysicalMaterialParameters> = {}) => new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.2, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.25, ...o });
 
 /** THE PEPPERONI NIB: a stubby end of a pepperoni stick. kind 'cut' = sliced flat on top so the meat shows; 'tied' = a whole little one, knotted casing both ends. */
-export function pepperoniNib(kind: 'cut' | 'tied' = 'cut'): Life {
+export function pepperoniNib(kind: 'cut' | 'tied' = 'cut', sculpt = false): Life {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
   const R = 0.34, Hh = kind === 'cut' ? 0.72 : 0.8, y0 = 0.3;
   // the casing: dark brick red, wrinkled lengthwise, the fat showing through as pale flecks
@@ -202,10 +204,12 @@ export function pepperoniNib(kind: 'cut' | 'tied' = 'cut'): Life {
   for (const [dx, dy, r] of [[0.3, 0.2, 0.045], [0.31, 0.09, 0.03]]) { const d = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), oil); d.scale.y = 1.5; d.position.set(dx, y0 + dy, R * 0.55); d.userData.soft = true; body.add(d); }
   // the tough face, on the side of the log
   const fy = y0 + Hh * 0.56, fz = R + 0.01;
+  if (sculpt) { const f = face3d({ skin: 0x9a2a1a, dark: 0x5a120a, gap: 0.13, eye: 0.1, iris: 0x6b3a12, mood: 'tough' }); f.position.set(0, fy + 0.03, fz - 0.01); body.add(f); P.face = f; } else {
   eyes(body, fy, fz, 0.12, 0.085);
   for (const sd of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.065, 0.03), flat(INK)); b.position.set(sd * 0.12, fy + 0.11, fz + 0.02); b.rotation.z = -sd * 0.35; body.add(b); }
   const mouth = new THREE.Mesh(new RoundedBoxGeometry(0.26, 0.1, 0.02, 2, 0.01), flat(INK)); mouth.position.set(0, fy - 0.2, fz); body.add(mouth);
   for (let i = 0; i < 3; i++) { const th = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.045, 0.02), flat(0xffffff)); th.position.set(-0.075 + i * 0.075, fy - 0.178, fz + 0.01); body.add(th); }
+  }
   legs(body, P, 0.15, y0 + 0.04, 0x5a0f0a, 0x2a2d36);
   for (const [n, sd] of [['armL', -1], ['armR', 1]] as [string, number][]) {
     const piv = new THREE.Group(); piv.position.set(sd * (R + 0.01), y0 + Hh * 0.5, 0.02); body.add(piv); P[n] = piv;
@@ -218,7 +222,7 @@ export function pepperoniNib(kind: 'cut' | 'tied' = 'cut'): Life {
 }
 
 /** THE PICKLE, second look: a bent dill gherkin with pale stripes down it and rows of bumps. kind 'whole' has a stem; 'bitten' has the top bitten off so the pale seedy inside shows. */
-export function pickle2(kind: 'whole' | 'bitten' = 'whole'): Life {
+export function pickle2(kind: 'whole' | 'bitten' = 'whole', sculpt = false): Life {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
   const L = 1.25, R = 0.3, y0 = 0.3, cutV = kind === 'bitten' ? 0.84 : 1;
   const skin = speck(512, 512, '#47801f', (x, rnd) => {
@@ -253,10 +257,62 @@ export function pickle2(kind: 'whole' | 'bitten' = 'whole'): Life {
   // sour face
   const fv = 0.64, fy = y0 + fv * L, fz = prof(fv) + 0.005, fx = bx(fv);
   const face = new THREE.Group(); face.position.x = fx; body.add(face);
+  if (sculpt) { const f = face3d({ skin: 0x4f8a22, dark: 0x2f5f14, gap: 0.115, eye: 0.095, iris: 0x7a4a16, mood: 'sour' }); f.position.set(0, fy, fz - 0.012); face.add(f); P.face = f; } else {
   eyes(face, fy, fz, 0.105, 0.08); brows(face, fy + 0.11, fz + 0.02, 0.105, 0.15, 0.32, 0.036);
   for (const sd of [-1, 1]) { const lid = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.045, 0.02), pm(0x4f8a22)); lid.position.set(sd * 0.105, fy + 0.055, fz + 0.025); face.add(lid); }
   const puck = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.017, 6, 14), flat(INK)); puck.position.set(0.01, fy - 0.2, fz); face.add(puck);
+  }
   legs(body, P, 0.12, y0 + 0.05, 0x2c5516, 0x2a2d36); P.legL.position.x += bx(0.03); P.legR.position.x += bx(0.03);
   arm(body, P, 'armL', -0.29 + bx(0.45), y0 + 0.45 * L, -0.25, 0x2c5516, 0.16); arm(body, P, 'armR', 0.29 + bx(0.45), y0 + 0.45 * L, 0.25, 0x2c5516, 0.16);
   return { g, parts: P, h: 1.6 };
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+// SCULPTED FACES (Luke 2026-12-05: "can we make their faces look better, not like they're painted on"). Eyeballs set into
+// the body with lids of its own skin, brow ridges that stick out, lips round a real mouth. Built on the face's own group:
+// +z is out of the face, the group sits on the surface.
+export interface FaceLook { skin: number; dark: number; gap: number; eye: number; iris: number; mood: 'tough' | 'sour' | 'snooty' }
+export function face3d(o: FaceLook): THREE.Group {
+  const f = new THREE.Group(), skin = shiny(o.skin, { emissiveIntensity: 0.25 }), dark = shiny(o.dark, { emissiveIntensity: 0.2 });
+  const white = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.08, clearcoat: 1, emissive: 0xffffff, emissiveIntensity: 0.35 });
+  const r = o.eye;
+  for (const s of [-1, 1]) {
+    const e = new THREE.Group(); e.position.set(s * o.gap, 0, -r * 0.3); f.add(e);
+    // the socket rim, the ball, iris, pupil, a glint
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(r * 1.02, r * 0.2, 10, 28), dark); rim.position.z = r * 0.3; e.add(rim);
+    e.add(new THREE.Mesh(new THREE.SphereGeometry(r, 24, 18), white));
+    const look = new THREE.Group(); look.rotation.set(o.mood === 'sour' ? 0.12 : 0.05, -s * 0.16, 0); e.add(look);
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(r * 0.56, 20, 14), shiny(o.iris)); iris.scale.z = 0.3; iris.position.z = r * 0.86; look.add(iris);
+    const pup = new THREE.Mesh(new THREE.SphereGeometry(r * 0.32, 16, 12), flat(INK)); pup.scale.z = 0.3; pup.position.z = r * 0.98; look.add(pup);
+    const gl = new THREE.Mesh(new THREE.SphereGeometry(r * 0.13, 8, 6), flat(0xffffff)); gl.position.set(-r * 0.2, r * 0.22, r * 1.03); look.add(gl);
+    // the upper lid: a cap of skin over the top of the ball. Tough = low and slanted in; sour = half shut
+    const lid = new THREE.Mesh(new THREE.SphereGeometry(r * 1.09, 24, 14, 0, Math.PI * 2, 0, Math.PI * (o.mood === 'tough' ? 0.3 : 0.4)), skin);
+    lid.rotation.set(o.mood === 'tough' ? 0.1 : 0.22, 0, s * (o.mood === 'sour' ? -0.25 : o.mood === 'snooty' ? 0 : 0.5)); e.add(lid);
+    const low = new THREE.Mesh(new THREE.SphereGeometry(r * 1.07, 24, 10, 0, Math.PI * 2, Math.PI * (o.mood === 'sour' ? 0.76 : 0.84), Math.PI * 0.3), skin); low.rotation.x = -0.1; e.add(low);
+    // the brow: a ridge of the body itself
+    const br = new THREE.Mesh(new THREE.CapsuleGeometry(r * 0.3, r * 1.5, 6, 12), dark); br.rotation.z = Math.PI / 2 + s * (o.mood === 'sour' ? 0.38 : o.mood === 'snooty' ? 0.12 : -0.42);
+    br.position.set(s * (o.gap + r * 0.1), r * (o.mood === 'sour' ? 1.5 : o.mood === 'snooty' ? (s > 0 ? 1.85 : 1.4) : 1.3), r * 0.55); br.scale.z = 0.8; f.add(br);
+  }
+  if (o.mood === 'tough') {
+    // a wide scowl: lips round a dark mouth, a row of rounded teeth, a jaw bump under it
+    const my = -r * 2.7, mw = o.gap * 1.25;
+    const hole = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), flat(0x2a0806)); hole.scale.set(mw, r * 0.62, r * 0.3); hole.position.set(0, my, -r * 0.05); f.add(hole);
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(1, 0.2, 10, 36), dark); lip.scale.set(mw * 1.02, r * 0.7, r * 0.75); lip.position.set(0, my, r * 0.05); f.add(lip);
+    for (let i = 0; i < 4; i++) { const t = new THREE.Mesh(new RoundedBoxGeometry(mw * 0.4, r * 0.6, r * 0.3, 2, r * 0.1), white); t.position.set((i - 1.5) * mw * 0.43, my + r * 0.22, r * 0.12); f.add(t); }
+    for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.SphereGeometry(r * 0.5, 12, 10), skin); c.scale.z = 0.5; c.position.set(s * mw * 1.25, my + r * 0.35, -r * 0.05); f.add(c); }
+  } else if (o.mood === 'snooty') {
+    // a thin turned-down mouth with a proper bottom lip, nose in the air
+    const my = -r * 2.5;
+    const fr = new THREE.Mesh(new THREE.TorusGeometry(r * 0.95, r * 0.17, 8, 20, Math.PI), flat(0x1c2408)); fr.position.set(0, my - r * 0.5, r * 0.1); f.add(fr);
+    const lp = new THREE.Mesh(new THREE.SphereGeometry(r * 0.42, 12, 10), dark); lp.scale.set(1.5, 0.55, 0.6); lp.position.set(0, my - r * 0.2, r * 0.12); f.add(lp);
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(r * 0.42, 14, 10), skin); nose.scale.set(0.9, 1.1, 1); nose.position.set(0, -r * 1.05, r * 0.5); f.add(nose);
+  } else {
+    // puckered: a little ring of lip, pulled to one side, and a wrinkle each side of it
+    const my = -r * 2.5;
+    const hole = new THREE.Mesh(new THREE.SphereGeometry(r * 0.42, 14, 10), flat(0x16300c)); hole.scale.z = 0.4; hole.position.set(r * 0.25, my, r * 0.0); f.add(hole);
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(r * 0.5, r * 0.26, 10, 22), dark); lip.position.set(r * 0.25, my, r * 0.12); lip.scale.z = 0.9; f.add(lip);
+    for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.CapsuleGeometry(r * 0.1, r * 0.5, 4, 8), dark); w.position.set(r * 0.25 + s * r * 1.15, my - r * 0.05, -r * 0.02); w.rotation.z = s * 0.5; f.add(w); }
+    for (const s of [-1, 1]) { const bag = new THREE.Mesh(new THREE.TorusGeometry(r * 0.8, r * 0.1, 6, 16, Math.PI), dark); bag.rotation.z = Math.PI; bag.position.set(s * o.gap, -r * 0.75, r * 0.2); f.add(bag); }
+  }
+  return f;
 }
