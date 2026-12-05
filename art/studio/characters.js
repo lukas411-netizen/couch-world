@@ -95,8 +95,21 @@ export const LOOKS = {
   },
   // The standalone Couch World family (2026-12-01). Dad: beard, trucker hat, plaid shirt, jeans, grey work socks.
   dad: {
+    // round 16 (Luke: "he's the main character so he's got to look polished"): every part redone, flag r16
+    r16: 1,
+    skin: '#e8b996', blush: '#e0907c', hair: '#6e4329', hairHi: '#a06c45', beardC: '#64412b', beardHi: '#9a6d4a',
+    shirt: '#c23a2e', shirtTrim: '#c23a2e', plaid: '#5c1619', plaidLine: '#2c1214', shirtHem: 0.705, hem: 0.15, shorts: '#2f4c7c', belly: 0.6, fit: 1, jeans: 1, tee: '#d9d4cb',
+    trucker: '#24406a', truckerFront: '#f3ecdc', truckerPatch: '#e08a2c', beard: 1, moustache: 1, ears: 1, lids: 0.42,
+    socks: '#8b8e94', sockToe: '#8b8e94', sockBand: '#c23a2e', boots: '#c98c45', bootSole: '#4a2f1f', bootCollar: '#6b4128', laces: '#7a4b28',
+    shoe: '#c98c45', shoeSole: '#4a2f1f', shoeStripe: '#c98c45', jet: '#ff9a3c',
+    eye: '#24160f', brow: '#4a2f1f', lip: '#a85e54', quality: 1, browThick: 2.3,
+    faceW: 1.05, jawW: 1.05, faceLen: 1.0, chin: 1.05, eyeSize: 1.0, eyeGap: 1.04, eyeY: 0, browY: 0.25, browTilt: -0.35, nose: 1.6, mouthW: 0.95, smile: 0.55, blush: 1.4, soft: 1,
+  },
+  // Luke 2026-12-03: "keep the old look just in case". Dad as he was up to round 15; build('dadClassic') or the
+  // shipped model art/family/dad-round15.glb (copy it over public/cast/dad.glb and rebuild to switch back)
+  dadClassic: {
     skin: '#e6b998', blush: '#dd9a86', hair: '#3a2a20', hairHi: '#5a4232',
-    shirt: '#a8392e', shirtTrim: '#a8392e', plaid: '#5c1a1c', shirtHem: 0.645, hem: 0.115, shorts: '#3d5878', belly: 0.6,
+    shirt: '#a8392e', shirtTrim: '#a8392e', plaid: '#5c1a1c', shirtHem: 0.705, hem: 0.115, shorts: '#34496b', belly: 0.6, fit: 1, jeans: 1,
     trucker: '#27405e', truckerFront: '#efe7d3', truckerPatch: '#d9892b', beard: 1,
     socks: '#8f9296', sockToe: '#efe9dc', sockBand: '#b3352b',
     shoe: '#8f9296', shoeSole: '#8f9296', shoeStripe: '#8f9296', jet: '#ff9a3c',
@@ -117,6 +130,7 @@ export const LOOKS = {
   },
 };
 
+const skinC0 = (look) => hex(look.skin);
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 // a lighter shade of a cloth colour, for its soft edge glow
 const tint = (c, t = 0.35) => '#' + new THREE.Color(c).lerp(new THREE.Color('#ffffff'), t).getHexString();
@@ -124,10 +138,12 @@ const tint = (c, t = 0.35) => '#' + new THREE.Color(c).lerp(new THREE.Color('#ff
 // ---------------- the girls ----------------
 // Base proportions are Keira's (about 1.31 m). Mila is the same build scaled
 // to a 6-year-old (shorter body, relatively bigger head).
-function girlFrame(who) {
-  const EXTRA = { thimble: [[0.98, 0.94, 0.98], 1.02, 1.0], quill: [[0.96, 1.34, 0.96], 1.04, 1.0], brine: [[1.2, 1.1, 1.15], 1.1, 1.18], dad: [[1.3, 1.33, 1.18], 1.07, 1.2], mom: [[0.95, 1.27, 0.96], 1.02, 0.93] };
+function girlFrame(who, look = {}) {
+  const EXTRA = { thimble: [[0.98, 0.94, 0.98], 1.02, 1.0], quill: [[0.96, 1.34, 0.96], 1.04, 1.0], brine: [[1.2, 1.1, 1.15], 1.1, 1.18], dad: [[1.3, 1.33, 1.18], 1.07, 1.2], dadClassic: [[1.3, 1.33, 1.18], 1.07, 1.2], mom: [[0.95, 1.27, 0.96], 1.02, 0.93] };
   if (EXTRA[who]) {
-    const [sb, sh, rb] = EXTRA[who];
+    let [sb, sh, rb] = EXTRA[who];
+    // the Couch World Studio's body dials (2026-12-05): taller, wider, a bigger head, chunkier arms and legs
+    sb = [sb[0] * (look.wide ?? 1), sb[1] * (look.tall ?? 1), sb[2] * (look.wide ?? 1)]; sh *= look.headSize ?? 1; rb *= look.thick ?? 1;
     const hcY = 1.09 * sb[1] + 0.08 * sh;
     return {
       S: (p) => [p[0] * sb[0], p[1] * sb[1], p[2] * sb[2]],
@@ -223,7 +239,7 @@ function girlBones(F) {
 }
 
 function girlParts(who, look, F) {
-  const { S, Hd, rb, rh } = F;
+  const { S, Hd, rh } = F; let { rb } = F;
   const q = look.quality || 1;
   const parts = [];
   const C = (c) => hex(c);
@@ -231,6 +247,8 @@ function girlParts(who, look, F) {
   const fw = look.faceW ?? 1, chinK = look.chin ?? 1, eyeK = look.eyeSize ?? 1, gapK = look.eyeGap ?? 1, eyeDy = (look.eyeY ?? 0) * 0.012,
     browDy = (look.browY ?? 0) * 0.01, browT = (look.browTilt ?? 0) * 0.006, noseK = look.nose ?? 1, mouthK = look.mouthW ?? 1, smileK = look.smile ?? 0.5, blushK = look.blush ?? 1, softK = look.soft ?? 1;
   const eyeX = 0.034 * gapK, eyeYy = 1.153 + eyeDy;
+  // round 16: where Dad's beard starts (under the nose in front, up to the sideburns at the ears); his hair stops there
+  const beardEdge = (p) => { const a = Math.abs(Math.atan2(p[0], p[2] - Hd([0, 0, 0])[2])); return Hd([0, 0, 0])[1] + (1.108 + 0.07 * smooth(0.62, 1.4, a)) * rh; };
 
   // ---- skin: head, neck, arms, hands, legs ----
   // The head is its own finely meshed part so the face holds up close; hands likewise.
@@ -242,20 +260,27 @@ function girlParts(who, look, F) {
   add(ell(Hd([0, lowY, 0.012]), [0.088 * rh * fw * (0.45 + 0.55 * jawW), 0.092 * rh * faceLen, 0.088 * rh]), 'Head', 0.06);
   add(ell(Hd([0, 1.084 + (1 - faceLen) * 0.085 - (chinK - 1) * 0.012, 0.022]), [0.056 * rh * fw * jawW * (0.7 + 0.3 * chinK), 0.036 * rh * chinK, 0.05 * rh]), 'Head', 0.08);
   add(cone(S([0, 0.965, -0.005]), Hd([0, 1.10, -0.012]), 0.036 * rb, 0.032 * rb), 'Neck', 0.03);
+  // round 16: Dad's ears stick out a little under the hat (marked, so the hair and beard do not grow over them)
+  if (look.ears) for (const s of [1, -1]) skinOps.push({ add: ell(Hd([s * 0.106, 1.152, -0.022]), [0.016 * rh, 0.03 * rh, 0.021 * rh], [0, s * -18, s * -8]), bone: 'Head', k: 0.012, ear: true });
+  // round 16: a thicker neck for Dad, so the head does not sit on a stalk
+  if (look.r16) skinOps.push({ add: cone(S([0, 0.975, -0.008]), Hd([0, 1.09, -0.02]), 0.05 * rb, 0.044 * rb), bone: 'Neck', k: 0.03 });
   add = (prim, bone, k = 0.02) => limbOps.push({ add: prim, bone, k });
   const hadd = (prim, bone, k = 0.02) => handOps.push({ add: prim, bone, k });
   for (const [s, L] of [[1, 'L'], [-1, 'R']]) {
     hadd(cone(S([s * 0.145, 0.995, -0.005]), S([s * 0.172, 0.80, -0.012]), 0.037 * rb, 0.028 * rb), 'UpperArm_' + L, 0.0);
     hadd(cone(S([s * 0.172, 0.80, -0.012]), S([s * 0.186, 0.638, 0.0]), 0.028 * rb, 0.022 * rb), 'LowerArm_' + L, 0.012);
     hadd(ell(S([s * 0.177, 0.745, -0.006]), [0.029 * rb, 0.05 * rb, 0.028 * rb]), 'LowerArm_' + L, 0.02);
+    if (look.r16) hadd(ell(S([s * 0.179, 0.718, -0.005]), [0.034 * rb, 0.06 * rb, 0.032 * rb]), 'LowerArm_' + L, 0.03);   // round 16: a working man's forearms
     // hand: wrist stub, palm, four soft fingers curled a little, and a thumb
     const Hb = 'Hand_' + L;
+    { const rb0 = rb; rb = rb0 * (look.r16 ? 1.12 : 1);
     hadd(ell(S([s * 0.189, 0.598, 0.004]), [0.0135 * rb, 0.03 * rb, 0.027 * rb], [0, 0, s * 4]), Hb, 0.022);
     for (let f = 0; f < 4; f++) {
       const z = 0.024 - f * 0.0135, len = [0.03, 0.036, 0.033, 0.025][f], r = [0.0068, 0.0072, 0.0068, 0.006][f];
       hadd(tube([S([s * 0.19, 0.578, z]), S([s * 0.189, 0.578 - len * 0.6, z * 1.04]), S([s * 0.184, 0.578 - len, z * 1.04])], [r * rb, r * 0.96 * rb, r * 0.82 * rb]), Hb, 0.006);
     }
     hadd(tube([S([s * 0.186, 0.612, 0.024]), S([s * 0.182, 0.592, 0.04]), S([s * 0.179, 0.571, 0.044])], [0.0095 * rb, 0.0082 * rb, 0.0068 * rb]), Hb, 0.012);
+    rb = rb0; }
     const lw = (look.legW ?? 1) * rb;
     add(cone(S([s * 0.066, 0.66, 0]), S([s * 0.06, 0.37, 0.008]), 0.056 * lw, 0.04 * lw), 'UpperLeg_' + L, 0.0);
     add(cone(S([s * 0.06, 0.37, 0.008]), S([s * 0.058, 0.09, -0.005]), 0.039 * lw, 0.026 * lw), 'LowerLeg_' + L, 0.02);
@@ -267,12 +292,13 @@ function girlParts(who, look, F) {
   const skinPart = { name: 'head', h: 0.0052 / q, ne: 0.0035, ops: skinOps, blend: 0.016 };
   // nose: find the face surface first, then add a soft bump
   const noseHit = project(skinPart, Hd([0, 1.128, 0.3]), [0, 0, -1]);
-  if (noseHit) skinOps.push({ add: sphere([noseHit.p[0], noseHit.p[1], noseHit.p[2] - 0.0095 * rh - (1 - Math.min(1, noseK)) * 0.012], 0.0125 * rh * Math.max(0.6, noseK)), bone: 'Head', k: 0.026 });
+  if (noseHit) skinOps.push({ add: sphere([noseHit.p[0], noseHit.p[1] - (look.r16 ? 0.004 : 0), noseHit.p[2] - 0.0095 * rh - (1 - Math.min(1, noseK)) * 0.012 + (look.r16 ? 0.006 : 0)], 0.0125 * rh * Math.max(0.6, noseK)), bone: 'Head', k: look.r16 ? 0.014 : 0.026 });
   const blushL = Hd([0.056, 1.118, 0.075]), blushR = Hd([-0.056, 1.118, 0.075]);
   const skinC = C(look.skin), blushC = C(look.blush);
   skinPart.color = (p) => {
     const d = Math.min(Math.hypot(p[0] - blushL[0], p[1] - blushL[1], p[2] - blushL[2]), Math.hypot(p[0] - blushR[0], p[1] - blushR[1], p[2] - blushR[2]));
     let c = mix(skinC, blushC, (1 - smooth(0.006, 0.03 * rh, d)) * 0.42 * blushK);
+    if (look.r16 && noseHit) { const dn = Math.hypot(p[0] - noseHit.p[0], p[1] - noseHit.p[1] + 0.004, p[2] - noseHit.p[2] - 0.012); c = mix(c, blushC, (1 - smooth(0.004, 0.022, dn)) * 0.55); }   // round 16: a rosy nose
     // a touch of warmth at knees and elbows
     return c;
   };
@@ -282,7 +308,8 @@ function girlParts(who, look, F) {
   // catch the same light as the cheeks instead of darkening into a five o'clock shadow.
   { const hc = Hd([0, 1.15, 0]), y0 = Hd([0, 1.162, 0])[1], y1 = Hd([0, 1.118, 0])[1], yn = Hd([0, 1.052, 0])[1], yn2 = Hd([0, 1.03, 0])[1];
     skinPart.normal = (p, n) => {
-      const k = smooth(y0, y1, p[1]) * smooth(hc[2] + 0.0, hc[2] + 0.05 * rh, p[2]) * smooth(yn2, yn, p[1]) * 0.78 * softK;
+      let k = smooth(y0, y1, p[1]) * smooth(hc[2] + 0.0, hc[2] + 0.05 * rh, p[2]) * smooth(yn2, yn, p[1]) * 0.78 * softK;
+      if (look.r16 && noseHit) k *= smooth(0.012, 0.026, Math.hypot(p[0] - noseHit.p[0], p[1] - noseHit.p[1] + 0.004));   // round 16: Dad's nose keeps its own shading
       if (k <= 0) return n;
       let tx = (p[0] - hc[0]) * 5.5, ty = 0.42, tz = 1; const tl = Math.hypot(tx, ty, tz); tx /= tl; ty /= tl; tz /= tl;
       const x = n[0] + (tx - n[0]) * k, y = n[1] + (ty - n[1]) * k, z = n[2] + (tz - n[2]) * k, l = Math.hypot(x, y, z) || 1;
@@ -304,6 +331,21 @@ function girlParts(who, look, F) {
     shineOps.push({ add: sphere([c[0] + s * 0.0035 * rh * eyeK, c[1] + 0.0058 * rh * eyeK, c[2] + 0.0045 * rh], 0.0032 * rh * eyeK), bone: s > 0 ? 'Eye_L' : 'Eye_R' });
   }
   parts.push({ name: 'eyes', h: 0.0013, ops: eyesOps, colorHex: look.eye, mat: { name: 'eyes', rough: 0.12, coat: 1, coatRough: 0.05 } });
+  // round 16: heavy, sleepy upper lids for Dad (tired from work, always a bit dazed), with a dark lash line at the edge
+  if (look.lids) {
+    const lidOps = [], cuts = [];
+    for (const s of [1, -1]) {
+      const hit = face(s * eyeX, eyeYy);
+      if (!hit) continue;
+      const ry = 0.0148 * rh * eyeK, c = [hit.p[0] - hit.n[0] * 0.0012, hit.p[1], hit.p[2] - hit.n[2] * 0.0012];
+      const yCut = c[1] + ry * (1 - 2 * look.lids) - s * 0.0;
+      cuts.push(yCut);
+      lidOps.push({ add: inter(ell(c, [0.0122 * rh * eyeK, ry * 1.1, 0.0078 * rh], [0, s * 16, 0]), field((p) => yCut - p[1] - (p[0] * s - Math.abs(c[0])) * 0.12, c, 0.03), 0.0012), bone: 'Head' });
+    }
+    const lidC = mix(skinC0(look), hex(look.blush), 0.3).map((v) => v * 0.94), lashC = hex('#2a1a12'), cut = cuts[0] ?? 0, ex = Math.abs(face(eyeX, eyeYy)?.p[0] ?? eyeX);
+    parts.push({ name: 'lids', h: 0.0009, ne: 0.0009, ops: lidOps, mat: { name: 'lids', rough: 0.7, emissive: look.skin, ei: 0.1 },
+      color: (p) => (p[1] < cut - (Math.abs(p[0]) - ex) * 0.12 + 0.0017 ? lashC : lidC) });
+  }
   parts.push({ name: 'eyeshine', h: 0.0012, ops: shineOps, colorHex: '#ffffff', mat: { name: 'eyeshine', rough: 0.3, emissive: '#ffffff', ei: 0.6 } });
 
   // brows + mouth share one "features" material, coloured per vertex
@@ -351,20 +393,30 @@ function girlParts(who, look, F) {
   }
   // ---- beard: a short full beard round the jaw, with the mouth left clear ----
   if (look.beard) {
-    const o = 0.0048, bC = hex(look.hair), bHi = hex(look.hairHi);
+    const r16 = !!look.r16, o = r16 ? 0.0056 : 0.0048, bC = hex(look.beardC ?? look.hair), bHi = hex(look.beardHi ?? look.hairHi);
     const y0 = Hd([0, 0, 0])[1], cz = Hd([0, 0, 0.0])[2];
     // the top edge: under the nose in front, climbing to the sideburns at the ears
-    const edge = (p) => { const a = Math.abs(Math.atan2(p[0], p[2] - cz)); return y0 + (1.112 + 0.058 * smooth(0.5, 1.35, a)) * rh; };
+    const edge = r16 ? beardEdge
+      : (p) => { const a = Math.abs(Math.atan2(p[0], p[2] - cz)); return y0 + (1.112 + 0.058 * smooth(0.5, 1.35, a)) * rh; };
     const mth = face(0, 1.0955);
-    const headOps = { ops: skinOps.filter((op) => op.bone === 'Head') };
+    const headOps = { ops: skinOps.filter((op) => op.bone === 'Head' && !op.ear) };
     const ops = [
       { add: field((p) => evalPart(headOps, p) - o, Hd([0, 1.1, 0.02]), 0.14 * rh) },
-      { add: ell(Hd([0, 1.066, 0.03]), [0.05 * rh, 0.034 * rh, 0.05 * rh]), k: 0.03 },   // a little fuller under the chin
+      r16 ? { add: ell(Hd([0, 1.06, 0.034]), [0.062 * rh, 0.04 * rh, 0.054 * rh]), k: 0.035 }   // round 16: a full, rounded chin
+        : { add: ell(Hd([0, 1.066, 0.03]), [0.05 * rh, 0.034 * rh, 0.05 * rh]), k: 0.03 },   // a little fuller under the chin
       { and: field((p) => p[1] - edge(p), [0, 0, 0], 0), k: 0.008 },
-      { and: half([0, 0, -1], -Hd([0, 0, -0.03])[2]), k: 0.02 },   // nothing behind the ears
+      { and: half([0, 0, -1], -Hd([0, 0, r16 ? -0.004 : -0.03])[2]), k: 0.02 },   // nothing behind the ears (round 16: the sideburns stop in front of the ear)
       { and: half([0, -1, 0], -Hd([0, 1.034, 0])[1]), k: 0.012 },
     ];
     if (mth) ops.push({ sub: ell([mth.p[0], mth.p[1] + 0.0015, mth.p[2]], [0.021 * rh * mouthK, 0.0085 * rh, 0.03]), k: 0.004 });
+    if (r16) {
+      // round 16: a groomed beard. Soft clumps running down the jaw (no rough noise), lighter at the chin, a clean cheek line
+      const hc = Hd([0, 1.12, 0]);
+      const u = (p) => Math.atan2(p[0], p[2] - cz) * 0.11 + Math.sin(p[1] * 60) * 0.004;
+      parts.push({ name: 'beard', h: 0.003 / q, ne: 0.0018, ops, bone: 'Head', pad: 0.012, mat: { name: 'hair', rough: 0.62, sheen: 0.5, sheenRough: 0.45, sheenColor: '#b48a64' },
+        displace: (p, d) => hairGroove(p, d, u(p), 0.016, 0.006, 0.0016, 0.0003),
+        color: (p) => { const cl = 0.5 + 0.5 * Math.cos((u(p) / 0.016) * Math.PI * 2); return mix(bC, bHi, 0.12 + cl * 0.16 + smooth(hc[1] - 0.02, hc[1] - 0.085, p[1]) * 0.22); } });
+    } else
     parts.push({ name: 'beard', h: 0.0034 / q, ne: 0.002, ops, bone: 'Head', pad: 0.012, mat: { name: 'hair', rough: 0.7, sheen: 0.4, sheenRough: 0.5, sheenColor: '#8a6a52' },
       displace: (p, d) => d + (Math.sin(p[0] * 430 + p[1] * 90) * Math.sin(p[1] * 380 + p[2] * 140)) * 0.0007 * Math.exp(-Math.abs(d) / 0.006),
       color: (p) => mix(bC, bHi, 0.25 + 0.25 * Math.sin(p[0] * 300 + p[1] * 210)) });
@@ -412,39 +464,123 @@ function girlParts(who, look, F) {
   if (look.cap || look.trucker) {
     const mOps = [];
     for (const s of [1, -1]) {
-      const pts = [surf(s * 0.004, 1.112, 0.006), surf(s * 0.028, 1.106, 0.007), surf(s * 0.05, 1.09, 0.004), surf(s * 0.062, 1.07, 0.002)];
-      if (pts.every(Boolean)) mOps.push({ add: tube(pts, [0.0105 * rh, 0.0125 * rh, 0.009 * rh, 0.0045 * rh]), bone: 'Head', k: 0.006 });
+      const pts = look.r16 ? [surf(s * 0.003, 1.111, 0.002), surf(s * 0.022, 1.106, 0.003), surf(s * 0.036, 1.097, 0.002)]
+        : [surf(s * 0.004, 1.112, 0.006), surf(s * 0.028, 1.106, 0.007), surf(s * 0.05, 1.09, 0.004), surf(s * 0.062, 1.07, 0.002)];
+      if (pts.every(Boolean)) mOps.push({ add: tube(pts, look.r16 ? [0.0082 * rh, 0.0086 * rh, 0.005 * rh] : [0.0105 * rh, 0.0125 * rh, 0.009 * rh, 0.0045 * rh]), bone: 'Head', k: 0.006 });
     }
-    const greyC = hex(look.hair), greyHi = hex(look.hairHi);
-    if (look.moustache) parts.push({ name: 'moustache', h: 0.0028, ne: 0.0018, ops: mOps, mat: { name: 'hair', rough: 0.6, sheen: 0.5, sheenRough: 0.45, sheenColor: '#cfc8c0' },
+    const greyC = hex(look.beardC ?? look.hair), greyHi = hex(look.beardHi ?? look.hairHi);
+    if (look.moustache) parts.push({ name: 'moustache', h: 0.0028, ne: 0.0018, ops: mOps, mat: look.r16 ? { name: 'hair', rough: 0.62, sheen: 0.5, sheenRough: 0.45, sheenColor: '#b48a64' } : { name: 'hair', rough: 0.6, sheen: 0.5, sheenRough: 0.45, sheenColor: '#cfc8c0' },
       displace: (p, d) => d + Math.sin(p[0] * 520) * 0.0004 * Math.exp(-Math.abs(d) / 0.006),
       color: (p) => mix(greyC, greyHi, 0.5 + 0.5 * Math.sin(p[0] * 300)) });
     // grey hair showing under the cap, round the sides and back
+    if (look.r16) {
+      // round 16: Dad's hair under the hat. A real short haircut, not a painted shell: thicker, warm brown with soft
+      // clumps, a tidy taper at the nape, sideburns that run into the beard, and two little tufts that stick out over
+      // the ears (he never looks quite put together)
+      const headF = { ops: skinOps.filter((op) => op.bone === 'Head' && !op.ear) };
+      const hC = hex(look.hair), hHi = hex(look.hairHi), hcY = Hd([0, 1.17, 0])[1];
+      const nape = (p) => Hd([0, 1.13, 0])[1] + (Hd([0, 1.04, 0])[1] - Hd([0, 1.13, 0])[1]) * Math.min(1, Math.max(0, (Hd([0, 0, 0.0])[2] - p[2]) / 0.1)) * (1 - 0.3 * smooth(0.04, 0.1, Math.abs(p[0]))) - p[1];
+      const tufts = [1, -1].map((sx) => ({ add: ell(Hd([sx * 0.112, 1.205, -0.035]), [0.022 * rh, 0.02 * rh, 0.034 * rh], [0, 0, sx * -25]), k: 0.012 }));
+      const back = [-0.06, -0.02, 0.02, 0.06].map((x) => ({ add: ell(Hd([x, 1.1, -0.112]), [0.026 * rh, 0.024 * rh, 0.02 * rh], [-20, 0, 0]), k: 0.012 }));
+      const u = (p) => Math.atan2(p[0], p[2] + 0.02) * 0.1;
+      parts.push({ name: 'hair', h: 0.0042, ne: 0.0018, bone: 'Head', pad: 0.02, mat: { name: 'hair', rough: 0.6, sheen: 0.3, sheenRough: 0.5, sheenColor: '#a87650' },
+        ops: [{ add: field((p) => evalPart(headF, p) - 0.0068, Hd([0, 1.17, 0]), 0.16 * rh) },
+          { sub: ell(Hd([0, 1.128, 0.11]), [0.094 * rh, 0.118 * rh, 0.1 * rh]), k: 0.012 },
+          ...(look.ears ? [1, -1].map((sx) => ({ sub: ell(Hd([sx * 0.106, 1.15, -0.024]), [0.03 * rh, 0.036 * rh, 0.028 * rh]), k: 0.006 })) : []),
+          { sub: ell(Hd([0, 1.128, 0.118]), [0.083 * rh, 0.125 * rh, 0.1 * rh]), k: 0.02 },
+          { and: field(nape, [0, 0, 0], 0), k: 0.018 },
+          ...(look.beard ? [{ and: field((p) => (p[2] > Hd([0, 0, -0.025])[2] ? beardEdge(p) - 0.004 - p[1] : -1), [0, 0, 0], 0), k: 0.006 }] : [])],
+        displace: (p, d) => d + (hairGroove(p, d, u(p), 0.02, 0.007, 0.0022, 0.0004) - d) * smooth(0.004, 0.02, -nape(p)),
+        color: (p) => { const cl = 0.5 + 0.5 * Math.cos((u(p) / 0.02) * Math.PI * 2); const c = mix(hC, hHi, 0.1 + cl * 0.2 + smooth(hcY - 0.04, hcY + 0.03, p[1]) * 0.15);
+          return mix(c, mix(hC, hex(look.skin), 0.55), 1 - smooth(0, 0.022, -nape(p))); } });   // a soft fade at the neckline, not a bowl cut
+    } else
     parts.push({ name: 'hair', h: 0.0062, ne: 0.002, colorHex: look.hair, bone: 'Head', mat: { name: 'hair', rough: 0.6, sheen: 0.5, sheenRough: 0.45, sheenColor: '#cfc8c0' },
-      ops: [{ add: ell(Hd([0, 1.185, -0.018]), [0.114 * rh, 0.085 * rh, 0.116 * rh]) },
+      ops: [{ add: look.trucker ? field((p) => evalPart({ ops: skinOps.filter((op) => op.bone === 'Head' && !op.ear) }, p) - 0.0055, Hd([0, 1.17, 0]), 0.16 * rh) : ell(Hd([0, 1.185, -0.018]), [0.114 * rh, 0.085 * rh, 0.116 * rh]) },
         { sub: ell(Hd([0, 1.128, 0.118]), [0.083 * rh, 0.125 * rh, 0.1 * rh]), k: 0.02 },
-        { and: half([0, -1, 0], -Hd([0, 1.135, 0])[1]), k: 0.012 },
+        // round 14: under the trucker hat the hair runs down the back of the head to the nape (it stopped at the ears: bald from behind)
+        look.trucker ? { and: field((p) => Hd([0, 1.135, 0])[1] + (Hd([0, 1.05, 0])[1] - Hd([0, 1.135, 0])[1]) * Math.min(1, Math.max(0, (Hd([0, 0, 0.02])[2] - p[2]) / 0.11)) - p[1], [0, 0, 0], 0), k: 0.012 }
+          : { and: half([0, -1, 0], -Hd([0, 1.135, 0])[1]), k: 0.012 },
         // soft curls at the sides and a bun at the back, for a lady under a cap
         ...(look.curls ? [[0.1, 1.165, 0.012, 0.036], [-0.1, 1.165, 0.012, 0.036], [0.108, 1.118, -0.004, 0.04], [-0.108, 1.118, -0.004, 0.04], [0.096, 1.078, -0.02, 0.034], [-0.096, 1.078, -0.02, 0.034], [0, 1.12, -0.118, 0.052]].map(([x, y, z, r]) => ({ add: sphere(Hd([x, y, z]), r * rh), k: 0.012 })) : [])] });
-    if (look.trucker) {
-      // trucker hat: a tall foam front panel, a rounded mesh back, a long curved bill, a button on top
-      const tc = look.trucker, rimY = Hd([0, 1.236, 0])[1];
-      const crown = [{ add: ell(Hd([0, 1.262, -0.012]), [0.124 * rh, 0.094 * rh, 0.132 * rh]) },
-        { add: ell(Hd([0, 1.288, 0.05]), [0.104 * rh, 0.082 * rh, 0.082 * rh], [-8, 0, 0]), k: 0.035 },
-        { and: half([0, -1, 0], -rimY), k: 0.004 }];
-      parts.push({ name: 'cap', h: 0.0052, ne: 0.0024, bone: 'Head', colorHex: tc, ops: [...crown, { add: sphere(Hd([0, 1.362, -0.006]), 0.0105 * rh), k: 0.004 }],
-        mat: { name: 'cap', rough: 0.9, sheen: 0.3, sheenRough: 0.6, sheenColor: tint(tc) } });
-      const fz = Hd([0, 0, 0.022])[2];
-      parts.push({ name: 'capfront', h: 0.004, ne: 0.002, bone: 'Head', colorHex: look.truckerFront, displace: (p, d) => d - 0.0022,
-        ops: [...crown, { and: field((p) => Math.max(fz - p[2] + Math.abs(p[0]) * 0.55, rimY + 0.006 - p[1]), [0, 0, 0], 0), k: 0.003 }],
-        mat: { name: 'capfront', rough: 0.85, sheen: 0.3, sheenRough: 0.6, sheenColor: '#ffffff' } });
-      const capFront = parts[parts.length - 1], ph = project(capFront, Hd([0, 1.298, 0.4]), [0, 0, -1]);
-      if (ph && look.truckerPatch) parts.push({ name: 'cappatch', h: 0.0016, bone: 'Head', colorHex: look.truckerPatch, mat: { name: 'cappatch', rough: 0.6 },
-        ops: [{ add: plate([ph.p[0], ph.p[1], ph.p[2] + 0.0006], [0.03 * rh, 0.019 * rh, 0.0022], 0.007 * rh, [-12, 0, 0], 0.001) }] });
-      parts.push({ name: 'cappeak', h: 0.0034, ne: 0.002, bone: 'Head', colorHex: tc, mat: { name: 'cappeak', rough: 0.8, sheen: 0.3, sheenRough: 0.6, sheenColor: tint(tc) },
-        ops: [{ add: ell(Hd([0, 1.246, 0.132]), [0.098 * rh, 0.03 * rh, 0.098 * rh], [10, 0, 0]) },
-          { sub: ell(Hd([0, 1.205, 0.13]), [0.2 * rh, 0.046 * rh, 0.2 * rh], [10, 0, 0]), k: 0.003 },
-          { and: half([0, 0, -1], -Hd([0, 0, 0.055])[2]), k: 0.004 }] });
+    if (look.trucker && look.r16) {
+      // round 16: the trucker hat, made like a real one. A tall foam front that stands up flat, panels that hug the back of
+      // the head, a fine mesh, a snap strap at the back, a curved bill (bent down at the sides, green underneath) and a
+      // stitched patch. It sits a touch low and back, the way a dad wears it.
+      const tc = look.trucker;
+      const zF = Hd([0, 0, 0.11])[2], zB = Hd([0, 0, -0.12])[2], yF = Hd([0, 1.208, 0])[1], yB = Hd([0, 1.142, 0])[1];
+      const rimAt = (z) => yB + (yF - yB) * Math.min(1.15, Math.max(-0.1, (z - zB) / (zF - zB)));
+      const yMid = Hd([0, 1.24, 0])[1], zFace = Hd([0, 0, 0.122])[2];
+      const crown = [{ add: ell(Hd([0, 1.2, -0.008]), [0.126 * rh, 0.13 * rh, 0.131 * rh]) },
+        { add: ell(Hd([0, 1.236, 0.044]), [0.112 * rh, 0.098 * rh, 0.09 * rh], [-4, 0, 0]), k: 0.022 },
+        { and: field((p) => p[2] - zFace + (p[1] - yMid) * 0.42 + p[0] * p[0] * 3.2, [0, 0, 0], 0), k: 0.022 },   // the flat-ish foam front
+        { and: field((p) => rimAt(p[2]) - p[1], [0, 0, 0], 0), k: 0.003 }];
+      const meshC = hex(tc), meshD = meshC.map((v) => v * 0.8), yStrap = yB + 0.026, snapC = hex('#e9e3d4');
+      parts.push({ name: 'cap', h: 0.0038, ne: 0.0018, bone: 'Head', ops: [...crown, { add: sphere(Hd([0, 1.327, -0.01]), 0.0085 * rh), k: 0.002 }],
+        color: (p) => {
+          const a = Math.atan2(p[0], p[2] + 0.01);
+          if (Math.abs(Math.sin(a * 3)) < 0.045 && p[1] > yStrap) return meshD.map((v) => v * 0.9);   // panel seams up to the button
+          if (p[2] < zB + 0.03 && p[1] < yStrap && Math.abs(p[0]) < 0.045) {   // the snap strap across the back
+            if (p[1] > yStrap - 0.004) return meshD;
+            const sx = Math.abs(Math.abs(p[0]) - 0.016); return (sx < 0.0035 || Math.abs(p[0]) < 0.0035) && Math.abs(p[1] - (yStrap - 0.012)) < 0.0035 ? snapC : meshC; }
+          const g = Math.abs(Math.sin(p[0] * 600)) > 0.9 || Math.abs(Math.sin(p[1] * 600)) > 0.9; return g ? mix(meshC, meshD, 0.7) : meshC; },
+        mat: { name: 'cap', rough: 0.8, sheen: 0.35, sheenRough: 0.55, sheenColor: tint(tc) } });
+      const fz = Hd([0, 0, 0.035])[2];
+      const frC = hex(look.truckerFront), frS = frC.map((v) => v * 0.88);
+      parts.push({ name: 'capfront', h: 0.0028, ne: 0.0016, bone: 'Head', displace: (p, d) => d - 0.0018,
+        ops: [...crown, { and: field((p) => Math.max(fz - p[2] + Math.abs(p[0]) * 0.55, rimAt(p[2]) + 0.0035 - p[1]), [0, 0, 0], 0), k: 0.002 }],
+        color: (p) => (Math.abs(p[0]) < 0.0018 ? frS : frC),
+        mat: { name: 'capfront', rough: 0.78, sheen: 0.35, sheenRough: 0.55, sheenColor: '#ffffff' } });
+      const capFront = parts[parts.length - 1], ph = project(capFront, Hd([0, 1.262, 0.4]), [0, 0, -1]);
+      if (ph && look.truckerPatch) {
+        // a stitched patch: cream border stitches round an orange badge with a little navy pine tree
+        const pc = [ph.p[0], ph.p[1], ph.p[2] + 0.0004], pw = 0.029 * rh, phh = 0.019 * rh;
+        const orC = hex(look.truckerPatch), stC = hex('#f6ecd6'), trC = hex(tc);
+        parts.push({ name: 'cappatch', h: 0.0011, ne: 0.0011, bone: 'Head', mat: { name: 'cappatch', rough: 0.6, sheen: 0.3, sheenRough: 0.6, sheenColor: '#fff2dc' },
+          ops: [{ add: plate(pc, [pw, phh, 0.0018], 0.007 * rh, [-22, 0, 0], 0.001) }],
+          color: (p) => {
+            const dx = Math.abs(p[0] - pc[0]), dy = (p[1] - pc[1]);
+            const e = Math.min(pw - dx, phh - Math.abs(dy));
+            if (e < 0.0042 && e > 0.0022 && Math.sin((p[0] + p[1]) * 900) > -0.2) return stC;
+            const tr = Math.abs(dx) < (phh * 0.6 - dy) * 0.5 && dy > -phh * 0.45 && dy < phh * 0.55;   // a little pine tree
+            if (tr || (dx < 0.0016 && dy < -phh * 0.3 && dy > -phh * 0.62)) return trC;
+            return orC; } });
+      }
+      // the bill: one thin curved plate, bent down at the sides and a little toward the tip
+      const bz0 = Hd([0, 0, 0.07])[2], bzc = Hd([0, 0, 0.128])[2], bax = 0.094 * rh, baz = 0.082 * rh, by0 = Hd([0, 1.212, 0])[1];
+      const billY = (p) => by0 - p[0] * p[0] * 2.4 - Math.max(0, p[2] - bzc) * 0.28;
+      const billD = (p) => Math.max(Math.abs(p[1] - billY(p)) - 0.0034, (Math.hypot(p[0] / bax, (p[2] - bzc) / baz) - 1) * Math.min(bax, baz), bz0 - p[2]);
+      const underC = hex('#3c5b4a'), billC = hex(tc), edgeC = billC.map((v) => v * 0.82);
+      parts.push({ name: 'cappeak', h: 0.0024, ne: 0.0014, bone: 'Head', mat: { name: 'cappeak', rough: 0.72, sheen: 0.3, sheenRough: 0.6, sheenColor: tint(tc) },
+        ops: [{ add: field(billD, Hd([0, 1.2, 0.13]), 0.12 * rh) }],
+        color: (p) => { const r = Math.hypot(p[0] / bax, (p[2] - bzc) / baz); if (p[1] < billY(p) - 0.0015) return underC; return r > 0.9 && r < 0.94 ? edgeC : billC; } });
+    } else if (look.trucker) {
+      // trucker hat (round 14, Luke: "more put together and less like a balloon on his head"): the crown is fitted to the
+      // skull and sits down over the back of the head, the rim slopes from the brow to the nape, a firm foam front with a
+      // centre seam, a mesh back, a flatter, shorter bill that meets the brow, and a small button on top
+      const tc = look.trucker, rimY = Hd([0, 1.222, 0])[1];
+      const zF = Hd([0, 0, 0.11])[2], zB = Hd([0, 0, -0.12])[2], yF = Hd([0, 1.212, 0])[1], yB = Hd([0, 1.148, 0])[1];
+      const rimAt = (z) => yB + (yF - yB) * Math.min(1.15, Math.max(-0.1, (z - zB) / (zF - zB)));
+      const crown = [{ add: ell(Hd([0, 1.192, -0.006]), [0.1245 * rh, 0.1205 * rh, 0.1295 * rh]) },
+        { add: ell(Hd([0, 1.226, 0.046]), [0.108 * rh, 0.088 * rh, 0.088 * rh], [-6, 0, 0]), k: 0.02 },
+        { and: field((p) => rimAt(p[2]) - p[1], [0, 0, 0], 0), k: 0.003 }];
+      const meshC = hex(tc), meshD = meshC.map((v) => v * 0.78);
+      parts.push({ name: 'cap', h: 0.0042, ne: 0.002, bone: 'Head', ops: [...crown, { add: sphere(Hd([0, 1.313, -0.006]), 0.0078 * rh), k: 0.002 }],
+        // the mesh back: a fine dark grid, and six panel seams running up to the button
+        color: (p) => { const a = Math.atan2(p[0], p[2] + 0.01); const seam = Math.abs(Math.sin(a * 3)) < 0.06; const g = Math.abs(Math.sin(p[0] * 520)) > 0.86 || Math.abs(Math.sin(p[1] * 520)) > 0.86; return seam ? meshD.map((v) => v * 0.85) : g ? meshD : meshC; },
+        mat: { name: 'cap', rough: 0.82, sheen: 0.3, sheenRough: 0.6, sheenColor: tint(tc) } });
+      const fz = Hd([0, 0, 0.03])[2];
+      const frC = hex(look.truckerFront), frS = frC.map((v) => v * 0.86);
+      parts.push({ name: 'capfront', h: 0.0034, ne: 0.0018, bone: 'Head', displace: (p, d) => d - 0.0016,
+        ops: [...crown, { and: field((p) => Math.max(fz - p[2] + Math.abs(p[0]) * 0.5, rimAt(p[2]) + 0.004 - p[1]), [0, 0, 0], 0), k: 0.002 }],
+        color: (p) => (Math.abs(p[0]) < 0.0022 ? frS : frC),
+        mat: { name: 'capfront', rough: 0.8, sheen: 0.3, sheenRough: 0.6, sheenColor: '#ffffff' } });
+      const capFront = parts[parts.length - 1], ph = project(capFront, Hd([0, 1.258, 0.4]), [0, 0, -1]);
+      if (ph && look.truckerPatch) parts.push({ name: 'cappatch', h: 0.0014, bone: 'Head', colorHex: look.truckerPatch, mat: { name: 'cappatch', rough: 0.55 },
+        ops: [{ add: plate([ph.p[0], ph.p[1], ph.p[2] + 0.0005], [0.026 * rh, 0.016 * rh, 0.0018], 0.006 * rh, [-14, 0, 0], 0.001) }] });
+      parts.push({ name: 'cappeak', h: 0.003, ne: 0.0016, bone: 'Head', colorHex: tc, mat: { name: 'cappeak', rough: 0.75, sheen: 0.3, sheenRough: 0.6, sheenColor: tint(tc) },
+        ops: [{ add: ell(Hd([0, 1.205, 0.122]), [0.092 * rh, 0.024 * rh, 0.09 * rh], [9, 0, 0]) },
+          { sub: ell(Hd([0, 1.171, 0.12]), [0.2 * rh, 0.038 * rh, 0.2 * rh], [9, 0, 0]), k: 0.002 },
+          { and: half([0, 0, -1], -Hd([0, 0, 0.07])[2]), k: 0.003 }] });
     } else {
     // flat cap: a soft squashed crown and a short peak
     const capC = hex(look.cap), capD = look.capPeak ? hex(look.capPeak) : capC.map((v) => v * 0.72);
@@ -489,23 +625,31 @@ function girlParts(who, look, F) {
   // ---- t-shirt ----
   const shirtOps = [];
   const sh = (prim, bone, k = 0.05) => shirtOps.push({ add: prim, bone, k });
-  sh(ell(S([0, 0.925, -0.005]), [0.131 * rb, 0.113 * rb, 0.085 * rb]), 'Chest', 0);
-  sh(cone(S([-0.13, 0.997, -0.006]), S([0.13, 0.997, -0.006]), 0.046 * rb), 'Chest', 0.06);
+  const r16 = !!look.r16;   // round 16: Dad is broader in the chest and shoulders, his belly part of him, not a ball stuck on
+  sh(ell(S([0, 0.925, r16 ? 0.0 : -0.005]), [0.131 * rb, 0.113 * rb, 0.085 * rb * (r16 ? 1.12 : 1)]), 'Chest', 0);
+  sh(cone(S([-0.13, 0.997, -0.006]), S([0.13, 0.997, -0.006]), (r16 ? 0.049 : 0.046) * rb), 'Chest', 0.06);
   sh(ell(S([0, 0.80, 0]), [0.114 * rb * (look.waist ?? 1), 0.1 * rb, 0.082 * rb * (look.waist ?? 1)]), 'Spine', 0.07);
   if (look.bust) for (const s of [1, -1]) sh(ell(S([s * 0.05, 0.915, 0.044]), [0.05 * rb, 0.036, 0.046 * rb]), 'Chest', 0.045);
-  sh(ell(S([0, 0.715, 0.0]), [0.147 * rb, 0.085 * rb, 0.104 * rb]), 'Hips', 0.06);
-  { const sl = look.sleeve ?? 1; for (const [s, L] of [[1, 'L'], [-1, 'R']]) sh(cone(S([s * 0.135, 0.993, -0.006]), S([s * lerp(0.135, 0.17, sl), lerp(0.993, 0.872, sl), -0.01]), 0.053 * rb, lerp(0.05, 0.047, sl) * rb), 'UpperArm_' + L, 0.035); }
+  sh(ell(S([0, 0.715, 0.0]), [(look.fit ? 0.135 : 0.147) * rb, 0.085 * rb, 0.104 * rb]), 'Hips', 0.06);
+  const am = r16 ? 1.1 : 1;
+  { const sl = look.sleeve ?? 1; for (const [s, L] of [[1, 'L'], [-1, 'R']]) sh(cone(S([s * 0.135, 0.993, -0.006]), S([s * lerp(0.135, 0.17, sl), lerp(0.993, 0.872, sl), -0.01]), 0.053 * rb * am, lerp(0.05, 0.047, sl) * rb * am), 'UpperArm_' + L, look.fit ? 0.02 : 0.035); }
   if (F.grown && !look.dress) for (const [s, L] of [[1, 'L'], [-1, 'R']]) {
-    sh(cone(S([s * 0.17, 0.872, -0.01]), S([s * 0.172, 0.80, -0.012]), 0.047 * rb, 0.04 * rb), 'UpperArm_' + L, 0.02);
-    sh(cone(S([s * 0.172, 0.80, -0.012]), S([s * 0.1845, 0.662, -0.001]), 0.04 * rb, 0.031 * rb), 'LowerArm_' + L, 0.02);
+    sh(cone(S([s * 0.17, 0.872, -0.01]), S([s * 0.172, 0.80, -0.012]), 0.047 * rb * am, 0.04 * rb * am), 'UpperArm_' + L, 0.02);
+    // round 16: sleeves rolled to the middle of the forearm (a working man's sleeves)
+    if (r16) sh(cone(S([s * 0.172, 0.80, -0.012]), S([s * 0.1765, 0.762, -0.009]), 0.042 * rb, 0.04 * rb), 'LowerArm_' + L, 0.02);
+    else sh(cone(S([s * 0.172, 0.80, -0.012]), S([s * 0.1845, 0.662, -0.001]), 0.04 * rb, 0.031 * rb), 'LowerArm_' + L, 0.02);
   }
-  if (look.belly) sh(ell(S([0, 0.79, 0.016]), [0.27 * look.belly, 0.25 * look.belly, 0.235 * look.belly]), 'Spine', 0.06); // a big round middle
+  if (look.belly && r16) {
+    // round 16: the belly grows out of the chest in one curve (seen from the side, a barrel, not a ball under a shelf)
+    sh(ell(S([0, 0.80, 0.01]), [0.12 * rb, 0.13 * rb, 0.1 * rb]), 'Spine', 0.06);
+    sh(ell(S([0, 0.772, 0.03]), [0.108, 0.15, 0.13]), 'Spine', 0.06);
+  } else if (look.belly) sh(look.fit ? ell(S([0, 0.79, 0.03]), [0.2 * look.belly, 0.25 * look.belly, 0.235 * look.belly]) : ell(S([0, 0.79, 0.016]), [0.27 * look.belly, 0.25 * look.belly, 0.235 * look.belly]), 'Spine', look.fit ? 0.045 : 0.06); // a big round middle (round 13 'fit': forward, not out into the sleeves)
   shirtOps.push({ and: half([0, -1, 0], -S([0, look.shirtHem ?? 0.70, 0])[1]), k: 0.012 });
   { const nk = look.dress ? 1.22 : 1; shirtOps.push({ sub: ell(S([0, 1.05, 0.016]), [0.058 * rb * nk, 0.05 * rb * nk, 0.062 * rb * nk]), k: 0.012 }); }
   const trimC = C(look.shirtTrim), shirtC = C(look.shirt);
   const neckC = S([0, 1.035, 0.016]);
   const shirt = {
-    name: 'shirt', h: 0.0062 / q, ne: 0.003, ops: shirtOps, blend: 0.03,
+    name: 'shirt', h: 0.0062 / q, ne: 0.003, ops: shirtOps, blend: look.fit ? 0.014 : 0.03,
     // cloth glow tinted with the cloth's own colour: a white sheen washed the clothes out to grey under the house lights
     mat: { name: 'shirt', rough: 0.88, sheen: 0.3, sheenRough: 0.6, sheenColor: tint(look.shirt) },
   };
@@ -521,11 +665,26 @@ function girlParts(who, look, F) {
   } else if (F.grown) {
     shirt.colorHex = look.shirt;
     if (look.plaid) {
-      // check shirt: dark bands across and down, cut as their own thin layer so the edges are clean
-      const per = 0.07 * rb, band = (v) => (Math.abs((((v / per) % 1) + 1) % 1 - 0.5) - 0.13) * per;
-      parts.push({ name: 'plaid', h: 0.0042 / q, ne: 0.0024, blend: 0.03, colorHex: look.plaid, displace: (p, d) => d - 0.002,
-        ops: [...shirtOps, { and: field((p) => Math.min(band(p[1]), band(p[0] + per * 0.5)), [0, 0, 0], 0), k: 0.002 }],
-        mat: { name: 'plaid', rough: 0.9, sheen: 0.25, sheenRough: 0.6, sheenColor: tint(look.plaid) } });
+      // check shirt: dark bands across and down, cut as their own thin layer so the edges are clean. Round 14 (Luke: "a little
+      // more quality"): a finer check, the layer lies flatter on the cloth (it stood up like a cage), and where the bands
+      // cross the cloth is darker again, the way woven flannel looks
+      const per = 0.062 * rb, band = (v) => (Math.abs((((v / per) % 1) + 1) % 1 - 0.5) - 0.17) * per;
+      const pl = hex(look.plaid), pl2 = pl.map((v) => v * 0.62);
+      look._plaidPaint = (p) => { const a = band(p[1]) < 0, b = band(p[0] + per * 0.5) < 0; return a && b ? pl2 : a || b ? pl : hex(look.shirt); };
+      // the check is woven into the shirt itself now (painted on a finer shirt), so it can never stand up off the cloth
+      if (look.r16) {
+        // round 16: a proper woven flannel. Wide dark bands with soft edges, darker where they cross, and a thin dark line
+        // through the middle of every red square (a tartan sett, not a tablecloth)
+        const P = 0.056 * rb, lineC = hex(look.plaidLine ?? look.plaid), base = hex(look.shirt), aa = 0.0016;
+        const w = (v, off) => { const f = ((((v + off) / P) % 1) + 1) % 1, dd = Math.abs(f - 0.5) * P; return { band: 1 - smooth(0.16 * P - aa, 0.16 * P + aa, dd), line: 1 - smooth(0.022 * P - aa * 0.6, 0.022 * P + aa * 0.6, Math.abs(dd - 0.5 * P)) }; };
+        look._plaidPaint = (p) => {
+          const a = w(p[1], 0), b = w(p[0], P * 0.5);
+          let c = mix(base, pl, Math.max(a.band, b.band));
+          c = mix(c, pl2, a.band * b.band);
+          // (round 16 tried a thin line through each square: it made a window in every square and creased the cloth, so no)
+          return c; };
+      }
+      shirt.color = look._plaidPaint; shirt.h = 0.0034 / q; shirt.share = 11000;
     }
   } else {
     const hemY = S([0, 0.893, 0])[1];
@@ -570,26 +729,97 @@ function girlParts(who, look, F) {
     };
   }
   parts.push(shirt);
+  if (F.grown && look.plaid && look._plaidPaint) {
+    // round 14: a proper work shirt. A turned-down collar, a button placket down the front, two flap pockets on the chest.
+    const paintP = look._plaidPaint, sC = hex(look.shirt);
+    const lay = (name, region, out, h = 0.0034) => parts.push({ name, h: h / q, ne: 0.0018, blend: look.fit ? 0.014 : 0.03, displace: (p, d) => d - out,
+      ops: [...shirtOps, { and: field(region, [0, 0, 0], 0), k: 0.0015 }], color: paintP,
+      mat: { name, rough: 0.9, sheen: 0.3, sheenRough: 0.6, sheenColor: tint(look.shirt) } });
+    const front = (p) => 0.03 - p[2];
+    lay('placket', (p) => Math.max(Math.abs(p[0]) - 0.0125 * rb, front(p)), 0.0024);
+    const pkY0 = S([0, 0.872, 0])[1], pkY1 = S([0, 0.935, 0])[1], fl0 = S([0, 0.918, 0])[1], px0 = 0.034 * rb, px1 = 0.092 * rb;
+    lay('pockets', (p) => Math.max(px0 - Math.abs(p[0]), Math.abs(p[0]) - px1, pkY0 - p[1], p[1] - pkY1, front(p)), 0.002);
+    const lay2 = (name, region, out, dk) => { lay(name, region, out); const prt = parts[parts.length - 1]; prt.color = (p) => paintP(p).map((v) => v * dk(p)); };
+    lay2('flaps', (p) => Math.max(px0 - 0.003 - Math.abs(p[0]), Math.abs(p[0]) - px1 - 0.003, fl0 - p[1] + Math.abs(Math.abs(p[0]) - (px0 + px1) / 2) * 0.25, p[1] - pkY1 - 0.003, front(p)), 0.0036,
+      (p) => 0.92 - 0.3 * smooth(fl0 + 0.012, fl0 - 0.002, p[1] - Math.abs(Math.abs(p[0]) - (px0 + px1) / 2) * 0.25));
+    // the collar: a band round the neck and two points laid down on the chest
+    const cOps = [{ add: torus(S([0, 1.03, 0.012]), (look.r16 ? 0.068 : 0.065) * rb, (look.r16 ? 0.0085 : 0.0062) * rb, [look.r16 ? 7 : 16, 0, 0]), bone: 'Chest' }];
+    const shirtPart = parts.find((x) => x.name === 'shirt');
+    for (const sx of [1, -1]) { const hit = project(shirtPart, S([sx * 0.034, 1.0, 0.5]), [0, 0, -1]);
+      if (hit) cOps.push({ add: plate([hit.p[0], hit.p[1], hit.p[2] + 0.003], [0.026 * rb, 0.02 * rb, 0.0028], 0.006, [-28, sx * 8, sx * -34]), bone: 'Chest', k: 0.006 }); }
+    parts.push({ name: 'collar', h: 0.0032 / q, ne: 0.0018, ops: cOps, color: () => sC, mat: { name: 'collar', rough: 0.9, sheen: 0.3, sheenRough: 0.6, sheenColor: tint(look.shirt) } });
+    const bOps = [];
+    for (const y of [0.975, 0.91, 0.845, 0.78, 0.725]) { const hit = project(shirtPart, S([0, y, 0.6]), [0, 0, -1]); if (hit) bOps.push({ add: ell([hit.p[0], hit.p[1], hit.p[2] + 0.0035], [0.0072, 0.0072, 0.0032]), bone: y > 0.88 ? 'Chest' : y > 0.76 ? 'Spine' : 'Hips' }); }
+    for (const sx of [1, -1]) { const hit = project(shirtPart, S([sx * (px0 + px1) / 2 / S([1, 0, 0])[0], 0.918, 0.6]), [0, 0, -1]); if (hit) bOps.push({ add: ell([hit.p[0], hit.p[1] - 0.004, hit.p[2] + 0.0045], [0.006, 0.006, 0.003]), bone: 'Chest' }); }
+    if (bOps.length) parts.push({ name: 'buttons', h: 0.0018, ops: bOps, colorHex: '#e9e0cc', mat: { name: 'buttons', rough: 0.3, coat: 0.6, coatRough: 0.3 } });
+    if (look.r16) {
+      // round 16: the rolled-up sleeve ends (two folds of the check), and a grey tee under the open collar
+      const rOps = [];
+      for (const [sx, L] of [[1, 'L'], [-1, 'R']]) {
+        rOps.push({ add: loft([{ c: S([sx * 0.1758, 0.773, -0.01]), ax: 0.0465 * rb, az: 0.045 * rb }, { c: S([sx * 0.1772, 0.748, -0.008]), ax: 0.0445 * rb, az: 0.043 * rb }], 0.005), bone: 'LowerArm_' + L });
+      }
+      parts.push({ name: 'rolls', h: 0.0026 / q, ne: 0.0016, ops: rOps, color: (p) => mix(paintP([p[0] * 2.2, p[1] * 1.4, p[2]]), hex(look.shirt), 0.35),
+        mat: { name: 'rolls', rough: 0.9, sheen: 0.3, sheenRough: 0.6, sheenColor: tint(look.shirt) } });
+      const tOps = [{ add: torus(S([0, 1.028, 0.018]), 0.05 * rb, 0.0075, [18, 0, 0]), bone: 'Chest' },
+        { add: ell(S([0, 1.0, 0.05]), [0.032 * rb, 0.03, 0.012]), bone: 'Chest', k: 0.01 }];
+      const teeC = hex(look.tee ?? '#d9d4cb');
+      parts.push({ name: 'tee', h: 0.0024 / q, ne: 0.0016, ops: tOps, color: (p) => teeC.map((v) => v * (0.97 + 0.03 * Math.sin(p[0] * 900))), mat: { name: 'tee', rough: 0.92, sheen: 0.25, sheenRough: 0.6, sheenColor: '#ffffff' } });
+    }
+  }
 
   // ---- shorts ----
+  const jw = look.r16 ? 1.08 : 1;   // round 16: sturdier legs for Dad
   const shortsOps = [
-    { add: ell(S([0, 0.735, 0]), [0.122 * rb, 0.09 * rb, 0.085 * rb]), bone: 'Hips' },
-    { add: cone(S([0.068, 0.69, 0]), S([0.072, 0.50, 0.004]), 0.07 * rb, 0.064 * rb), bone: 'UpperLeg_L', k: 0.04 },
-    { add: cone(S([-0.068, 0.69, 0]), S([-0.072, 0.50, 0.004]), 0.07 * rb, 0.064 * rb), bone: 'UpperLeg_R', k: 0.04 },
+    { add: ell(S([0, 0.735, 0]), [0.122 * rb * jw, 0.09 * rb, 0.085 * rb * jw]), bone: 'Hips' },
+    { add: cone(S([0.068, 0.69, 0]), S([0.072, 0.50, 0.004]), 0.07 * rb * jw, 0.064 * rb * jw), bone: 'UpperLeg_L', k: 0.04 },
+    { add: cone(S([-0.068, 0.69, 0]), S([-0.072, 0.50, 0.004]), 0.07 * rb * jw, 0.064 * rb * jw), bone: 'UpperLeg_R', k: 0.04 },
     { and: half([0, 1, 0], S([0, 0.79, 0])[1]), k: 0.01 },
     { and: half([0, -1, 0], -S([0, F.grown && !look.dress ? (look.hem ?? 0.085) : 0.505, 0])[1]), k: 0.012 },
   ];
   if (F.grown && !look.dress) for (const [s, L] of [[1, 'L'], [-1, 'R']]) {
-    shortsOps.splice(3, 0, { add: cone(S([s * 0.072, 0.50, 0.004]), S([s * 0.062, 0.37, 0.008]), 0.064 * rb, 0.05 * rb), bone: 'UpperLeg_' + L, k: 0.02 },
-      { add: cone(S([s * 0.062, 0.37, 0.008]), S([s * 0.058, 0.08, -0.003]), 0.05 * rb, 0.042 * rb), bone: 'LowerLeg_' + L, k: 0.02 });
+    shortsOps.splice(3, 0, { add: cone(S([s * 0.072, 0.50, 0.004]), S([s * 0.062, 0.37, 0.008]), 0.064 * rb * jw, 0.05 * rb * jw), bone: 'UpperLeg_' + L, k: 0.02 },
+      { add: cone(S([s * 0.062, 0.37, 0.008]), S([s * 0.058, 0.08, -0.003]), 0.05 * rb * jw, 0.042 * rb * jw), bone: 'LowerLeg_' + L, k: 0.02 });
+    // round 13 (Luke: "holes in the back of his pants"): the calf under the jeans bulged out through the back of the
+    // leg. The jeans get a calf of their own, a little roomier than the leg inside, and a fuller knee.
+    if (look.jeans) { const lw = (look.legW ?? 1) * rb;
+      shortsOps.splice(3, 0, { add: ell(S([s * 0.06, 0.25, -0.012]), [0.037 * lw + 0.012, 0.12 * lw, 0.036 * lw + 0.014]), bone: 'LowerLeg_' + L, k: 0.04 },
+        { add: sphere(S([s * 0.062, 0.37, 0.004]), 0.053 * rb), bone: 'LowerLeg_' + L, k: 0.03 }); }
   }
   parts.push({ name: 'shorts', h: 0.007 / q, ne: 0.003, ops: shortsOps, colorHex: look.shorts, blend: 0.025,
-    mat: { name: 'shorts', rough: 0.85, sheen: 0.25, sheenRough: 0.6, sheenColor: tint(look.shorts) },
+    mat: look.r16 ? { name: 'shorts', rough: 0.92, sheen: 0.18, sheenRough: 0.7, sheenColor: tint(look.shorts, 0.25) } : { name: 'shorts', rough: 0.85, sheen: 0.25, sheenRough: 0.6, sheenColor: tint(look.shorts) },
     color: (p) => {
       const c = hex(look.shorts);
       const hem = F.grown ? 0 : smooth(S([0, 0.53, 0])[1], S([0, 0.515, 0])[1], p[1]);
-      return mix(c, c.map((v) => v * 0.72), hem * 0.6);
+      let out = mix(c, c.map((v) => v * 0.72), hem * 0.6);
+      if (look.jeans) {
+        // plain jeans from behind: two back pockets with a stitch line, a seam down the middle and down each side
+        const y = p[1], ax = Math.abs(p[0]), dk = c.map((v) => v * 0.7), st = [0.86, 0.66, 0.36];
+        const py0 = S([0, 0.6, 0])[1], py1 = S([0, 0.69, 0])[1], px0 = S([0.025, 0, 0])[0], px1 = S([0.105, 0, 0])[0];
+        if (p[2] < -0.02 && y > py0 - 0.01 && y < py1 && ax > px0 && ax < px1) {
+          const e = Math.min(ax - px0, px1 - ax, y - py0 + 0.01 * (1 - Math.abs((ax - (px0 + px1) / 2) / ((px1 - px0) / 2))), py1 - y);
+          out = e < 0.006 ? dk : e < 0.010 ? (look.r16 ? out : mix(out, st, 0.3)) : out.map((v) => v * (look.r16 ? 0.96 : 0.93));
+        }
+        if (p[2] < 0 && ax < 0.0045 && y > S([0, 0.6, 0])[1]) out = dk;                       // the seat seam
+        if (Math.abs(p[2] + 0.004) < 0.004 && ax > 0.11) out = mix(out, dk, 0.6);            // outside leg seams
+        if (!look.r16 && Math.abs(p[2] + 0.004) < 0.0075 && Math.abs(p[2] + 0.004) > 0.0045 && ax > 0.11) out = mix(out, [0.78, 0.6, 0.3], 0.45);   // round 14: gold topstitch beside them (round 16: gone, it read as a stripe)
+        if (look.r16) { const kneeY = S([0, 0.42, 0])[1], thY = S([0, 0.58, 0])[1];   // round 16: soft worn fade down the front of the thighs and at the knees
+          const fade = smooth(0.0, 0.05, p[2]) * Math.max(Math.exp(-((y - thY) ** 2) / 0.006), 0.6 * Math.exp(-((y - kneeY) ** 2) / 0.002));
+          out = mix(out, out.map((v) => Math.min(1, v * 1.45 + 0.03)), fade * 0.55); }
+        // round 14: the front pockets' curved openings, with the gold stitch line
+        if (p[2] > 0.02 && y > S([0, 0.6, 0])[1]) { const u = (y - S([0, 0.6, 0])[1]) / (S([0, 0.7, 0])[1] - S([0, 0.6, 0])[1]); const cx = S([0.1, 0, 0])[0] - 0.05 * Math.sqrt(Math.max(0, u));
+          const e = Math.abs(ax - cx); if (u < 1 && e < 0.0035) out = dk; else if (!look.r16 && u < 1 && e < 0.0065 && ax < cx) out = mix(out, [0.78, 0.6, 0.3], 0.4); }
+      }
+      return out;
     } });
+
+  if (look.jeans && F.grown) {
+    // round 14: the jeans rolled up once at the ankle, the paler inside of the denim showing
+    const cuC = hex(look.shorts).map((v) => Math.min(1, v * 1.35 + 0.05)), cOps = [];
+    const cw = look.r16 ? 0.056 : 0.047, ch = look.r16 ? 0.034 : 0.042;
+    for (const [sx, L] of [[1, 'L'], [-1, 'R']]) cOps.push({ add: loft([{ c: S([sx * 0.0585, (look.hem ?? 0.085) + ch, -0.003]), ax: cw * rb, az: cw * rb }, { c: S([sx * 0.058, (look.hem ?? 0.085) + 0.001, -0.003]), ax: cw * rb, az: cw * rb }], 0.004), bone: 'LowerLeg_' + L });
+    parts.push({ name: 'cuffs', h: 0.0036 / q, ne: 0.002, ops: cOps, color: (p) => mix(cuC, hex(look.shorts), smooth(S([0, (look.hem ?? 0.085) + ch - 0.012, 0])[1], S([0, (look.hem ?? 0.085) + ch, 0])[1], p[1]) * 0.5),
+      mat: { name: 'cuffs', rough: 0.85, sheen: 0.25, sheenRough: 0.6, sheenColor: tint(look.shorts) } });
+  }
 
   // ---- dress: a flared skirt from the waist to the knee, and a thin belt ----
   if (look.dress) {
@@ -654,6 +884,59 @@ function girlParts(who, look, F) {
       mat: { name: 'kerchief', rough: 0.85, sheen: 0.3, sheenRough: 0.6, sheenColor: tint(look.kerchief) } });
   }
 
+  // ---- round 16: Dad's work boots, grey wool socks above them ----
+  if (look.r16) {
+    const bootOps = [], soleOps = [], colOps = [], sockOps = [], bandOps = [];
+    const topY = 0.158, sockTop = S([0, (look.hem ?? 0.085) + 0.012, 0])[1];
+    for (const [s, L] of [[1, 'L'], [-1, 'R']]) {
+      const x = S([s * 0.058, 0, 0])[0], b = 'Foot_' + L;
+      // a round-toed work boot: a chunky foot, a slightly bulbous toe cap, a straight shaft to above the ankle
+      bootOps.push({ add: ell([x, 0.05, 0.03], [0.05, 0.044, 0.104]), bone: b });
+      bootOps.push({ add: ell([x, 0.044, 0.092], [0.049, 0.04, 0.05]), bone: b, k: 0.02 });
+      bootOps.push({ add: cone([x, 0.05, -0.012], [x, topY, -0.014], 0.051, 0.048), bone: b, k: 0.035 });
+      // the tongue, a soft ridge down the front of the shaft
+      bootOps.push({ add: ell([x, 0.11, 0.03], [0.026, 0.05, 0.016], [-14, 0, 0]), bone: b, k: 0.02 });
+      soleOps.push({ add: ell([x, 0.05, 0.03], [0.054, 0.056, 0.109]), bone: b });
+      soleOps.push({ add: ell([x, 0.044, 0.092], [0.053, 0.05, 0.054]), bone: b, k: 0.02 });
+      colOps.push({ add: torus([x, topY, -0.014], 0.047, 0.0095), bone: b });
+      // the sock: a whole foot (only seen on the beach, barefoot) and a tube from the boot to under the jeans
+      sockOps.push({ add: ell([x, 0.036, 0.03], [0.042, 0.034, 0.092]), bone: b });
+      sockOps.push({ add: cone([x, 0.05, -0.008], [x, sockTop, -0.003], 0.04, 0.043), bone: 'LowerLeg_' + L, k: 0.03 });
+      bandOps.push({ add: torus([x, topY + 0.02, -0.011], 0.0432, 0.0055), bone: 'LowerLeg_' + L });
+    }
+    bootOps.push({ and: half([0, -1, 0], -0.022), k: 0.004 });   // the sole is its own piece
+    soleOps.push({ and: half([0, 1, 0], 0.026), k: 0.003 }, { and: half([0, -1, 0], 0), k: 0.003 });
+    bootOps.push({ and: half([0, 1, 0], topY), k: 0.004 });
+    sockOps.push({ and: half([0, 1, 0], sockTop), k: 0.004 });
+    const bootC = hex(look.boots), bootD = bootC.map((v) => v * 0.8), stitch = hex('#f1dfb6');
+    const toeEdge = (p) => p[2] - 0.062 - (p[1] - 0.03) * 0.25;
+    parts.push({ name: 'shoes', h: 0.0034 / q, ne: 0.0018, ops: bootOps, mat: { name: 'shoes', rough: 0.72, sheen: 0.4, sheenRough: 0.5, sheenColor: '#f3d6a8' },
+      color: (p) => {
+        const t = toeEdge(p);
+        if (Math.abs(t) < 0.0016) return stitch;              // a stitched seam round the toe cap
+        if (t > 0.0016) return mix(bootC, bootD, 0.12);       // the toe cap a shade darker
+        if (p[1] < 0.03) return bootD;                        // the welt along the sole
+        return bootC; } });
+    parts.push({ name: 'soles', h: 0.003 / q, ne: 0.0018, ops: soleOps, colorHex: look.bootSole, mat: { name: 'soles', rough: 0.6, coat: 0.2, coatRough: 0.5 },
+      color: (p) => (p[1] > 0.02 ? mix(hex(look.bootSole), hex(look.boots), 0.35) : hex(look.bootSole)) });
+    parts.push({ name: 'bootcollar', h: 0.0024 / q, ne: 0.0016, ops: colOps, colorHex: look.bootCollar, mat: { name: 'bootcollar', rough: 0.55, sheen: 0.3, sheenRough: 0.5, sheenColor: '#c8906a' } });
+    // laces: criss-cross bars up the front, found on the boot's surface
+    const boots = parts[parts.length - 3], lOps = [];
+    for (const [s, L] of [[1, 'L'], [-1, 'R']]) {
+      const x = S([s * 0.058, 0, 0])[0];
+      for (const y of [0.09, 0.108, 0.126, 0.144]) {
+        const hl = project(boots, [x - 0.016, y, 0.3], [0, 0, -1]), hr = project(boots, [x + 0.016, y, 0.3], [0, 0, -1]);
+        if (hl && hr) lOps.push({ add: tube([[hl.p[0], hl.p[1], hl.p[2] + 0.002], [x, (hl.p[1] + hr.p[1]) / 2, Math.max(hl.p[2], hr.p[2]) + 0.004], [hr.p[0], hr.p[1], hr.p[2] + 0.002]], [0.0026, 0.0028, 0.0026]), bone: 'Foot_' + L, k: 0.002 });
+      }
+    }
+    parts.push({ name: 'laces', h: 0.0011, ne: 0.001, ops: lOps, colorHex: look.laces, mat: { name: 'laces', rough: 0.8 } });
+    const sockC = hex(look.socks), sockHi = sockC.map((v) => Math.min(1, v * 1.12));
+    parts.push({ name: 'socks', h: 0.0034 / q, ne: 0.0018, ops: sockOps, mat: { name: 'socks', rough: 0.95, sheen: 0.3, sheenRough: 0.6, sheenColor: '#b8bcc4' },
+      // a ribbed grey knit with two red rings (a proper wool work sock)
+      color: (p) => { const yy = p[1] - topY; if ((yy > 0.012 && yy < 0.018) || (yy > 0.024 && yy < 0.028)) return hex(look.sockBand);
+        return mix(sockC, sockHi, 0.5 + 0.5 * Math.sin(Math.atan2(p[0] - Math.sign(p[0]) * 0.0754, p[2]) * 14)); } });
+    return parts;
+  }
   // ---- rocket sneakers ----
   const shoeOps = [], jetOps = [], nozzleOps = [];
   const HT = look.kicks === 'hightop' && !F.grown;
@@ -1169,11 +1452,11 @@ function pugClips(bones) {
 export function build(who, lookOverrides = {}, opts = {}) {
   const look = { ...LOOKS[who], ...lookOverrides };
   const isPug = who === 'george';
-  const F = isPug ? null : girlFrame(who);
+  const F = isPug ? null : girlFrame(who, look);
   const sk = makeSkeleton(isPug ? pugBones() : girlBones(F));
   const parts = isPug ? pugParts(look) : girlParts(who, look, F);
   const root = new THREE.Group();
-  root.name = who[0].toUpperCase() + who.slice(1);
+  root.name = who === 'dadClassic' ? 'Dad' : who[0].toUpperCase() + who.slice(1);   // the classic Dad keeps Dad's part names
   root.add(sk.root);
   root.updateMatrixWorld(true);
   const skeleton = new THREE.Skeleton(sk.list);
@@ -1191,14 +1474,14 @@ export function build(who, lookOverrides = {}, opts = {}) {
   for (let it = 0; it < 30; it++) { const m = (lo + hi) / 2; if (ratioFor(m) + small > budget) hi = m; else lo = m; }
   const ratio = budget && total > budget ? lo : 1;
   // people: a fixed share of the budget per part, so faces, eyes and clothes edges all keep enough to look clean up close
-  const SHARE = { head: 6000, skin: 1300, arms: 2600, eyes: 800, eyeshine: 300, features: 600, hair: 10500, trim: 2600, shirt: 2600, shorts: 800, shoes: 1300, soles: 1800, shoetrim: 500, sleeves: 2600, emblem: 500, nozzles: 252, jets: 80, teeth: 300, shades: 2200, lenses: 700, apron: 2600, cap: 1500, moustache: 700, coat: 3200, kerchief: 700, buttons: 200, cappeak: 400, hood: 3000, beard: 1500, dress: 2600, belt: 300, capfront: 700, plaid: 9000, sockband: 200 };
-  const shareSum = parts.reduce((s, p2, i) => s + Math.min(SHARE[p2.name] || 0, raws[i].idx.length / 3), 0);
+  const SHARE = { head: 6000, skin: 1300, arms: 2600, eyes: 800, eyeshine: 300, features: 600, hair: 10500, trim: 2600, shirt: 2600, shorts: 800, shoes: 1300, soles: 1800, shoetrim: 500, sleeves: 2600, emblem: 500, nozzles: 252, jets: 80, teeth: 300, shades: 2200, lenses: 700, apron: 2600, cap: 1500, moustache: 700, coat: 3200, kerchief: 700, buttons: 320, cappeak: 400, hood: 3000, beard: 1500, dress: 2600, belt: 300, capfront: 700, plaid: 9000, sockband: 200, placket: 700, pockets: 600, flaps: 600, collar: 900, cuffs: 500, lids: 300, rolls: 700, tee: 400, bootcollar: 300, laces: 500, socks: 500, cappatch: 300 };
+  const shareSum = parts.reduce((s, p2, i) => s + Math.min(p2.share ?? SHARE[p2.name] ?? 0, raws[i].idx.length / 3), 0);
   const shareScale = budget ? Math.min(1, budget / shareSum) : 1;
   for (const [pi, part] of parts.entries()) {
     const rt = raws[pi].idx.length / 3;
     const r = Math.min(1, ratio * (PRI[part.name] || 1));
     let target = r < 1 && rt > 1500 ? Math.round(rt * r) : 0;
-    if (budget && !isPug) { const want = Math.round((SHARE[part.name] || 0) * shareScale); target = want && rt > want * 1.1 ? want : 0; }
+    if (budget && !isPug) { const want = Math.round((part.share ?? SHARE[part.name] ?? 0) * shareScale); target = want && rt > want * 1.1 ? want : 0; }
     const g = partGeometry(part, sk.index, raws[pi], opts.simplify, target);
     if (!g.index || g.index.count === 0) continue;
     tris += g.index.count / 3;
