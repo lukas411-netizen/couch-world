@@ -1,0 +1,381 @@
+// Round 19, the root story (Luke 2026-12-04: "Maybe he's escaping the prison of family life? He starts spending too much
+// time down there. He's not even looking for the remote anymore." / "Yeah let's go with that."). Dad hides in the couch
+// for five minutes of peace, and the enemies are FAMILY LIFE coming in after him. Not evil: they need him.
+// Picture options first; nothing here is in the game until Luke picks.
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+
+export interface Life { g: THREE.Group; parts: Record<string, THREE.Object3D>; h: number }
+const pm = (c: number, extra: Partial<THREE.MeshPhysicalMaterialParameters> = {}) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.4, clearcoat: 0.4, emissive: c, emissiveIntensity: 0.12, ...extra });
+const flat = (c: number) => new THREE.MeshBasicMaterial({ color: c });
+function print(w: number, h: number, draw: (g: CanvasRenderingContext2D, W: number, H: number) => void, lit = false, res = 512) {
+  const c = document.createElement('canvas'); c.width = res; c.height = Math.round(res * h / w); const g = c.getContext('2d')!; draw(g, c.width, c.height);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), lit ? new THREE.MeshBasicMaterial({ map: t }) : new THREE.MeshStandardMaterial({ map: t, roughness: 0.7, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.55 }));
+}
+function eyes(g: THREE.Object3D, y: number, z: number, gap: number, r: number) {
+  for (const s of [-1, 1]) {
+    const w = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), flat(0xffffff)); w.scale.z = 0.35; w.position.set(s * gap, y, z); g.add(w);
+    const p = new THREE.Mesh(new THREE.SphereGeometry(r * 0.5, 10, 8), flat(0x15121a)); p.scale.z = 0.35; p.position.set(s * gap * 0.9, y - r * 0.15, z + r * 0.3); g.add(p);
+  }
+}
+function legs(body: THREE.Object3D, P: Record<string, THREE.Object3D>, gap: number, y: number, col = 0x2a2d36) {
+  for (const [n, s] of [['legL', -1], ['legR', 1]] as [string, number][]) {
+    const piv = new THREE.Group(); piv.position.set(s * gap, y, 0); body.add(piv); P[n] = piv;
+    const l = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.14, 4, 8), pm(col)); l.position.y = -0.09; piv.add(l);
+    const f = new THREE.Mesh(new RoundedBoxGeometry(0.13, 0.06, 0.2, 2, 0.025), pm(col)); f.position.set(0, -0.2, 0.04); piv.add(f);
+  }
+}
+
+/** THE HONEY-DO LIST: a page off the yellow pad on the fridge, in Mom's handwriting. One job ticked. It has a pencil. */
+export function honeyDo(): Life {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
+  const page = new THREE.Mesh(new RoundedBoxGeometry(0.74, 0.96, 0.05, 2, 0.02), pm(0xffe566)); page.position.y = 0.72; body.add(page);
+  // Luke 2026-12-04: "increase the detail on the bill and the todo list". Drawn at 1024 on a 512 grid (u = one old pixel).
+  // Luke 2026-12-05: he could not read the list in the game. Two fat words and three fat jobs, nothing fine.
+  const f = print(0.7, 0.92, (c, W, H) => {
+    const u = W / 512, fat = '"Arial Black", Impact, Arial, sans-serif';
+    c.fillStyle = '#ffe24d'; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#c0261c'; c.fillRect(0, 0, W, H * 0.06);
+    c.fillStyle = '#12205e'; c.textAlign = 'center'; c.font = `900 ${112 * u}px ${fat}`; c.fillText('HONEY', W / 2, H * 0.36); c.fillText('DO', W / 2, H * 0.51);
+    c.fillRect(W * 0.08, H * 0.545, W * 0.84, 12 * u);
+    for (let k = 0; k < 3; k++) { const y = H * (0.66 + k * 0.125);
+      c.strokeStyle = '#12205e'; c.lineWidth = 12 * u; c.strokeRect(W * 0.1, y - 30 * u, 60 * u, 60 * u);
+      c.fillStyle = '#12205e'; c.fillRect(W * 0.3, y - 12 * u, W * (k === 1 ? 0.46 : 0.6), 24 * u);
+      if (k === 0) { c.strokeStyle = '#d0140f'; c.lineWidth = 18 * u; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); c.moveTo(W * 0.09, y - 6 * u); c.lineTo(W * 0.15, y + 22 * u); c.lineTo(W * 0.27, y - 52 * u); c.stroke(); } }
+  }, false, 1024); f.position.set(0, 0.72, 0.027); body.add(f);
+  void 0;
+  eyes(body, 1.1, 0.03, 0.13, 0.085);
+  for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.03, 0.02), flat(0x15121a)); b.position.set(s * 0.13, 1.2, 0.06); b.rotation.z = -s * 0.3; body.add(b); }
+  // top corner curling over
+  const curl = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 10, 1, false, 0, Math.PI), pm(0xf3d44a, { side: THREE.DoubleSide })); curl.rotation.set(0, 0, Math.PI / 2 + 0.6); curl.position.set(0.27, 0.3, 0.04); body.add(curl);
+  legs(body, P, 0.16, 0.25);
+  // arms: one on the hip, one holding the pencil up
+  for (const [n, s] of [['armL', -1], ['armR', 1]] as [string, number][]) {
+    const piv = new THREE.Group(); piv.position.set(s * 0.37, 0.75, 0); piv.rotation.z = s < 0 ? -0.5 : 2.3; body.add(piv); P[n] = piv;
+    const a = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.2, 4, 8), pm(0x2a2d36)); a.position.y = -0.13; piv.add(a);
+    const h = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), flat(0xffffff)); h.position.y = -0.27; piv.add(h);
+    if (s > 0) { const pen = new THREE.Group(); pen.position.y = -0.27; pen.rotation.z = 1.0; piv.add(pen); P.weapon = pen;
+      const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 6), pm(0xf5b21c)); pen.add(sh);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.09, 6), pm(0xe8c9a0)); tip.position.y = -0.295; tip.rotation.x = Math.PI; pen.add(tip);
+      const lead = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.035, 6), flat(0x15121a)); lead.position.y = -0.325; lead.rotation.x = Math.PI; pen.add(lead);
+      const rub = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.07, 8), pm(0xf08aa0)); rub.position.y = 0.285; pen.add(rub); }
+  }
+  return { g, parts: P, h: 1.25 };
+}
+
+/** THE PHONE: it's work. It is always work. It buzzes its way along the seat and will not stop. */
+export function buzzPhone(): Life {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
+  const tilt = new THREE.Group(); tilt.position.y = 0.72; tilt.rotation.z = 0.14; body.add(tilt); P.tilt = tilt;
+  const shell = new THREE.Mesh(new RoundedBoxGeometry(0.56, 1.0, 0.09, 4, 0.045), pm(0x23262e, { roughness: 0.2, clearcoat: 1 })); tilt.add(shell);
+  const scr = print(0.5, 0.92, (c, W, H) => {
+    const gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#1b3a5c'); gr.addColorStop(1, '#0c1626'); c.fillStyle = gr; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#9fb6cc'; c.textAlign = 'center'; c.font = '44px Arial, sans-serif'; c.fillText('incoming call', W / 2, H * 0.13);
+    c.fillStyle = '#ffffff'; c.font = 'bold 120px Arial, sans-serif'; c.fillText('WORK', W / 2, H * 0.29);
+    // the face of the call: two tired eyes
+    for (const s of [-1, 1]) { c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(W / 2 + s * 90, H * 0.48, 58, 66, 0, 0, 7); c.fill(); c.fillStyle = '#15121a'; c.beginPath(); c.arc(W / 2 + s * 82, H * 0.5, 26, 0, 7); c.fill(); c.fillRect(W / 2 + s * 90 - 75, H * 0.48 - 92, 150, 22); }
+    c.fillStyle = '#e23b35'; c.beginPath(); c.arc(W * 0.26, H * 0.8, 70, 0, 7); c.fill(); c.fillStyle = '#35b06a'; c.beginPath(); c.arc(W * 0.74, H * 0.8, 70, 0, 7); c.fill();
+    c.fillStyle = '#fff'; c.font = 'bold 76px Arial, sans-serif'; c.fillText('✕', W * 0.26, H * 0.8 + 27); c.fillText('✓', W * 0.74, H * 0.8 + 27);
+  }, true); scr.position.z = 0.047; tilt.add(scr);
+  // buzz marks either side
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const arc = new THREE.Mesh(new THREE.TorusGeometry(0.16 + i * 0.09, 0.018, 6, 14, 1.1), flat(0xffe14a)); arc.position.set(s * 0.33, 0.95 - 0.0, 0); arc.rotation.z = s > 0 ? -0.55 : Math.PI - 0.55; arc.position.y = 0.72; body.add(arc); }
+  legs(body, P, 0.14, 0.24);
+  return { g, parts: P, h: 1.25 };
+}
+
+/** THE VACUUM: Saturday morning comes down the crack. A ribbed hose from above with the floor head on the end. */
+export function vacuum(): Life {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
+  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0.55, 2.3, -0.1), new THREE.Vector3(0.5, 1.7, 0), new THREE.Vector3(0.1, 1.25, 0), new THREE.Vector3(-0.05, 0.85, 0), new THREE.Vector3(0, 0.52, 0)]);
+  const hose = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.085, 12), pm(0x8a8f99)); body.add(hose);
+  for (let i = 0; i <= 30; i++) { const t = i / 30, p = curve.getPoint(t), d = curve.getTangent(t); const rib = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.014, 6, 16), pm(0x5d626c)); rib.position.copy(p); rib.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d); body.add(rib); }
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.2, 14), pm(0xd8342c)); cuff.position.y = 0.45; body.add(cuff);
+  const head = new THREE.Group(); head.position.y = 0.22; body.add(head); P.head = head;
+  const top = new THREE.Mesh(new RoundedBoxGeometry(0.95, 0.24, 0.34, 3, 0.07), pm(0xd8342c, { roughness: 0.2, clearcoat: 1 })); head.add(top);
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.07, 0.3), flat(0x120c10)); mouth.position.y = -0.11; head.add(mouth);
+  const lip = new THREE.Mesh(new RoundedBoxGeometry(0.97, 0.05, 0.36, 2, 0.02), pm(0x2a2d36)); lip.position.y = -0.16; head.add(lip);
+  for (let i = 0; i < 9; i++) { const br = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.11, 5), pm(0x2a2d36)); br.rotation.x = Math.PI; br.position.set(-0.4 + i * 0.1, -0.23, 0.14); head.add(br); }
+  eyes(head, 0.03, 0.17, 0.2, 0.08);
+  for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.035, 0.02), flat(0x15121a)); b.position.set(s * 0.2, 0.12, 0.19); b.rotation.z = -s * 0.3; head.add(b); }
+  // what it is sucking up
+  for (const [x, y, r] of [[-0.55, 0.12, 0.05], [0.6, 0.2, 0.04], [-0.38, -0.02, 0.035], [0.42, 0.02, 0.05], [0.7, 0.02, 0.03]]) { const d = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), pm(0xb9b3a8)); d.position.set(x, y, 0.1); body.add(d); }
+  return { g, parts: P, h: 2.3 };
+}
+
+const brows = (g: THREE.Object3D, y: number, z: number, gap: number, w = 0.16) => { for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, 0.034, 0.02), flat(0x15121a)); b.position.set(s * gap, y, z); b.rotation.z = -s * 0.3; g.add(b); } };
+
+/** THE BILL: the envelope with the window. Red stamp. It floats about until somebody opens it. Nobody opens it. */
+export function bill(): Life {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
+  body.rotation.z = -0.1;
+  const env = new THREE.Mesh(new RoundedBoxGeometry(1.0, 0.62, 0.05, 2, 0.02), pm(0xf7f4ea)); env.position.y = 0.7; body.add(env);
+  // Luke 2026-12-05: "i still cant see the writing ... maybe it should have PAST DUE on it". At game size only a couple
+  // of fat words survive, so the whole face of the envelope is the stamp.
+  const f = print(0.96, 0.58, (c, W, H) => {
+    const u = W / 512;
+    c.fillStyle = '#fffdf4'; c.fillRect(0, 0, W, H);
+    c.strokeStyle = '#cfc8b2'; c.lineWidth = 5 * u; c.lineJoin = 'round'; c.beginPath(); c.moveTo(0, 0); c.lineTo(W / 2, H * 0.3); c.lineTo(W, 0); c.stroke();
+    c.save(); c.translate(W / 2, H * 0.6); c.rotate(-0.06); c.strokeStyle = '#d0140f'; c.fillStyle = '#d0140f'; c.lineWidth = 16 * u; c.strokeRect(-232 * u, -98 * u, 464 * u, 196 * u);
+    c.textAlign = 'center'; c.font = `900 ${118 * u}px "Arial Black", Impact, Arial, sans-serif`; c.fillText('PAST', 0, -8 * u); c.fillText('DUE', 0, 88 * u); c.restore();
+  }, false, 1024); f.position.set(0, 0.7, 0.027); body.add(f);
+  void 0;
+  eyes(body, 0.94, 0.04, 0.13, 0.07); brows(body, 1.03, 0.07, 0.13);
+  // two little paper wings so it can hang in the air
+  for (const [n, s] of [['wingL', -1], ['wingR', 1]] as [string, number][]) { const piv = new THREE.Group(); piv.position.set(s * 0.5, 0.78, -0.02); piv.rotation.z = s * 0.5; body.add(piv); P[n] = piv;
+    const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(s * 0.36, 0.14); sh.lineTo(s * 0.3, -0.02); sh.lineTo(s * 0.34, -0.14); sh.lineTo(0, -0.1); sh.closePath();
+    piv.add(new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }))); }
+  return { g, parts: P, h: 1.1 };
+}
+
+/** THE PERMISSION SLIP: folded into a paper plane by one of the girls and sent down after him. It is due today. */
+export function slip(): Life {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
+  const plane = new THREE.Group(); plane.position.y = 0.7; plane.rotation.set(0.5, -0.35, 0.12); body.add(plane); P.plane = plane;
+  const tri = (pts: number[], col: number) => { const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); ge.computeVertexNormals(); return new THREE.Mesh(ge, new THREE.MeshStandardMaterial({ color: col, side: THREE.DoubleSide, roughness: 0.8, emissive: col, emissiveIntensity: 0.35 })); };
+  // nose at +x. two wings, and the fold hanging under them
+  plane.add(tri([0.62, 0, 0, -0.5, 0.02, 0.42, -0.5, 0, 0.04], 0xffffff));
+  plane.add(tri([0.62, 0, 0, -0.5, 0, -0.04, -0.5, 0.02, -0.42], 0xf1efe8));
+  plane.add(tri([0.62, 0, 0, -0.5, 0, 0.04, -0.5, -0.2, 0], 0xdedbd0));
+  plane.add(tri([0.62, 0, 0, -0.5, -0.2, 0, -0.5, 0, -0.04], 0xd2cfc4));
+  const lab = print(0.62, 0.2, (c, W, H) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H); c.fillStyle = '#d2201f'; c.font = 'bold 64px Arial, sans-serif'; c.fillText('SIGN HERE', 12, 62); c.fillStyle = '#1d2b6b'; c.font = 'bold 70px Arial, sans-serif'; c.fillText('✗', 14, 148); c.fillRect(90, 142, W - 110, 7); }, true);
+  lab.rotation.x = -Math.PI / 2; lab.position.set(-0.12, 0.012, 0.2); lab.rotation.z = -0.32; plane.add(lab);
+  const face = new THREE.Group(); face.position.set(0.1, -0.06, 0.03); face.rotation.y = 0.0; plane.add(face);
+  // speed lines behind it
+  for (let i = 0; i < 3; i++) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.3 - i * 0.06, 0.02, 0.02), flat(0xffffff)); l.position.set(-0.85 - i * 0.03, 0.58 + i * 0.12, 0); l.rotation.z = 0.5; body.add(l); }
+  eyes(body, 0.98, 0.3, 0.1, 0.075); brows(body, 1.08, 0.33, 0.1, 0.14);
+  body.children.slice(-6).forEach((o) => { o.position.x -= 0.02; o.position.y -= 0.2; });
+  return { g, parts: P, h: 1.1 };
+}
+
+/** THE ALARM CLOCK: it is 5:00. It is always 5:00. It hops along its seat ringing. */
+export function alarm(): Life {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
+  const red = pm(0xd8342c, { roughness: 0.2, clearcoat: 1 }), chrome = pm(0xd9dde2, { roughness: 0.15, metalness: 0.6, clearcoat: 1 });
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.26, 32), red); drum.rotation.x = Math.PI / 2; drum.position.y = 0.6; body.add(drum);
+  const f = print(0.78, 0.78, (c, W, H) => {
+    c.clearRect(0, 0, W, H); c.fillStyle = '#fbf7e8'; c.beginPath(); c.arc(W / 2, H / 2, W / 2, 0, 7); c.fill();
+    c.fillStyle = '#15121a'; c.textAlign = 'center'; c.font = 'bold 58px Arial, sans-serif'; [['3', 1, 0], ['6', 0, 1], ['9', -1, 0]].forEach(([t, x, y]) => c.fillText(t as string, W / 2 + (x as number) * W * 0.38, H / 2 + (y as number) * H * 0.38 + 20));
+    for (const s of [-1, 1]) { c.fillStyle = '#ffffff'; c.strokeStyle = '#15121a'; c.lineWidth = 6; c.beginPath(); c.ellipse(W / 2 + s * 78, H * 0.4, 50, 58, 0, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#15121a'; c.beginPath(); c.arc(W / 2 + s * 70, H * 0.42, 22, 0, 7); c.fill(); c.save(); c.translate(W / 2 + s * 78, H * 0.26); c.rotate(s * 0.3); c.fillRect(-62, -10, 124, 20); c.restore(); }
+    c.strokeStyle = '#15121a'; c.lineCap = 'round'; c.lineWidth = 16; c.beginPath(); c.moveTo(W / 2, H * 0.64); c.lineTo(W * 0.59, H * 0.8); c.stroke(); c.lineWidth = 10; c.beginPath(); c.moveTo(W / 2, H * 0.64); c.lineTo(W / 2, H * 0.14); c.stroke();
+    c.fillStyle = '#d2201f'; c.beginPath(); c.arc(W / 2, H * 0.64, 14, 0, 7); c.fill();
+  }, true); (f.material as THREE.MeshBasicMaterial).transparent = true; f.position.set(0, 0.6, 0.135); body.add(f);
+  for (const s of [-1, 1]) {
+    const bell = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), chrome); bell.position.set(s * 0.3, 0.95, 0); bell.rotation.z = -s * 0.6; body.add(bell);
+    const ft = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, 0.14, 4, 8), chrome); ft.position.set(s * 0.3, 0.14, 0); ft.rotation.z = s * 0.45; body.add(ft);
+    for (let i = 0; i < 2; i++) { const arc = new THREE.Mesh(new THREE.TorusGeometry(0.3 + i * 0.1, 0.018, 6, 14, 0.9), flat(0xffe14a)); arc.position.set(s * 0.3, 0.95, 0); arc.rotation.z = Math.PI / 2 - s * 0.6 - 0.45; body.add(arc); }
+  }
+  const ham = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.12, 4, 8), chrome); ham.position.y = 1.1; body.add(ham); P.hammer = ham;
+  return { g, parts: P, h: 1.25 };
+}
+
+/** THE DOG'S BALL: slobbery, and it comes with the leash. Somebody has to take him out and it is not going to be the girls. */
+export function dogBall(): Life {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
+  const ball = new THREE.Group(); ball.position.y = 0.55; body.add(ball); P.ball = ball;
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const c = cv.getContext('2d')!; c.fillStyle = '#d4f02a'; c.fillRect(0, 0, 1024, 512); c.strokeStyle = '#ffffff'; c.lineWidth = 22; c.beginPath(); for (let i = 0; i <= 200; i++) { const u = i / 200, y = 256 + 150 * Math.sin(u * Math.PI * 4); i ? c.lineTo(u * 1024, y) : c.moveTo(0, y); } c.stroke();
+  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+  const sph = new THREE.Mesh(new THREE.SphereGeometry(0.42, 32, 24), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.95, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: 0.3 })); sph.rotation.set(0.5, 0.4, 0.3); ball.add(sph);
+  eyes(ball, 0.1, 0.4, 0.14, 0.085);
+  const tongue = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), flat(0xf0607a)); tongue.scale.set(0.9, 1.4, 0.4); tongue.position.set(0.03, -0.24, 0.36); ball.add(tongue);
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.018, 6, 14, Math.PI), flat(0x15121a)); mouth.rotation.z = Math.PI; mouth.position.set(0, -0.06, 0.4); ball.add(mouth);
+  for (const [x, y] of [[-0.36, -0.3], [0.3, -0.42], [-0.2, -0.5]]) { const d = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), new THREE.MeshBasicMaterial({ color: 0xbfe6ff })); d.scale.y = 1.5; d.position.set(x, y, 0.2); ball.add(d); }
+  // the leash, trailing behind with its clip
+  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0.36, 0.7, -0.1), new THREE.Vector3(0.7, 0.95, 0), new THREE.Vector3(0.95, 0.6, 0), new THREE.Vector3(0.85, 0.25, 0), new THREE.Vector3(1.1, 0.08, 0)]);
+  body.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 30, 0.03, 8), pm(0xd8342c)));
+  const loop = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.03, 8, 18), pm(0xd8342c)); loop.position.set(1.2, 0.1, 0); body.add(loop);
+  return { g, parts: P, h: 1.0 };
+}
+
+/** THE LONE SOCK: a grey work sock with a red stripe and a hole in the toe. It wants its match. Dad swears the dryer ate it. */
+export function sock(): Life {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
+  const wool = pm(0x9aa0a8, { roughness: 1, clearcoat: 0 }), cream = pm(0xf2ecdc, { roughness: 1, clearcoat: 0 });
+  const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.55, 6, 16), wool); leg.position.set(-0.12, 0.62, 0); leg.rotation.z = -0.08; body.add(leg);
+  const foot = new THREE.Mesh(new THREE.CapsuleGeometry(0.19, 0.42, 6, 16), wool); foot.rotation.z = Math.PI / 2 - 0.15; foot.position.set(0.14, 0.22, 0); body.add(foot);
+  const heel = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), cream); heel.position.set(-0.2, 0.24, 0); body.add(heel);
+  const toe = new THREE.Mesh(new THREE.SphereGeometry(0.195, 14, 10), cream); toe.position.set(0.4, 0.26, 0); body.add(toe);
+  const hole = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), flat(0x15121a)); hole.scale.z = 0.3; hole.position.set(0.46, 0.3, 0.17); body.add(hole);
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.215, 0.2, 18), cream); cuff.position.set(-0.09, 1.0, 0); cuff.rotation.z = -0.08; body.add(cuff);
+  for (const y of [0.97, 1.04]) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.035, 18), pm(0xd8342c, { roughness: 1 })); st.position.set(-0.09 + (y - 1.0) * 0.08, y, 0); st.rotation.z = -0.08; body.add(st); }
+  const open = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.02, 18), flat(0x2a1d24)); open.position.set(-0.082, 1.103, 0); open.rotation.z = -0.08; body.add(open);
+  const face = new THREE.Group(); face.position.set(-0.13, 0, 0); body.add(face);
+  eyes(face, 0.72, 0.2, 0.09, 0.07);
+  // worried brows (tilted the other way) and a small frown: it is lonely, not mean
+  for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.02), flat(0x15121a)); b.position.set(s * 0.09, 0.82, 0.21); b.rotation.z = -s * 0.35; face.add(b); }
+  const fr = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.014, 6, 12, Math.PI), flat(0x15121a)); fr.position.set(0, 0.52, 0.2); face.add(fr);
+  return { g, parts: P, h: 1.15 };
+}
+
+/** THE REMOTE CONTROL CAR: "Dad! Dad! Watch this!" One of the girls is driving. She is not looking where it is going. */
+export function rcCar(): Life {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
+  const paint = pm(0x2f7fe0, { roughness: 0.2, clearcoat: 1 }), dark = pm(0x23262e);
+  const chassis = new THREE.Mesh(new RoundedBoxGeometry(1.05, 0.22, 0.5, 3, 0.06), paint); chassis.position.y = 0.42; body.add(chassis);
+  const cab = new THREE.Mesh(new RoundedBoxGeometry(0.52, 0.26, 0.44, 3, 0.08), paint); cab.position.set(-0.12, 0.64, 0); body.add(cab);
+  const glass = new THREE.Mesh(new RoundedBoxGeometry(0.4, 0.17, 0.46, 2, 0.04), pm(0xbfe6ff, { roughness: 0.1 })); glass.position.set(-0.12, 0.65, 0); body.add(glass);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.05, 0.51), pm(0xffe14a)); stripe.position.y = 0.42; body.add(stripe);
+  for (const x of [-0.34, 0.34]) for (const z of [-0.27, 0.27]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.16, 18), dark); w.rotation.x = Math.PI / 2; w.position.set(x, 0.2, z); body.add(w); const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.17, 10), pm(0xffe14a)); hub.rotation.x = Math.PI / 2; hub.position.set(x, 0.2, z); body.add(hub); }
+  // headlight eyes on the front corner, so it looks at you from the side view too
+  const face = new THREE.Group(); face.position.set(0.3, 0, 0); body.add(face);
+  eyes(face, 0.47, 0.26, 0.11, 0.075); brows(face, 0.56, 0.28, 0.11, 0.14);
+  const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.62, 6), dark); ant.position.set(-0.44, 0.82, 0); ant.rotation.z = 0.12; body.add(ant);
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.13), new THREE.MeshBasicMaterial({ color: 0xff5fa2, side: THREE.DoubleSide })); flag.position.set(-0.37, 1.06, 0); body.add(flag);
+  for (let i = 0; i < 3; i++) { const p = new THREE.Mesh(new THREE.SphereGeometry(0.07 + i * 0.025, 8, 6), pm(0xb9b3a8)); p.position.set(-0.68 - i * 0.17, 0.12 + i * 0.05, 0.1); body.add(p); }
+  return { g, parts: P, h: 1.1 };
+}
+
+/** GARBAGE NIGHT: the bag that should have gone out Tuesday. It waddles. Flies come with it. */
+export function garbage(): Life {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
+  const bagM = pm(0xf6f6f2, { roughness: 0.3, clearcoat: 0.8, emissiveIntensity: 0.45 });   // a white kitchen bag: Luke, "they need to pop against a dark background"
+  const geo = new THREE.SphereGeometry(0.46, 24, 18); const pos = geo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), a = Math.atan2(z, x); const k = 1 + Math.sin(a * 5 + y * 6) * 0.05 + (y < 0 ? 0.12 : -0.12 * y); pos.setXYZ(i, x * k, Math.max(y, -0.36) * 1.12, z * k * 0.85); }
+  geo.computeVertexNormals();
+  const bag = new THREE.Mesh(geo, bagM); bag.position.y = 0.5; body.add(bag);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.16, 0.16, 12), bagM); neck.position.y = 1.03; body.add(neck);
+  const tie = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.025, 8, 16), pm(0xe23b35)); tie.rotation.x = Math.PI / 2; tie.position.y = 1.07; body.add(tie);
+  for (const s of [-1, 1]) { const ear = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.3, 8), bagM); ear.position.set(s * 0.12, 1.24, 0); ear.rotation.z = -s * 0.55; ear.scale.z = 0.5; body.add(ear); }
+  eyes(body, 0.66, 0.36, 0.14, 0.085); brows(body, 0.77, 0.38, 0.14);
+  // a banana peel and a tin poking out, stink lines, two flies
+  const peel = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.035, 6, 12, 2.2), pm(0xf5d21c)); peel.position.set(0.36, 0.42, 0.2); peel.rotation.z = 0.4; body.add(peel);
+  for (const [x, ph] of [[-0.5, 0], [0.55, 1.5], [-0.1, 3]] as [number, number][]) { const pts = []; for (let i = 0; i <= 12; i++) pts.push(new THREE.Vector3(x + Math.sin(i * 0.9 + ph) * 0.05, 1.3 + i * 0.03, 0)); body.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, 0.014, 5), flat(0x9ad06a))); }
+  for (const [x, y] of [[-0.62, 0.95], [0.68, 1.1]]) { const fly = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), flat(0x15121a)); fly.position.set(x, y, 0.1); body.add(fly); for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), flat(0xffffff)); w.scale.set(1.3, 0.6, 0.2); w.position.set(x + s * 0.04, y + 0.035, 0.1); body.add(w); } }
+  legs(body, P, 0.16, 0.24);
+  return { g, parts: P, h: 1.3 };
+}
+
+/** THE SMOKE DETECTOR: low battery. It chirps once a minute, at night, and you can never tell which one. */
+export function chirper(): Life {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
+  const white = pm(0xf4f2ea, { roughness: 0.35 });
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.5, 0.2, 32), white); disc.rotation.x = Math.PI / 2; disc.position.y = 0.7; body.add(disc);
+  const f = print(0.9, 0.9, (c, W, H) => {
+    c.clearRect(0, 0, W, H); c.fillStyle = '#f4f2ea'; c.beginPath(); c.arc(W / 2, H / 2, W / 2, 0, 7); c.fill();
+    c.strokeStyle = '#c9c5b6'; c.lineWidth = 9; for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(W / 2, H / 2, W * 0.46 - i * 4, Math.PI * (0.15 + i * 0.0), Math.PI * 0.85); c.stroke(); } for (let i = 0; i < 6; i++) { c.beginPath(); c.moveTo(W * (0.25 + i * 0.1), H * 0.74); c.lineTo(W * (0.25 + i * 0.1), H * 0.9 - Math.abs(i - 2.5) * 14); c.stroke(); }
+    for (const s of [-1, 1]) { c.fillStyle = '#ffffff'; c.strokeStyle = '#15121a'; c.lineWidth = 6; c.beginPath(); c.ellipse(W / 2 + s * 84, H * 0.47, 52, 60, 0, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#15121a'; c.beginPath(); c.arc(W / 2 + s * 78, H * 0.49, 23, 0, 7); c.fill(); c.save(); c.translate(W / 2 + s * 84, H * 0.32); c.rotate(s * 0.3); c.fillRect(-64, -11, 128, 22); c.restore(); }
+    c.fillStyle = '#e23b35'; c.beginPath(); c.arc(W / 2, H * 0.17, 20, 0, 7); c.fill(); c.fillStyle = 'rgba(226,59,53,.3)'; c.beginPath(); c.arc(W / 2, H * 0.17, 38, 0, 7); c.fill();
+    c.fillStyle = '#15121a'; c.beginPath(); c.ellipse(W / 2, H * 0.66, 26, 18, 0, 0, 7); c.fill();
+  }, true); (f.material as THREE.MeshBasicMaterial).transparent = true; f.position.set(0, 0.7, 0.105); body.add(f);
+  // CHIRP marks and a dangling dead battery on its wires
+  for (const s of [-1, 1]) for (let i = 0; i < 2; i++) { const arc = new THREE.Mesh(new THREE.TorusGeometry(0.62 + i * 0.1, 0.02, 6, 14, 0.7), flat(0xffe14a)); arc.position.y = 0.7; arc.rotation.z = s > 0 ? -0.35 : Math.PI - 0.35; body.add(arc); }
+  const wire = new THREE.CatmullRomCurve3([new THREE.Vector3(0.2, 0.3, 0), new THREE.Vector3(0.28, 0.12, 0), new THREE.Vector3(0.2, -0.02, 0)]);
+  body.add(new THREE.Mesh(new THREE.TubeGeometry(wire, 10, 0.014, 5), flat(0xd8342c)));
+  const bat = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.3, 0.12, 2, 0.02), pm(0x23262e)); bat.position.set(0.2, -0.15, 0); bat.rotation.z = 0.25; body.add(bat);
+  const cap = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.1, 0.125, 2, 0.02), pm(0xd9a53a)); cap.position.set(0.235, -0.02, 0); cap.rotation.z = 0.25; body.add(cap);
+  return { g, parts: P, h: 1.2 };
+}
+
+/** THE CHECK ENGINE LIGHT: it came on in March. Dad put tape over it. It followed him home. */
+export function checkEngine(): Life {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
+  const amber = new THREE.MeshPhysicalMaterial({ color: 0xffa51e, roughness: 0.3, clearcoat: 0.6, emissive: 0xff8a00, emissiveIntensity: 0.75 });
+  const blk = (w: number, h: number, x: number, y: number, d = 0.2) => { const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, 0.03), amber); m.position.set(x, y, 0); body.add(m); return m; };
+  blk(0.78, 0.5, 0, 0.62);                 // the block
+  blk(0.5, 0.12, -0.02, 0.93);             // the head
+  blk(0.12, 0.1, -0.02, 1.03); blk(0.34, 0.07, -0.02, 1.1);   // filler cap
+  blk(0.14, 0.26, -0.5, 0.62); blk(0.08, 0.4, -0.62, 0.62);   // fan side
+  blk(0.2, 0.14, 0.5, 0.74); blk(0.16, 0.34, 0.66, 0.64);     // outlet side
+  blk(0.3, 0.1, 0.1, 0.33);                // sump
+  eyes(body, 0.68, 0.11, 0.15, 0.09); brows(body, 0.8, 0.13, 0.15);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.035, 0.02), flat(0x15121a)); m.position.set(0, 0.47, 0.11); body.add(m);
+  // the bit of tape Dad put over it, peeling
+  const tape = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.13), new THREE.MeshBasicMaterial({ color: 0x9aa0a8, side: THREE.DoubleSide })); tape.position.set(-0.2, 0.92, 0.12); tape.rotation.z = 0.5; body.add(tape);
+  const glow = new THREE.Mesh(new THREE.CircleGeometry(0.8, 32), new THREE.MeshBasicMaterial({ color: 0xff8a00, transparent: true, opacity: 0.07 })); glow.position.set(0, 0.66, -0.15); body.add(glow);
+  return { g, parts: P, h: 1.2 };
+}
+
+/** THE DISHES: "They're soaking." A stack of plates with a mug on top, wobbling along. */
+export function dishes(): Life {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
+  const china = pm(0xffffff, { roughness: 0.3, clearcoat: 0.6, emissiveIntensity: 0.6 });
+  const offs = [0, 0.05, -0.04, 0.06, -0.02];
+  offs.forEach((o, i) => { const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.34, 0.085, 28), china); pl.position.set(o, 0.3 + i * 0.1, 0); pl.rotation.z = (i % 2 ? 1 : -1) * 0.04; body.add(pl); const rim = new THREE.Mesh(new THREE.TorusGeometry(0.475, 0.012, 6, 28), pm(0x4f8cff, { emissiveIntensity: 0.5 })); rim.rotation.x = Math.PI / 2; rim.position.set(o, 0.345 + i * 0.1, 0); rim.rotation.y = pl.rotation.z; body.add(rim);
+    if (i === 1 || i === 3) { const goo = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), pm(i === 1 ? 0xc0392b : 0xd9a53a)); goo.scale.set(1.3, 0.8, 0.6); goo.position.set(o + (i === 1 ? 0.3 : -0.28), 0.28 + i * 0.1, 0.3); body.add(goo); } });
+  const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.18, 0.34, 20), pm(0xd8342c, { roughness: 0.2, clearcoat: 1 })); mug.position.set(0, 0.94, 0); body.add(mug);
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.03, 8, 14, Math.PI), pm(0xd8342c)); handle.rotation.z = -Math.PI / 2; handle.position.set(0.2, 0.94, 0); body.add(handle);
+  const coffee = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.01, 18), flat(0x3a2418)); coffee.position.y = 1.112; body.add(coffee);
+  const fork = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.42, 0.02), pm(0xd9dde2, { metalness: 0.6 })); fork.position.set(-0.08, 1.22, 0); fork.rotation.z = 0.3; body.add(fork);
+  for (let i = -1; i <= 1; i++) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.12, 0.02), pm(0xd9dde2, { metalness: 0.6 })); t.position.set(-0.155 + i * 0.03, 1.46 + i * 0.01, 0); t.rotation.z = 0.3; body.add(t); }
+  eyes(body, 0.96, 0.2, 0.08, 0.065); brows(body, 1.05, 0.215, 0.08, 0.12);
+  for (const [x, y, r] of [[0.52, 0.9, 0.05], [0.6, 1.08, 0.035], [-0.5, 1.0, 0.045]]) { const b = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), new THREE.MeshBasicMaterial({ color: 0xcfeeff, transparent: true, opacity: 0.8 })); b.position.set(x, y, 0.1); body.add(b); }
+  legs(body, P, 0.16, 0.24);
+  return { g, parts: P, h: 1.5 };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// IN THE GAME. Luke 2026-12-04: "Yeah they're all good." Ten everyday hassles, a new one every couple of floors.
+// from = world units (metres / 2). mode: walk/hop live on a seat, float/hang have a lane of air to themselves.
+import type { Hazard, Platform } from './world';
+type Mode = 'walk' | 'hop' | 'float' | 'hang';
+export interface LifeDef { id: string; make: () => Life; mode: Mode; from: number; word: string; speed: number; mid: number; k?: number }
+export const LIFE: LifeDef[] = [
+  { id: 'sock', make: sock, mode: 'hop', from: 0, word: 'SOCKED!', speed: 0.45, mid: 0.55 },
+  { id: 'honeyDo', make: honeyDo, mode: 'walk', from: 0, word: 'CHORES!', speed: 0.5, mid: 0.62, k: 1.15 },
+  { id: 'bill', make: bill, mode: 'float', from: 0, word: 'PAST DUE!', speed: 1.1, mid: 0.7, k: 1.15 },
+  { id: 'phone', make: buzzPhone, mode: 'walk', from: 75, word: "IT'S WORK!", speed: 0.85, mid: 0.62 },
+  { id: 'garbage', make: garbage, mode: 'walk', from: 150, word: 'GARBAGE NIGHT!', speed: 0.4, mid: 0.6 },
+  { id: 'vacuum', make: vacuum, mode: 'hang', from: 250, word: 'VACUUMED!', speed: 0.8, mid: 0.2 },
+  { id: 'alarm', make: alarm, mode: 'hop', from: 350, word: 'RISE AND SHINE!', speed: 0.7, mid: 0.6 },
+  { id: 'chirper', make: chirper, mode: 'float', from: 450, word: 'CHIRP!', speed: 0.7, mid: 0.7 },
+  { id: 'dishes', make: dishes, mode: 'walk', from: 575, word: 'YOUR TURN!', speed: 0.45, mid: 0.62, k: 0.85 },
+  { id: 'engine', make: checkEngine, mode: 'float', from: 700, word: 'CHECK ENGINE!', speed: 1.0, mid: 0.66 },
+];
+/** how often each one makes its noise while it is on screen (seconds) */
+export const LIFE_EVERY: Record<string, number> = { sock: 1.26, honeyDo: 1.7, bill: 2.8, phone: 2.2, garbage: 2.4, vacuum: 1.7, alarm: 1.7, chirper: 2.4, dishes: 1.5, engine: 2.8 };
+export const LIFE_WORD: Record<string, string> = Object.fromEntries(LIFE.map((d) => [d.id, d.word]));
+/** which hassle turns up at this height. The newest one that fits is twice as likely, so each floor has its own face. */
+export function pickLife(h: number, rider: boolean, r: number): LifeDef {
+  const ok = LIFE.filter((d) => d.from <= h && (d.mode === 'walk' || d.mode === 'hop') === rider);
+  const wt = ok.map((_, i) => (i === ok.length - 1 && ok.length > 1 ? 2 : 1)); let k = r * wt.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < ok.length; i++) { k -= wt[i]; if (k <= 0) return ok[i]; }
+  return ok[ok.length - 1];
+}
+export function makeLife(d: LifeDef, p: Platform | null, x: number, y: number, range: [number, number]): Hazard {
+  const t = d.make(), m = new THREE.Group(), k = kOf(d);
+  t.g.scale.setScalar(k); t.g.position.y = -d.mid * k; m.add(t.g);
+  const P = t.parts; P.model = t.g;
+  if (p) { x = p.x; y = p.y + 0.17 + d.mid * k; }
+  m.position.set(x, y, 0.15);
+  return { kind: 'life', life: d.id, x, y, vx: (Math.random() < 0.5 ? -1 : 1) * d.speed, m, alive: true, t: Math.random() * 5, range, plat: p ?? undefined, parts: P };
+}
+const SIZE = 1.25, kOf = (d: LifeDef) => (d.k ?? 1) * SIZE;   // a little bigger than modelled, so they read on a phone
+const DEF: Record<string, LifeDef> = Object.fromEntries(LIFE.map((d) => [d.id, d]));
+export function updateLife(h: Hazard, dt: number): boolean {
+  if (h.kind !== 'life' || !h.life || !h.parts) return false;
+  const d = DEF[h.life], P = h.parts, dir = Math.sign(h.vx) || 1; let lift = 0;
+  if (d.mode === 'walk' || d.mode === 'hop') {
+    const pl = h.plat;
+    if (pl) {
+      if (pl.broken || !pl.alive) { h.alive = false; return true; }
+      const half = Math.max(0.05, pl.w / 2 - 0.45);
+      const hopping = d.mode === 'hop', air = hopping ? Math.max(0, Math.sin(h.t * 5)) : 1;
+      let off = h.x - pl.x + (air > 0 ? h.vx * dt * (hopping ? 1.6 : 1) : 0);
+      if (off > half) { off = half; h.vx = -Math.abs(h.vx); }
+      if (off < -half) { off = -half; h.vx = Math.abs(h.vx); }
+      h.x = pl.x + off; h.y = pl.y + 0.17 + d.mid * kOf(d);
+      if (hopping) lift = air * 0.32;
+    }
+    const s = Math.sin(h.t * 7);
+    if (P.legL && P.legR) { P.legL.rotation.x = s * 0.6; P.legR.rotation.x = -s * 0.6; }
+    P.body.rotation.z = d.mode === 'hop' ? Math.sin(h.t * 5) * 0.12 : s * 0.06;
+    if (h.life === 'sock') P.model.scale.x = dir * Math.abs(P.model.scale.y);
+    else P.body.rotation.y += (dir * 0.35 - P.body.rotation.y) * Math.min(1, dt * 5);
+    if (h.life === 'phone') { P.tilt.rotation.z = 0.14 * Math.sign(Math.sin(h.t * 3)) + Math.sin(h.t * 60) * 0.035; P.body.position.x = Math.sin(h.t * 70) * 0.012; }
+    if (h.life === 'alarm') { P.hammer.rotation.z = Math.sin(h.t * 40) * 0.5; P.body.rotation.z += Math.sin(h.t * 45) * 0.03; }
+    if (h.life === 'honeyDo' && P.armR) P.armR.rotation.z = 2.3 + Math.sin(h.t * 4) * 0.25;
+    if (h.life === 'dishes') P.body.rotation.z = Math.sin(h.t * 3.2) * 0.1;
+  } else {
+    h.x += h.vx * dt;
+    if (h.x > h.range[1]) { h.x = h.range[1]; h.vx = -Math.abs(h.vx); }
+    if (h.x < h.range[0]) { h.x = h.range[0]; h.vx = Math.abs(h.vx); }
+    if (d.mode === 'hang') { lift = Math.sin(h.t * 1.7) * 0.22; if (P.head) P.head.rotation.z = Math.sin(h.t * 3) * 0.08; }
+    else {
+      lift = Math.sin(h.t * 2.4) * 0.12; P.body.rotation.z = (h.life === 'bill' ? -0.1 : 0) + Math.sin(h.t * 2.4 + 1) * 0.07;
+      if (P.wingL && P.wingR) { const f = Math.sin(h.t * 14) * 0.5; P.wingL.rotation.z = -0.5 - f; P.wingR.rotation.z = 0.5 + f; }
+      if (h.life === 'chirper') { const c = (h.t % 2.2) < 0.18 ? 1.12 : 1; P.body.scale.setScalar(c); }
+    }
+  }
+  h.m.position.set(h.x, h.y + lift, 0.15);
+  return true;
+}
