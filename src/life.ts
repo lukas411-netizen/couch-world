@@ -8,8 +8,8 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 export interface Life { g: THREE.Group; parts: Record<string, THREE.Object3D>; h: number }
 const pm = (c: number, extra: Partial<THREE.MeshPhysicalMaterialParameters> = {}) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.4, clearcoat: 0.4, emissive: c, emissiveIntensity: 0.12, ...extra });
 const flat = (c: number) => new THREE.MeshBasicMaterial({ color: c });
-function print(w: number, h: number, draw: (g: CanvasRenderingContext2D, W: number, H: number) => void, lit = false) {
-  const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w); const g = c.getContext('2d')!; draw(g, c.width, c.height);
+function print(w: number, h: number, draw: (g: CanvasRenderingContext2D, W: number, H: number) => void, lit = false, res = 512) {
+  const c = document.createElement('canvas'); c.width = res; c.height = Math.round(res * h / w); const g = c.getContext('2d')!; draw(g, c.width, c.height);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), lit ? new THREE.MeshBasicMaterial({ map: t }) : new THREE.MeshStandardMaterial({ map: t, roughness: 0.7, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.55 }));
 }
@@ -31,15 +31,31 @@ function legs(body: THREE.Object3D, P: Record<string, THREE.Object3D>, gap: numb
 export function honeyDo(): Life {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
   const page = new THREE.Mesh(new RoundedBoxGeometry(0.74, 0.96, 0.05, 2, 0.02), pm(0xffe566)); page.position.y = 0.72; body.add(page);
+  // Luke 2026-12-04: "increase the detail on the bill and the todo list". Drawn at 1024 on a 512 grid (u = one old pixel).
   const f = print(0.7, 0.92, (c, W, H) => {
+    const u = W / 512, hand = '"Comic Sans MS", "Marker Felt", "Chalkboard SE", cursive, sans-serif';
     c.fillStyle = '#ffe566'; c.fillRect(0, 0, W, H);
-    c.fillStyle = '#c0392b'; c.fillRect(0, 0, W, H * 0.035);
-    c.strokeStyle = '#7fb2e0'; c.lineWidth = 3; for (let i = 0; i < 4; i++) { const y = H * (0.47 + i * 0.15); c.beginPath(); c.moveTo(W * 0.06, y); c.lineTo(W * 0.94, y); c.stroke(); }
-    c.strokeStyle = '#e07f7f'; c.beginPath(); c.moveTo(W * 0.2, H * 0.3); c.lineTo(W * 0.2, H); c.stroke();
-    c.fillStyle = '#1d2b6b'; c.textAlign = 'center'; c.font = 'bold 76px "Comic Sans MS", "Marker Felt", cursive, sans-serif'; c.fillText('HONEY-DO', W / 2, H * 0.3);
-    c.textAlign = 'left'; c.font = 'bold 60px "Comic Sans MS", "Marker Felt", cursive, sans-serif'; c.lineWidth = 6; c.strokeStyle = '#1d2b6b';
-    ['Gutters', 'Fix tap', 'Garbage', 'GUTTERS!'].forEach((t, i) => { const y = H * (0.45 + i * 0.15); c.strokeRect(W * 0.06, y - 46, 46, 46); c.fillText(t, W * 0.24, y); if (i === 2) { c.strokeStyle = '#c0392b'; c.lineWidth = 8; c.beginPath(); c.moveTo(W * 0.07, y - 26); c.lineTo(W * 0.1, y - 4); c.lineTo(W * 0.18, y - 62); c.stroke(); c.strokeStyle = '#1d2b6b'; c.lineWidth = 5; } });
-  }); f.position.set(0, 0.72, 0.027); body.add(f);
+    const sh = c.createLinearGradient(0, 0, W, H); sh.addColorStop(0, 'rgba(255,255,255,0.25)'); sh.addColorStop(1, 'rgba(190,140,0,0.22)'); c.fillStyle = sh; c.fillRect(0, 0, W, H);
+    // the gummed red strip the page tore off, with its perforations
+    c.fillStyle = '#b3261e'; c.fillRect(0, 0, W, H * 0.07); c.fillStyle = '#7d1712'; c.fillRect(0, H * 0.06, W, H * 0.012);
+    c.fillStyle = '#ffe566'; for (let x = 10; x < 512; x += 22) { c.beginPath(); c.arc(x * u, H * 0.074, 4 * u, 0, 7); c.fill(); }
+    // ruled lines and the double red margin
+    c.strokeStyle = '#6fa3d8'; c.lineWidth = 3 * u; for (let k = 0; k < 5; k++) { const y = H * (0.47 + k * 0.128); c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+    c.strokeStyle = '#e06a6a'; c.lineWidth = 2.5 * u; for (const x of [0.2, 0.215]) { c.beginPath(); c.moveTo(W * x, H * 0.07); c.lineTo(W * x, H); c.stroke(); }
+    // a coffee ring from the kitchen counter
+    c.strokeStyle = 'rgba(120,70,20,0.33)'; c.lineWidth = 9 * u; c.beginPath(); c.arc(W * 0.78, H * 0.9, 52 * u, 0.4, 5.6); c.stroke();
+    // the heading, underlined twice
+    c.fillStyle = '#17245f'; c.textAlign = 'center'; c.font = `900 ${84 * u}px ${hand}`; c.fillText('HONEY-DO', W / 2, H * 0.3);
+    c.strokeStyle = '#17245f'; c.lineCap = 'round'; c.lineWidth = 6 * u; for (const dy of [0, 0.022]) { c.beginPath(); c.moveTo(W * 0.1, H * (0.33 + dy)); c.quadraticCurveTo(W * 0.5, H * (0.317 + dy), W * 0.9, H * (0.333 + dy)); c.stroke(); }
+    // the jobs
+    c.textAlign = 'left'; c.font = `900 ${56 * u}px ${hand}`;
+    ['Gutters', 'Fix tap', 'Garbage', 'GUTTERS!'].forEach((t, k) => { const y = H * (0.455 + k * 0.128);
+      c.strokeStyle = '#17245f'; c.lineWidth = 7 * u; c.strokeRect(W * 0.05, y - 44 * u, 44 * u, 44 * u); c.fillStyle = k === 3 ? '#c0261c' : '#17245f'; c.fillText(t, W * 0.25, y);
+      if (k === 2) { c.strokeStyle = '#c0261c'; c.lineWidth = 11 * u; c.beginPath(); c.moveTo(W * 0.05, y - 26 * u); c.lineTo(W * 0.09, y - 4 * u); c.lineTo(W * 0.18, y - 66 * u); c.stroke(); c.lineWidth = 5 * u; c.beginPath(); c.moveTo(W * 0.24, y - 20 * u); c.lineTo(W * 0.74, y - 24 * u); c.stroke(); }
+      if (k === 3) { c.strokeStyle = '#c0261c'; c.lineWidth = 6 * u; c.beginPath(); c.ellipse(W * 0.57, y - 19 * u, 178 * u, 40 * u, -0.03, 0, 7); c.stroke(); } });
+    c.fillStyle = '#c0261c'; c.font = `900 ${44 * u}px ${hand}`; c.save(); c.translate(W * 0.08, H * 0.965); c.rotate(-0.06); c.fillText('♥ xo', 0, 0); c.restore();
+  }, false, 1024); f.position.set(0, 0.72, 0.027); body.add(f);
+  void 0;
   eyes(body, 1.1, 0.03, 0.13, 0.085);
   for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.03, 0.02), flat(0x15121a)); b.position.set(s * 0.13, 1.2, 0.06); b.rotation.z = -s * 0.3; body.add(b); }
   // top corner curling over
@@ -106,12 +122,29 @@ export function bill(): Life {
   body.rotation.z = -0.1;
   const env = new THREE.Mesh(new RoundedBoxGeometry(1.0, 0.62, 0.05, 2, 0.02), pm(0xf7f4ea)); env.position.y = 0.7; body.add(env);
   const f = print(0.96, 0.58, (c, W, H) => {
+    const u = W / 512;
     c.fillStyle = '#f7f4ea'; c.fillRect(0, 0, W, H);
-    c.strokeStyle = '#cfc9b8'; c.lineWidth = 4; c.beginPath(); c.moveTo(0, 0); c.lineTo(W / 2, H * 0.42); c.lineTo(W, 0); c.stroke();
-    c.fillStyle = '#bfe0ee'; c.strokeStyle = '#8fa9b5'; c.fillRect(W * 0.08, H * 0.56, W * 0.46, H * 0.3); c.strokeRect(W * 0.08, H * 0.56, W * 0.46, H * 0.3);
-    c.fillStyle = '#44505a'; for (let i = 0; i < 3; i++) c.fillRect(W * 0.11, H * (0.62 + i * 0.075), W * (0.34 - i * 0.07), 9);
-    c.save(); c.translate(W * 0.76, H * 0.68); c.rotate(-0.22); c.strokeStyle = '#d2201f'; c.fillStyle = '#d2201f'; c.lineWidth = 8; c.strokeRect(-105, -52, 210, 104); c.textAlign = 'center'; c.font = 'bold 50px Arial, sans-serif'; c.fillText('PAST', 0, -4); c.fillText('DUE', 0, 42); c.restore();
-  }); f.position.set(0, 0.7, 0.027); body.add(f);
+    // the flap, with a little shadow under its edge
+    c.fillStyle = '#ece7d6'; c.beginPath(); c.moveTo(0, 0); c.lineTo(W / 2, H * 0.44); c.lineTo(W, 0); c.closePath(); c.fill();
+    c.strokeStyle = '#b9b29c'; c.lineWidth = 4 * u; c.lineJoin = 'round'; c.beginPath(); c.moveTo(0, 0); c.lineTo(W / 2, H * 0.44); c.lineTo(W, 0); c.stroke();
+    c.strokeStyle = '#d9d3c0'; c.lineWidth = 2 * u; c.beginPath(); c.moveTo(0, H); c.lineTo(W * 0.4, H * 0.5); c.moveTo(W, H); c.lineTo(W * 0.6, H * 0.5); c.stroke();
+    // FINAL NOTICE, top left
+    c.fillStyle = '#c81e1e'; c.fillRect(W * 0.03, H * 0.3, W * 0.3, H * 0.13); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = `900 ${22 * u}px Arial, sans-serif`; c.fillText('FINAL NOTICE', W * 0.18, H * 0.393);
+    // postage, top right, cancelled
+    c.fillStyle = '#3a6fd0'; c.fillRect(W * 0.8, H * 0.06, W * 0.15, H * 0.24); c.strokeStyle = '#f7f4ea'; c.lineWidth = 3 * u; c.setLineDash([5 * u, 5 * u]); c.strokeRect(W * 0.81, H * 0.075, W * 0.13, H * 0.21); c.setLineDash([]);
+    c.fillStyle = '#fff'; c.font = `900 ${34 * u}px Arial, sans-serif`; c.fillText('$', W * 0.875, H * 0.225);
+    c.strokeStyle = '#3d3d44'; c.lineWidth = 3 * u; for (let k = 0; k < 4; k++) { c.beginPath(); for (let x = 0; x <= 12; x++) { const px = W * (0.6 + x * 0.018), py = H * (0.1 + k * 0.045) + Math.sin(x * 1.3) * 5 * u; x ? c.lineTo(px, py) : c.moveTo(px, py); } c.stroke(); }
+    // the window: Dad's name, and the number
+    c.fillStyle = '#cfe6f2'; c.strokeStyle = '#7f98a6'; c.lineWidth = 4 * u; c.beginPath(); c.roundRect(W * 0.06, H * 0.52, W * 0.5, H * 0.36, 14 * u); c.fill(); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,0.55)'; c.beginPath(); c.moveTo(W * 0.1, H * 0.52); c.lineTo(W * 0.2, H * 0.52); c.lineTo(W * 0.12, H * 0.88); c.lineTo(W * 0.06, H * 0.88); c.closePath(); c.fill();
+    c.fillStyle = '#2d343c'; c.textAlign = 'left'; c.font = `900 ${28 * u}px Arial, sans-serif`; c.fillText('TO: DAD', W * 0.1, H * 0.63);
+    for (let k = 0; k < 2; k++) c.fillRect(W * 0.1, H * (0.67 + k * 0.055), W * (0.34 - k * 0.1), 7 * u);
+    c.fillStyle = '#c81e1e'; c.font = `900 ${30 * u}px Arial, sans-serif`; c.fillText('DUE $487.63', W * 0.1, H * 0.85);
+    // the stamp
+    c.save(); c.translate(W * 0.79, H * 0.7); c.rotate(-0.16); c.scale(0.95, 0.95); c.strokeStyle = '#c81e1e'; c.fillStyle = '#c81e1e'; c.lineWidth = 9 * u; c.strokeRect(-100 * u, -62 * u, 200 * u, 124 * u); c.lineWidth = 3 * u; c.strokeRect(-88 * u, -50 * u, 176 * u, 100 * u);
+    c.textAlign = 'center'; c.font = `900 ${56 * u}px Arial, sans-serif`; c.fillText('PAST', 0, -4 * u); c.fillText('DUE', 0, 44 * u); c.restore();
+  }, false, 1024); f.position.set(0, 0.7, 0.027); body.add(f);
+  void 0;
   eyes(body, 0.86, 0.04, 0.14, 0.08); brows(body, 0.965, 0.07, 0.14);
   // two little paper wings so it can hang in the air
   for (const [n, s] of [['wingL', -1], ['wingR', 1]] as [string, number][]) { const piv = new THREE.Group(); piv.position.set(s * 0.5, 0.78, -0.02); piv.rotation.z = s * 0.5; body.add(piv); P[n] = piv;
@@ -303,8 +336,8 @@ type Mode = 'walk' | 'hop' | 'float' | 'hang';
 export interface LifeDef { id: string; make: () => Life; mode: Mode; from: number; word: string; speed: number; mid: number; k?: number }
 export const LIFE: LifeDef[] = [
   { id: 'sock', make: sock, mode: 'hop', from: 0, word: 'SOCKED!', speed: 0.45, mid: 0.55 },
-  { id: 'honeyDo', make: honeyDo, mode: 'walk', from: 0, word: 'CHORES!', speed: 0.5, mid: 0.62 },
-  { id: 'bill', make: bill, mode: 'float', from: 0, word: 'PAST DUE!', speed: 1.1, mid: 0.7 },
+  { id: 'honeyDo', make: honeyDo, mode: 'walk', from: 0, word: 'CHORES!', speed: 0.5, mid: 0.62, k: 1.15 },
+  { id: 'bill', make: bill, mode: 'float', from: 0, word: 'PAST DUE!', speed: 1.1, mid: 0.7, k: 1.15 },
   { id: 'phone', make: buzzPhone, mode: 'walk', from: 75, word: "IT'S WORK!", speed: 0.85, mid: 0.62 },
   { id: 'garbage', make: garbage, mode: 'walk', from: 150, word: 'GARBAGE NIGHT!', speed: 0.4, mid: 0.6 },
   { id: 'vacuum', make: vacuum, mode: 'hang', from: 250, word: 'VACUUMED!', speed: 0.8, mid: 0.2 },
@@ -313,6 +346,8 @@ export const LIFE: LifeDef[] = [
   { id: 'dishes', make: dishes, mode: 'walk', from: 575, word: 'YOUR TURN!', speed: 0.45, mid: 0.62, k: 0.85 },
   { id: 'engine', make: checkEngine, mode: 'float', from: 700, word: 'CHECK ENGINE!', speed: 1.0, mid: 0.66 },
 ];
+/** how often each one makes its noise while it is on screen (seconds) */
+export const LIFE_EVERY: Record<string, number> = { sock: 1.26, honeyDo: 1.7, bill: 2.8, phone: 2.2, garbage: 2.4, vacuum: 1.7, alarm: 1.7, chirper: 2.4, dishes: 1.5, engine: 2.8 };
 export const LIFE_WORD: Record<string, string> = Object.fromEntries(LIFE.map((d) => [d.id, d.word]));
 /** which hassle turns up at this height. The newest one that fits is twice as likely, so each floor has its own face. */
 export function pickLife(h: number, rider: boolean, r: number): LifeDef {

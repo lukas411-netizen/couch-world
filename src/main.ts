@@ -31,7 +31,7 @@ import { Book, ENTRIES as BOOK_ENTRIES, bookId } from './book';
 const BOOK_TOTAL = BOOK_ENTRIES.length;
 import { seeded, daySeed, checkIn, finish as finishDaily, streakNow, loadDaily, today as dayKey } from './daily';
 import { makeBrickMan } from './lost';
-import { LIFE, LIFE_WORD, makeLife } from './life';
+import { LIFE, LIFE_WORD, LIFE_EVERY, makeLife } from './life';
 import { makeCrumb } from './lost';
 import { standOut } from './world';
 import { Level, Platform, PLAT_H, CATCH, Hazard, Power, Bolt, setWeirdPlatforms, makePeeper, makeMoth, makeSnapper, makeLantern, makePower, makePlatform, makePenny, SNAP_CYCLE, SNAP_OPEN } from './world';
@@ -490,7 +490,7 @@ function kickHit(h: Hazard) {
   if (SOLO && h.kind === 'sock' && run.sockPay) pop('+' + run.sockPay, 'perfect', toScreen(h.x, hazY(h) + 1.2));
   book.stomp(h); addCombo(toScreen(h.x, hy + 1.5), 'KICK');
   audio.thwack(); vibrate(35); shake = Math.max(shake, 0.3); hitStop = 0.06;
-  particles.emit(h.x, hy, 0, 22, { color: [0xffffff, 0xffe14a, 0xff2d55], speed: 7, size: 0.12, life: 0.5 });
+  if (!h.life) particles.emit(h.x, hy, 0, 22, { color: [0xffffff, 0xffe14a, 0xff2d55], speed: 7, size: 0.12, life: 0.5 });
 }
 function heroIdx() { return kids.indexOf(bob as Buddy); }
 // ---- the standalone's floor goals: each floor counts one kind of thing, and only what happens on that floor
@@ -4008,7 +4008,7 @@ function hitHazard(h: Hazard) {
     collect(worth, true);
     if (BDAY) book.stomp(h);
     if (BDAY) addCombo(toScreen(h.x, hazY(h) + 1.4), 'STOMP');
-    particles.emit(h.x, h.y, 0, 20, { color: [0xff2d55, 0x3a0b63, 0xffe14a], speed: 6, size: 0.12, life: 0.6 });
+    if (!h.life) particles.emit(h.x, h.y, 0, 20, { color: [0xff2d55, 0x3a0b63, 0xffe14a], speed: 6, size: 0.12, life: 0.6 });
     return;
   }
   if (B.hurt > 0) return;
@@ -4332,11 +4332,11 @@ function r17Step(dt: number) {
   hatStep(dt);
   // a brick zombie close by moans (never more than once every few seconds)
   R17.groanT -= dt;
-  if (R17.groanT <= 0 && !dead) {
-    // round 19: the nearest hassle on screen makes its own noise, quieter the further off it is
-    let best: Hazard | null = null, bd = 6.5;
-    for (const h of level.hazards) if (h.alive && h.life) { const d = Math.hypot(h.x - B.x, (h.y - B.y) * 0.8); if (d < bd) { bd = d; best = h; } }
-    if (best) { audio.life(best.life!, Math.max(0.3, 1 - bd / 8)); R17.groanT = 2.4 + Math.random() * 1.6; }
+  // round 19 (Luke: "we need them to keep making their sfx when they are in the scene"): every hassle on screen makes
+  // its own noise on its own beat, quieter the further off it is
+  if (!dead) for (const h of level.hazards) if (h.alive && h.life && Math.abs(h.y - camY) < halfH + 0.5) {
+    h.sfxT = (h.sfxT ?? Math.random() * 0.5) - dt;
+    if (h.sfxT <= 0) { audio.life(h.life, Math.max(0.22, 1 - Math.hypot(h.x - B.x, (h.y - B.y) * 0.8) / 9)); h.sfxT = LIFE_EVERY[h.life] ?? 2; }
   }
 }
 function r17Reset() { R18.dashT = 0; R18.upT = 0; puffT = 0; R17.rocketT = 0; R17.burpT = -1; R17.hikes = 0; R17.groanT = 3; hatOff(); HS.said = {}; HS.t = 0; HS.el?.classList.remove('on'); const hb = bob as CastHero; if (hb) { hb.steady = 0; hb.flop = 0; } }
