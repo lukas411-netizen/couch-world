@@ -546,6 +546,14 @@ export const SFX: SfxGroup[] = [
     ['Sad slide', (a) => a.t2('sine', 620, 290, 0.55, 0.25, 0, { vib: 6, vibAmt: 8 })],
     ['Two sighs', (a) => { a.t2('triangle', 440, 392, 0.22, 0.25); a.t2('triangle', 349, 294, 0.34, 0.25, 0.26); }],
     ['Squeaky hop', (a) => { a.t2('sine', 300, 560, 0.09, 0.25); a.n2(0.08, 0.12, 'lowpass', 500, 200, 0.1); }]] },
+  { id: 'trex', name: 'Toy T-rex', def: 0, opts: [
+    ['Squeaky roar', (a) => { a.t2('sawtooth', 520, 260, 0.34, 0.22, 0, { lp: 1800, vib: 22, vibAmt: 40 }); a.n2(0.3, 0.12, 'bandpass', 1400, 700, 0, 2); }],
+    ['Squeak squeak', (a) => { a.t2('sine', 900, 1500, 0.07, 0.3); a.t2('sine', 1000, 1650, 0.07, 0.3, 0.14); }],
+    ['Tiny stomps', (a) => { for (let i = 0; i < 3; i++) { a.t2('sine', 150, 70, 0.09, 0.4, i * 0.17); a.n2(0.04, 0.2, 'lowpass', 500, 300, i * 0.17); } }]] },
+  { id: 'cookie', name: 'Bitten cookie', def: 0, opts: [
+    ['Crunch crunch', (a) => { for (let i = 0; i < 2; i++) { a.n2(0.07, 0.4, 'bandpass', 2600, 900, i * 0.16, 2); a.n2(0.03, 0.3, 'highpass', 4500, 4500, i * 0.16 + 0.03); } }],
+    ['Crumbs falling', (a) => { for (let i = 0; i < 6; i++) a.n2(0.025, 0.25, 'highpass', R(3000, 6000), 3000, i * 0.06 + R(0, 0.02)); }],
+    ['Nom', (a) => { a.t2('triangle', 300, 180, 0.12, 0.3); a.n2(0.08, 0.3, 'bandpass', 1800, 700, 0.1, 2); }]] },
   { id: 'honeyDo', name: 'Honey-do list', def: 0, opts: [
     ['Pencil scribble', (a) => { for (let i = 0; i < 5; i++) a.n2(0.07, 0.22, 'bandpass', R(2500, 4000), R(1500, 2500), i * 0.085, 3); }],
     ['Checkbox ding', (a) => { a.bell(1320, 0, 0.22, 0.4); a.bell(1760, 0.09, 0.2, 0.5); }],

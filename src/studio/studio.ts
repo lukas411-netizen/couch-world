@@ -8,7 +8,7 @@ import { movesPanel } from './moves';
 import './retarget';
 import { TUNE, setTune, PRINTS, partsOf, type Tune, type PartTune, type Field } from '../tuning';
 
-const NAMES: Record<string, string> = { sock: 'Lone sock', honeyDo: 'Honey-do list', bill: 'The bill', phone: 'Work calling', garbage: 'Garbage night', vacuum: 'The vacuum', alarm: 'Alarm clock', chirper: 'Smoke detector', dishes: 'The dishes', engine: 'Check engine' };
+const NAMES: Record<string, string> = { trex: 'Toy T-rex', cookie: 'Bitten cookie', sock: 'Lone sock', honeyDo: 'Honey-do list', bill: 'The bill', phone: 'Work calling', garbage: 'Garbage night', vacuum: 'The vacuum', alarm: 'Alarm clock', chirper: 'Smoke detector', dishes: 'The dishes', engine: 'Check engine' };
 const SHAPES: Record<string, string> = { RoundedBoxGeometry: 'block', BoxGeometry: 'bar', SphereGeometry: 'ball', CapsuleGeometry: 'pill', CylinderGeometry: 'tube', TorusGeometry: 'ring', PlaneGeometry: 'flat piece', ConeGeometry: 'cone', ShapeGeometry: 'flat shape', TubeGeometry: 'hose', CircleGeometry: 'disc', BufferGeometry: 'fold' };
 const SWATCHES = ['#ffffff', '#f7f4ea', '#15121a', '#2a2d36', '#9aa0a8', '#d8342c', '#ff8a1f', '#ffe14a', '#35b06a', '#2f7fe0', '#7a3cff', '#ff5fa2'];
 
@@ -23,7 +23,7 @@ let savedJson = JSON.stringify(TUNE);
 let tune: Tune = JSON.parse(savedJson);
 try { const d = JSON.parse(localStorage.getItem(DRAFT) || 'null'); if (d && typeof d.hassles === 'object') { tune = { hassles: d.hassles, sounds: d.sounds ?? {}, jump: d.jump ?? {} }; setTune(tune); } } catch { /* no draft */ }
 let tab: 'hassles' | 'sounds' | 'jump' | 'moves' = 'hassles';
-let cur = 'bill';
+let cur = 'sock';
 let sel: number | null = null;
 const frame = $<HTMLIFrameElement>('game');
 const game = () => frame.contentWindow as any;
