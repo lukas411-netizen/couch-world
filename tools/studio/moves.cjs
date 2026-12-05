@@ -12,7 +12,7 @@ const PORT = process.env.PORT || 5199; const wait = (ms) => new Promise((r) => s
   console.log(JSON.stringify(await page.evaluate(() => window.__moves.sets.map((s) => [s.name, s.clips.map((c) => c.name)]))));
   await page.screenshot({ path: path.join(OUT, 'studio-5-moves.png') });
   const want = (process.env.CLIPS || '').split(',').filter(Boolean);
-  for (const name of want) { await page.evaluate((n) => { const b = [...document.querySelectorAll('#panel .opts .btn')].filter((x) => x.textContent === n).pop(); b && b.click(); }, name); for (const t of [400, 900]) { await wait(t === 400 ? 400 : 500); await page.locator('#moveLook').screenshot({ path: path.join(OUT, `move-${name.replace(/\W+/g, '_')}-${t}.png`) }); } }
+  for (const name of want) { await page.evaluate((n) => { const b = [...document.querySelectorAll('#panel .opts .btn')].filter((x) => x.textContent === n.replace(/_/g, ' ')).pop(); b && b.click(); }, name); for (const t of [400, 900]) { await wait(t === 400 ? 400 : 500); await page.locator('#moveLook').screenshot({ path: path.join(OUT, `move-${name.replace(/\W+/g, '_')}-${t}.png`) }); } }
   console.log(JSON.stringify({ errors: errors.slice(0, 8) }));
   await browser.close();
 })();
