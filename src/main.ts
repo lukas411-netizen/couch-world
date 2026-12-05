@@ -54,7 +54,7 @@ import { SKINS, ALL_PALETTES } from './palettes';
 import { load as loadSave, store, K, STAGE } from './save';
 import { fontsReady } from './fonts';
 import { BossFight, makeArena, bossCss } from './boss';
-import { VacuumFight } from './boss2';
+import { RemoteFight } from './boss2';
 
 // ---------------------------------------------------------------- tuning
 const G = 32;            // gravity
@@ -5151,7 +5151,7 @@ function step(dt: number) {
 // going. now you start at that level until you exit the game." One boss so far, at 1000 m. ?boss goes straight to it.
 // Claude's reading of the tap: on the ground a tap jumps; in the air a tap is his kick (or the football).
 // Luke 2026-12-05: "also do another boss for 2000 meters ... the first boss earns you the kick". Two bosses: the list at 1000 m,
-// the vacuum at 2000 m. ?boss is the first, ?boss=2 the second (he has the kick there). ?bossm=40 puts them at 40 m and 80 m.
+// the remote at 2000 m. ?boss is the first, ?boss=2 the second (he has the kick there). ?bossm=40 puts them at 40 m and 80 m.
 const BOSS_MARKS = params.has('bossm') ? [Math.max(20, Number(params.get('bossm')) || 40), Math.max(20, Number(params.get('bossm')) || 40) * 2] : [1000, 2000];
 const BOSS_N = params.get('boss') === '2' ? 1 : 0;
 /** his kick is the prize for the first boss: before that a tap in a climb does nothing */
@@ -5162,7 +5162,7 @@ const BOSS_G_UP = 36, BOSS_G_DOWN = 40;   // Luke 2026-12-05 asked for a snappie
 let bossCp = params.has('bossm') ? 0 : meta.bossDone();                        // the last boss beaten since the game was opened: climbs start there (not saved: gone when the game is closed)
 const bossBeat = new Set<number>();
 let arena: null | { m: number; y: number; g: THREE.Group; seat: boolean; over: boolean; done: boolean } = null;
-let BOSS: BossFight | VacuumFight | null = null; const bossSeen = new Set<number>();
+let BOSS: BossFight | RemoteFight | null = null; const bossSeen = new Set<number>();
 const BF = { ground: true, hurt: 0, runT: 0, end: '' as '' | 'win' | 'lose', cheer: false, legs: { UpperLeg_L: [0, 0, 0], UpperLeg_R: [0, 0, 0], LowerLeg_L: [0, 0, 0], LowerLeg_R: [0, 0, 0], Spine: [0.1, 0, 0] } as Record<string, [number, number, number]> };
 function bossOff() {
   if (BOSS) { BOSS.dispose(); BOSS = null; (bob as CastHero).ov = null; (bob as CastHero).tip = 0; }
@@ -5212,7 +5212,7 @@ function bossBegin() {
   document.body.classList.add('bossing'); show(ui.hint, false); if (teachEl) show(teachEl, false);
   camTargetY = a.y + halfH - BOSS_FLOOR;
   const bi = Math.max(0, BOSS_MARKS.indexOf(a.m));
-  BOSS = new (bi === 1 ? VacuumFight : BossFight)({
+  BOSS = new (bi === 1 ? RemoteFight : BossFight)({
     kick: kickOwned(),
     scene, audio, pops: ui.pops, emit: (x, y, z, n, o) => particles.emit(x, y, z, n, o), toScreen,
     shake: (k) => { shake = Math.max(shake, k); }, vibrate, hitStop: (t) => { hitStop = Math.max(hitStop, t); },
@@ -5233,6 +5233,7 @@ function bossBegin() {
 function bossTap(): boolean {
   const f = BOSS!; if (f.tap()) return false;
   if (BF.hurt > 0.9) return false;
+  if ('freeze' in f && f.freeze > 0) return false;   // the remote pressed PAUSE on him
   if (BF.ground) {
     BF.ground = false; B.vy = BOSS_JUMP; bob.kick(-7); audio.sfx('dadJump'); vibrate(8);
     particles.emit(B.x, B.y + 0.05, 0.3, 6, { color: [0xd9c3a0, 0xf2e6cf], speed: 1.6, up: 0.6, size: 0.09, life: 0.35, spread: 0.6 });
@@ -5248,6 +5249,7 @@ function bossStep(dt: number) {
   let want = 0, gripK = 1;
   if (kd) want = kd; else if (tilt.active) [want, gripK] = tiltWant(dt);
   if (lost || BF.hurt > 0.95) { want = 0; B.dragDX = 0; gripK = 0.15; }
+  if (!lost && 'freeze' in f && f.freeze > 0) { want = 0; B.dragDX = 0; B.vx = 0; }   // PAUSED: he cannot run
   if (B.dragDX !== 0) { B.x += B.dragDX; B.vx = THREE.MathUtils.clamp(B.dragDX / Math.max(dt, 1e-4), -BOSS_RUN, BOSS_RUN) * 0.5 + B.vx * 0.5; B.dragDX = 0; }
   else { B.vx += (want * BOSS_RUN - B.vx) * Math.min(1, dt * (BF.ground ? 16 : 10) * gripK); B.x += B.vx * dt; }
   if (!lost && Math.abs(B.x) > W) { B.x = Math.sign(B.x) * W; B.vx = 0; }
@@ -5751,7 +5753,7 @@ function warm() {
   // ?boss (Luke: "create a link straight to the boss for me"): one tap (the phone needs a tap for sound and tilt) and Dad
   // starts a few seats under the boss. Falling or losing and pressing AGAIN comes back to the same place.
   if (BOSS_LINK) {
-    const go = document.createElement('button'); go.id = 'bossGo'; go.innerHTML = BOSS_N === 1 ? '<i>HASSLE No. 2</i><b>THE<br>VACUUM</b><u>TAP TO FIGHT</u>' : '<i>HASSLE No. 1</i><b>THE<br>HONEY-DO<br>LIST</b><u>TAP TO FIGHT</u>';
+    const go = document.createElement('button'); go.id = 'bossGo'; go.innerHTML = BOSS_N === 1 ? '<i>HASSLE No. 2</i><b>THE<br>REMOTE</b><u>TAP TO FIGHT</u>' : '<i>HASSLE No. 1</i><b>THE<br>HONEY-DO<br>LIST</b><u>TAP TO FIGHT</u>';
     go.onclick = () => { go.remove(); tiltAsked = true; enableTilt(); audio.unlock(); play(4, false, true); };
     bossCss(); document.body.appendChild(go);
   }

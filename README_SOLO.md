@@ -363,8 +363,9 @@ No other outfits, extras or move picker; Dad's move is the kick. The first boss 
 "also do another boss for 2000 meters. it can be a totally different setup. the first boss earns you the kick."
 - The kick is won from the first boss (`kickOwned()` in main.ts: a boss beaten, kept in `cw.boss.v1`). Before that a tap in a climb does
   nothing, and the Honey-Do List is beaten by jumping on it: its slam leaves it lying flat on the cushion for about three seconds.
-- THE VACUUM at 2000 m (`src/boss2.ts`, same outside shape as `BossFight`): it stays on the floor. It charges wall to wall (jump it) and
-  dazes itself on the wall, spits dust bunnies (kick them back into it), and sucks him toward its mouth (run), then chokes on a sock.
-  Its bag is the soft spot: a kick from behind any time, anywhere while it sees stars. 8 hits, turbo at half. Pays 5 buttons.
-- `?boss=2` goes straight to it (with the kick). `?bossm=40` puts the two bosses at 40 m and 80 m. Test: `tools/boss/fight2.cjs` (`ONE=1`).
-- Its sounds are on the Studio's "Boss fight" shelf (ids starting `vac`); its music is the next boss tune along from the one picked.
+- THE REMOTE at 2000 m (`src/boss2.ts`, same outside shape as `BossFight`; Luke swapped it in for a vacuum: "the vacuum doesnt loook great and
+  we have him in the lower game"). It floats out of reach and presses its own buttons. VOLUME: sound waves roll along the cushion (jump
+  them), then its speaker blows and it sags low. PAUSE: a red beam picks a spot, anyone stood on it is frozen (`freeze`, read in main.ts),
+  then it slams down there and sticks. REWIND: Dad is dragged toward one wall (`pullV`) and the waves come from that wall. It can only be
+  kicked while it is down, twice per opening; 8 hits. FAST FORWARD at half health makes everything quicker.
+- Its sounds are on the Studio's "Boss fight" shelf (ids starting `rem`); its music is the next boss tune along from the one picked.
