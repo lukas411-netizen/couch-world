@@ -185,6 +185,13 @@ export class CastHero {
     }
   }
 
+  // ---- round 20: a hand-set pose (Dad going into and coming out of the crack, Lulu kneeling to look down the back).
+  // The game gives the bones it wants and how strongly; it goes on last, over everything else. `tip` pitches the whole
+  // body forward about its feet in its OWN frame (whichever way it is turned), which the couch entry needs.
+  ov: Record<string, [number, number, number]> | null = null; ovW = 1;
+  tip = 0;
+  private ovLayer() { const o = this.ov; if (!o) return; for (const k in o) { const r = o[k]; this.bend(k, r[0], r[1], r[2], this.ovW); } }
+
   private bend(name: string, x: number, y: number, z: number, w: number) {
     const b = this.nodes[name]; if (!b) return;
     b.quaternion.slerp(this.q.setFromEuler(this.e.set(x, y, z)), w);
@@ -606,6 +613,7 @@ export class CastHero {
     this.sneezeLayer(dt);
     this.moveLayer(dt);
     this.seatLayer();
+    this.ovLayer();
     this.build();
 
     const k = 260, damp = 14;
@@ -628,6 +636,9 @@ export class CastHero {
       const hc = 0.5 * this.height * CAST_SCALE, sa = Math.sin(a), ca = Math.cos(a);
       this.model.position.x = hc * sa; this.model.position.y = this.baseY + hc * (ca - 1); this.model.position.z = 0;
       this.punched = true;
+    } else if (this.tip !== 0) {
+      if (this.punched && this.model) { this.model.position.x = 0; this.model.position.z = 0; this.model.position.y = this.baseY; this.punched = false; }
+      this.root.rotation.order = 'YXZ'; this.root.rotation.set(this.tip, this.twirl, 0);
     } else {
       if (this.punched && this.model) { this.model.position.x = 0; this.model.position.z = 0; this.model.position.y = this.baseY; this.punched = false; }
       this.root.rotation.order = 'XYZ';
