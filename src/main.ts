@@ -5759,7 +5759,7 @@ function warm() {
     bossCss(); document.body.appendChild(go);
   }
   (window as any).__storm = { STORM, zapped, get stops() { return startStops(); }, get haz() { const h = level.hazards.map((z) => Math.round(z.y * METERS)); const w = window as any; w.__firstHz = w.__firstHz || []; w.__hzSeen = w.__hzSeen || new Set(); for (const z of level.hazards) if (!w.__hzSeen.has(z)) { w.__hzSeen.add(z); w.__firstHz.push(Math.round(z.y * METERS)); } return h; } };
-  (window as any).__truck = (x = 1.6, open = 0) => { if (!arena) return null; const t = makeTruck(); t.g.position.set(x, arena.y, -0.4); t.hood.rotation.z = -open; scene.add(t.g); return t; };
+  (window as any).__truck = (x = 1.6, open = 0) => { if (!arena) return null; const t = makeTruck(); t.g.position.set(x, arena.y, -0.4); t.hood.rotation.z = -open; t.engine.visible = open > 0; scene.add(t.g); return t; };
   (window as any).__boss = { get fight() { return BOSS; }, get arena() { return arena; }, BF, get cp() { return bossCp; }, begin() { if (arena && !BOSS) { B.x = 0; arena.over = true; bossBegin(); } }, hit(n = 1) { for (let i = 0; i < n; i++) { if (BOSS) { if (BOSS.phase === 'fight') (BOSS as any).damage(1); } } } };
   (window as any).__r19 = { get dead() { return dead; }, killedBy, undies,
     /** test hook: put a creature just above him. kind 'brick' | 'bunny' | 'crumb' */
