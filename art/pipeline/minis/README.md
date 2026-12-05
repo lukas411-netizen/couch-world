@@ -8,3 +8,5 @@ Needs a cloud environment with api.meshy.ai (key is added by the proxy) and `pip
    nib: lower body squashed to a stub, round top sliced on a slant and capped with a cut-salami face, red graded darker, fat flecks.
 3. Pictures: vite on 5174, `node tools/levels/shot.cjs out.png "await window.meshy(1.7, turn)" 1200 520 2` (tools/levels/view.ts).
 Credits: about 220 used here on 2026-12-05; another thread used ~50 the same day. 9 left. Resets 29 Dec 2026.
+Olive (Luke 2026-12-05): he KEEPS out/olive2.glb as of commit 387739d (fat olive, pimento, pick, Meshy's heavy brow, eyes and tummy).
+The no-brow / one-colour / new-eyes rebuilds "looked deformed"; they are in git history only (cc75e66, 23b9d1d). Don't rework Meshy's face parts.
