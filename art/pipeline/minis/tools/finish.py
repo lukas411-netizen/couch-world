@@ -4,7 +4,7 @@ import bpy,bmesh,sys,os,numpy as np,colorsys,random
 from mathutils import Vector
 from PIL import Image,ImageDraw,ImageFilter
 here=os.path.dirname(os.path.abspath(__file__)); name=sys.argv[-1]
-SRC={'olive':'oliveBr','olive2':'oliveBr','nib':'nibAr','pickle':'pickleCr'}[name]
+SRC={'ball':'ballBr','chad':'chadBr','don':'donDr','olive':'oliveBr','olive2':'oliveBr','nib':'nibAr','pickle':'pickleCr'}[name]
 bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=os.path.join(here,'..','meshy',SRC+'.glb'))
 ob=[o for o in bpy.data.objects if o.type=='MESH'][0]; bpy.context.view_layer.objects.active=ob; ob.select_set(True)
 bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
@@ -101,5 +101,10 @@ if extra: bpy.ops.object.join(); bpy.ops.object.transform_apply(location=True,ro
 # feet at 0, 1 tall
 zs=[v.co.z for v in me.vertices]; zz0,zz1=min(zs),max(zs); k=1/(zz1-zz0)
 for v in me.vertices: v.co=Vector((v.co.x*k,v.co.y*k,(v.co.z-zz0)*k))
+# optimise for phones: thin to about TRIS triangles (Luke 2026-12-05: Blender is for optimising, not reshaping)
+TRIS=int(os.environ.get('TRIS','6000')); n0=sum(len(p_.vertices)-2 for p_ in ob.data.polygons)
+if n0>TRIS:
+    md=ob.modifiers.new('thin','DECIMATE'); md.ratio=TRIS/n0; bpy.context.view_layer.objects.active=ob; bpy.ops.object.modifier_apply(modifier='thin'); bpy.ops.mesh.customdata_custom_splitnormals_clear(); bpy.ops.object.shade_smooth()
+print('TRIS',n0,'->',sum(len(p_.vertices)-2 for p_ in ob.data.polygons))
 bpy.ops.export_scene.gltf(filepath=os.path.join(here,'..','out',name+'.glb'),export_format='GLB',export_image_format='JPEG',export_jpeg_quality=88,export_yup=True)
 print('WROTE',name,len(me.polygons))

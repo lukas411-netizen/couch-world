@@ -9,7 +9,7 @@ for n in names:
   if os.path.exists(n+suf+'.glb'): continue
   if os.path.exists(n+suf+'.task'): live[n]=open(n+suf+'.task').read().strip(); continue
   if mode=='preview': body={'mode':'preview','ai_model':'meshy-6','prompt':P[n],'should_remesh':True,'target_polycount':12000,'topology':'triangle'}
-  else: body={'mode':'refine','preview_task_id':open(n+'.task').read().strip(),'texture_prompt':TP[n.rstrip('ABC0123456789')],'enable_pbr':False}
+  else: body={'mode':'refine','preview_task_id':open(n+'.task').read().strip(),'texture_prompt':TP[n.rstrip('ABCDEFGH0123456789')],'enable_pbr':False}
   d=json.loads(curl('-X','POST',API,'-H','Content-Type: application/json','-H','Authorization: Bearer dummy','-d',json.dumps(body)))
   print('sent',n,d,flush=True)
   if d.get('result'): open(n+suf+'.task','w').write(d['result']); live[n]=d['result']

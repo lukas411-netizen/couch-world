@@ -89,7 +89,7 @@ const P_body = (t: any) => t.g;
   sc.background = new THREE.Color(0x24382c);
   const fl = new THREE.Mesh(new THREE.BoxGeometry(30, 0.3, 4), new THREE.MeshStandardMaterial({ color: 0x8a5a2e, roughness: 0.8 })); fl.position.y = -0.15; sc.add(fl);
   const mk: any = { olive: () => olive(), nib: () => pepperoniNib('cut'), pickle: () => pickle2('whole') };
-  const hs: any = { olive: 1.25, nib: 1.05, pickle: 1.55 };
+  const hs: any = { olive: 1.25, nib: 1.05, pickle: 1.55, ball: 1.5, chad: 1.9, don: 1.5 };
   for (let i = 0; i < items.length; i++) {
     const x = (i - (items.length - 1) / 2) * gap, it = items[i]; let g: THREE.Object3D;
     if (it.endsWith('.glb')) { g = (await new GLTFLoader().loadAsync('/art/pipeline/minis/out/' + it)).scene; const k = it.replace(/\d*\.glb/, ''); g.scale.setScalar(s * hs[k] * (it === 'olive.glb' ? 1.25 : 1)); }
@@ -105,4 +105,29 @@ const P_body = (t: any) => t.g;
   const g = mk[name]().g; g.rotation.y = ry; sc.add(g); g.updateMatrixWorld(true);
   const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
   view(c.x, c.y, Math.max(s.x, s.y) * 0.62); r.render(sc, cam);
+};
+// Don Camembert, a hand-built 3D reference for Meshy's image-to-3D (Meshy's own tries were a gnome and an egg, never a wheel)
+(window as any).donRef = async (ry = 0.3) => {
+  sc.background = new THREE.Color(0x9aa3ad); const g = new THREE.Group(); sc.add(g); g.rotation.y = ry; g.rotation.x = 0.12;
+  const M = (c: number, ro = 0.45) => new THREE.MeshStandardMaterial({ color: c, roughness: ro });
+  const add = (geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); g.add(o); return o; };
+  const rind = M(0xf4eede, 0.6), gold = M(0xf2b21c, 0.3), black = M(0x1c1c22, 0.4), red = M(0xc8281e), white = M(0xffffff, 0.3), brown = M(0x3a2414), skin = M(0xe9e0cc, 0.6);
+  // the wheel: wide and low, rounded edges, a wedge missing at the front with runny gold inside
+  const R = 1.25, Hh = 0.72; const pts: THREE.Vector2[] = []; for (let i = 0; i <= 10; i++) { const a = -Math.PI / 2 + (i / 10) * Math.PI; pts.push(new THREE.Vector2(R - 0.16 + Math.cos(a) * 0.16, Hh / 2 + Math.sin(a) * (Hh / 2))); }
+  pts.unshift(new THREE.Vector2(0, 0)); pts.push(new THREE.Vector2(0, Hh));
+  const wedge = 0.5; add(new THREE.LatheGeometry(pts, 64, Math.PI / 2 + wedge / 2, Math.PI * 2 - wedge), rind);
+  add(new THREE.CylinderGeometry(R - 0.14, R - 0.14, Hh - 0.1, 48), gold, 0, Hh / 2, 0);
+  for (const [x, y, s] of [[-0.12, 0.2, 0.2], [0.1, 0.12, 0.17], [0, 0.34, 0.24], [0.02, 0.02, 0.2]] as number[][]) add(new THREE.SphereGeometry(s, 16, 12), gold, x, y, R - 0.12, 1, 1.25, 0.8);
+  // face on the side wall: heavy lids, thin moustache
+  for (const s of [-1, 1]) { const a = s * 0.62, x = Math.sin(a) * R, z = Math.cos(a) * R;
+    const e = add(new THREE.SphereGeometry(0.15, 20, 14), white, x, 0.47, z - 0.05); const p = add(new THREE.SphereGeometry(0.075, 14, 10), brown, Math.sin(a * 0.96) * (R + 0.09), 0.44, Math.cos(a * 0.96) * (R + 0.09) - 0.05);
+    const lid = add(new THREE.SphereGeometry(0.165, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.45), skin, x, 0.48, z - 0.05); lid.rotation.z = -s * 0.2;
+    const br = add(new THREE.BoxGeometry(0.34, 0.05, 0.08), brown, Math.sin(a) * (R + 0.03), 0.68, Math.cos(a) * (R + 0.03)); br.rotation.y = a; br.rotation.z = s * 0.12;
+    const mo = add(new THREE.SphereGeometry(0.12, 12, 8), brown, Math.sin(a * 0.75) * (R + 0.02), 0.2, Math.cos(a * 0.75) * (R + 0.02), 1.3, 0.3, 0.5); mo.rotation.y = a * 0.75; mo.rotation.z = -s * 0.2;
+    add(new THREE.SphereGeometry(0.17, 16, 12), white, s * (R + 0.2), 0.3, 0.35);   // little glove hands
+  }
+  // fedora
+  add(new THREE.CylinderGeometry(0.95, 0.98, 0.06, 40), black, 0, Hh + 0.05, 0); add(new THREE.CylinderGeometry(0.5, 0.6, 0.42, 32), black, 0, Hh + 0.28, 0); add(new THREE.SphereGeometry(0.5, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), black, 0, Hh + 0.47, 0, 1, 0.3, 1);
+  add(new THREE.CylinderGeometry(0.61, 0.62, 0.1, 32), red, 0, Hh + 0.14, 0);
+  view(0, 0.6, 1.9); r.render(sc, cam);
 };
