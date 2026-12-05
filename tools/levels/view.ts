@@ -189,3 +189,25 @@ const P_body = (t: any) => t.g;
   sc.traverse((o: any) => { if (o.isMesh && o.material && 'roughness' in o.material) { o.material.roughnessMap = null; o.material.roughness = 0.75; o.material.metalness = 0; o.material.needsUpdate = true; } });
   r.render(sc, cam);
 };
+
+// film every clip of a rigged GLB side by side: returns PNG data URLs, one per frame (all clips at the same 0..1 fraction)
+(window as any).film = async (file: string, frames = 24, ry = 0.35, gap = 1.9, cols = 5) => {
+  const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
+  const fl = new THREE.Mesh(new THREE.BoxGeometry(40, 0.3, 4), new THREE.MeshStandardMaterial({ color: 0x8a5a2e, roughness: 0.8 })); fl.position.y = -0.15;
+  const base = await new GLTFLoader().loadAsync('/art/pipeline/minis/meshy/' + file);
+  const { clone } = await import('three/examples/jsm/utils/SkeletonUtils.js');
+  const clips = base.animations; const mx: any[] = []; const rows = Math.ceil(clips.length / cols);
+  for (let i = 0; i < clips.length; i++) {
+    const g = clone(base.scene); g.traverse((o: any) => { o.frustumCulled = false; });
+    const cl = clips[i].clone(); for (const tr of cl.tracks) if (/hips.*position/i.test(tr.name)) { const v = tr.values; for (let k = 0; k < v.length; k += 3) { v[k] = v[0]; v[k + 2] = v[2]; } }
+    const m = new THREE.AnimationMixer(g); m.clipAction(cl).play(); mx.push([m, cl]);
+    const w = new THREE.Group(); w.add(g); const c = i % cols, rr = Math.floor(i / cols);
+    w.position.set((c - (cols - 1) / 2) * gap, -rr * 2.7, 0); w.rotation.y = ry; sc.add(w);
+    if (c === 0) { const f2 = fl.clone(); f2.position.y = -0.15 - rr * 2.7; sc.add(f2); }
+  }
+  await (window as any).matte();
+  view(0, 1.05 - (rows - 1) * 1.35, cols * gap / 2 + 0.2);
+  const out: string[] = [];
+  for (let f = 0; f < frames; f++) { for (const [m, c] of mx) m.setTime(((window as any).FPS ? (f / (window as any).FPS) % c.duration : c.duration * f / frames)); r.render(sc, cam); out.push(r.domElement.toDataURL('image/png')); }
+  return { names: clips.map((c: any) => c.name), out };
+};
