@@ -97,7 +97,8 @@ function stink(body: THREE.Object3D, y: number, w: number) {
   for (const [x, yy] of [[-w - 0.14, y - 0.3], [w + 0.16, y - 0.12]]) { const fly = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), flat(0x15121a)); fly.position.set(x, yy, 0.1); body.add(fly); for (const s of [-1, 1]) { const wg = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), flat(0xffffff)); wg.scale.set(1.3, 0.6, 0.2); wg.position.set(x + s * 0.04, yy + 0.035, 0.1); body.add(wg); } }
 }
 function metalCan(body: THREE.Object3D) {
-  const steel = pm(0xc3c9d2, { roughness: 0.3, metalness: 0.55, clearcoat: 0.6, emissiveIntensity: 0.3 }), dark = pm(0x7d8490, { roughness: 0.4, metalness: 0.5 });
+  // round 34 (Luke: "yeah redo the garbage can"): the grey metal blended in. Bold glossy green with dark green ribs, like the vacuum's red and black.
+  const steel = pm(0x35b53c, { roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.08, emissiveIntensity: 0.25 }), dark = pm(0x14561f, { roughness: 0.25, clearcoat: 1 });
   const can = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.33, 0.7, 22), steel); can.position.y = 0.59; body.add(can);
   for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, rib = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.56, 0.035), dark); rib.position.set(Math.sin(a) * 0.365, 0.59, Math.cos(a) * 0.365); rib.rotation.z = -Math.sin(a) * 0.1; rib.rotation.x = Math.cos(a) * 0.1; body.add(rib); }
   const rim = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.03, 8, 24), steel); rim.rotation.x = Math.PI / 2; rim.position.y = 0.94; body.add(rim);
@@ -145,8 +146,13 @@ export function garbage(): Life {
     // something lives in it: the lid lifted on the dark, and two eyes looking out of the gap
     const gap = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.37, 0.2, 18), flat(0x15121a)); gap.position.y = 1.02; body.add(gap);
     const lid = canLid(steel, dark); lid.position.set(0, 1.17, 0); lid.rotation.z = -0.08; body.add(lid);
-    eyes(body, 1.03, 0.34, 0.13, 0.08);
-    const peel = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.04, 6, 12, 2.4), pm(0xf5d21c, { emissiveIntensity: 0.35 })); peel.position.set(0.3, 0.92, 0.26); peel.rotation.z = -0.5; body.add(peel);
+    eyes(body, 1.03, 0.34, 0.14, 0.1);
+    const peel = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.055, 8, 14, 2.4), shiny(0xffd91c)); peel.position.set(0.32, 0.9, 0.26); peel.rotation.z = -0.5; body.add(peel);
+    // a fish bone sticking out the other side
+    { const bone = shiny(0xffffff), f = new THREE.Group(); f.position.set(-0.4, 1.06, 0.2); f.rotation.z = 0.75; body.add(f);
+      const sp = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.34, 4, 8), bone); sp.position.y = 0.15; f.add(sp);
+      for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.16 - i * 0.03, 4, 6), bone); r.rotation.z = Math.PI / 2; r.position.y = 0.08 + i * 0.09; f.add(r); }
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.13, 3), bone); tail.scale.z = 0.3; tail.position.y = 0.4; tail.rotation.z = Math.PI; f.add(tail); }
     stink(body, 1.36, 0.42); legs(body, P, 0.16, 0.24);
     return { g, parts: P, h: 1.35 };
   }
