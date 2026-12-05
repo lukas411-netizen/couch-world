@@ -1,7 +1,7 @@
 // round 20: a quick entry (RUNS earlier entries), a second of climbing, then the fall and Dad's way back out, as a film strip.
 const { open } = require('../couch-round/lib.cjs');
-const fs = require('fs'); const { execSync } = require('child_process');
-const D = process.env.OUT || '/tmp/s20/exit';
+const fs = require('fs'); const { outDir, montage, frames } = require('./util.cjs');
+const D = outDir('exit');
 fs.rmSync(D, { recursive: true, force: true }); fs.mkdirSync(D, { recursive: true });
 (async () => {
   const W = +(process.env.W || 390), H = +(process.env.H || 844), STEP = +(process.env.STEP || 250), N = +(process.env.N || 40);
@@ -16,7 +16,7 @@ fs.rmSync(D, { recursive: true, force: true }); fs.mkdirSync(D, { recursive: tru
   await page.evaluate(() => { window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { beta: 50, gamma: 0 })); });
   let k = 0, last = '';
   const shot = async (pre) => { await still(); await page.screenshot({ path: `${D}/${pre}${String(k++).padStart(3, '0')}.png` }); };
-  for (let i = 0; i < 40; i++) { await fast(STEP); if (process.env.IN) await shot('a'); if (await page.evaluate(() => window.__game.state === 'play')) break; }
+  for (let i = 0; i < 60; i++) { await fast(250); if (process.env.IN) await shot('a'); if (await page.evaluate(() => window.__game.state === 'play')) break; }
   await fast(1200);
   await page.evaluate(() => window.__r7.startSpit());
   for (let i = 0; i < N; i++) {
@@ -27,5 +27,6 @@ fs.rmSync(D, { recursive: true, force: true }); fs.mkdirSync(D, { recursive: tru
   }
   console.log(errors.slice(0, 8).join('\n') || 'no errors');
   await browser.close();
-  execSync(`montage ${D}/*.png -tile 10x -geometry 195x422+2+2 -background '#222' ${D}.png`);
+  const crop = process.env.CROP ? process.env.CROP.split(',').map(Number) : undefined, cell = (process.env.CELL || '195,422').split(',').map(Number);
+  await montage(frames(D, /.png$/), `${D}.png`, +(process.env.COLS || 10), cell[0], cell[1], crop);   // env CROP="left,top,width,height" in screenshot pixels, COLS, CELL="w,h"
 })();

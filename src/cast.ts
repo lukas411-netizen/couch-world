@@ -670,8 +670,9 @@ export class CastHero {
     else if (this.clip !== 'nap') { const shut = (this.time % 3.9) < 0.12; for (const e of this.eyes) e.scale.y = shut ? 0.1 : 1; }
     // round 20: a side eye (Luke: "his head only appear first with the side eye"). Both eyes slide across, -1 .. 1
     if (this.eyeSide !== 0 || this.eyeWas !== 0) {
-      if (this.eyeGap === 0 && this.eyes.length > 1) { this.eyeGap = Math.abs(this.eyes[0].position.x - this.eyes[1].position.x) || 0.001; for (const e of this.eyes) e.userData.x0 = e.position.x; }
-      for (const e of this.eyes) if (e.userData.x0 !== undefined) e.position.x = e.userData.x0 + this.eyeSide * this.eyeGap * 0.2;
+      if (this.eyeGap === 0 && this.eyes.length > 1) { this.eyeGap = Math.abs(this.eyes[0].position.x - this.eyes[1].position.x) || 0.001; for (const e of this.eyes) { e.userData.x0 = e.position.x; e.userData.z0 = e.position.z; } }
+      // his face is round: the eye going toward his nose comes forward with it (it sank into his face), the other falls back a touch
+      for (const e of this.eyes) if (e.userData.x0 !== undefined) { const dx = this.eyeSide * this.eyeGap * 0.36, inward = dx * e.userData.x0 < 0; e.position.x = e.userData.x0 + dx; e.position.z = e.userData.z0 + Math.abs(dx) * (inward ? 0.4 : -0.4); }
       this.eyeWas = this.eyeSide;
     }
 

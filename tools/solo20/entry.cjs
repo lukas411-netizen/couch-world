@@ -1,8 +1,8 @@
 // round 20: Dad's whole way into the couch as a film strip (the game's own camera). env OUT, W, H, STEP (ms), N, Q (extra
 // query, e.g. &entrylong), RUNS (how many entries were made before: 0 = the first, long one), TAP=1 taps through lines
 const { open } = require('../couch-round/lib.cjs');
-const fs = require('fs'); const { execSync } = require('child_process');
-const D = process.env.OUT || '/tmp/s20/entry';
+const fs = require('fs'); const { outDir, montage, frames } = require('./util.cjs');
+const D = outDir('entry');
 fs.rmSync(D, { recursive: true, force: true }); fs.mkdirSync(D, { recursive: true });
 (async () => {
   const W = +(process.env.W || 390), H = +(process.env.H || 844), STEP = +(process.env.STEP || 250), N = +(process.env.N || 80);
@@ -25,5 +25,6 @@ fs.rmSync(D, { recursive: true, force: true }); fs.mkdirSync(D, { recursive: tru
   }
   console.log(errors.slice(0, 8).join('\n') || 'no errors');
   await browser.close();
-  execSync(`montage ${D}/f*.png -tile 10x -geometry 195x422+2+2 -background '#222' ${D}.png`);
+  const crop = process.env.CROP ? process.env.CROP.split(',').map(Number) : undefined, cell = (process.env.CELL || '195,422').split(',').map(Number);
+  await montage(frames(D, /^f.*.png$/), `${D}.png`, +(process.env.COLS || 10), cell[0], cell[1], crop);   // env CROP="left,top,width,height" in screenshot pixels, COLS, CELL="w,h"
 })();

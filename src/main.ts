@@ -1079,6 +1079,31 @@ const CANP = { parent: null as THREE.Object3D | null, pos: new THREE.Vector3(), 
 let DAD_BARE = false;
 /** round 20 (Luke: "holes in his pants on the backside"): his bare legs live inside his jeans and poke through when he folds right over, so they are simply not drawn while he acts (unless he is in his beach outfit). */
 function legSkin(on: boolean) { const o = kids[4]?.root.getObjectByName('Dad_skin'); if (o) o.visible = on || DAD_BARE; }
+// Luke 2026-12-04: "can you make his bum a little more round when he's digging in the couch, looks like two triangles right now".
+// Bent double his jeans pull into two flat wedges, so while it is stuck up in the air two round cheeks sit on his hip bone, in
+// the colour of the jeans (the same material, so the couch's clip plane hides them like the rest of him). k 0..1 grows them.
+const BUM = { g: null as THREE.Group | null };
+/** in his hip bone's own units (about 1.2 of them to the metre): where a cheek sits (x to the side, y up, z forward) and how big */
+const BUM_AT = [0.062, -0.035, -0.05], BUM_R = [0.08, 0.09, 0.085];
+function bumSet(k: number) {
+  const h = kids[4] as CastHero | undefined, hips = h?.nodes?.Hips; if (!h || !hips) return;
+  if (!BUM.g) {
+    if (k <= 0.01) return;
+    const src = h.root.getObjectByName('Dad_shorts') as THREE.Mesh | undefined; if (!src) return;
+    const mat = (src.material as THREE.MeshStandardMaterial).clone(); mat.clippingPlanes = heroClip[4] ? [heroClip[4]] : null;
+    const col = src.geometry.getAttribute('color');
+    if (col && mat.vertexColors) {
+      // the denim itself: the commonest colour on the jeans (an average comes out grey, the stitching and pocket edges are pale)
+      const n: Record<string, number> = {}; let best = '', bi = 0;
+      for (let i = 0; i < col.count; i++) { const k = Math.round(col.getX(i) * 24) + ',' + Math.round(col.getY(i) * 24) + ',' + Math.round(col.getZ(i) * 24); if ((n[k] = (n[k] ?? 0) + 1) > (n[best] ?? 0)) { best = k; bi = i; } }
+      mat.vertexColors = false; mat.color.setRGB(col.getX(bi), col.getY(bi), col.getZ(bi));
+    }
+    const geo = new THREE.SphereGeometry(1, 20, 14), grp = new THREE.Group();
+    for (const sd of [-1, 1]) { const m = new THREE.Mesh(geo, mat); m.position.set(sd * BUM_AT[0], BUM_AT[1], BUM_AT[2]); m.scale.set(BUM_R[0], BUM_R[1], BUM_R[2]); grp.add(m); }
+    hips.add(grp); BUM.g = grp;
+  }
+  BUM.g.visible = k > 0.01 && !DAD_BARE; BUM.g.scale.setScalar(Math.max(0.001, k));
+}
 function canPark() {
   legSkin(false);
   const can = R17.can, h = kids[4] as CastHero; if (!can || !room || CANP.parent) return;
@@ -1108,7 +1133,7 @@ function actNext() {
     if ('wait' in s) { ACT.dur = s.wait; return; }
     if ('leap' in s) {
       // out of the couch in one go: a real throw (straight up out of the slot, forward over the cushion, down into his seat)
-      const sit = dadSitPose(), G = 17, apex = SEAT_Y - 0.22, y0 = ACT.cur.p[1];
+      const sit = dadSitPose(), G = 17, apex = SEAT_Y - 0.36 /* tucked, his soles clear the cushion by a hand */, y0 = ACT.cur.p[1];
       const tu = Math.sqrt(2 * Math.max(0.05, apex - y0) / G), td = Math.sqrt(2 * Math.max(0.05, apex - sit.p[1]) / G);
       ACT.from = E.clonePose(ACT.cur); ACT.to = sit; ACT.dur = tu + td; ACT.lp = { G, v0: G * tu, tu };
       ACT.onFx('sfx:out'); return;
@@ -1154,7 +1179,7 @@ function actApply(dt: number) {
   h.ov = L; h.ovW = 1; h.seat = ''; h.twirl = c.yaw; h.spin = 0; h.lean = 0;
   const u = ACT.dur > 0 ? Math.min(1, ACT.st / ACT.dur) : 1;
   h.root.position.set(c.p[0], ROOM_Y + c.p[1] + Math.sin(Math.PI * u) * ACT.hop, c.p[2]);
-  clipAt(4, c.clip ? ROOM_Y + SEAT_Y - 0.004 : null); gapSet(c.gap ?? 0);
+  clipAt(4, c.clip ? ROOM_Y + SEAT_Y - 0.004 : null); gapSet(c.gap ?? 0); bumSet(c.bum ?? 0);
   if ((g > 0.3 || kk > 0.3) && Math.random() < dt * 14) particles.emit(c.p[0] + (Math.random() - 0.5) * 0.3, ROOM_Y + SEAT_Y + 0.03, E.DAD.EZ, 1, { color: [0xd9c3a0, 0xf2e6cf, 0xffffff], speed: 0.5, up: 0.9, size: 0.04, life: 0.6 });
 }
 function actStep(dt: number) {
@@ -1171,13 +1196,13 @@ function actStep(dt: number) {
     c.p[1] = u >= 1 ? ACT.to.p[1] : ACT.from.p[1] + L.v0 * t - 0.5 * L.G * t * t;
     // straight up while he is still in the slot, then forward over the cushion
     c.p[2] = ACT.from.p[2] + (ACT.to.p[2] - ACT.from.p[2]) * sm((u - ua * 0.55) / (1 - ua * 0.55));
-    c.yaw = 0; c.gap = 1 - sm((u - ua) / (1 - ua) * 1.5); c.eye = 0; c.grope = 0; c.kick = 0;
+    c.yaw = 0; c.gap = 1 - sm((u - ua) / (1 - ua) * 1.5); c.eye = 0; c.bum = 0; c.grope = 0; c.kick = 0;
     c.clip = u < ua;                                // his feet are out of the slot by the top
   }
   actApply(dt);
   if (ACT.st >= ACT.dur) actNext();
 }
-function actEnd() { const h = kids[4] as CastHero; actSayOff(); ACT.kind = ''; h.ov = null; h.eyeSide = 0; h.twirl = 0; clipAt(4, null); canBack(); }
+function actEnd() { const h = kids[4] as CastHero; actSayOff(); ACT.kind = ''; h.ov = null; h.eyeSide = 0; h.twirl = 0; clipAt(4, null); bumSet(0); canBack(); }
 function entryCount() { try { return Number(localStorage.getItem('entry.v1')) || 0; } catch { return 0; } }
 function entryStep(dt: number) {
   const j = jump!, h = kids[4] as CastHero;
@@ -2045,7 +2070,7 @@ function outroStep(dt: number) {
       const seatY = o.who === 4 ? ROOM_Y + SEAT_Y + DAD_SIT - hipH[4] : ROOM_Y + SEAT_Y + MOM_SIT - hipH[3], sz = o.who === 4 ? SPOT.dad.z : SPOT.mom.z;
       const drop = lt < 0.16 && !o.acted ? 0.34 * (1 - (lt / 0.16) ** 2) : 0;
       // round 20: after his jump out he lands from a real height, so the cushion gives, throws him back up a little and settles
-      const give = o.acted ? 0.11 * Math.exp(-lt * 5.5) * Math.sin(lt * 13) : 0.07 * Math.sin(Math.min(1, Math.max(0, lt - 0.16) / 0.5) * Math.PI) * Math.exp(-Math.max(0, lt - 0.16) * 3);
+      const give = o.acted ? 0.14 * Math.exp(-lt * 5.5) * Math.sin(lt * 12) : 0.07 * Math.sin(Math.min(1, Math.max(0, lt - 0.16) / 0.5) * Math.PI) * Math.exp(-Math.max(0, lt - 0.16) * 3);
       h.root.position.set(own.x, seatY + drop - give, sz);
       h.spin = 0;
     } else if (o.spit) {
@@ -4378,7 +4403,7 @@ function r17Step(dt: number) {
     R17.rocketT -= dt;
     particles.emit(B.x + (Math.random() - 0.5) * 0.15, B.y + 0.55, 0.35, 3, { color: [0xffffff, 0xfff2dc, 0xffc98a], speed: 1.6, up: -7, size: 0.09, life: 0.4, grow: 0.8, spread: 0.5 });
   }
-  if (R17.can) R17.can.scale.setScalar(1.45 * (hb.moveK === 'rocket' ? 1.5 : 1));
+  if (R17.can && !CANP.parent) R17.can.scale.setScalar(1.45 * (hb.moveK === 'rocket' ? 1.5 : 1));
   if (R17.burpT > 0) { R17.burpT -= dt; if (R17.burpT <= 0) { audio.burp(); hb.sneeze = 0.6; pop('BUUURP', 'zzz', toScreen(B.x + 0.5, B.y + 2.0)); particles.emit(B.x, B.y + 1.5, 0.4, 5, { color: [0xdff0c8, 0xffffff], speed: 0.8, up: 0.8, size: 0.07, life: 0.5, grow: 0.8 }); heroSayOnce('burp', ROCKET_LINES, 0.5); } }
   hatStep(dt);
   // a brick zombie close by moans (never more than once every few seconds)
@@ -5227,7 +5252,7 @@ function warm() {
   };
   (window as any).__r14 = { get bob() { return bob; }, clash: clashNow, get solid() { return couchSolid && { n: couchSolid.n, full: couchSolid.cells.reduce((a: number, b: number) => a + b, 0) }; }, get pit() { return pit; }, arm(f = 1) { pitDue = true; pitFloor = f; }, pitTap, pitEnd, sneeze, kick, openSheet, banterAfter, get B() { return B; }, get state() { return state; } };
   // round 17 test hooks: put a Brick Man on the seat nearest above, a cheese puff in front of the hero
-  (window as any).__e20 = { ACT, E, CANP, kids, actStart, actStep, dadSitPose, get jump() { return jump; }, get outro() { return outro; }, get first() { return firstInside; }, ROOM_Y, hipH, hold(id: string, from = 'kneel') { const h = kids[4] as any; ACT.kind = 'in'; ACT.steps = [{ to: id, dur: 1 }]; ACT.i = 0; ACT.st = 1; ACT.dur = 1; ACT.over = false; ACT.from = actPose(from); ACT.to = actPose(id); E.lerpPose(ACT.from, ACT.to, 1, ACT.cur); ACT.cur.clip = ACT.to.clip; ACT.freeze = 1; h.play('idle', 0); canPark(); } };
+  (window as any).__e20 = { ACT, E, CANP, BUM, BUM_AT, BUM_R, kids, actStart, actStep, dadSitPose, get jump() { return jump; }, get outro() { return outro; }, get first() { return firstInside; }, ROOM_Y, hipH, hold(id: string, from = 'kneel') { const h = kids[4] as any; ACT.kind = 'in'; ACT.steps = [{ to: id, dur: 1 }]; ACT.i = 0; ACT.st = 1; ACT.dur = 1; ACT.over = false; ACT.from = actPose(from); ACT.to = actPose(id); E.lerpPose(ACT.from, ACT.to, 1, ACT.cur); ACT.cur.clip = ACT.to.clip; ACT.freeze = 1; h.play('idle', 0); canPark(); } };
   (window as any).__r17 = { get level() { return level; }, get B() { return B; }, get puffT() { return puffT; }, get cp() { return cp; }, get pit() { return pit; }, get rst() { return rst; }, setMove: setDadMove, dadTap, roomSay, at() { return toScreen(B.x, B.y + 1.0); }, R17, heroSay, rest() { pitDue = true; pitFloor = zoneAt(Math.floor(maxY * METERS)).index; },
     brick(dy = 3) { const p = level.platforms.filter((q) => q.type === 'normal' && !q.look && q.y > B.y + dy - 1.5).sort((a, b) => a.y - b.y)[0]; if (!p) return null; const h = makeBrickMan(p); level.hazards.push(h); level.scene.add(h.m); return { x: p.x, y: p.y }; },
     puff(dx = 1.2, dy = 2.5) { const pw = makePower('puff', B.x + dx, B.y + dy); level.powers.push(pw); level.scene.add(pw.m); return pw; } };

@@ -1,6 +1,14 @@
 const { chromium } = require('playwright');
+// env GPU=1: the real graphics card (new headless, ANGLE on D3D11 on Windows) instead of software GL. env CHANNEL picks an
+// installed browser (on Windows it defaults to the installed Chrome, there is no downloaded Chromium there).
+const GPU = process.env.GPU === '1', WIN = process.platform === 'win32';
+exports.GPU = GPU;
 exports.open = async (query = '', opts = {}) => {
-  const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const channel = process.env.CHANNEL || (WIN ? 'chrome' : undefined);
+  const args = GPU ? ['--ignore-gpu-blocklist', '--enable-gpu', ...(WIN ? ['--use-angle=d3d11'] : [])]
+    : WIN ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+      : ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+  const browser = await chromium.launch({ args, ...(channel ? { channel } : {}) });
   const ctx = await browser.newContext({ viewport: { width: opts.w || 390, height: opts.h || 844 }, deviceScaleFactor: opts.dpr || 1, hasTouch: true });
   const page = await ctx.newPage();
   const errors = [];

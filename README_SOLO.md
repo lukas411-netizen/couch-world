@@ -265,3 +265,25 @@ Not in the game: dog's ball and RC car (maybes), permission slip (axed), the toy
   when the pose is let go. tools/solo20/after.cjs prints his hips in the climb (must be 0,0,0).
 - Tools: `tools/solo20` pose.cjs (hold one pose, four cameras), entry.cjs, exit.cjs, intro.cjs. They stub the renderer while
   fast-forwarding, so a whole strip takes about a minute.
+- Third pass (Luke 2026-12-04: "his feet are still backwards when his torso is in there. can you make his bum a little more
+  round when he's digging in the couch, looks like two triangles right now. also he can't appear to be floating when he turns
+  around and jumps in the couch. when he comes out of the couch lets have his head only appear first with the side eye then he
+  jumps fully out and lands on the couch. nice and smooth with a bit of a realistic bounce, no weird floaty stuff."):
+  - Feet: in `legs` / `gone` his back is to the room (yaw 2*YAW): back pockets, heels and soles to the camera. Bent double he
+    can only go in with his front to the room, so there is a pose `over` (legs straight up, front to the room) and from there he
+    turns half a turn on the spot down the hole. Never lerp straight from a kneeling pose to `legs`: half way he lies sideways
+    across the cushion with his head in Iris's lap.
+  - Turn: pose `turn` (sat on his heels side on) then `kneel`; no hop, he never leaves the cushion.
+  - Bum: main.ts bumSet / BUM_AT / BUM_R, two denim-coloured balls on his Hips bone, grown by the pose's `bum` (reach, headin 1,
+    over 0.6). Their colour is the commonest vertex colour of Dad_shorts (his clothes are vertex coloured, no texture).
+  - Out: EXIT = wait, `peek` (head only, `eye: 1`), a second, `{ leap: 1 }`: a ballistic throw (G 17) up out of the slot and
+    forward into the sit, knees tucked (`tuck`, elbows in: arms out wide made him a glider), top of the throw just high enough for
+    his soles to clear the cushion. Then outroStep's landing: the cushion gives 0.14 m and rings down (exp(-5.5 t) sin(12 t)).
+  - Side eye: cast.ts eyeSide slides both eye bones 0.36 of the gap between them, and because his face is round the eye going
+    toward his nose comes forward (it sank into his face) and the other goes back.
+  - His pop looked like it floated above the couch arm on the way out: the per-frame can scale (round 18) ran while it was parked
+    on the arm and shrank it about its handle. It is skipped while parked (CANP.parent).
+  - Tools: `tools/couch-round/lib.cjs` env GPU=1 uses the real graphics card (and on Windows the installed Chrome); pictures go
+    to the system temp folder (`tools/solo20/util.cjs`), the strips are made with sharp (no ImageMagick needed). entry.cjs /
+    exit.cjs take CROP, COLS, CELL; pose.cjs takes CAM (one close camera) and BUM. The long entry strip: 14 s with the GPU on
+    Luke's PC, 80 s with software GL on the same PC.
