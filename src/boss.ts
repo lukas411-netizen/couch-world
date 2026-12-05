@@ -284,7 +284,7 @@ export class BossFight {
     const e = this.env; this.g.visible = false; this.shadow.visible = false; this.sayEl.classList.remove('on');
     e.audio.sfx('bossWin'); e.shake(0.7); e.vibrate(120);
     for (let i = 0; i < 5; i++) e.emit(this.x + (Math.random() - 0.5) * 1.4, this.y + (Math.random() - 0.5) * 2.2, 0.4, 26, { color: [0xfffbe6, 0xfff3c0, 0xffe14a, 0xe0352f, 0x9cc4e4], speed: 6.5, up: 2.5, size: 0.16, life: 1.5, g: 5, spread: 0.6 });
-    this.card('ALL TEN CHORES', 'LIST DONE!', 'win'); e.reward(25); this.bar.classList.remove('on');
+    this.card('ALL TEN CHORES', 'LIST DONE!', 'win'); e.reward(5); this.bar.classList.remove('on');
     this.burstAt = this.t;
   }
   burstAt = -1;

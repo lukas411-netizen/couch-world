@@ -7,12 +7,33 @@ interface Look { r: number; hi: string; mid: string; lo: string; ink: string; li
 const LOOKS: Record<CoinValue, Look> = {
   // round 17 (Luke: "an image on the face that helps to identify them as pennies and not cheesecake pie crust"): a bright
   // new copper penny with a big 1¢ struck on it
-  1: { r: 0.25, hi: '#ffd9a8', mid: '#e8894a', lo: '#b4551f', ink: '#7a3410', lite: '#fff0d8', edge: 0xd97a3c, glow: 0x7a3208, label: '1¢', font: 62 },
+  1: { r: 0.28, hi: '#ffd9a8', mid: '#e8894a', lo: '#b4551f', ink: '#7a3410', lite: '#fff0d8', edge: 0xe9dcb8, glow: 0x6a5a30, label: '1¢', font: 62 },
   10: { r: 0.215, hi: '#ffffff', mid: '#cfd6de', lo: '#8892a0', ink: '#5a6472', lite: '#ffffff', edge: 0xc4ccd6, glow: 0x4a5564, label: '10', font: 58 },
   25: { r: 0.36, hi: '#ffffff', mid: '#d6dce4', lo: '#8a94a2', ink: '#56606e', lite: '#ffffff', edge: 0xccd3dc, glow: 0x566274, label: '25', font: 62 },
 };
 
+/** Luke 2026-12-05: buttons are the money. A shiny four-hole shirt button: a raised rim, a dished middle, a bar of shine */
+function buttonFace() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  const rg = g.createRadialGradient(48, 40, 6, 64, 64, 68);
+  rg.addColorStop(0, '#fffdf4'); rg.addColorStop(0.6, '#f3e6c6'); rg.addColorStop(1, '#c9b27c');
+  g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
+  g.lineWidth = 9; g.strokeStyle = '#fff8e2'; g.beginPath(); g.arc(64, 64, 55, 0, 7); g.stroke();          // the rim
+  g.lineWidth = 3; g.strokeStyle = '#a8905a'; g.beginPath(); g.arc(64, 64, 49, 0, 7); g.stroke(); g.beginPath(); g.arc(64, 64, 61, 0, 7); g.stroke();
+  const dg = g.createRadialGradient(64, 70, 4, 64, 64, 46); dg.addColorStop(0, '#f6ead0'); dg.addColorStop(1, '#e2d0a4');
+  g.fillStyle = dg; g.beginPath(); g.arc(64, 64, 46, 0, 7); g.fill();                                       // the dish
+  for (const [x, y] of [[49, 49], [79, 49], [49, 79], [79, 79]]) {                                          // four holes
+    g.fillStyle = '#4a3a22'; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill();
+    g.fillStyle = '#1e160c'; g.beginPath(); g.arc(x - 1, y - 1, 6.5, 0, 7); g.fill();
+    g.strokeStyle = '#fff8e2'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 10, 0.6, 2.4); g.stroke();
+  }
+  g.save(); g.beginPath(); g.arc(64, 64, 58, 0, 7); g.clip(); g.globalAlpha = 0.6; g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(40, 30, 30, 10, -0.7, 0, 7); g.fill(); g.restore();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
 function face(L: Look, silver: boolean) {
+  if (!silver) return buttonFace();
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d')!;
   const rg = g.createRadialGradient(50, 44, 6, 64, 64, 66);
@@ -39,9 +60,9 @@ function kit(v: CoinValue) {
   if (!cache.has(v)) {
     const L = LOOKS[v], silver = v !== 1;
     // turned so the number stands upright on the face toward the camera; the other face gets its picture turned to match
-    const geo = new THREE.CylinderGeometry(L.r, L.r, v === 25 ? 0.06 : 0.045, 32); geo.rotateY(Math.PI / 2); geo.rotateX(Math.PI / 2);
+    const geo = new THREE.CylinderGeometry(L.r, L.r, v === 25 ? 0.06 : v === 1 ? 0.075 : 0.045, 32); geo.rotateY(Math.PI / 2); geo.rotateX(Math.PI / 2);
     const front = face(L, silver), back = front.clone(); back.center.set(0.5, 0.5); back.rotation = Math.PI; back.needsUpdate = true;
-    const look = { metalness: silver ? 0.5 : 0.3, roughness: silver ? 0.3 : 0.32, emissive: L.glow, emissiveIntensity: silver ? 0.9 : 0.8, ...(silver ? {} : { emissiveMap: front }) };
+    const look = { metalness: silver ? 0.5 : 0.05, roughness: silver ? 0.3 : 0.18, emissive: L.glow, emissiveIntensity: silver ? 0.9 : 0.8, ...(silver ? {} : { emissiveMap: front }) };
     const edgeM = new THREE.MeshStandardMaterial({ color: L.edge, metalness: 0.4, roughness: 0.4, emissive: L.glow, emissiveIntensity: 0.5 });
     if (!silver) { (look as any).emissive = 0xffffff; (look as any).emissiveIntensity = 0.42; }
     cache.set(v, { geo, mats: [edgeM, new THREE.MeshStandardMaterial({ map: front, ...look }), new THREE.MeshStandardMaterial({ map: back, ...look })] });

@@ -12,14 +12,19 @@ function read<T>(k: string, d: T): T { try { const v = JSON.parse(localStorage.g
 function write(k: string, v: unknown) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage blocked */ } }
 
 // ---------------------------------------------------------------- the penny jar
-export function pennies() { return num(read('pennies.v1', 0)); }
-export function penniesAdd(n: number) { write('pennies.v1', pennies() + Math.max(0, Math.floor(n))); }
-export function penniesSpend(n: number) { const p = pennies(); if (p < n) return false; write('pennies.v1', p - n); return true; }
+// Luke 2026-12-05: "we lose everythign in the shop and the pennies too. buttons are the currency". The wallet is buttons now, in
+// buttons.v1 (pennies.v1 and shop.v1 are left alone, nothing reads them). A button is only ever picked up on a climb (or won from
+// a boss): every old penny payout (penniesAdd) pays nothing. The names below are kept so the rest of the game still reads the wallet.
+export function pennies() { return num(read('buttons.v1', 0)); }
+export function penniesAdd(_n: number) { /* the old payouts: gone */ }
+export function buttonsAdd(n: number) { write('buttons.v1', pennies() + Math.max(0, Math.floor(n))); }
+export function penniesSpend(n: number) { const p = pennies(); if (p < n) return false; write('buttons.v1', p - n); return true; }
 
 // ---------------------------------------------------------------- upgrades, bought with pennies, prices climbing
 export type UpId = 'spring' | 'magnet' | 'catch' | 'lift';
 export interface Upgrade { id: UpId; name: string; what: string; prices: number[] }
-export const UPGRADES: Upgrade[] = [
+export const UPGRADES: Upgrade[] = [];   // the Workshop is closed (Luke 2026-12-05): nothing to build
+export const OLD_UPGRADES: Upgrade[] = [
   { id: 'spring', name: 'Springier Cushions', what: 'Every bounce goes a little higher', prices: [15, 35, 70, 130, 220] },
   { id: 'magnet', name: 'Stronger Magnet', what: 'Penny magnets last longer and pull from further', prices: [10, 25, 50, 90, 160] },
   { id: 'lift', name: 'The Elevator', what: 'Start from any 500 m mark you have reached', prices: [80] },
@@ -27,8 +32,9 @@ export const UPGRADES: Upgrade[] = [
 // round 12 (Luke 2026-12-02 "eliminate the pillow save"): Caught You! is gone from the Workshop. Old saves keep their level in
 // shop.v1 but nothing reads it for play; the pennies they spent stay spent (they were paid at round-10 prices, a few dozen at most).
 const RETIRED: Upgrade[] = [{ id: 'catch', name: 'Caught You!', what: '', prices: [30, 140, 400] }];
-const upDef = (id: UpId) => UPGRADES.find((u) => u.id === id) ?? RETIRED.find((u) => u.id === id)!;
-export function upLevel(id: UpId) { const s = read<Record<string, number>>('shop.v1', {}); return Math.min(upDef(id).prices.length, num(s?.[id])); }
+const upDef = (id: UpId) => OLD_UPGRADES.find((u) => u.id === id) ?? RETIRED.find((u) => u.id === id)!;
+export function upLevel(_id: UpId) { return 0; }
+export function upLevelOld(id: UpId) { const s = read<Record<string, number>>('shop.v1', {}); return Math.min(upDef(id).prices.length, num(s?.[id])); }
 export function upPrice(id: UpId) { const u = upDef(id); if (!UPGRADES.includes(u)) return 0; return u.prices[upLevel(id)] ?? 0; }   // 0 = all bought
 export function upBuy(id: UpId) {
   const price = upPrice(id); if (!price || !penniesSpend(price)) return false;

@@ -677,6 +677,7 @@ export class Level {
     if (!this.weird) return 1;
     const r = this.rand();
     const sv = this.bias?.(y * 2).silver ?? 0;
+    if (SOLO) return 1;   // buttons: every one is worth one (Luke 2026-12-05)
     if (SOLO) return y > 8 && r < (0.04 + sv * 0.6) * this.silverRate ? 25 : 1;   // round 11: few coins, so a bigger share of them silver   // the standalone has no dimes (Luke 2026-12-01): silver is a quarter
     return y > 20 && r < 0.014 + sv * 0.25 ? 25 : y > 8 && r < 0.062 + sv ? 10 : 1;
   }

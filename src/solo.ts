@@ -73,7 +73,7 @@ export function unlocked(best: number): Record<FamId, boolean> {
 export type GoalKind = 'coin' | 'kick' | 'spring' | 'sock' | 'silver' | 'remote' | 'channel' | 'ride' | 'bunny' | 'dark' | 'find' | 'out';
 export interface Floor { m: number; name: string; wall: number; goal: string; kind: GoalKind; need: number }
 export const FLOORS: Floor[] = [
-  { m: 0, name: 'Under the Cushions', wall: 0x6a3c50, goal: 'Pick up 3 pennies', kind: 'coin', need: 3 },
+  { m: 0, name: 'Under the Cushions', wall: 0x6a3c50, goal: 'Pick up 3 buttons', kind: 'coin', need: 3 },
   { m: 150, name: 'The Crumb Layer', wall: 0x70502c, goal: 'Kick 3 creatures', kind: 'kick', need: 3 },
   { m: 300, name: 'The Springs', wall: 0x2c5660, goal: 'Bounce on 5 springs', kind: 'spring', need: 5 },
   { m: 500, name: 'Sock Country', wall: 0x345a86, goal: 'Squish 3 sock worms', kind: 'sock', need: 3 },
@@ -85,13 +85,13 @@ export const FLOORS: Floor[] = [
   { m: 2000, name: 'Where the Light Stops', wall: 0x1a1722, goal: 'Climb 100 m into the dark', kind: 'dark', need: 100 },
   // round 5 (Luke 2026-12-01): the climb goes on to 10,000 m. Round 15 (Luke: the early floors came too fast): the first ten
   // stretch from 150 to 300 m each, then a floor every 450 m from 2,300 m to the way out
-  { m: 2300, name: 'The Stuffing', wall: 0x6e5a48, goal: 'Pick up 8 pennies', kind: 'coin', need: 8 },
+  { m: 2300, name: 'The Stuffing', wall: 0x6e5a48, goal: 'Pick up 8 buttons', kind: 'coin', need: 8 },
   { m: 2750, name: 'The Lint Clouds', wall: 0x585a66, goal: 'Kick 5 creatures', kind: 'kick', need: 5 },
   { m: 3200, name: 'The Loose Threads', wall: 0x6a3a3a, goal: 'Bounce on 6 springs', kind: 'spring', need: 6 },
   { m: 3650, name: 'The Old Coin Hoard', wall: 0x6e6230, goal: 'Find 3 quarters', kind: 'silver', need: 3 },
   { m: 4100, name: 'The Upholstery Tacks', wall: 0x3c4a5a, goal: 'Find 2 lost things', kind: 'find', need: 2 },
   { m: 4550, name: 'The Draughty Gap', wall: 0x4a5e62, goal: 'Catch a ride home', kind: 'ride', need: 1 },
-  { m: 5000, name: 'The Button Hollow', wall: 0x5e3a52, goal: 'Pick up 12 pennies', kind: 'coin', need: 12 },
+  { m: 5000, name: 'The Button Hollow', wall: 0x5e3a52, goal: 'Pick up 12 buttons', kind: 'coin', need: 12 },
   { m: 5450, name: 'Halfway Up', wall: 0x3a5a44, goal: 'Kick 8 creatures', kind: 'kick', need: 8 },
   { m: 5900, name: 'The Crumb Mountains', wall: 0x6a5232, goal: 'Squish 4 sock worms', kind: 'sock', need: 4 },
   { m: 6350, name: 'The Remote Graveyard', wall: 0x2e4a46, goal: 'Change the channel 6 times', kind: 'channel', need: 6 },

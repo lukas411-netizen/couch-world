@@ -350,3 +350,11 @@ Then the boss at 1000 m. Nothing is saved before the first boss is beaten: no re
 Beating it is kept for good (`cw.boss.v1`): climbs then start at 1000 m, and the start button on the home screen switches to the bottom.
 Marks are in `src/meta.ts` (`CALM_TO`, `STORM_FROM`, `BOSS_AT`). The storm is in `src/main.ts` (search `STORM`). Sounds: Studio shelf "Storm".
 Test: `GPU=1 PORT=5185 node tools/boss/storm.cjs` (`ZAP=1`, `FROM=`, `CALM=`); `?from=760` starts a climb at 760 m.
+
+### Buttons and plaid shirts (Luke 2026-12-05)
+"we lose everythign in the shop and the pennies too. buttons are the currency and for the first release 10 buttons buys you a
+different color plaid shirt." The wallet is buttons, kept in `cw.buttons.v1` the moment one is picked up (`meta.buttonsAdd`). The old
+penny payouts (kicks, goals, secrets, sights, Dad's ask, jars) pay nothing; `cw.pennies.v1` and `cw.shop.v1` are left alone and unread.
+The Workshop is closed (`meta.UPGRADES` is empty, `upLevel` is 0): no springier cushions, magnet upgrade or elevator.
+The shop is the Spotlight with four shirts for Dad (`spot.FITS`): Classic Red, Green, Blue, Yellow, 10 buttons each (`SHIRT_PRICE`).
+No other outfits, extras or move picker; Dad's move is the kick. The first boss pays 5 buttons. Button drawing: `coins.ts buttonFace`.

@@ -542,7 +542,7 @@ const gaze = BDAY && !SOLO ? new Gaze(scene) : null;
 type Curse = 'mirror' | 'floaty' | 'tiny' | 'rain';
 const curse = { kind: '' as Curse | '', t: 0 };
 const CURSE_TIME = 6;
-const CURSE_NAMES: Record<Curse, string> = { mirror: 'BACKWARDS!', floaty: 'MOON GRAVITY!', tiny: 'SHRUNK!', rain: 'PENNY RAIN!' };
+const CURSE_NAMES: Record<Curse, string> = { mirror: 'BACKWARDS!', floaty: 'MOON GRAVITY!', tiny: 'SHRUNK!', rain: 'BUTTON RAIN!' };
 // Book of Weird Things and the daily tower
 const book = new Book();
 let runNew: string[] = [];
@@ -825,8 +825,8 @@ function toast(msg: string, kicker = '', ms = 2200) {
 const TIPS: Record<string, string> = {
   peeper: 'Bounce on its head, or kick it.', moth: 'Bounce on it, or kick it away.',
   flytrap: 'Bounce on it when it is zipped shut. Or kick it.', brick: 'He shuffles along his seat, arms out. Kick him off it.',
-  crumb: 'Bounce on it, or kick it.', crayon: 'He zigzags. Time your kick.', lantern: 'Grab the glowing lure for pennies. Dodge the fish.',
-  golden: 'Catch it for 25 pennies!', ghost: 'Catch it for 15 pennies!', eye: 'Keep moving! He sends lost things back down.',
+  crumb: 'Bounce on it, or kick it.', crayon: 'He zigzags. Time your kick.', lantern: 'Grab the glowing lure for buttons. Dodge the fish.',
+  golden: 'Catch it for 25 buttons!', ghost: 'Catch it for 15 buttons!', eye: 'Keep moving! He sends lost things back down.',
   sockworm: 'Slow and woolly. Bounce on it, or kick it.', lolly: 'Sticky! Kick it off the seat, or keep off it.', ball: 'It rolls from wall to wall. Bounce on it, or kick it.',
   teeth: 'They hop and chatter. Bounce on them, or kick them.', bunny: 'The friendly kind. Land on it for a huge boing.', home: 'Somebody is looking for it. Grab on and up you go.',
   breath: 'Step into the warm air and it lifts you.', kernel: 'One bounce and it pops.', fork: 'Bounce on the far end to go higher.', spoon: 'Land in the bowl and hold on.',
@@ -1444,6 +1444,7 @@ function boost() {
 
 // a coin picked up: a penny chinks, silver rings and says what it was worth
 function pickCoin(b: Bolt, quiet = false) {
+  if (SOLO) { buttonGot(1, b.x, b.y, quiet); R9.coinless = false; goal('coin', 1, b.y * METERS); coinFly(b.x, b.y, false); particles.emit(b.x, b.y, 0, 14, { color: [0xfff6e0, 0xe9dcc0, 0xffffff], speed: 4, size: 0.08, life: 0.4 }); return; }
   R9.coinless = false;
   goal('coin', b.v, b.y * METERS); if (b.v > 1) goal('silver', 1, b.y * METERS);
   const k3 = tv.t > 0 ? 3 : 1;   // channel 13: everything is worth three
@@ -1458,7 +1459,15 @@ function pickCoin(b: Bolt, quiet = false) {
     particles.emit(b.x, b.y, 0, SOLO ? 14 : 8, { color: [0xe08a4f, 0xffd2a8, 0xffffff], speed: 4, size: 0.08, life: 0.4 });
   }
 }
+/** buttons are the only money (Luke 2026-12-05): one for each picked up on a climb, kept the moment it is picked up */
+let wallet = meta.pennies();
+function buttonGot(n: number, x: number, y: number, quiet = false) {
+  meta.buttonsAdd(n); wallet = meta.pennies(); runBolts += n;
+  if (!quiet) { audio.coin(4); audio.ready(); }
+  pop('+' + n, 'perfect', toScreen(x, y + 0.6));
+}
 function collect(n: number, silent = false) {
+  if (SOLO) return;   // the old penny payouts (kicks, goals, combos) pay nothing now
   runBolts += n * mult();
   if (DBG_PEN) { const k = (new Error().stack ?? '').split('\n')[2]?.trim().slice(3, 40) ?? '?'; const P = ((window as any).__pen ||= {}); P[k] = (P[k] || 0) + n * mult(); }
   if (!silent) { audio.coin(boltCombo); boltCombo++; boltComboT = 0.6; }
@@ -1960,9 +1969,9 @@ function showRecap(score: number, isBest: boolean, prevBest: number) {
     d.innerHTML = `<span class="ic">${icon}</span><span>${kick ? `<small class="kick">${kick}</small>` : ''}<b>${title}</b><small>${sub}</small></span>${extra}`;
     rows.appendChild(d); return d;
   };
-  const pr = row('<span class="nut"></span>', runBolts > 0 ? `${runBolts} ${runBolts === 1 ? "penny" : "pennies"}` : 'No pennies this time', SOLO ? `In the penny jar: ${meta.pennies()}` + (run.extra > 1 && runBolts > 0 ? ' (one in ten extra, from Dad)' : '') : BDAY ? '' : `Your jar holds ${save.bolts}`);
+  const pr = row('<span class="nut"></span>', runBolts > 0 ? `${runBolts} ${runBolts === 1 ? "button" : "buttons"}` : 'No buttons this time', SOLO ? `You have ${meta.pennies()}. A new shirt is ${spot.SHIRT_PRICE}.` : BDAY ? '' : `Your jar holds ${save.bolts}`);
   if (SOLO && runBolts <= 0) { pr.remove(); i--; }   // round 15: a row that says nothing happened is just more to read
-  if (runBolts > 0) countUp(pr.querySelector('b')!, runBolts, (n) => `${n} ${n === 1 ? "penny" : "pennies"}`, 1300, 600);
+  if (runBolts > 0) countUp(pr.querySelector('b')!, runBolts, (n) => `${n} ${n === 1 ? "button" : "buttons"}`, 1300, 600);
   if (BDAY && runFinds.length) {
     const uniq = [...new Set(runFinds)];
     const thumbs = uniq.slice(0, 4).map((id) => { const p = book.pic(id); return p ? `<img src="${p}" alt="">` : ''; }).join('');
@@ -1973,11 +1982,11 @@ function showRecap(score: number, isBest: boolean, prevBest: number) {
   if (BDAY && runNew.length) (row(String(runNew.length), runNew.length === 1 ? book.name(runNew[0]) : `${runNew.length} new pages`, runNew.length === 1 ? 'A new page in your Book' : runNew.slice(0, 3).map((id) => book.name(id)).join(', ') + (runNew.length > 3 ? ' and more' : ''), 'Book of Weird Things')).dataset.p = '1';
   void pages;
   if (SOLO) {
-    for (const gi of runGoals) row(String(gi + 1), FLOORS[gi].goal, `${FLOORS[gi].name} · +${goalPay(gi)} pennies`, 'Floor goal done').dataset.p = '6';
-    if (runAskPay) { const a = meta.askNow(); const ar = row('', `Brought Dad ${a.word}`, `+${runAskPay} pennies`, "Dad's ask done"); ar.dataset.p = '6'; ar.querySelector('.ic')!.innerHTML = `<img class="mug" src="${faces[4] ?? ''}" alt="">`; }
+    for (const gi of runGoals) row(String(gi + 1), FLOORS[gi].goal, `${FLOORS[gi].name}`, 'Floor goal done').dataset.p = '6';
+    if (runAskPay) { const a = meta.askNow(); const ar = row('', `Brought Dad ${a.word}`, '', "Dad's ask done"); ar.dataset.p = '6'; ar.querySelector('.ic')!.innerHTML = `<img class="mug" src="${faces[4] ?? ''}" alt="">`; }
     if (R9.rollMax >= 5) { const rr = row('', `${R9.rollMax} fresh seats in a row`, (R9.rollRecord ? 'Your longest run yet' : `Longest ever: ${pull.rollBest()}`) + (R9.saves ? ` · ${R9.saves} fingertip ${R9.saves === 1 ? 'save' : 'saves'}` : '') + (R10.close ? ` · ${R10.close} close ${R10.close === 1 ? 'call' : 'calls'}` : ''), R9.rollRecord ? 'New record' : 'On a roll'); rr.dataset.p = R9.rollRecord ? '7' : '5'; rr.querySelector('.ic')!.innerHTML = `<span class="rbtn">${R9.rollMax}</span>`; }
-    for (const sec of R9.secrets) { const sr = row('', sec.name, `${sec.what} +${pull.SECRET_PAY} pennies`, `Secret ${pull.secretsFound().size} of ${pull.SECRETS.length}`); sr.dataset.p = '6'; sr.querySelector('.ic')!.innerHTML = '<span class="q13">?</span>'; }
-    if (R9.sights.length) (row(String(R9.sights.length), R9.sights.length === 1 ? pull.SIGHTS[R9.sights[0]][0] : `${R9.sights.length} new sights`, (R9.sights.length === 1 ? pull.SIGHTS[R9.sights[0]][1] : R9.sights.slice(0, 3).map((k) => pull.SIGHTS[k][0]).join(', ') + (R9.sights.length > 3 ? ' and more' : '')) + ` · +${R9.sights.length * pull.SIGHT_PAY} pennies`, `Sights seen: ${pull.sightsSeen().size} of ${pull.SIGHTS.length}`)).dataset.p = '4';
+    for (const sec of R9.secrets) { const sr = row('', sec.name, `${sec.what}`, `Secret ${pull.secretsFound().size} of ${pull.SECRETS.length}`); sr.dataset.p = '6'; sr.querySelector('.ic')!.innerHTML = '<span class="q13">?</span>'; }
+    if (R9.sights.length) (row(String(R9.sights.length), R9.sights.length === 1 ? pull.SIGHTS[R9.sights[0]][0] : `${R9.sights.length} new sights`, (R9.sights.length === 1 ? pull.SIGHTS[R9.sights[0]][1] : R9.sights.slice(0, 3).map((k) => pull.SIGHTS[k][0]).join(', ') + (R9.sights.length > 3 ? ' and more' : '')), `Sights seen: ${pull.sightsSeen().size} of ${pull.SIGHTS.length}`)).dataset.p = '4';
     for (const j of runJars) { const jr = row('', j.name, j.perk, 'Jar full!'); jr.dataset.p = '8'; jr.querySelector('.ic')!.innerHTML = `<img class="mug" src="${jarPic(j)}" alt="">`; }
     justOpened = canList().map((c, k) => (c && !openAtStart[k] ? k : -1)).filter((k) => k >= 0);
     for (const k of justOpened) { const nr = row('', FAMILY[k].name + ' can play now', (k === 4 ? dadMoveName() : FAMILY[k].move) + '. ' + FAMILY[k].feel, 'New player'); nr.dataset.p = '9'; nr.querySelector('.ic')!.innerHTML = `<img class="mug" src="${faces[k]}" alt="">`; }
@@ -1988,7 +1997,7 @@ function showRecap(score: number, isBest: boolean, prevBest: number) {
   }
   if (BDAY && !SOLO && bestCombo > 0) row('x' + (bestCombo + 1), `Close call combo x${bestCombo + 1}`, 'Skim past creatures to keep it going');
   if (BDAY && dailyRun && !SOLO) { const f = finishDaily(score); row(String(streakNow()), `Daily tower: ${f.best} m today`, f.isBest && score > 0 ? 'Your best on today\'s tower' : `Day ${streakNow()} of your streak`); }
-  if (SOLO && runDaily) (row(String(runDaily.streak), `Best today: ${runDaily.best} m`, (runDaily.pay ? `+${runDaily.pay} pennies · ` : '') + (runDaily.streak > 1 ? `${runDaily.streak} days in a row` : 'Come back tomorrow for a new couch'), "Today's couch")).dataset.p = '5';
+  if (SOLO && runDaily) (row(String(runDaily.streak), `Best today: ${runDaily.best} m`, (runDaily.streak > 1 ? `${runDaily.streak} days in a row` : 'Come back tomorrow for a new couch'), "Today's couch")).dataset.p = '5';
   const nx = $('overNext'); nx.style.setProperty('--i', String(i));
   nx.innerHTML = SOLO ? '' : !isBest && prevBest - score > 0 && prevBest - score <= 60 ? `Next: just <b>${prevBest - score + 1} m</b> more beats your best.`
     : nz ? `Next: <b>${nz.name}</b> is ${nz.m - score} m higher.` : 'Next: see how far past the light you can get.';
@@ -1999,7 +2008,7 @@ function showRecap(score: number, isBest: boolean, prevBest: number) {
     if (gi >= 0 && !(nz && nz.m - score <= 25)) nx.innerHTML = `Next: <b>${FLOORS[gi].goal}</b> ${gi === floorAt(score) ? 'on this floor' : 'in ' + FLOORS[gi].name}${FLOORS[gi].need > 1 ? ` (${Math.floor(goals[gi])}/${FLOORS[gi].need})` : ''}.`;
     // something the penny jar can buy right now beats everything else: that is the "one more time"
     const can = meta.UPGRADES.filter((u) => { const p = meta.upPrice(u.id); return p > 0 && p <= meta.pennies(); }).sort((a, b) => meta.upPrice(a.id) - meta.upPrice(b.id))[0];
-    if (can) nx.innerHTML = `Next: the penny jar can buy <b>${can.name}</b> (${meta.upPrice(can.id)}).`;
+    if (can) nx.innerHTML = `Next: the button jar can buy <b>${can.name}</b> (${meta.upPrice(can.id)}).`;
     else { const near = nearJar(); if (near) nx.innerHTML = `Next: <b>${near.left}</b> more for <b>${near.jar.name}</b>.`; }
   }
   if (SOLO) fitRecap();
@@ -2174,7 +2183,7 @@ function homeLine(score: number, isBest: boolean): { who: string; text: string; 
   const text = got ? DAD_SAYS[got]
     : runFinds.length ? 'Put it in the box. Somebody will want that.'
     : isBest && score > 200 ? 'How far down does that thing go?'
-    : runBolts > 0 ? `${runBolts} ${runBolts === 1 ? 'penny' : 'pennies'}. Put ${runBolts === 1 ? 'it' : 'them'} in the jar.`
+    : runBolts > 0 ? `${runBolts} ${runBolts === 1 ? 'button' : 'buttons'}. Save ${runBolts === 1 ? 'it' : 'them'} for a shirt.`
     : 'Nothing? Did you even look under the springs?';
   return { who: 'Dad', face: 4, text };
 }
@@ -2573,7 +2582,7 @@ function canSpot() { return SOLO && !!room && state === 'title' && inRoom && kid
 function openSpot(tab: 'looks' | 'shop' = 'looks') {
   if (!canSpot() || SP.on || SP.busy || !spotEl) return;
   stageBuild(); audio.unlock();
-  if (tab === 'shop') { openSheet('shop'); return; }   // round 15: upgrades live in the penny jar sheet, the Catwalk is clothes only
+  tab = 'looks';   // one shop: the shirts   // round 15: upgrades live in the penny jar sheet, the Catwalk is clothes only
   SP.busy = true; SP.tab = 'looks'; fadeEl?.classList.add('on'); audio.click(); banterStop();
   setTimeout(() => {
     SP.busy = false; if (state !== 'title') { fadeEl?.classList.remove('on'); return; }
@@ -2708,7 +2717,7 @@ function spotPaint() {
   const dot = spotEl.querySelector('.sp-tabs .dot') as HTMLElement | null;
   if (dot) show(dot, meta.UPGRADES.some((u) => { const p = meta.upPrice(u.id); return p > 0 && p <= meta.pennies(); }));
   // the people you can put in the light
-  const ppl = $('spWho'); ppl.innerHTML = '';
+  const ppl = $('spWho'); ppl.innerHTML = ''; if (SOLO) { ppl.style.display = 'none'; const tb = spotEl.querySelector('.sp-tabs') as HTMLElement | null; if (tb) tb.style.display = 'none'; }
   for (const i of [0, 1, 3, 4] as spot.Who[]) {
     if (!canPlay(i)) continue;
     const b = document.createElement('button'); b.className = 'sp-p' + (i === w ? ' sel' : ''); b.setAttribute('aria-label', FAMILY[i].name);
@@ -2720,7 +2729,7 @@ function spotPaint() {
     for (const fit of spot.FITS.filter((x) => x.who === w)) {
       const has = spot.owns(fit, full), b = document.createElement('button');
       b.className = 'sp-fit' + (fit.id === on.fit.id ? ' sel' : '') + (has ? '' : ' locked') + (!has && fit.price && fit.price > meta.pennies() ? ' dear' : '');
-      b.setAttribute('aria-label', fit.name + (has ? '' : fit.price ? `, ${fit.price} pennies` : ', from a full jar'));
+      b.setAttribute('aria-label', fit.name + (has ? '' : fit.price ? `, ${fit.price} buttons` : ', from a full jar'));
       let tag = fit.id === on.fit.id ? TICK : '';
       if (!has && fit.price) tag = `<em class="pr"><span class="nut"></span>${fit.price}</em>`;
       else if (!has && fit.jar) { const jar = meta.JARS.find((j) => j.id === fit.jar)!, fl = meta.jarFill(jar, n), pic = book.pic(Object.keys(jar.need)[0]); tag = `<em class="jr">${pic ? `<img src="${pic}" alt="">` : ''}${fl.got}/${fl.all}</em>`; }
@@ -2741,7 +2750,7 @@ function spotPaint() {
         b.onclick = () => tapExtra(e, b); r2.appendChild(b);
       }
     }
-    if (w === 4) {
+    if (w === 4 && !SOLO) {
       // round 17: Dad's tap move, all free to try. Round 18: the two ninja moves come first; the uppercut is the default
       const r3 = document.createElement('div'); r3.className = 'sp-ex sp-moves'; body.appendChild(r3);
       for (const mv of DAD_MOVES.filter((d) => isMove(d.id))) {
@@ -2758,7 +2767,7 @@ function spotPaint() {
       const lv = meta.upLevel(u.id), price = meta.upPrice(u.id), b = document.createElement('button');
       b.className = 'sp-up' + (!price ? ' max' : price > meta.pennies() ? ' dear' : '');
       const pips = u.prices.length > 1 ? `<span class="pips">${u.prices.map((_, k) => `<i class="${k < lv ? 'on' : ''}"></i>`).join('')}</span>` : '';
-      b.setAttribute('aria-label', `${u.name}. ${u.what}.` + (price ? ` ${price} pennies.` : ' Done.'));
+      b.setAttribute('aria-label', `${u.name}. ${u.what}.` + (price ? ` ${price} buttons.` : ' Done.'));
       b.innerHTML = `<span class="ic">${UP_ICON[u.id]}</span><span class="tx"><b>${u.name}</b>${pips}</span><span class="go">` + (price ? `<em class="pr"><span class="nut"></span>${price}</em>` : `<em class="ok">${u.prices.length > 1 ? 'MAX' : 'OWNED'}</em>`) + '</span>';
       b.onclick = () => tapUp(u, b); grid.appendChild(b);
     }
@@ -3668,7 +3677,7 @@ function gameOver() {
   // the house may have spent pennies since this page loaded: re-read the wallet first
   if (SOLO) {
     goalsStore(goals);
-    runEarned = Math.round((runBolts + run.goalPay + (run.jars.has('cake') ? 3 : 0)) * run.extra); meta.penniesAdd(runEarned);
+    runEarned = runBolts;
     runAskPay = meta.askPay();
     runDaily = null; if (dailyRun) { const f = finishDaily(score), streak = streakNow(), pay = dailyPay(streak); runDaily = { best: f.best, isBest: f.isBest, streak, pay }; }
     runJars = meta.jarsNew(); meta.jarsSeen(runJars.map((j) => j.id));
@@ -3935,7 +3944,7 @@ function buildPicker() {
     who.appendChild(b);
   });
   // round 11: the fifth snapshot is the Spotlight (outfits and the workshop)
-  if (SOLO) { const sb = document.createElement('button'); sb.className = 'fam spotfam'; sb.style.setProperty('--r', '4deg'); sb.setAttribute('aria-label', 'The Shop: outfits and moves');
+  if (SOLO) { const sb = document.createElement('button'); sb.className = 'fam spotfam'; sb.style.setProperty('--r', '4deg'); sb.setAttribute('aria-label', 'The Shop: plaid shirts');
     sb.innerHTML = '<i></i><b>Shop</b><span id="spotDot" class="dot hidden"></span>'; sb.onclick = () => openSpot('looks'); who.appendChild(sb); }
   if (!canPlay(heroSel)) heroSel = SOLO ? 4 : 0;
   pickFam(heroSel, false);
@@ -4097,7 +4106,7 @@ function openSheet(kind: 'floors' | 'box' | 'settings' | 'grown' | 'shop' | 'sec
   } else if (kind === 'secrets') {
     const got = pull.secretsFound();
     title.textContent = 'Scrapbook'; count.textContent = `${got.size} of ${pull.SECRETS.length}`;
-    const lede = document.createElement('p'); lede.className = 'lede'; lede.textContent = `${pull.SECRETS.length} things the couch does that nobody tells you. Each one is worth ${pull.SECRET_PAY} pennies.`; body.appendChild(lede);
+    const lede = document.createElement('p'); lede.className = 'lede'; lede.textContent = `${pull.SECRETS.length} things the couch does that nobody tells you.`; body.appendChild(lede);
     pull.SECRETS.forEach((sec, k) => {
       const has = got.has(sec.id), d = document.createElement('div'); d.className = 'secrow' + (has ? '' : ' unk');
       d.innerHTML = `<span class="no">${has ? k + 1 : '?'}</span><span class="tx"><b>${has ? sec.name : sec.hint}</b>${has ? `<small>${sec.what}</small>` : ''}</span>` + (has ? '<em>FOUND</em>' : '');
@@ -4116,7 +4125,7 @@ function openSheet(kind: 'floors' | 'box' | 'settings' | 'grown' | 'shop' | 'sec
         d.innerHTML = `<span class="ic">${UP_ICON[u.id]}</span><span class="tx"><b>${u.name}</b><small>${sub}</small>${pips}</span>`;
         const b = document.createElement('button');
         if (!price) { b.className = 'max'; b.textContent = u.prices.length > 1 ? 'MAX' : 'OWNED'; }
-        else { b.className = price <= meta.pennies() ? '' : 'no'; b.innerHTML = `<span class="nut"></span>${price}`; b.setAttribute('aria-label', `Buy ${u.name} for ${price} pennies`); }
+        else { b.className = price <= meta.pennies() ? '' : 'no'; b.innerHTML = `<span class="nut"></span>${price}`; b.setAttribute('aria-label', `Buy ${u.name} for ${price} buttons`); }
         b.onclick = () => {
           if (!price) return;
           if (!meta.upBuy(u.id)) { audio.blip(200); b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); return; }
@@ -4165,7 +4174,7 @@ function openSheet(kind: 'floors' | 'box' | 'settings' | 'grown' | 'shop' | 'sec
   } else {
     title.textContent = 'For grown-ups'; count.textContent = '';
     const d = document.createElement('div'); d.className = 'grown';
-    d.innerHTML = `<p><b>No ads.</b> Not one, anywhere.</p><p><b>Nothing to buy with real money.</b> The upgrades cost pennies found down the couch, and pennies are never for sale.</p><p><b>Nothing collected.</b> No account, no tracking. Scores and finds stay on this device.</p><p><b>Plays offline.</b> Once it is on the device it needs no internet.</p><p class="fine">Couch World. Tilt or drag to steer, tap for your move. A family made this for their own kids first.</p>`;
+    d.innerHTML = `<p><b>No ads.</b> Not one, anywhere.</p><p><b>Nothing to buy with real money.</b> The shirts cost buttons found down the couch, and buttons are never for sale.</p><p><b>Nothing collected.</b> No account, no tracking. Scores and finds stay on this device.</p><p><b>Plays offline.</b> Once it is on the device it needs no internet.</p><p class="fine">Couch World. Tilt or drag to steer, tap for your move. A family made this for their own kids first.</p>`;
     body.appendChild(d);
   }
   show(sheetEl, true); show(ui.menu, false);
@@ -4183,7 +4192,7 @@ if (SOLO) {
   { const g = document.getElementById('gearBtn'); if (g) { show(g, true); g.onclick = () => openSheet('settings'); } }
   { const sb = document.getElementById('scrapBtn'); if (sb) { show(sb, true); sb.onclick = () => openSheet(scrapLast); } }
   document.getElementById('bookBtn')?.style.setProperty('display', 'none');
-  { const b = document.getElementById('shopBtn'); if (b) { show(b, true); b.onclick = () => openSheet('shop'); } }   // round 11: the pennies open the Workshop in the Spotlight   // round 5: the Book is a row in the Jars sheet
+  { const b = document.getElementById('shopBtn'); if (b) { show(b, true); b.onclick = () => openSpot('looks'); } }   // round 11: the pennies open the Workshop in the Spotlight   // round 5: the Book is a row in the Jars sheet
   const lb = document.getElementById('liftBtn'); if (lb) lb.onclick = () => { const st = startStops(); liftSel = st[(st.indexOf(liftNow()) + 1) % st.length]; audio.click(); setLiftUi(); };
   const back = document.getElementById('sheetBack'); if (back) back.onclick = () => { audio.click(); if (sheetUp === 'grown') openSheet('settings'); else closeSheet(); };
   ui.soundBtn.style.display = 'none';
@@ -4406,7 +4415,7 @@ function hazardsAndPowers(dt: number) {
 function collectPower(p: Power) {
   flash(); vibrate(40);
   if (p.kind === 'puff') { eatPuff(p); return; }
-  if (p.kind === 'magnet') { audio.buy(); B.magnet = SOLO ? run.magnetT : MAGNET_TIME; pop('PENNY MAGNET!', 'perfect'); }
+  if (p.kind === 'magnet') { audio.buy(); B.magnet = SOLO ? run.magnetT : MAGNET_TIME; pop('BUTTON MAGNET!', 'perfect'); }
   else if (p.kind === 'home') {
     // a lost thing on its way home. Somebody upstairs has gone looking for it, so up it goes, and she goes with it.
     B.rush = HOME_TIME; hold = null; gum = false; pound = false; (bob as any).tuck = 0; goal('ride');
@@ -4496,7 +4505,7 @@ const DAD_MOVES: { id: DadMove; name: string; what: string; icon: string }[] = [
   { id: 'horse', name: 'Horse Kick', what: 'Flies across, heel first', icon: 'M2 9h3M1 13h4M3 17h2M8 13h9l4-2v5h-4M10 13l-1-4 3-2M12 13l-2 5 3 2M8 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3' },
   { id: 'rocket', name: 'Pop Rocket', what: 'Rides the fizz up', icon: 'M9 3h6l1 3v12a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V6zM7 22l2-2M12 23v-2M17 22l-2-2' },
   { id: 'flop', name: 'Belly Flop', what: 'Slams down, bounces higher', icon: 'M2 9h3l3 2h8l3-2h3M8 11l-2 4M16 11l2 4M4 20h16M12 15v3' },
-  { id: 'hat', name: 'Hat Toss', what: 'Knocks things off, grabs pennies', icon: 'M3 15c0-6 3-9 8-9s7 3 7 8M2 15h20c0 2-2 3-4 3H6c-2 0-4-1-4-3z' },
+  { id: 'hat', name: 'Hat Toss', what: 'Knocks things off, grabs buttons', icon: 'M3 15c0-6 3-9 8-9s7 3 7 8M2 15h20c0 2-2 3-4 3H6c-2 0-4-1-4-3z' },
   { id: 'hike', name: 'Pants Hike', what: 'A hop off nothing, twice', icon: 'M7 3h10v7l-1 11h-3l-1-8-1 8H8L7 10zM7 6h10M12 1v2M9 1l1 2M15 1l-1 2' },
 ];
 const DAD_HIT: Record<DadMove, string> = { kick: 'BOOT!', upper: 'KAPOW!', horse: 'HI-YA!', rocket: 'FIZZ!', flop: 'SQUASH!', hat: 'HAT TRICK!', hike: 'HUP!' };
@@ -4506,7 +4515,7 @@ const DAD_HIT: Record<DadMove, string> = { kick: 'BOOT!', upper: 'KAPOW!', horse
 // in dadmove.v3 so everyone starts on it (dadmove.v2 held the uppercut and horse kick picks; it is left alone, never renamed)
 const NINJA: DadMove[] = ['kick', 'upper', 'horse'];
 const isMove = (v: unknown): v is DadMove => NINJA.includes(v as DadMove);
-let dadMove: DadMove = (() => { const q = params.get('move'); if (isMove(q)) return q; try { const v = localStorage.getItem('dadmove.v3'); if (isMove(v)) return v; } catch { /* storage blocked */ } return 'kick'; })();
+let dadMove: DadMove = (() => { const q = params.get('move'); if (isMove(q)) return q; if (!SOLO) try { const v = localStorage.getItem('dadmove.v3'); if (isMove(v)) return v; } catch { /* storage blocked */ } return 'kick'; })();   // Couch World: the moves left with the shop, he kicks
 function setDadMove(m: DadMove) { dadMove = m; try { localStorage.setItem('dadmove.v3', m); } catch { /* storage blocked */ } }
 const dadMoveName = () => DAD_MOVES.find((d) => d.id === dadMove)!.name;
 const ROCKET_LINES = ['Excuse me.', 'That was the pop.', 'Better out than in.', 'Pardon.', "Don't tell your mother."];
@@ -5194,7 +5203,7 @@ function bossBegin() {
       particles.emit(B.x, B.y + 0.8, 0.3, 12, { color: [0xffe14a, 0xffffff, 0xe0352f], speed: 5, size: 0.1, life: 0.45 });
       f.dadWasHit(); if ((f.phase as string) === 'lose') { B.vy = 14; B.vx = dir * 3; }
     },
-    reward: (n) => { collect(n, true); pop('+' + n, 'perfect', toScreen(B.x, B.y + 2.4)); },
+    reward: (n) => { buttonGot(n, B.x, B.y + 1.8); },
     end: (won) => { BF.end = won ? 'win' : 'lose'; },
   });
   bossSeen = true;
@@ -5531,7 +5540,7 @@ function updateHud() {
   if (state === 'play' || state === 'dive') {
     ui.height.textContent = String(Math.floor(maxY * METERS));
     tapeUpdate();
-    ui.hudBolts.textContent = String(runBolts); goalChip();
+    ui.hudBolts.textContent = String(SOLO ? wallet : runBolts); goalChip();
     const friend = false;
     ui.boostPip.classList.toggle('ready', B.boostReady || B.rush > 0);
     ui.boostPip.classList.toggle('tagme', friend);
