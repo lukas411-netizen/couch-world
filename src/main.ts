@@ -1055,7 +1055,7 @@ function jumpStep(dt: number) {
 // something else then finally all the way in. The girls say something funny."). entry.ts has the poses and the scripts;
 // this runs one: a list of steps (move to a pose, somebody says a line, a pause), a tap hurries the line that is up.
 // The first time is the long one with every line; after that it is the three second one with one line that changes.
-const ACT = { kind: '' as '' | 'in' | 'out', steps: [] as E.Step[], i: -1, st: 0, dur: 0, hop: 0, from: E.blankPose(), to: E.blankPose(), cur: E.blankPose(), live: {} as Record<string, E.V3>,
+const ACT = { lp: { G: 17, v0: 0, tu: 0 }, kind: '' as '' | 'in' | 'out', steps: [] as E.Step[], i: -1, st: 0, dur: 0, hop: 0, from: E.blankPose(), to: E.blankPose(), cur: E.blankPose(), live: {} as Record<string, E.V3>,
   el: null as HTMLElement | null, t: 0, zoom: 0, over: false, onFx: (_n: string) => {}, freeze: -1 };
 const SIT_B: Record<string, E.V3> = { Hips: [-0.66, 0, 0], Spine: [0.27, 0, 0], Chest: [0.2, 0, 0], Neck: [0.16, 0, 0], Head: [0.06, 0, 0.07],
   UpperLeg_L: [-0.86, 0, 0.36], LowerLeg_L: [1.42, 0, 0], Foot_L: [0.1, 0.3, 0], UpperLeg_R: [-0.86, 0, -0.36], LowerLeg_R: [1.42, 0, 0], Foot_R: [0.1, -0.3, 0],
@@ -1106,10 +1106,17 @@ function actNext() {
     if (!s) { ACT.over = true; return; }
     if ('fx' in s) { ACT.onFx(s.fx); continue; }
     if ('wait' in s) { ACT.dur = s.wait; return; }
+    if ('leap' in s) {
+      // out of the couch in one go: a real throw (straight up out of the slot, forward over the cushion, down into his seat)
+      const sit = dadSitPose(), G = 17, apex = SEAT_Y - 0.22, y0 = ACT.cur.p[1];
+      const tu = Math.sqrt(2 * Math.max(0.05, apex - y0) / G), td = Math.sqrt(2 * Math.max(0.05, apex - sit.p[1]) / G);
+      ACT.from = E.clonePose(ACT.cur); ACT.to = sit; ACT.dur = tu + td; ACT.lp = { G, v0: G * tu, tu };
+      ACT.onFx('sfx:out'); return;
+    }
     if ('to' in s) {
       ACT.from = E.clonePose(ACT.cur); ACT.to = actPose(s.to); ACT.dur = s.dur;
       // getting up off the seat and dropping back into it is a little hop, so his shins go over the cushion and not through it
-      if (s.to === 'sit' || (ACT.i === 0 && ACT.kind === 'in')) ACT.hop = 0.2;
+      if (s.to === 'sit') ACT.hop = 0.2;   // (the hop up onto his knees is gone: Luke, "he can't appear to be floating")
       if (s.to === 'sit') ACT.cur.clip = false; else if (ACT.kind === 'out') ACT.cur.clip = true;
       if (s.sfx) ACT.onFx('sfx:' + s.sfx);
       return;
@@ -1143,6 +1150,7 @@ function actApply(dt: number) {
     // only his legs left: they pedal at nothing
     const a = t * 11 + ph; L['UpperLeg_' + sd][0] += (-0.25 + 0.45 * Math.sin(a)) * kk; L['LowerLeg_' + sd][0] += (0.45 + 0.45 * Math.cos(a)) * kk; L['UpperLeg_' + sd][2] += (sd === 'L' ? 1 : -1) * 0.1 * kk;
   }
+  h.eyeSide = c.eye ?? 0; if ((c.eye ?? 0) > 0.3) h.eyeShut = 0.7;
   h.ov = L; h.ovW = 1; h.seat = ''; h.twirl = c.yaw; h.spin = 0; h.lean = 0;
   const u = ACT.dur > 0 ? Math.min(1, ACT.st / ACT.dur) : 1;
   h.root.position.set(c.p[0], ROOM_Y + c.p[1] + Math.sin(Math.PI * u) * ACT.hop, c.p[2]);
@@ -1155,10 +1163,21 @@ function actStep(dt: number) {
   ACT.st += dt;
   const s = ACT.steps[ACT.i];
   if (s && 'to' in s) { E.lerpPose(ACT.from, ACT.to, ACT.st / ACT.dur, ACT.cur); if (ACT.st >= ACT.dur) ACT.cur.clip = ACT.to.clip; }
+  if (s && 'leap' in s) {
+    const L = ACT.lp, t = Math.min(ACT.st, ACT.dur), u = t / ACT.dur, tk = E.POSES.tuck, c = ACT.cur, sm = (x: number) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+    const ua = L.tu / ACT.dur;                      // where the top of the throw is
+    if (u < ua) E.lerpPose(ACT.from, tk, u / ua * 1.15, c); else E.lerpPose(tk, ACT.to, (u - ua) / (1 - ua), c);
+    c.p[0] = ACT.from.p[0] + (ACT.to.p[0] - ACT.from.p[0]) * u;
+    c.p[1] = u >= 1 ? ACT.to.p[1] : ACT.from.p[1] + L.v0 * t - 0.5 * L.G * t * t;
+    // straight up while he is still in the slot, then forward over the cushion
+    c.p[2] = ACT.from.p[2] + (ACT.to.p[2] - ACT.from.p[2]) * sm((u - ua * 0.55) / (1 - ua * 0.55));
+    c.yaw = 0; c.gap = 1 - sm((u - ua) / (1 - ua) * 1.5); c.eye = 0; c.grope = 0; c.kick = 0;
+    c.clip = u < ua;                                // his feet are out of the slot by the top
+  }
   actApply(dt);
   if (ACT.st >= ACT.dur) actNext();
 }
-function actEnd() { const h = kids[4] as CastHero; actSayOff(); ACT.kind = ''; h.ov = null; h.twirl = 0; clipAt(4, null); canBack(); }
+function actEnd() { const h = kids[4] as CastHero; actSayOff(); ACT.kind = ''; h.ov = null; h.eyeSide = 0; h.twirl = 0; clipAt(4, null); canBack(); }
 function entryCount() { try { return Number(localStorage.getItem('entry.v1')) || 0; } catch { return 0; } }
 function entryStep(dt: number) {
   const j = jump!, h = kids[4] as CastHero;
@@ -2025,7 +2044,9 @@ function outroStep(dt: number) {
       // plonk: the last bit of the drop into the seat, then the cushion gives and gives back
       const seatY = o.who === 4 ? ROOM_Y + SEAT_Y + DAD_SIT - hipH[4] : ROOM_Y + SEAT_Y + MOM_SIT - hipH[3], sz = o.who === 4 ? SPOT.dad.z : SPOT.mom.z;
       const drop = lt < 0.16 && !o.acted ? 0.34 * (1 - (lt / 0.16) ** 2) : 0;
-      h.root.position.set(own.x, seatY + drop - 0.07 * Math.sin(Math.min(1, Math.max(0, lt - 0.16) / 0.5) * Math.PI) * Math.exp(-Math.max(0, lt - 0.16) * 3), sz);
+      // round 20: after his jump out he lands from a real height, so the cushion gives, throws him back up a little and settles
+      const give = o.acted ? 0.11 * Math.exp(-lt * 5.5) * Math.sin(lt * 13) : 0.07 * Math.sin(Math.min(1, Math.max(0, lt - 0.16) / 0.5) * Math.PI) * Math.exp(-Math.max(0, lt - 0.16) * 3);
+      h.root.position.set(own.x, seatY + drop - give, sz);
       h.spin = 0;
     } else if (o.spit) {
       // she sinks into the cushion, comes back up, and sways a moment while the room stops going round

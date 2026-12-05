@@ -391,6 +391,7 @@ export class CastHero {
   }
   private v3 = new THREE.Vector3(); private q2 = new THREE.Quaternion();
   lookAt = 0;         // head turn while seated, radians (+ = to her left, the viewer's right)
+  eyeSide = 0; private eyeWas = 0; private eyeGap = 0;
   eyeShut: number | null = null;   // hold the eyelids here (1 open .. 0.1 shut) instead of blinking
   private seatLayer() {
     const k = this.seat; if (!k) return;
@@ -667,6 +668,12 @@ export class CastHero {
     // blink every few seconds (George, napping, keeps them shut)
     if (this.eyeShut !== null) { const shut = (this.time % 4.7) < 0.14; for (const e of this.eyes) e.scale.y = shut ? 0.1 : this.eyeShut; }
     else if (this.clip !== 'nap') { const shut = (this.time % 3.9) < 0.12; for (const e of this.eyes) e.scale.y = shut ? 0.1 : 1; }
+    // round 20: a side eye (Luke: "his head only appear first with the side eye"). Both eyes slide across, -1 .. 1
+    if (this.eyeSide !== 0 || this.eyeWas !== 0) {
+      if (this.eyeGap === 0 && this.eyes.length > 1) { this.eyeGap = Math.abs(this.eyes[0].position.x - this.eyes[1].position.x) || 0.001; for (const e of this.eyes) e.userData.x0 = e.position.x; }
+      for (const e of this.eyes) if (e.userData.x0 !== undefined) e.position.x = e.userData.x0 + this.eyeSide * this.eyeGap * 0.2;
+      this.eyeWas = this.eyeSide;
+    }
 
     const on = this.showRockets && this.thrust > 0.03;
     const f = THREE.MathUtils.clamp(this.thrust, 0, 1.3);

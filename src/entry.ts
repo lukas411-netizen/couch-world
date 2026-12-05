@@ -11,6 +11,8 @@ export interface Pose {
   grope?: number; kick?: number;
   /** 0..1 how far the back cushion at his end is tipped back, opening the slot behind the seat cushion */
   gap?: number;
+  /** -1..1 a side eye (+ = toward the girls) */
+  eye?: number;
   /** hide whatever is below the top of the seat cushion (it is inside the couch) */
   clip?: boolean;
 }
@@ -40,25 +42,34 @@ function kneel(kz: number, a: number, th: number, b: Record<string, V3>, extra: 
 export const POSES: Record<string, Pose> = {
   // up on his knees on his own cushion, turned round to the back of the couch
   kneel: kneel(0.16, 0, 0.1, { Spine: [0.1, 0, 0], Head: [0.3, 0, 0], UpperArm_L: [-0.55, 0, 0.05], LowerArm_L: [-1.5, 0, 0], UpperArm_R: [-0.55, 0, 0], LowerArm_R: [-1.5, 0, 0] }, { gap: 0.4 }, -0.05),
+  // getting round without leaving the cushion (Luke: "he can't appear to be floating when he turns around"): first he swings
+  // his legs up and sits on his heels side on, facing the couch arm, then he comes up onto his knees facing the back
+  turn: { ...kneel(0.3, -1.05, 0.3, { Spine: [0.1, 0, 0], Head: [0.1, -0.5, 0], UpperArm_L: [-0.5, 0, 0.1], LowerArm_L: [-1.3, 0, 0], UpperArm_R: [-0.5, 0, -0.05], LowerArm_R: [-1.3, 0, 0] }), yaw: YAW / 2,
+    p: [D.CX + 0.22, KNEE_Y + D.THIGH * Math.cos(-1.05) - D.HIP, 0.3] as V3 },
   // 1 HAND: sat back on his heels and bent right over, one arm down behind the seat cushion to the elbow, looking back at the room
   reach: kneel(0.06, -1.05, 1.1, { Spine: [0.2, 0, 0.1], Chest: [0.15, 0, 0.1], Neck: [-0.45, 0, 0], Head: [-0.6, -0.9, 0],
     UpperArm_L: [-1.6, 0, 0.1], LowerArm_L: [-0.05, 0, 0], UpperArm_R: [-1.0, 0, -0.1], LowerArm_R: [-1.2, 0, 0] }, { grope: 1, gap: 1 }, -0.05),
   // 2 HEAD: bum in the air, head and shoulders gone down behind the cushion
   headin: kneel(0.36, 0.9, 2.8, { Spine: [0.1, 0, 0], Chest: [0.05, 0, 0], Head: [0.2, 0, 0],
     UpperArm_L: [-2.9, 0, 0.2], LowerArm_L: [-0.1, 0, 0], UpperArm_R: [-2.9, 0, -0.2], LowerArm_R: [-0.1, 0, 0] }, { grope: 0.5, gap: 1 }),
-  // 3 LEGS: in to the waist, upside down, only his legs sticking up out of the couch
-  legs: P([D.CX, D.SEAT - D.HIP + 0.02, D.EZ], YAW, { Hips: [Math.PI, 0, 0],
-    UpperLeg_L: [0.05, 0, 0.16], LowerLeg_L: [0.25, 0, 0], Foot_L: [-0.3, 0, 0], UpperLeg_R: [0.05, 0, -0.16], LowerLeg_R: [0.25, 0, 0], Foot_R: [-0.3, 0, 0],
+  // 3 LEGS: in to the waist, upside down, only his legs sticking up out of the couch. His back is to the room (Luke: "his feet
+  // are still backwards"): we see his heels and the backs of his legs, toes pointing at the wall. He went in facing the wall
+  // bent double, so on the way from HEAD to LEGS he corkscrews half a turn (yaw -PI -> -2 PI), which reads as a wriggle.
+  legs: P([D.CX, D.SEAT - D.HIP + 0.02, D.EZ], 2 * YAW, { Hips: [Math.PI, 0, 0],
+    UpperLeg_L: [0.5, 0, 0.16], LowerLeg_L: [0.2, 0, 0], Foot_L: [0.35, 0, 0], UpperLeg_R: [0.5, 0, -0.16], LowerLeg_R: [0.2, 0, 0], Foot_R: [0.35, 0, 0],
     UpperArm_L: [-3, 0, 0.1], UpperArm_R: [-3, 0, -0.1] }, { kick: 1, gap: 1 }),
   // 4 GONE: the couch has the rest of him, socks last
-  gone: P([D.CX, D.SEAT - D.HIP - 1.3, D.EZ], YAW, { Hips: [Math.PI, 0, 0],
-    UpperLeg_L: [0, 0, 0.05], LowerLeg_L: [0.05, 0, 0], Foot_L: [-0.2, 0, 0], UpperLeg_R: [0, 0, -0.05], LowerLeg_R: [0.05, 0, 0], Foot_R: [-0.2, 0, 0],
+  gone: P([D.CX, D.SEAT - D.HIP - 1.3, D.EZ], 2 * YAW, { Hips: [Math.PI, 0, 0],
+    UpperLeg_L: [0.12, 0, 0.05], LowerLeg_L: [0.05, 0, 0], Foot_L: [0.5, 0, 0], UpperLeg_R: [0.12, 0, -0.05], LowerLeg_R: [0.05, 0, 0], Foot_R: [0.5, 0, 0],
     UpperArm_L: [-3, 0, 0.1], UpperArm_R: [-3, 0, -0.1] }, { kick: 0.3, gap: 1 }),
 
   // ---- coming back out, facing the room, up through the same slot
   under: P([D.CX, D.SEAT - 2.75, D.EZ], 0, { UpperArm_R: [0, 0, -0.15], UpperArm_L: [0, 0, 0.15] }, { gap: 1 }),
   // the top of his hat, then his eyes: a look over the cushion
-  peek: P([D.CX, D.SEAT - 1.68, D.EZ], 0, { UpperArm_R: [0, 0, -0.15], UpperArm_L: [0, 0, 0.15], Head: [0.05, 0, 0] }, { gap: 1 }),
+  peek: P([D.CX, D.SEAT - 1.66, D.EZ], 0, { UpperArm_R: [0, 0, -0.15], UpperArm_L: [0, 0, 0.15], Head: [0.05, -0.12, 0] }, { gap: 1, eye: 1 }),
+  // in the air on the way out: knees up, arms out a bit
+  tuck: P([0, 0, 0], 0, { Spine: [0.15, 0, 0], Head: [-0.1, 0, 0], UpperLeg_L: [-1.5, 0, 0.14], LowerLeg_L: [1.7, 0, 0], UpperLeg_R: [-1.5, 0, -0.14], LowerLeg_R: [1.7, 0, 0],
+    UpperArm_L: [-0.5, 0, 0.7], LowerArm_L: [-0.5, 0, 0], UpperArm_R: [-0.5, 0, -0.7], LowerArm_R: [-0.5, 0, 0] }, { gap: 1 }),
   // then his head and shoulders
   headup: P([D.CX, D.SEAT - 1.36, D.EZ], 0, { Spine: [0.08, 0, 0], Neck: [-0.1, 0, 0], Head: [-0.1, 0.4, 0.1], UpperArm_R: [0, 0, -0.15], UpperArm_L: [0, 0, 0.15] }, { gap: 1 }),
   // up he gets: stood on the cushion for a second, swaying, before he drops back into his seat
@@ -70,12 +81,14 @@ export type Step =
   | { to: string; dur: number; sfx?: string }
   | { say: string; text: string; muf?: boolean; min?: number }
   | { fx: string }
+  | { leap: 1 }
   | { wait: number };
 
 // ---- the words. Dad: deadpan, dazed, tired. The bar is "I've seen things. / I found a raisin."
 /** the first time (and the long version): every beat has its line */
 export const ENTRY_FULL: Step[] = [
-  { to: 'kneel', dur: 0.75, sfx: 'up' },
+  { to: 'turn', dur: 0.45, sfx: 'up' },
+  { to: 'kneel', dur: 0.5 },
   { to: 'reach', dur: 0.55, sfx: 'in' },
   { say: 'dad', text: 'Got something.' },
   { say: 'dad', text: "...It's wet." },
@@ -106,7 +119,8 @@ export function entryQuick(n: number): Step[] {
   const [who, text, muf] = QUICK_LINES[n % QUICK_LINES.length];
   const line: Step = { say: who, text, muf: !!muf, min: 1.25 };
   return [
-    { to: 'kneel', dur: 0.45, sfx: 'up' },
+    { to: 'turn', dur: 0.35, sfx: 'up' },
+    { to: 'kneel', dur: 0.35 },
     { to: 'reach', dur: 0.4, sfx: 'in' },
     ...(muf ? [] : [line]),
     { to: 'legs', dur: 0.6, sfx: 'slip' },
@@ -118,14 +132,9 @@ export function entryQuick(n: number): Step[] {
 /** out again after a climb: the top of his hat, his eyes, his head and shoulders, a look round, and he hauls himself back into his seat */
 export const EXIT: Step[] = [
   { wait: 0.35 },
-  { to: 'peek', dur: 0.45, sfx: 'pop' },
-  { wait: 0.55 },
-  { to: 'headup', dur: 0.45, sfx: 'out' },
-  { wait: 0.6 },
-  { to: 'stand', dur: 0.7, sfx: 'up' },
-  { wait: 0.15 },
-  { to: 'sit', dur: 0.5 },
-  { fx: 'sat' },
+  { to: 'peek', dur: 0.4, sfx: 'pop' },
+  { wait: 1.0 },
+  { leap: 1 },
 ];
 
 // ---- the first time he is ever inside (Luke: "a little scene kind of like what just happened where am I then he starts jumping")
@@ -141,7 +150,7 @@ export function lerpPose(a: Pose, b: Pose, u: number, out: Pose): Pose {
   const e = u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
   for (let i = 0; i < 3; i++) out.p[i] = a.p[i] + (b.p[i] - a.p[i]) * e;
   out.yaw = a.yaw + (b.yaw - a.yaw) * e;
-  out.grope = (a.grope ?? 0) + ((b.grope ?? 0) - (a.grope ?? 0)) * e; out.kick = (a.kick ?? 0) + ((b.kick ?? 0) - (a.kick ?? 0)) * e; out.gap = (a.gap ?? 0) + ((b.gap ?? 0) - (a.gap ?? 0)) * e;
+  out.grope = (a.grope ?? 0) + ((b.grope ?? 0) - (a.grope ?? 0)) * e; out.kick = (a.kick ?? 0) + ((b.kick ?? 0) - (a.kick ?? 0)) * e; out.gap = (a.gap ?? 0) + ((b.gap ?? 0) - (a.gap ?? 0)) * e; out.eye = (a.eye ?? 0) + ((b.eye ?? 0) - (a.eye ?? 0)) * e;
   for (const k of BONES) { const x = a.b[k] ?? [0, 0, 0], y = b.b[k] ?? [0, 0, 0], o = out.b[k] ?? (out.b[k] = [0, 0, 0]); for (let i = 0; i < 3; i++) o[i] = x[i] + (y[i] - x[i]) * e; }
   return out;
 }
