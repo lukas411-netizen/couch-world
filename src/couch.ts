@@ -209,49 +209,81 @@ export function makeRemote() {
 // ?plat=c  the couch's insides: pine slats, a webbing strap that slides, a cracked slat, a spring on a slat
 // (?plat=b is Dad's stuff standing in for seats: world.ts add). Nothing here is on unless the address asks for it.
 export const PLAT_STYLE = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('plat') ?? '' : '';
-let COUCH_TAN = 0xd98a3a, SLIDE_TEAL = 0x2f9c93;
+let COUCH_TAN = 0x8a6646, SLIDE_TEAL = 0x47736f;   // dusty brown (Luke 2026-12-05)
 /** round 20 pictures: try another pair of colours (safe, sliding) */
 export function setTone(tan: number, teal: number) { COUCH_TAN = tan; SLIDE_TEAL = teal; }
-/** which cushion (?cush=1..4, the viewer sets it): 1 corduroy like the family couch, 2 plump with a button, 3 boxed with piping, 4 striped seventies */
-export const CUSH = { n: typeof location !== 'undefined' ? +(new URLSearchParams(location.search).get('cush') ?? 1) || 1 : 1 };
-const cordTex = (n: number) => { const t = canvasTex(64, (g, s) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, s, s); const gr = g.createLinearGradient(0, 0, s, 0); gr.addColorStop(0, '#9a9a9a'); gr.addColorStop(0.25, '#ffffff'); gr.addColorStop(0.75, '#ffffff'); gr.addColorStop(1, '#9a9a9a'); g.fillStyle = gr; g.fillRect(0, 0, s, s); }); t.repeat.set(n, 1); t.colorSpace = THREE.SRGBColorSpace; return t; };
+/** which cushion (?cush=1..9, the viewer sets it): 1 corduroy like the family couch, 2 plump with a button, 3 boxed with piping,
+ *  4 striped, 5 tufted, 6 two seats, 7 plaid, 8 patched, 9 quilted. flat (?flat=1): seen straight on, a little lower. */
+const q20 = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams('');
+export const CUSH = { n: +(q20.get('cush') ?? 1) || 1, flat: q20.get('flat') === '1', wale: +(q20.get('wale') ?? 0) || 0 };
+// corduroy: `wale` 0 as first shown, 1 calmer (softer ribs), 2 wide wale (half as many, soft), 3 barely there
+const cordTex = (n: number, lo: string) => { const t = canvasTex(64, (g, s) => { const gr = g.createLinearGradient(0, 0, s, 0); gr.addColorStop(0, lo); gr.addColorStop(0.3, '#ffffff'); gr.addColorStop(0.7, '#ffffff'); gr.addColorStop(1, lo); g.fillStyle = gr; g.fillRect(0, 0, s, s); }); t.repeat.set(n, 1); t.colorSpace = THREE.SRGBColorSpace; return t; };
 const cordCache = new Map<string, THREE.Material>();
 function cord(c: number, w: number) {
-  const n = Math.max(4, Math.round(w / 0.115)), k = c + '|' + n;
-  if (!cordCache.has(k)) { const m = fabric(c).clone(); m.map = cordTex(n); m.bumpMap = null; cordCache.set(k, m); }
+  const wl = CUSH.wale, n = Math.max(3, Math.round(w / (wl === 2 ? 0.23 : 0.115))), k = c + '|' + n + '|' + wl;
+  if (!cordCache.has(k)) { const m = fabric(c).clone(); m.map = cordTex(n, ['#9a9a9a', '#c4c4c4', '#bcbcbc', '#dedede'][wl] ?? '#9a9a9a'); m.bumpMap = null; cordCache.set(k, m); }
   return cordCache.get(k)!;
 }
 const flat = (c: number, k = 1) => { const key = c * 10 + Math.round(k * 4); if (!pipeCache.has(key)) pipeCache.set(key, new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k) })); return pipeCache.get(key)!; };
-const CREAM = 0xf3e6c8, BROWN = 0x6a3d1e;
-const stripeCache = new Map<number, THREE.Material>();
-function stripe(c: number) {
-  if (!stripeCache.has(c)) {
-    const hex = (v: THREE.Color) => '#' + v.getHexString(), base = new THREE.Color(c);
-    const lite = c === COUCH_TAN ? new THREE.Color(CREAM) : base.clone().lerp(new THREE.Color(0xffffff), 0.6), dark = c === COUCH_TAN ? new THREE.Color(BROWN) : base.clone().multiplyScalar(0.45);
-    const t = canvasTex(128, (g, s) => { g.fillStyle = hex(base); g.fillRect(0, 0, s, s); for (const x0 of [0.2, 0.68]) { g.fillStyle = hex(lite); g.fillRect(s * x0, 0, s * 0.09, s); g.fillStyle = hex(dark); g.fillRect(s * (x0 + 0.105), 0, s * 0.035, s); } });
-    t.colorSpace = THREE.SRGBColorSpace;
-    const m = fabric(c).clone(); m.color.set(0xffffff); m.map = t; m.emissive.set(0x000000); m.sheenColor.set(0x000000); stripeCache.set(c, m);
+// a pattern painted in the cushion's own colour, a lighter and a darker shade of it
+const patCache = new Map<string, THREE.Material>();
+function pattern(c: number, kind: 'stripe' | 'plaid' | 'quilt', w: number) {
+  const rep = kind === 'stripe' ? 1 : Math.max(2, Math.round(w / (kind === 'plaid' ? 0.42 : 0.36))), key = kind + c + '|' + rep;
+  if (!patCache.has(key)) {
+    const hex = (v: THREE.Color) => '#' + v.getHexString(), base = new THREE.Color(c), lite = base.clone().lerp(new THREE.Color(0xfff2d8), 0.55), dark = base.clone().multiplyScalar(0.5);
+    const t = canvasTex(128, (g, s) => {
+      g.fillStyle = hex(base); g.fillRect(0, 0, s, s);
+      if (kind === 'stripe') for (const x0 of [0.2, 0.68]) { g.fillStyle = hex(lite); g.fillRect(s * x0, 0, s * 0.09, s); g.fillStyle = hex(dark); g.fillRect(s * (x0 + 0.105), 0, s * 0.035, s); }
+      else if (kind === 'plaid') {
+        g.globalAlpha = 0.55; g.fillStyle = hex(dark); g.fillRect(s * 0.1, 0, s * 0.3, s); g.fillRect(0, s * 0.1, s, s * 0.3);
+        g.fillStyle = hex(lite); g.fillRect(s * 0.62, 0, s * 0.1, s); g.fillRect(0, s * 0.62, s, s * 0.1);
+        g.globalAlpha = 0.9; g.fillStyle = hex(dark); g.fillRect(s * 0.84, 0, s * 0.03, s); g.fillRect(0, s * 0.84, s, s * 0.03); g.globalAlpha = 1;
+      } else { g.strokeStyle = hex(dark); g.lineWidth = 5; g.beginPath(); g.moveTo(s / 2, 0); g.lineTo(s, s / 2); g.lineTo(s / 2, s); g.lineTo(0, s / 2); g.closePath(); g.stroke(); }
+    });
+    t.repeat.set(rep, 1); t.colorSpace = THREE.SRGBColorSpace;
+    const m = fabric(c).clone(); m.color.set(0xffffff); m.map = t; m.emissive.set(0x000000); m.sheenColor.set(0x000000); if (kind !== 'quilt') m.bumpMap = null; patCache.set(key, m);
   }
-  return stripeCache.get(c)!;
+  return patCache.get(key)!;
 }
 function cushion(w: number, c: number) {
-  const g = new THREE.Group(); const f = fabric(c), dz = D * 0.88, n = CUSH.n;
+  const g = new THREE.Group(); const f = fabric(c), dz = D * 0.88, n = CUSH.n, zf = dz / 2;
+  const mid = TOP - 0.18, welt = (y = mid, h = 0.04) => { const p = new THREE.Mesh(rb(w + 0.035, h, dz + 0.035, 0.018), pipeM(c)); p.position.y = y; g.add(p); };
+  const btn = (x: number, k = 1.8) => { const b = new THREE.Mesh(BUTTON, pipeM(c)); b.scale.setScalar(k); b.position.set(x, mid, zf + 0.005); g.add(b); };
+  const soft = (mat: THREE.Material, r = 0.13, ww = w, x = 0) => { const body = new THREE.Mesh(rb(ww, 0.36, dz, r), mat); body.position.set(x, mid, 0); g.add(body); };
   if (n === 2) {          // plump: a fat soft pillow of a cushion, pinched by one button
     const body = new THREE.Mesh(rb(w, 0.44, dz, 0.21), f); body.position.y = TOP - 0.22; g.add(body);
     const seam = new THREE.Mesh(rb(w + 0.02, 0.022, dz + 0.02, 0.01), pipeM(c)); seam.position.y = TOP - 0.22; g.add(seam);
-    const b = new THREE.Mesh(BUTTON, pipeM(c)); b.scale.setScalar(2.2); b.position.set(0, TOP - 0.2, dz / 2 + 0.005); g.add(b);
+    const b = new THREE.Mesh(BUTTON, pipeM(c)); b.scale.setScalar(2.2); b.position.set(0, TOP - 0.2, zf + 0.005); g.add(b);
   } else if (n === 3) {   // boxed: square shoulders, a flat top, piping round the top and bottom edge
     const body = new THREE.Mesh(rb(w, 0.34, dz, 0.05), f); body.position.y = TOP - 0.17; g.add(body);
-    for (const y of [TOP - 0.035, TOP - 0.305]) { const p = new THREE.Mesh(rb(w + 0.035, 0.045, dz + 0.035, 0.02), pipeM(c)); p.position.y = y; g.add(p); }
+    welt(TOP - 0.035, 0.045); welt(TOP - 0.305, 0.045);
     const top = new THREE.Mesh(rb(w - 0.06, 0.02, dz - 0.06, 0.008), flat(c, 1.12)); top.position.y = TOP - 0.008; g.add(top);
-  } else if (n === 4) {   // striped: the seventies couch, cream and brown bands
-    const body = new THREE.Mesh(rb(w, 0.36, dz, 0.13), stripe(c)); body.position.y = TOP - 0.18; g.add(body);
-    const pipe = new THREE.Mesh(rb(w + 0.03, 0.035, dz + 0.03, 0.015), pipeM(c)); pipe.position.y = TOP - 0.18; g.add(pipe);
-  } else {                // corduroy: the family couch's own cushion, wide ribs and a welt
-    const body = new THREE.Mesh(rb(w, 0.36, dz, 0.13), cord(c, w)); body.position.y = TOP - 0.18; g.add(body);
-    const pipe = new THREE.Mesh(rb(w + 0.035, 0.04, dz + 0.035, 0.018), pipeM(c)); pipe.position.y = TOP - 0.18; g.add(pipe);
-  }
-  return g;
+  } else if (n === 4) { soft(pattern(c, 'stripe', w)); welt(mid, 0.035); }                 // striped
+  else if (n === 5) {     // tufted: three buttons, each pulling a little crease
+    soft(f, 0.16);
+    for (const x of [-w * 0.28, 0, w * 0.28]) { btn(x); for (const sy of [-1, 1]) { const cr = new THREE.Mesh(rb(0.016, 0.1, 0.01, 0.005), pipeM(c)); cr.position.set(x, mid + sy * 0.1, zf + 0.004); g.add(cr); } }
+  } else if (n === 6) {   // two seats: the couch's two seat cushions, side by side
+    for (const sx of [-1, 1]) { soft(f, 0.12, w / 2 - 0.015, sx * w / 4); const p = new THREE.Mesh(rb(w / 2 + 0.01, 0.04, dz + 0.035, 0.018), pipeM(c)); p.position.set(sx * w / 4, mid, 0); g.add(p); }
+  } else if (n === 7) { soft(pattern(c, 'plaid', w)); welt(mid, 0.035); }                  // plaid
+  else if (n === 8) {     // patched: mended more than once
+    soft(f); welt();
+    const edge = new THREE.Mesh(rb(0.3, 0.24, 0.02, 0.02), pipeM(c)); edge.position.set(w * 0.2, mid + 0.01, zf + 0.0); edge.rotation.z = -0.12; g.add(edge);
+    const patch = new THREE.Mesh(rb(0.25, 0.19, 0.02, 0.02), flat(c, 1.45)); patch.position.set(w * 0.2, mid + 0.01, zf + 0.006); patch.rotation.z = -0.12; g.add(patch);
+    for (let i = 0; i < 4; i++) { const st = new THREE.Mesh(rb(0.012, 0.05, 0.01, 0.004), pipeM(c)); st.position.set(-w * 0.22 + i * 0.045, mid + 0.02, zf + 0.004); st.rotation.z = i % 2 ? 0.5 : -0.5; g.add(st); }
+  } else if (n === 9) { soft(pattern(c, 'quilt', w), 0.14); }                             // quilted
+  else { soft(cord(c, w)); welt(); }                                                      // corduroy: the family couch's own cushion
+  if (!CUSH.flat) return g;
+  const o = new THREE.Group(); g.scale.set(1, 0.86, 0.22); g.position.y = TOP * (1 - 0.86); o.add(g); return o;   // straight on: no top to see, a little lower
+}
+/** round 20 (Luke: "lose the white fluff around the springs ... the spring should be bigger, sometimes you land beside the
+ *  spring but still get the enhanced bounce"): one wide spring across most of the cushion, nothing else on it */
+function bigSpring(w: number, c: number) {
+  const g = new THREE.Group(); const cu = cushion(w, c); cu.position.y = -0.25; g.add(cu);
+  // the coil stands on the cushion (its top is at -0.08) and comes up to the landing height
+  const coil = new THREE.Group(), k = (w * 0.36) / 0.2, kz = CUSH.flat ? 0.3 : 1.5;
+  const sp = new THREE.Mesh(SPRING_GEO, steel); sp.position.y = -0.1; sp.scale.set(k, 0.5, kz); coil.add(sp);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.225, 0.04, 24), steel); cap.scale.set(k, 1, kz); cap.position.y = TOP - 0.02; coil.add(cap);
+  g.add(coil); return { g, coil };
 }
 const pipeCache = new Map<number, THREE.MeshBasicMaterial>();
 const pipeM = (c: number) => { if (!pipeCache.has(c)) pipeCache.set(c, new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(0.55) })); return pipeCache.get(c)!; };
@@ -281,14 +313,13 @@ function styled(type: PType, w: number, group: THREE.Group, p: Platform): boolea
   const a = PLAT_STYLE === 'a', c = PLAT_STYLE === 'c';
   if (!a && !c) return false;
   if (type === 'crumble') {
-    if (a) p.pieces = wornPieces(w, 0x9a8f86).map((m) => { group.add(m); return { m, vx: 0, vy: 0, vr: 0 }; });
+    if (a) p.pieces = wornPieces(w, 0x9a8f86).map((m) => { if (CUSH.flat) m.scale.set(1, 0.86, 0.22); group.add(m); return { m, vx: 0, vy: 0, vr: 0 }; });
     else { const n = 3, pw = w / n; p.pieces = [0, 1, 2].map((i) => { const m = slat(pw - 0.06, true); const h = new THREE.Group(); h.add(m); h.position.set(-w / 2 + pw * (i + 0.5), (i - 1) * 0.03, 0); h.rotation.z = (i - 1) * 0.14 + 0.05; group.add(h); return { m: h, vx: 0, vy: 0, vr: 0 }; }); }
   } else if (type === 'moving') {
     if (a) { const g = cushion(w, SLIDE_TEAL); group.add(g); p.body = g; }
     else { const s = strap(w); group.add(s.g); p.body = s.g; p.props = s.props; }
   } else if (type === 'spring') {
-    const s = springSeat(Math.max(w, 1.1), a ? COUCH_TAN : 0xdcb07a);
-    if (a) { const cu = cushion(Math.max(w, 1.1), COUCH_TAN); cu.position.y = -0.25; s.g.remove(s.g.children[0]); s.g.add(cu); }
+    const s = a ? bigSpring(Math.max(w, 1.1), COUCH_TAN) : springSeat(Math.max(w, 1.1), 0xdcb07a);
     if (c) { const cu = s.g.children[0] as THREE.Mesh; cu.geometry = rb(Math.max(w, 1.1), 0.2, D * 0.72, 0.035); cu.material = pine; }
     group.add(s.g); p.body = s.g; p.spring = s.coil;
   } else {

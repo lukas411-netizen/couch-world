@@ -43,7 +43,7 @@ export async function loadCouch(url: string): Promise<THREE.Object3D> {
   for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
   const gltf = await new GLTFLoader().parseAsync(buf.buffer, './');
   const g = gltf.scene; g.scale.set(SX, SY, SZ);
-  g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.frustumCulled = false; const mt = m.material as THREE.MeshStandardMaterial; if (mt.map) mt.map.anisotropy = 4; if (mt.name === 'fabric') mt.color.set(0xb5713a).multiplyScalar(1.12); } });
+  g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.frustumCulled = false; const mt = m.material as THREE.MeshStandardMaterial; if (mt.map) mt.map.anisotropy = 4; if (mt.name === 'fabric') { const c20 = new URLSearchParams(location.search).get('couch'); mt.color.set(c20 ? parseInt(c20, 16) : 0xb5713a).multiplyScalar(1.12); } /* ?couch=hex: round 20 picture option */ } });
   // the middle cushion's ring pull and hinges belong to the house's story, not this one
   g.getObjectByName('lid')?.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && (m.material as THREE.Material).name === 'brass') m.visible = false; });   // the old rust corduroy, as in the family's house
   plainBack(g);
