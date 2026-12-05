@@ -1,6 +1,6 @@
 # finish.py olive|nib|pickle : Meshy painted GLB -> Blender clean up -> out/<name>.glb (feet at 0, 1 unit tall, +Z front in glTF)
 # nib: lower body squashed so he is a stubby end piece, round top sliced flat and capped with a cut-salami face, red graded darker + fat flecks.
-import bpy,bmesh,sys,os,numpy as np,colorsys,random
+import bpy,bmesh,sys,os,math,numpy as np,colorsys,random
 from mathutils import Vector
 from PIL import Image,ImageDraw,ImageFilter
 here=os.path.dirname(os.path.abspath(__file__)); name=sys.argv[-1]
@@ -43,7 +43,7 @@ if name=='nib':
     im.save('/tmp/cap.png'); ci=bpy.data.images.load('/tmp/cap.png'); ci.pack()
     capmat=bpy.data.materials.new('cut'); capmat.use_nodes=True; n=capmat.node_tree; bs=n.nodes['Principled BSDF']; t=n.nodes.new('ShaderNodeTexImage'); t.image=ci; n.links.new(t.outputs[0],bs.inputs['Base Color']); bs.inputs['Roughness'].default_value=0.3
     me.materials.append(capmat)
-extra=[]; BROW=0.75; BROW_IT=int(os.environ.get('BROW_IT','18'))
+extra=[]; LID=float(os.environ.get('LID','0.32')); EYEIN=float(os.environ.get('EYEIN','0.8')); BROW=0.76; BROW_IT=int(os.environ.get('BROW_IT','18'))
 def plain(nm,col,rough=0.3):
     m=bpy.data.materials.new(nm); m.use_nodes=True; b=m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(*[((c/255)**2.2) for c in col],1); b.inputs['Roughness'].default_value=rough; return m
 def prim(op,mat,**kw):
@@ -61,10 +61,25 @@ if name=='olive2':
     r=bmesh.ops.bisect_plane(bm,geom=geom,plane_co=(0,0,top),plane_no=(0,0,1),clear_outer=True,dist=1e-5)
     # Luke: lose the heavy brow -> melt the sculpted brow ridge down to a soft one
     bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=1e-5)
-    zb0=min(v.co.z for v in bm.verts); zb1=max(v.co.z for v in bm.verts); bv=[v for v in bm.verts if v.co.y<-0.05 and BROW<(v.co.z-zb0)/(zb1-zb0)<0.975]
-    for _ in range(BROW_IT): bmesh.ops.smooth_vert(bm,verts=bv,factor=0.5,use_axis_x=True,use_axis_y=True,use_axis_z=True)
+    # Luke: the old sculpted brow must be truly gone -> the forehead is rebuilt as a clean olive dome:
+    # front points above the eye line are moved onto the ellipse the smooth back of the head makes at that height
+    zb0=min(v.co.z for v in bm.verts); zb1=max(v.co.z for v in bm.verts); zfr=lambda v:(v.co.z-zb0)/(zb1-zb0)
+    bins=np.linspace(BROW-0.08,1.0,36); rx=[]; ry=[]
+    for i in range(len(bins)-1):
+        vs=[v for v in bm.verts if bins[i]<=zfr(v)<bins[i+1]+0.01 and v.co.y>0]
+        rx.append(max(abs(v.co.x) for v in vs)); ry.append(max(v.co.y for v in vs))
+    bc=(bins[:-1]+bins[1:])/2
+    for v in bm.verts:
+        f=zfr(v)
+        if v.co.y<0 and f>BROW-0.045:
+            w=min(1,max(0,(f-(BROW-0.045))/0.03)); w=w*w*(3-2*w); a_=float(np.interp(f,bc,rx)); b_=float(np.interp(f,bc,ry)); th=math.atan2(v.co.y/b_,v.co.x/a_)
+            v.co.x+= (a_*math.cos(th)-v.co.x)*w; v.co.y+=(b_*math.sin(th)-v.co.y)*w
+    fv=[v for v in bm.verts if v.co.y<0.05 and BROW-0.06<zfr(v)<0.99]
+    fv=[v for v in fv if zfr(v)>BROW-0.02]
+    for _ in range(12): bmesh.ops.smooth_vert(bm,verts=fv,factor=0.5,use_axis_x=True,use_axis_y=True,use_axis_z=True)
     cv=[v for v in bm.verts if v.is_valid and abs(v.co.z-top)<1e-4]; cen=sum((v.co for v in cv),Vector())/len(cv); R=max((v.co-cen).length for v in cv)
     bm.to_mesh(me); bm.free()
+    bpy.ops.mesh.customdata_custom_splitnormals_clear(); bpy.ops.object.shade_smooth()   # the imported normals no longer fit the new forehead
     red=plain('pimento',(226,44,38),0.22); ring=plain('ring',(84,108,30)); wood=plain('wood',(226,196,140),0.6)
     o=prim(bpy.ops.mesh.primitive_uv_sphere_add,red,radius=R*0.92,location=(cen.x,cen.y,top+0.01),segments=24,ring_count=12); o.scale=(1,1,0.62); bpy.ops.object.shade_smooth()
     o=prim(bpy.ops.mesh.primitive_torus_add,ring,major_radius=R*0.98,minor_radius=0.035,location=(cen.x,cen.y,top),major_segments=28,minor_segments=8); bpy.ops.object.shade_smooth()
@@ -116,8 +131,8 @@ if name=='olive2':
     brow=(v0<0.5)&front&(zf>ezf-0.04)&~ineye          # the black brow and lashes become plain skin
     h=np.where(brow,hg,h); s=np.where(brow,sg,s); v=np.where(brow,vg,v)
     # the painted eyes go (skin colour); real toy eyeballs are set into the sockets below
-    eyeall=front&(d<Re*1.45)&(zf>ezf-0.12)
-    h=np.where(eyeall,hg,h); s=np.where(eyeall,sg,s); v=np.where(eyeall,vg*0.9,v)
+    eyeall=front&(d<Re*2.2)&(zf>ezf-0.07)
+    wz=np.nan_to_num(np.clip((zf-(ezf-0.16))/0.1,0,1))*(front&(d<Re*2.6)); h=np.where(eyeall,hg,h); s=np.where(eyeall,sg,s); v=np.where(body|eyeall,v*(1-wz)+vg*wz,v)
     EY=[(c[0],float(np.nanmedian(pm[...,1][white&(np.hypot(X-c[0],Z-c[1])<Re)])),c[1]) for c in cs]; ER=Re
     # texture gutters (pixels no triangle covers) take their neighbour's colour so no dark seams show
     ok=~np.isnan(pm[...,0])
@@ -136,16 +151,24 @@ for n in mat.node_tree.nodes:
     if n.type=='BSDF_PRINCIPLED': n.inputs['Roughness'].default_value=0.28; n.inputs['Metallic'].default_value=0.0
 if name=='olive2':
     wh=plain('eyewhite',(250,250,246),0.15); iri=plain('iris',(96,58,24),0.2); blk=plain('pupil',(8,8,8),0.1)
+    # eyes pulled in toward the nose and set on the new forehead surface, looking straight ahead
+    EY2=[]
     for (ex,ey,ez) in EY:
-        r_=ER*1.0; inx=-0.12*ex
-        o=prim(bpy.ops.mesh.primitive_uv_sphere_add,wh,radius=r_,location=(ex,ey+r_*0.25,ez),segments=20,ring_count=12); o.scale=(1,0.6,1.05); bpy.ops.object.shade_smooth()
-        o=prim(bpy.ops.mesh.primitive_uv_sphere_add,iri,radius=r_*0.5,location=(ex+inx,ey-r_*0.22,ez-r_*0.1),segments=16,ring_count=10); o.scale=(1,0.45,1); bpy.ops.object.shade_smooth()
-        o=prim(bpy.ops.mesh.primitive_uv_sphere_add,blk,radius=r_*0.27,location=(ex+inx,ey-r_*0.36,ez-r_*0.1),segments=14,ring_count=8); o.scale=(1,0.4,1); bpy.ops.object.shade_smooth()
+        ex2=ex*EYEIN; near=min((v_ for v_ in me.vertices if v_.co.y<0),key=lambda v_:(v_.co.x-ex2)**2+(v_.co.z-ez)**2); EY2.append((ex2,near.co.y,ez))
+    EY=EY2
+    for (ex,ey,ez) in EY:
+        r_=ER*1.0; cy=ey+r_*0.3; sg_=1 if ex>0 else -1; ix=ex-sg_*r_*0.06; iz=ez-r_*0.14
+        o=prim(bpy.ops.mesh.primitive_uv_sphere_add,wh,radius=r_,location=(ex,cy,ez),segments=24,ring_count=14); o.scale=(1,0.6,1.05); bpy.ops.object.shade_smooth()
+        o=prim(bpy.ops.mesh.primitive_uv_sphere_add,iri,radius=r_*0.56,location=(ix,cy-r_*0.4,iz),segments=18,ring_count=10); o.scale=(1,0.45,1); bpy.ops.object.shade_smooth()
+        o=prim(bpy.ops.mesh.primitive_uv_sphere_add,blk,radius=r_*0.32,location=(ix,cy-r_*0.55,iz),segments=14,ring_count=8); o.scale=(1,0.4,1); bpy.ops.object.shade_smooth()
+        o=prim(bpy.ops.mesh.primitive_uv_sphere_add,wh,radius=r_*0.11,location=(ix-r_*0.2,cy-r_*0.63,iz+r_*0.2),segments=10,ring_count=6); o.scale=(1,0.4,1); bpy.ops.object.shade_smooth()
 if name=='olive2':
-    bro=plain('brow',(70,90,24),0.3)
+    # no eyebrows: heavy half-closed lids give the snooty look
+    lidc=tuple(int(c*255) for c in colorsys.hsv_to_rgb(0.215,0.736,float(vg)*0.93)); lid=plain('lid',lidc,0.28)
     for (ex,ey,ez) in EY:
-        sg_=1 if ex>0 else -1
-        o=prim(bpy.ops.mesh.primitive_uv_sphere_add,bro,radius=ER*0.75,location=(ex*0.9,ey-ER*0.05,ez+ER*1.3),segments=16,ring_count=8); o.scale=(1,0.9,0.17); o.rotation_euler=(0.35,sg_*0.28,sg_*0.3); bpy.ops.object.shade_smooth()
+        r_=ER*1.0; sg_=1 if ex>0 else -1
+        o=prim(bpy.ops.mesh.primitive_uv_sphere_add,lid,radius=r_*1.1,location=(ex,ey+r_*0.3,ez),segments=24,ring_count=14); o.scale=(1,0.66,1.05); bpy.ops.object.shade_smooth()
+        bm=bmesh.new(); bm.from_mesh(o.data); bmesh.ops.bisect_plane(bm,geom=list(bm.verts)+list(bm.edges)+list(bm.faces),plane_co=(0,0,r_*LID),plane_no=(-sg_*0.12,0.25,1),clear_inner=True); bm.to_mesh(o.data); bm.free()
 for o in extra: o.select_set(True)
 bpy.context.view_layer.objects.active=ob; ob.select_set(True)
 if extra: bpy.ops.object.join(); bpy.ops.object.transform_apply(location=True,rotation=True,scale=True); me=ob.data
