@@ -13,7 +13,7 @@ export interface Truck {
   lamps: THREE.Mesh[]; pipe: THREE.Object3D; engine: THREE.Group; carb: THREE.Mesh; filter: THREE.Mesh;
 }
 /** where things are along the truck (x, before the turn toward the camera) and how high its tops are */
-export const TRUCK = { nose: -3.5, tail: 3.5, hoodX: [-3.5, -1.5], cabX: [-1.5, 0.5], bedX: [0.5, 3.5], beltY: 1.5, roofY: 2.45, bedY: 0.95, turn: 0.5, scale: 0.86 };
+export const TRUCK = { nose: -3.5, tail: 3.5, hoodX: [-3.5, -1.5], cabX: [-1.5, 0.5], bedX: [0.5, 3.5], beltY: 1.5, roofY: 2.45, bedY: 0.95, turn: 0.5, scale: 0.68 };
 
 export function makeTruck(): Truck {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
