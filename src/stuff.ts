@@ -83,6 +83,46 @@ function puff(p: Platform, w: number) {
   }
 }
 
+// ------------------------------------------------------------------ round 17: a fresh cheese puff (a pickup); round 18: a cheese ball
+// Luke: "we also need cheese puffs". A fresh one, curly and bright, hangs in the air now and then. Grab it for a few
+// big cheesy bounces. (The stale one above is the seat that gives way.)
+const curlG = once(() => {
+  const g = new THREE.SphereGeometry(1, 30, 26);
+  const p = g.attributes.position as THREE.BufferAttribute, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const t = Math.abs(v.y); v.set(v.x * 0.17 * (1 - t * t * 0.25), v.y * 0.5, v.z * 0.17 * (1 - t * t * 0.25));   // a fat sausage
+    // knobbly all over, like the real thing
+    const n = 1 + Math.sin(v.y * 17 + v.x * 9) * Math.sin(v.z * 15 + v.y * 6) * 0.12 + Math.sin(v.y * 41 + v.z * 23) * 0.05;
+    const a = v.y * 2.5, r = 0.4 - v.x * n;   // bent round into a lazy C
+    p.setXYZ(i, Math.cos(a) * r - 0.4, Math.sin(a) * r, v.z * n);
+  }
+  g.computeVertexNormals(); return g;
+});
+// round 18 (Luke: "round like a cheese ball and like fluorescent orange"): a ball now, lit from inside so it shows on any floor.
+const ballG = once(() => {
+  const g = new THREE.SphereGeometry(0.3, 36, 28);
+  const p = g.attributes.position as THREE.BufferAttribute, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    // a little knobbly, like the real thing, but still plainly a ball
+    const n = 1 + Math.sin(v.y * 31 + v.x * 23) * Math.sin(v.z * 27 + v.y * 19) * 0.035 + Math.sin(v.x * 53 + v.z * 47) * 0.012;
+    p.setXYZ(i, v.x * n, v.y * n, v.z * n);
+  }
+  g.computeVertexNormals(); return g;
+});
+const freshM = std(0xff6a00, { roughness: 0.85, emissive: 0xff4a00, emissiveIntensity: 0.85 });
+const ballDust = std(0xffa53a, { roughness: 1, emissive: 0xff6a00, emissiveIntensity: 0.6 });
+export function freshPuff() {
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(ballG(), freshM); g.add(m);
+  for (let k = 0; k < 7; k++) {
+    const s = new THREE.Mesh(ICO, ballDust); s.scale.setScalar(0.018 + (k % 3) * 0.006);
+    const a = k * 2.4, r = 0.4 + (k % 3) * 0.05; s.position.set(Math.cos(a) * r, Math.sin(a) * r * 0.8 - 0.05, 0.1 + (k % 2) * 0.1); g.add(s);
+  }
+  return g;
+}
+
 // ------------------------------------------------------------------ the fork: a springy diving board
 // Drawn as a real dinner fork seen from above: a rounded handle, a slim neck that flares into the head, four tines with
 // rounded tips that curve up a little at the end, every edge bevelled so the steel catches the light like the spoon's.
