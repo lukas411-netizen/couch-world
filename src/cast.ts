@@ -511,10 +511,10 @@ export class CastHero {
 
   // ---- round 17: Dad's four tap moves. move('rocket' | 'hat' | 'hike') plays once; flop is held at 1 by the game while
   // he is coming down flat. MV holds the pose numbers.
-  moveK: '' | 'rocket' | 'hat' | 'hike' | 'upper' | 'horse' = ''; moveT = 9; moveDur = 0.6; moveDir = 1;
+  moveK: '' | 'rocket' | 'hat' | 'hike' | 'upper' | 'horse' | 'kick' | 'toss' = ''; moveT = 9; moveDur = 0.6; moveDir = 1;
   private moveRoll = 0; private moveYaw = 0;   // round 18: the horse kick lays him over sideways; the uppercut turns him once
   flop = 0; flopDir = 1; private flopW = 0;
-  move(k: 'rocket' | 'hat' | 'hike' | 'upper' | 'horse', dur: number, dir = 1) { this.moveK = k; this.moveT = 0; this.moveDur = dur; this.moveDir = dir < 0 ? -1 : 1; }
+  move(k: 'rocket' | 'hat' | 'hike' | 'upper' | 'horse' | 'kick' | 'toss', dur: number, dir = 1) { this.moveK = k; this.moveT = 0; this.moveDur = dur; this.moveDir = dir < 0 ? -1 : 1; }
   private moveLayer(dt: number) {
     const cl = THREE.MathUtils.clamp, ss = (x: number) => { x = cl(x, 0, 1); return x * x * (3 - 2 * x); };
     this.flopW += (this.flop - this.flopW) * Math.min(1, dt * (this.flop ? 14 : 9));
@@ -559,6 +559,27 @@ export class CastHero {
       this.bend('UpperLeg_' + P, 0.12, 0, s * 0.04, w); this.bend('LowerLeg_' + P, 0.05, 0, 0, w); this.bend('Foot_' + P, 0.9, 0, 0, w);
       this.bend('Spine', 0.25 * (1 - up) - 0.14 * up, 0, 0, w); this.bend('Chest', -0.1 * up, 0, s * -0.12 * up, w); this.bend('Neck', -0.12 * up, 0, 0, w); this.bend('Head', -0.38 * up, 0, 0, w);
       this.moveYaw = d * Math.PI * 2 * (u >= 1 ? 0 : ss((u - 0.1) / 0.75));
+    } else if (k === 'kick') {
+      // round 25 (Luke: "just be a little kick knee up and kick nothing too special"): the knee comes up on the side he is
+      // going, then the shin snaps out. Hands stay up in front of him, the other leg hangs. No spin, no lift.
+      const d = this.moveDir, L = d > 0 ? 'L' : 'R', O = d > 0 ? 'R' : 'L', s = d > 0 ? 1 : -1, up = ss(u / 0.3), ext = ss((u - 0.3) / 0.16);
+      this.bend('UpperLeg_' + L, -0.55 * up * (1 - ext), 0, s * (0.75 * up + 0.5 * ext), w); this.bend('LowerLeg_' + L, 1.5 * up * (1 - ext) + 0.04, 0, 0, w); this.bend('Foot_' + L, -0.4 * ext, 0, 0, w);
+      this.bend('UpperLeg_' + O, 0.1, 0, -s * 0.05, w); this.bend('LowerLeg_' + O, 0.15, 0, 0, w); this.bend('Foot_' + O, 0.6, 0, 0, w);
+      this.bend('UpperArm_' + L, 0.2, 0, s * 0.45, w); this.bend('LowerArm_' + L, -1.2, 0, s * 0.3, w);
+      this.bend('UpperArm_' + O, 0.2, 0, -s * 0.7, w); this.bend('LowerArm_' + O, -0.9, 0, -s * 0.2, w);
+      this.bend('Spine', 0, 0, -s * 0.08 * ext, w); this.bend('Head', 0, s * 0.3, 0, w);
+      this.moveRoll = -d * 0.16 * ext * (1 - ss((u - 0.85) / 0.4));
+    } else if (k === 'toss') {
+      // round 25 (Luke: "Give it a nice toss animation"): a quarterback's throw. The ball hand goes back up behind his ear with the
+      // elbow bent and his chest turned away, then the arm whips over and out flat the way he is throwing and follows through
+      // down across him. Front hand points the way first, front knee lifts a little.
+      const d = this.moveDir, T = d > 0 ? 'R' : 'L', F = d > 0 ? 'L' : 'R', s = d > 0 ? 1 : -1, back = ss(u / 0.22), go = ss((u - 0.26) / 0.16), thru = ss((u - 0.45) / 0.3);
+      this.bend('UpperArm_' + T, -0.4 * back * (1 - go), 0, -s * (2.3 * back * (1 - go)) + s * (1.55 * go - 1.0 * thru), w); this.bend('LowerArm_' + T, -1.5 * back * (1 - go), 0, 0, w); this.bend('Hand_' + T, 0, 0, s * 0.5 * go, w);
+      this.bend('UpperArm_' + F, 0.1, 0, s * (1.45 * back * (1 - go) + 0.3 * go), w); this.bend('LowerArm_' + F, -0.2 - 0.8 * go, 0, 0, w);
+      this.bend('Spine', 0, -s * 0.45 * back * (1 - go) + s * 0.4 * go, -s * 0.06 * go, w); this.bend('Chest', 0, -s * 0.35 * back * (1 - go) + s * 0.35 * go, 0, w); this.bend('Head', 0, s * 0.45, 0, w);
+      this.bend('UpperLeg_' + F, -0.5 * back * (1 - thru), 0, s * 0.2, w); this.bend('LowerLeg_' + F, 0.8 * back * (1 - thru), 0, 0, w);
+      this.bend('UpperLeg_' + T, 0.15 + 0.3 * go, 0, -s * 0.08, w); this.bend('LowerLeg_' + T, 0.2 + 0.5 * go, 0, 0, w); this.bend('Foot_' + T, 0.7, 0, 0, w);
+      this.moveRoll = -d * 0.18 * go * (1 - ss((u - 0.8) / 0.4));
     } else if (k === 'horse') {
       // round 18, the flying horse kick: laid over flat, the top leg driven straight out heel first the way he is going,
       // the other knee tucked under him, lead fist along the leg and the back arm thrown out behind for balance

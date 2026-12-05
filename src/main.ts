@@ -312,6 +312,7 @@ function updateRide(dt: number) {
 // The power move: a tap throws it (Keira's spin kick, Mila's flying punch). Anything inside its
 // reach while it is out is knocked flying, from any side.
 const KICK_CD = 0.34, KICK_R = 1.7;
+let kickFoot: null | { x: number; y: number } = null;   // round 25: the little kick only reaches round his foot (offset from his feet)
 let kickR = KICK_R;        // how far this player's move reaches (the standalone's family each have their own)   // KICK_CD is only the length of the move itself: no waiting between kicks
 let kickCD = 0, kickT = 0, kickHits = 0;
 // Close call combo: skim past creatures without touching them to build a penny multiplier
@@ -460,7 +461,7 @@ function kick() {
   if (state !== 'play' || paused || kickCD > 0 || B.rush > 0 || hold || dead > 0) return;
   const who = me(), id = meId();
   if (id === 'dad') return dadTap();
-  kickCD = Math.max(KICK_CD, who.moveTime + 0.1); kickT = who.moveTime; kickHits = 0; kickR = who.reach;
+  kickFoot = null; kickCD = Math.max(KICK_CD, who.moveTime + 0.1); kickT = who.moveTime; kickHits = 0; kickR = who.reach;
   const dir = Math.abs(B.vx) > 0.4 ? Math.sign(B.vx) : cartDir; cartDir = dir;
   bob.spin = 0; B.spinV = 0; bob.play(B.vy > 0 ? 'jump' : 'fall', 0.04);   // drop any somersault: the kick starts upright
   // Keira throws her spin kick. Mila lays out flat with one fist in front, the way she arrived in the world.
@@ -1481,7 +1482,7 @@ let sneezeN = 0;
 function sneeze() {
   if (state !== 'play' || paused || B.rush > 0 || hold) return;
   const who = me();
-  kickCD = Math.max(KICK_CD, who.moveTime + 0.1); kickT = who.moveTime; kickHits = 0; kickR = who.reach;
+  kickFoot = null; kickCD = Math.max(KICK_CD, who.moveTime + 0.1); kickT = who.moveTime; kickHits = 0; kickR = who.reach;
   const dir = Math.abs(B.vx) > 0.4 ? Math.sign(B.vx) : cartDir; cartDir = dir;
   bob.spin = 0; B.spinV = 0; pound = false; (bob as any).tuck = 0;
   (bob as any).sneeze = 1;   // cast.ts: the head and shoulders snap forward and come back
@@ -4279,7 +4280,11 @@ function hazardsAndPowers(dt: number) {
       }
     }
     const dx = Math.abs(h.x - B.x), dy = Math.abs(hazY(h) - (B.y + 0.7));
-    if (kickT > 0 && Math.hypot(dx, dy) < kickR) { kickHit(h); continue; }
+    if (kickT > 0 && kickFoot) {
+      if (kickT < 0.2) { const fx = B.x + kickFoot.x, fy = B.y + kickFoot.y;   // the foot is out for the last part of the move
+        const near = h.shape ? lifeBoxes(h).some((b) => Math.hypot(Math.max(b[0] - fx, 0, fx - b[2]), Math.max(b[1] - fy, 0, fy - b[3])) < kickR) : Math.hypot(h.x - fx, hazY(h) + 0.3 - fy) < kickR + 0.35;
+        if (near) { kickHit(h); continue; } }
+    } else if (kickT > 0 && Math.hypot(dx, dy) < kickR) { kickHit(h); continue; }
     if (h.kind === 'lolly') {
       // the fuzzy lollipop never hurts. Tread on it and it sticks to her shoe: slow feet, and a feeble next bounce.
       const up = B.y - (h.y - 0.5);
@@ -4406,8 +4411,9 @@ function cheesyBounce(top: number) {
 //                      over and around him.
 //   FLYING HORSE KICK  laid out flat, heel first, straight across the screen. Clears everything in his way, hangs level
 //                      while he flies (once a jump), and ends in a small hop.
-type DadMove = 'upper' | 'horse' | 'rocket' | 'flop' | 'hat' | 'hike';
+type DadMove = 'kick' | 'upper' | 'horse' | 'rocket' | 'flop' | 'hat' | 'hike';
 const DAD_MOVES: { id: DadMove; name: string; what: string; icon: string }[] = [
+  { id: 'kick', name: 'Little Kick', what: 'Knee up, then a kick', icon: 'M9 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4M9 8v6M9 14l5 1 5-1M19 14v-2M9 14l-1 7M6 10l3-1 3 2' },
   { id: 'upper', name: 'Uppercut', what: 'A rising punch. Lifts him up', icon: 'M9 22v-7l-2-2V8a2 2 0 0 1 2-2h5a3 3 0 0 1 3 3v4l-2 2v7M10 6V3M13 6V2M16 7V4M3 4l2 2M3 10h2M21 10h-1' },
   { id: 'horse', name: 'Horse Kick', what: 'Flies across, heel first', icon: 'M2 9h3M1 13h4M3 17h2M8 13h9l4-2v5h-4M10 13l-1-4 3-2M12 13l-2 5 3 2M8 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3' },
   { id: 'rocket', name: 'Pop Rocket', what: 'Rides the fizz up', icon: 'M9 3h6l1 3v12a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V6zM7 22l2-2M12 23v-2M17 22l-2-2' },
@@ -4415,13 +4421,15 @@ const DAD_MOVES: { id: DadMove; name: string; what: string; icon: string }[] = [
   { id: 'hat', name: 'Hat Toss', what: 'Knocks things off, grabs pennies', icon: 'M3 15c0-6 3-9 8-9s7 3 7 8M2 15h20c0 2-2 3-4 3H6c-2 0-4-1-4-3z' },
   { id: 'hike', name: 'Pants Hike', what: 'A hop off nothing, twice', icon: 'M7 3h10v7l-1 11h-3l-1-8-1 8H8L7 10zM7 6h10M12 1v2M9 1l1 2M15 1l-1 2' },
 ];
-const DAD_HIT: Record<DadMove, string> = { upper: 'KAPOW!', horse: 'HI-YA!', rocket: 'FIZZ!', flop: 'SQUASH!', hat: 'HAT TRICK!', hike: 'HUP!' };
+const DAD_HIT: Record<DadMove, string> = { kick: 'BOOT!', upper: 'KAPOW!', horse: 'HI-YA!', rocket: 'FIZZ!', flop: 'SQUASH!', hat: 'HAT TRICK!', hike: 'HUP!' };
 // Luke 2026-12-03: "Drop all four". Only the two ninja moves can be picked; a saved pick of an old one falls back to the
 // uppercut. The old moves' code is left in place, unreachable, in case one is ever wanted back.
-const NINJA: DadMove[] = ['upper', 'horse'];
+// round 25 (Luke: "The main weapon dad has should just be a little kick"): the little kick is his main move. The pick is kept
+// in dadmove.v3 so everyone starts on it (dadmove.v2 held the uppercut and horse kick picks; it is left alone, never renamed)
+const NINJA: DadMove[] = ['kick', 'upper', 'horse'];
 const isMove = (v: unknown): v is DadMove => NINJA.includes(v as DadMove);
-let dadMove: DadMove = (() => { const q = params.get('move'); if (isMove(q)) return q; try { const v = localStorage.getItem('dadmove.v2'); if (isMove(v)) return v; } catch { /* storage blocked */ } return 'upper'; })();
-function setDadMove(m: DadMove) { dadMove = m; try { localStorage.setItem('dadmove.v2', m); } catch { /* storage blocked */ } }
+let dadMove: DadMove = (() => { const q = params.get('move'); if (isMove(q)) return q; try { const v = localStorage.getItem('dadmove.v3'); if (isMove(v)) return v; } catch { /* storage blocked */ } return 'kick'; })();
+function setDadMove(m: DadMove) { dadMove = m; try { localStorage.setItem('dadmove.v3', m); } catch { /* storage blocked */ } }
 const dadMoveName = () => DAD_MOVES.find((d) => d.id === dadMove)!.name;
 const ROCKET_LINES = ['Excuse me.', 'That was the pop.', 'Better out than in.', 'Pardon.', "Don't tell your mother."];
 const FLOP_LINES = ['I meant to do that.', 'Nailed it.', 'My everything.', "That's going to bruise.", 'Ten out of ten.'];
@@ -4434,6 +4442,7 @@ const R17 = { rocketT: 0, burpT: -1, hat: null as null | { m: THREE.Group; t: nu
 // ---- round 24 (Luke: "The football outfit should come with a football toss as a weapon. You can use them to shoot at hassles").
 // With the old football gear on, a tap is a throw instead of his usual move. The ball goes for the nearest hassle above him
 // (straight up if there is none) and knocks down the first one it meets, the same as a kick.
+let fbDue: null | { t: number; dir: number } = null;   // the throw is wound up; the ball leaves his hand when t runs out
 const FB: { m: THREE.Group; x: number; y: number; vx: number; vy: number; t: number }[] = [];
 function fbMesh() {
   const g = new THREE.Group();
@@ -4444,23 +4453,27 @@ function fbMesh() {
   for (const s of [-1, 1]) { const band = new THREE.Mesh(new THREE.TorusGeometry(0.083, 0.012, 6, 16), white); band.rotation.x = Math.PI / 2; band.position.y = s * 0.105; g.add(band); }
   return g;
 }
-function fbClear() { for (const f of FB) scene.remove(f.m); FB.length = 0; }
+function fbClear() { fbDue = null; for (const f of FB) scene.remove(f.m); FB.length = 0; }
 function fbToss() {
   if (kickCD > 0) return;
-  kickCD = 0.4; setKickUi(); show(ui.hint, false);
-  let tx = B.x, ty = B.y + 9, best = 1e9;
-  for (const h of level.hazards) { if (!h.alive || h.kind === 'lolly') continue; const dx = h.x - B.x, dy = hazY(h) + 0.5 - (B.y + 1); if (dy < -1.5 || dy > 9 || Math.abs(dx) > 5) continue; const d = dx * dx + dy * dy; if (d < best) { best = d; tx = h.x; ty = hazY(h) + 0.5; } }
-  const x = B.x, y = B.y + 1.25, d = Math.hypot(tx - x, ty - y) || 1, m = fbMesh();
+  kickCD = 0.45; setKickUi(); show(ui.hint, false);
+  // Luke 2026-12-04: "he should only be able to throw it horizontally depending on the way he's going"
+  const dir = Math.abs(B.vx) > 0.4 ? Math.sign(B.vx) : cartDir; cartDir = dir;
+  bob.spin = 0; B.spinV = 0;
+  (bob as CastHero).move('toss', 0.42, dir); fbDue = { t: 0.13, dir }; vibrate(10);
+}
+function fbThrow(dir: number) {
+  const x = B.x + dir * 0.45, y = B.y + 1.15, m = fbMesh();
   m.scale.setScalar(1.6); m.position.set(x, y, 0.3); scene.add(m);
-  FB.push({ m, x, y, vx: (tx - x) / d * 17, vy: (ty - y) / d * 17, t: 0 });
-  const dir = tx > x + 0.2 ? 1 : tx < x - 0.2 ? -1 : cartDir; cartDir = dir;
-  (bob as CastHero).move('upper', 0.32, dir); audio.swish(); vibrate(12);
+  FB.push({ m, x, y, vx: dir * 15, vy: 0, t: 0 });
+  audio.swish();
 }
 function fbStep(dt: number) {
+  if (fbDue && (fbDue.t -= dt) <= 0) { const d = fbDue.dir; fbDue = null; if (state === 'play' && dead <= 0) fbThrow(d); }
   for (let i = FB.length - 1; i >= 0; i--) {
     const f = FB[i]; f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt;
     f.m.position.set(f.x, f.y, 0.3); f.m.rotation.z = Math.atan2(f.vy, f.vx) - Math.PI / 2; f.m.rotation.y = f.t * 22;
-    let gone = f.t > 1.1 || f.y > camY + halfH + 1;
+    let gone = f.t > 1.1 || Math.abs(f.x) > wrapW + 0.3;
     if (!gone) for (const h of level.hazards) {
       if (!h.alive || h.kind === 'lolly') continue;
       const hit = h.shape ? lifeBoxes(h).some((b) => f.x > b[0] - 0.2 && f.x < b[2] + 0.2 && f.y > b[1] - 0.2 && f.y < b[3] + 0.2) : Math.hypot(h.x - f.x, hazY(h) + 0.4 - f.y) < 0.75;
@@ -4474,8 +4487,12 @@ function dadTap() {
   if (SOLO && DAD_FB) { fbToss(); return; }
   const who = me(), hb = bob as CastHero;
   const dir = Math.abs(B.vx) > 0.4 ? Math.sign(B.vx) : cartDir; cartDir = dir;
-  const prelude = (reach: number, time: number) => { kickCD = Math.max(KICK_CD, time + 0.1); kickT = time; kickHits = 0; kickR = reach + (reach > 0 && run.jars.has('flannel') ? 0.7 : 0); bob.spin = 0; B.spinV = 0; spellT = 0.2; spellRing.position.set(B.x, B.y + 0.9, 0.1); show(ui.hint, false); setKickUi(); };
-  if (dadMove === 'upper') {
+  const prelude = (reach: number, time: number) => { kickFoot = null; kickCD = Math.max(KICK_CD, time + 0.1); kickT = time; kickHits = 0; kickR = reach + (reach > 0 && run.jars.has('flannel') ? 0.7 : 0); bob.spin = 0; B.spinV = 0; spellT = 0.2; spellRing.position.set(B.x, B.y + 0.9, 0.1); show(ui.hint, false); setKickUi(); };
+  if (dadMove === 'kick') {
+    if (kickCD > 0) return;
+    prelude(0, 0.3); pound = false; hb.tuck = 0; kickR = 0.42; kickFoot = { x: dir * 0.62, y: 0.55 }; spellRing.position.set(B.x + kickFoot.x, B.y + kickFoot.y, 0.1);
+    hb.move('kick', 0.34, dir); audio.swish(); vibrate(10);
+  } else if (dadMove === 'upper') {
     if (kickCD > 0) return;
     prelude(who.reach + 0.25, 0.4); pound = false; hb.tuck = 0; spellRing.position.set(B.x, B.y + 1.5, 0.1);
     hb.move('upper', 0.5, dir); audio.upper(); vibrate(18); R18.upT = 0.3;
@@ -4832,7 +4849,7 @@ function step(dt: number) {
           B.y = run.base; B.vy = BOUNCE + 2; bob.kick(9); audio.boing(0.8); refill(); setTeamUi();
         }
       }
-      hazardsAndPowers(dt); if (FB.length) fbStep(dt);
+      hazardsAndPowers(dt); if (FB.length || fbDue) fbStep(dt);
       if (BDAY) lostThings();
       if (SOLO) { handStep(dt); tvStep(dt); geoStep(dt); r17Step(dt); }
       if (trailT > 0) { trailT -= dt; if (B.vy > 12 && Math.random() < 0.5) particles.emit(B.x + (Math.random() - 0.5) * 0.4, B.y + 0.35, -0.1, 1, { color: SOLO ? me().color : [0xffffff], speed: 0.5, up: -2, size: 0.09, life: 0.32 }); }
