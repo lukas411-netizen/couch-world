@@ -98,3 +98,11 @@ const P_body = (t: any) => t.g;
   }
   view(0, 1.3, Math.max(3.4, items.length * gap / 2 + 0.6)); r.render(sc, cam);
 };
+// one hand-made mini alone on a plain light background (a reference picture for Meshy's image-to-3D)
+(window as any).solo = async (name: string, ry = 0.35) => {
+  sc.background = new THREE.Color(0x9aa3ad);
+  const mk: any = { olive: () => olive(), nib: () => pepperoniNib('cut'), pickle: () => pickle2('whole') };
+  const g = mk[name]().g; g.rotation.y = ry; sc.add(g); g.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
+  view(c.x, c.y, Math.max(s.x, s.y) * 0.62); r.render(sc, cam);
+};
