@@ -39,7 +39,7 @@ export function upBuy(id: UpId) {
 export type Who = 'dad' | 'mom' | 'lulu' | 'iris' | 'george' | 'all';
 export interface Jar { id: string; who: Who; name: string; need: Record<string, number>; perk: string; line: string }
 export const JARS: Jar[] = [
-  { id: 'flannel', who: 'dad', name: "Dad's New Flannel", need: { button: 8 }, perk: 'Cannonball knocks things further', line: 'Look at me. I look like a lumberjack.' },
+  { id: 'flannel', who: 'dad', name: "Dad's New Flannel", need: { button: 8 }, perk: "Dad's move reaches further", line: 'Look at me. I look like a lumberjack.' },
   { id: 'hair', who: 'mom', name: "Mom's Hair, Pinned Up", need: { bobbypin: 8 }, perk: 'Mom floats down slower', line: 'I knew they were all down there.' },
   { id: 'pony', who: 'lulu', name: "Lulu's Ponytail", need: { hairtie: 6 }, perk: 'Lulu steers quicker', line: 'Now nothing gets in my eyes!' },
   { id: 'drawing', who: 'iris', name: "Iris's Drawing", need: { crayon: 6 }, perk: "Iris's kick reaches further", line: 'It is the couch. From the inside.' },

@@ -1,0 +1,86 @@
+// Round 18 close-up viewer (vite dev): Dad mid-move, and the cheese ball. window.dad(move, dir, ms[]) draws him at each
+// time in a row; window.ball() draws the pickup; window.air(vy[]) draws his plain jump at each vertical speed.
+import * as THREE from 'three';
+import { CastHero } from '../../src/cast';
+import { DAD_GLB, MILA_GLB } from '../../src/cast_glb';
+import { makePower } from '../../src/world';
+const W = 1200, H = 520;
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); document.body.appendChild(r.domElement);
+r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace;
+const sc = new THREE.Scene(); sc.background = new THREE.Color(0x4a3350);
+sc.add(new THREE.HemisphereLight(0xfff4e0, 0x403050, 1.6)); const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(2, 4, 5); sc.add(d);
+const cam = new THREE.OrthographicCamera(-6, 6, 2.6, -2.6, 0.1, 100); cam.position.set(0, 1, 10); cam.lookAt(0, 1, 0);
+const mk = async (glb: string, x: number) => { const h = await CastHero.load(glb); h.showRockets = false; for (const [n, o] of Object.entries(h.nodes)) if (/_(shades|lenses|nozzles|jets|flame_[LR])$/.test(n)) o.visible = false; h.root.position.set(x, 0, 0); sc.add(h.root); return h; };
+(window as any).dad = async (move: string, dir: number, ms: number[]) => {
+  for (const [i, t] of ms.entries()) {
+    const h = await mk(DAD_GLB, (i - (ms.length - 1) / 2) * (12 / ms.length));
+    h.steady = 1; h.play('jump', 0); h.airVy = 6; for (let k = 0; k < 30; k++) h.update(1 / 60);
+    (h as any).move(move, 0.5, dir); for (let k = 0; k < Math.round(t / 1000 * 120); k++) h.update(1 / 120);
+  }
+  r.render(sc, cam);
+};
+(window as any).air = async (vys: number[], who = 'dad') => {
+  for (const [i, vy] of vys.entries()) {
+    const h = await mk(who === 'dad' ? DAD_GLB : MILA_GLB, (i - (vys.length - 1) / 2) * (12 / vys.length));
+    h.play(vy > 0 ? 'jump' : 'fall', 0); h.airVy = vy; for (let k = 0; k < 60; k++) h.update(1 / 60);
+  }
+  r.render(sc, cam);
+};
+(window as any).ball = () => {
+  for (let i = 0; i < 2; i++) { const pw = makePower('puff', i ? 1.2 : -1.2, 1); pw.m.scale.setScalar(3); pw.m.getObjectByName('wob')!.rotation.y = i ? 0.9 : -0.3; sc.add(pw.m); }
+  r.render(sc, cam);
+};
+(window as any).ready = true;
+// ---- close-ups for Luke's second note: armpits with the arms up, the can, the swig
+import { makeCan } from '../../src/family';
+(window as any).zoom = (cx: number, cy: number, half: number, ry = 0) => { cam.left = -half * W / H; cam.right = half * W / H; cam.top = half; cam.bottom = -half; cam.updateProjectionMatrix(); cam.position.set(cx + Math.sin(ry) * 10, cy, Math.cos(ry) * 10); cam.lookAt(cx, cy, 0); r.render(sc, cam); };
+const withCan = (h: CastHero) => { const can = makeCan(); can.scale.setScalar(1.45); can.position.set(0.012, -0.095, 0.055); can.rotation.set(1.35, 0, 0.1); h.nodes.Hand_R?.add(can); h.can = can; return h; };
+/** Dad in a row: each entry is [what, value, turn]. what: 'air' (value = vy), 'sit' (value = sip 0..1) */
+(window as any).row = async (items: [string, number, number][], gap = 1.6) => {
+  for (const [i, [what, v, ry]] of items.entries()) {
+    const h = withCan(await mk(DAD_GLB, (i - (items.length - 1) / 2) * gap));
+    if (what === 'air') { h.play(v > 0 ? 'jump' : 'fall', 0); h.airVy = v; }
+    else { h.seat = 'dad'; h.sip = v; }
+    h.twirl = ry; for (let k = 0; k < 60; k++) h.update(1 / 60);
+  }
+  r.render(sc, cam);
+};
+(window as any).meshes = async () => { const h = await mk(DAD_GLB, 0); const out: string[] = []; h.root.traverse((o: any) => { if (o.isMesh) out.push([o.name, o.isSkinnedMesh ? 'skinned' : 'rigid', o.parent?.name, o.geometry.attributes.position.count, o.material?.name, '#' + o.material?.color?.getHexString(), o.material?.map ? 'map' : '', o.material?.side, o.visible].join(' | ')); }); return out.join('\n'); };
+(window as any).hide = (names: string[]) => sc.traverse((o: any) => { if (names.includes(o.name)) o.visible = false; });
+
+/** where his mouth is (a green dot) and where the can is (a white one): for fitting the swig. Returns the gap. */
+const MOUTH = new THREE.Vector3(0, -0.008, 0.105);
+(window as any).MOUTH = MOUTH;
+(window as any).fit = async (iters = 400) => {
+  const h = withCan(await mk(DAD_GLB, 0)); h.seat = 'dad'; h.sip = 1;
+  const S = [-1.35, 0.9, 0.1, -1.85, 0, 0.5, 0, 0, 0]; (window as any).__sip = S;
+  const tgt = new THREE.Vector3(), cp = new THREE.Vector3(), el = new THREE.Vector3(), ch = new THREE.Vector3();
+  const err = () => {
+    h.update(0); h.update(0); h.root.updateWorldMatrix(true, true);
+    const head = h.nodes.Head; tgt.copy(MOUTH).set(MOUTH.x, MOUTH.y, MOUTH.z); head.localToWorld(tgt);
+    // the can's middle belongs in front of and a little under his lips (it is tipped back toward them)
+    const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(h.root.getWorldQuaternion(new THREE.Quaternion()));
+    tgt.addScaledVector(fwd, 0.085 * 1.7).y -= 0.04 * 1.7;
+    h.can!.getWorldPosition(cp); h.nodes.LowerArm_R.getWorldPosition(el); h.nodes.Chest.getWorldPosition(ch);
+    // keep the elbow out to his side and no higher than his shoulder, so the arm does not go through his chest
+    const elbowIn = Math.max(0, 0.42 - Math.abs(el.x - ch.x)), elbowUp = Math.max(0, el.y - ch.y - 0.05);
+    return cp.distanceTo(tgt) + elbowIn * 0.6 + elbowUp * 0.6;
+  };
+  let best = err(), step = 0.3;
+  for (let it = 0; it < iters; it++) { let moved = false; for (let k = 0; k < 6; k++) for (const sg of [1, -1]) { S[k] += sg * step; const e2 = err(); if (e2 < best - 1e-5) { best = e2; moved = true; } else S[k] -= sg * step; } if (!moved) step *= 0.6; if (step < 0.002) break; }
+  err(); const dot = (p: THREE.Vector3, col: number) => { const s = new THREE.Mesh(new THREE.SphereGeometry(0.02), new THREE.MeshBasicMaterial({ color: col, depthTest: false })); s.position.copy(p); s.renderOrder = 9; sc.add(s); };
+  if ((window as any).dots) { const mw = MOUTH.clone(); h.nodes.Head.localToWorld(mw); dot(mw, 0x00ff00); }
+  r.render(sc, cam);
+  return JSON.stringify({ S: S.map((x) => +x.toFixed(3)), best });
+};
+// ---- the couch on its own
+import { COUCH_GLB } from '../../src/cast_glb';
+import { loadCouch } from '../../src/family';
+(window as any).couch = async (ry = 0.35, hide: string[] = []) => {
+  const g = await loadCouch(COUCH_GLB); (window as any).__couch = g; sc.add(g); g.rotation.y = ry;
+  const out: string[] = []; g.traverse((o: any) => { if (hide.includes(o.name)) o.visible = false; const b = new THREE.Box3().setFromObject(o); out.push(`${'  '.repeat((() => { let d = 0, p = o; while (p.parent && p !== g) { d++; p = p.parent; } return d; })())}${o.name || '(none)'} ${o.isMesh ? 'mesh ' + o.material.name + ' v' + o.geometry.attributes.position.count : ''} y ${b.min.y.toFixed(2)}..${b.max.y.toFixed(2)} x ${b.min.x.toFixed(2)}..${b.max.x.toFixed(2)} z ${b.min.z.toFixed(2)}..${b.max.z.toFixed(2)}`); });
+  cam.left = -2.6 * W / H * 0.5; cam.right = 2.6 * W / H * 0.5; cam.top = 1.9; cam.bottom = -0.7; cam.updateProjectionMatrix(); cam.position.set(0, 2.2, 10); cam.lookAt(0, 0.6, 0); r.render(sc, cam);
+  return out.join('\n');
+};
+import { KEIRA_GLB } from '../../src/cast_glb';
+(window as any).kidsit = async () => { let i = 0; for (const [glb, ry] of [[KEIRA_GLB, 0], [MILA_GLB, 0], [KEIRA_GLB, -1.3], [KEIRA_GLB, 1.3]] as const) { const h = await mk(glb, (i++ - 1.5) * 1.5); h.seat = 'kid'; h.twirl = ry; for (let k = 0; k < 60; k++) h.update(1 / 60); } r.render(sc, cam); };
