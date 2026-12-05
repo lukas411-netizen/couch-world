@@ -24,7 +24,7 @@ const BDAY = document.body.dataset.edition === 'bday';
 import { Audio } from './audio';
 import { Particles, makeSky, makeStars, makeCloud, popText, WEIRD_STAGES, cloudMat } from './fx';
 import { WeirdScenery } from './weird';
-import { makeCouchWall, makeFurniture, FINDS, zoneAt, ZONES, SPECIAL } from './couch';
+import { makeCouchWall, makeFurniture, FINDS, zoneAt, ZONES, SPECIAL, PLAT_STYLE, SPRING_HALF } from './couch';
 const FIND_NAMES: Record<string, string> = Object.fromEntries(FINDS.map((f) => [f.id, f.name]));
 import { Gaze } from './eye';
 import { Book, ENTRIES as BOOK_ENTRIES, bookId } from './book';
@@ -1664,7 +1664,7 @@ function land(p: Platform) {
     particles.emit(B.x, top, 0.1, 6, { color: [0xd8b898, 0xeee2cc], speed: 1.5, up: 0.6, size: 0.1, life: 0.5, grow: 1 });
     return;
   }
-  if (p.type === 'spring') {
+  if (p.type === 'spring' && !(PLAT_STYLE === 'a' && SOLO && Math.abs(B.x - p.x) > SPRING_HALF)) {   // round 20 (Luke: "if you land beside it's a normal bounce")
     B.vy = SPRING; gum = false; goal('spring'); launchFx();
     if (SOLO && meta.knobs(top * METERS).snap) {
       // round 5: rusty springs. One good bounce and it snaps
@@ -1713,7 +1713,7 @@ function land(p: Platform) {
     audio.clink();
     return;
   }
-  if (p.type === 'crumble') { level.breakPlatform(p); audio.crumble(); }
+  if (p.type === 'crumble') { level.breakPlatform(p); audio.crumble(); if (PLAT_STYLE === 'a' && !p.look) fluffPoof(p); }
   if (p.type === 'star' && (p.star || p.look === 'breath')) { gum = false; startDive(); return; }
   if (BDAY && p.look === 'remote') {
     chan = chan >= 13 ? 2 : chan + 1; goal('channel');
@@ -4219,6 +4219,14 @@ function heroSayOnce(key: string, lines: string[], delay = 0, later = 0.3) {
   if (n >= lines.length && Math.random() > later) return;
   HS.said[key] = n + 1; heroSay(n < lines.length ? lines[n] : lines[Math.floor(Math.random() * lines.length)], 3, delay);
 }
+/** round 20 (Luke: "one that maybe only gets one bounce and explodes into a puff of fluff (maybe he says something like that
+ *  when he bounces, a puff of fluff!)"): the patched cushion is gone in a cloud of stuffing */
+function fluffPoof(p: Platform) {
+  for (const pc of p.pieces ?? []) pc.m.visible = false;
+  particles.emit(p.x, p.y + 0.1, 0.2, 34, { color: [0xffffff, 0xf6efe2, 0xe8dfd0], speed: 3.2, up: 1.4, size: 0.26, life: 0.9, spread: p.w * 0.5, grow: 0.5 });
+  particles.emit(p.x, p.y, 0.2, 10, { color: [0xb5713a, 0x8a5a30], speed: 2.4, up: 1.2, size: 0.09, life: 0.7, spread: p.w * 0.4 });
+  heroSayOnce('fluff', ['A puff of fluff!', 'Huh. Fluff.', 'That one was mended.'], 0.15, 0.12);
+}
 function heroSayStep(dt: number) {
   if (!HS.el || HS.t <= 0) return;
   HS.t -= dt; if (HS.t <= 0 || state !== 'play') { HS.t = 0; HS.el.classList.remove('on'); }
@@ -4742,6 +4750,7 @@ function step(dt: number) {
   }
 
   level.target.x = B.x; level.target.y = B.y; level.target.flame = Math.max(0, level.target.flame - dt);
+  level.view.x = camera.position.x; level.view.y = camera.position.y; level.view.d = camera.position.z;
   level.update(dt, time);
   // spawn pop-in for the intro platforms
   for (const p of level.platforms) {
@@ -5256,6 +5265,7 @@ function warm() {
   (window as any).__r17 = { get level() { return level; }, get B() { return B; }, get puffT() { return puffT; }, get cp() { return cp; }, get pit() { return pit; }, get rst() { return rst; }, setMove: setDadMove, dadTap, roomSay, at() { return toScreen(B.x, B.y + 1.0); }, R17, heroSay, rest() { pitDue = true; pitFloor = zoneAt(Math.floor(maxY * METERS)).index; },
     brick(dy = 3) { const p = level.platforms.filter((q) => q.type === 'normal' && !q.look && q.y > B.y + dy - 1.5).sort((a, b) => a.y - b.y)[0]; if (!p) return null; const h = makeBrickMan(p); level.hazards.push(h); level.scene.add(h.m); return { x: p.x, y: p.y }; },
     puff(dx = 1.2, dy = 2.5) { const pw = makePower('puff', B.x + dx, B.y + dy); level.powers.push(pw); level.scene.add(pw.m); return pw; } };
+  (window as any).__r20 = { makeLife, LIFE, standOut };   // round 20 review pictures
   (window as any).__r9 = { trail, wind, R9, R10, run, fam, poke, secret, newBest, closeCall, sightsStep, pop, toast, get flickObj() { return flick; }, get lastMark() { return lastMark; }, frame0: () => room!.frames[0], get flick() { return flick; }, spots() { const v = new THREE.Vector3(), at = (o: THREE.Object3D, dy = 0) => { o.getWorldPosition(v); return toScreen(v.x, v.y + dy, v.z); }; const d = kids[4] as any; return { dad: at(d.nodes?.Head ?? d.root, d.nodes?.Head ? 0.05 : 1.1), george: at(kids[2].root, 0.16), picture: at(room!.frames[0], -0.35), mom: at((kids[3] as any).nodes?.Head ?? kids[3].root, (kids[3] as any).nodes?.Head ? 0.05 : 1.0) }; }, sim(secs: number) { const t0 = time; let seen = state === 'play', topT = time, top = maxY, stuck = false; while (time - t0 < secs) { step(STEP); step(STEP); updateCamera(STEP * 2); if (maxY > top + 0.5) { top = maxY; topT = time; } if (time - topT > 25) { stuck = true; break; } if (state === 'play') seen = true; else if (seen && state !== 'launch' && state !== 'dive') break; } if (stuck) return { m: Math.floor(maxY * METERS), t: time - t0, state: 'STUCK', wind: 0, last: level.platforms.filter((q) => !q.broken && Math.abs(q.y - B.y) < 9).map((q) => `${q.type}${(q as any).spare ? '*' : ''}${q.look ? ':' + q.look : ''}(${q.x.toFixed(1)},${(q.y - maxY).toFixed(1)},w${q.w.toFixed(1)})`).concat(level.combs.map((c) => `comb(${c.x.toFixed(1)},${(c.y - maxY).toFixed(1)})`), [`B(${B.x.toFixed(1)},${(B.y - maxY).toFixed(1)})`]) }; return { m: Math.floor(maxY * METERS), t: time - t0, state, wind: wind.env, saves: R9.saves, roll: R9.rollMax, last: trail.filter((e) => e.t > time - 5).map((e) => e.tag + '@' + (time - e.t).toFixed(1)) }; } };
   (window as any).__r7 = { GEO, startSpit, get outro() { return outro; } };
   (window as any).__game = { tiltOn: () => { tiltAsked = true; enableTilt(); }, get tilt() { return tilt; }, scenery, book, get daily() { return dailyRun; }, camera, gaze, curse, tag, get combo() { return combo; }, charges, hz: { makePeeper, makeMoth, makeSnapper, makeLantern, makeSockWorm, makeLolly, makeBall, makeTeeth, makeComb, makeKeys, makePower }, scene, get state() { return state; }, get kids() { return kids; }, play, boost, kick, audio, get kickCD() { return kickCD; }, B, openSkins, gameOver, startDive, level, collectPower, land, get catching() { return catching; }, STAGE, renderer, get hold() { return hold; }, get ride() { return ride; }, get camY() { return camY; }, get maxY() { return maxY; }, get runBolts() { return runBolts; }, particles };
