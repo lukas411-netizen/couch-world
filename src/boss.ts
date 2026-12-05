@@ -16,7 +16,12 @@
 //   GLOATING    it comes down to laugh in his face. Also an opening.
 // At five chores left it turns to PAGE TWO: everything quicker, more notes, two lines.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Audio } from './audio';
+
+// Luke 2026-12-04: "i like the shiny plastic look for stuff" (and the flat paper list hassle "didn't look right"). So the boss
+// is a chunky toy: the list is clipped to a fat glossy clipboard, with a chrome clip, a glossy pen and glossy gloves.
+const gloss = (color: number, o: THREE.MeshPhysicalMaterialParameters = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.22, clearcoat: 0.8, clearcoatRoughness: 0.2, envMapIntensity: 0.6, ...o });
 
 export const CHORES = ['Gutters', 'Garbage', 'Lawn', 'Leaky tap', 'Garage', 'Squeaky door', 'Light bulb', 'Dishes', 'Call your mom', 'Get off the couch'];
 export const BOSS_NAME = 'THE HONEY-DO LIST';
@@ -100,7 +105,7 @@ export function makeArena(y: number, halfW: number) {
 }
 
 // ---------------------------------------------------------------- the list itself
-const PW = 1.8, PH = 2.7, S = 1.28, HH = PH * S / 2, HW = PW * S / 2;   // built PW x PH, drawn S times bigger; HH and HW are its real half height and half width
+const PW = 1.8, PH = 2.7, S = 1.28, HH = (PH + 0.3) * S / 2, HW = (PW + 0.3) * S / 2;   // built PW x PH, drawn S times bigger; HH and HW are its real half height and half width
 function drawList(c: HTMLCanvasElement, done: number, page2: boolean) {
   const g = c.getContext('2d')!, W = c.width, H = c.height;
   g.fillStyle = page2 ? '#fff1dc' : '#fffbe6'; g.fillRect(0, 0, W, H);
@@ -143,7 +148,7 @@ export class BossFight {
   private armL = new THREE.Group(); private armR = new THREE.Group(); private pen = new THREE.Group(); private shadow: THREE.Mesh; private stars = new THREE.Group();
   private bar: HTMLElement; private dbar: HTMLElement; private sayEl: HTMLElement; private sayT = 0; private tauntN = 0; private said: Record<string, number> = {};
   private hoverY: number; private els: HTMLElement[] = [];
-  private noteGeo = new THREE.PlaneGeometry(0.46, 0.46); private noteMat = new THREE.MeshBasicMaterial({ color: 0xffe14a, side: THREE.DoubleSide }); private noteTop = new THREE.MeshBasicMaterial({ color: 0xe8b800, side: THREE.DoubleSide });
+  private noteGeo = new THREE.BoxGeometry(0.46, 0.46, 0.06); private noteMat = gloss(0xffe14a, { emissive: 0x7a6200 }); private noteTop = new THREE.MeshBasicMaterial({ color: 0xe8b800, side: THREE.DoubleSide });
   private red = new THREE.MeshBasicMaterial({ color: 0xe0352f, transparent: true, opacity: 0.9 });
 
   constructor(private env: BossEnv) {
@@ -156,10 +161,11 @@ export class BossFight {
     this.paper = new THREE.Mesh(pg, new THREE.MeshStandardMaterial({ map: this.tex, roughness: 0.9, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: this.tex, emissiveIntensity: 0.45 }));
     this.rest = (pg.attributes.position.array as Float32Array).slice();
     this.g.add(this.paper);
-    const cream = new THREE.MeshStandardMaterial({ color: 0xf3e8c4, roughness: 0.8, emissive: 0x3a3424 }), ink = new THREE.MeshStandardMaterial({ color: 0x231a1a, roughness: 0.6 }), white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, emissive: 0x555555 });
-    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, PW + 0.16, 14), cream); roll.rotation.z = Math.PI / 2; roll.position.y = PH / 2; this.g.add(roll);
-    const curl = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, PW + 0.06, 12), cream); curl.rotation.z = Math.PI / 2; curl.position.set(0, -PH / 2, 0.06); this.g.add(curl);
-    const mag = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.1, 18), new THREE.MeshStandardMaterial({ color: 0xe0352f, roughness: 0.3, emissive: 0x501010 })); mag.rotation.x = Math.PI / 2; mag.position.set(0.62, PH / 2, 0.16); this.g.add(mag);
+    const ink = gloss(0x231a1a), white = gloss(0xffffff, { emissive: 0x444444 }), chrome = gloss(0xdfe6ee, { metalness: 0.75, roughness: 0.16 });
+    const board = new THREE.Mesh(new RoundedBoxGeometry(PW + 0.34, PH + 0.3, 0.2, 4, 0.1), gloss(0x16a394, { emissive: 0x06302c })); board.position.set(0, 0.03, -0.13); this.g.add(board);
+    const clip = new THREE.Mesh(new RoundedBoxGeometry(0.95, 0.26, 0.26, 4, 0.08), chrome); clip.position.set(0, PH / 2 + 0.06, 0.02); this.g.add(clip);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.04, 8, 18), chrome); ring.position.set(0, PH / 2 + 0.26, -0.05); this.g.add(ring);
+    for (const s of [-1, 1]) { const rivet = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), chrome); rivet.position.set(s * 0.32, PH / 2 + 0.06, 0.15); this.g.add(rivet); }
     for (const s of [-1, 1]) {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.23, 18, 14), white); eye.scale.z = 0.45; eye.position.set(s * 0.38, 0.95, 0.07); this.g.add(eye); this.eyes.push(eye);
       const pu = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), ink); pu.scale.z = 0.4; pu.position.set(s * 0.38, 0.95, 0.17); this.g.add(pu); this.pupils.push(pu);
@@ -169,11 +175,11 @@ export class BossFight {
     const teeth = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.07, 0.02), new THREE.MeshBasicMaterial({ color: 0xffffff })); teeth.position.set(0, -0.035, 0.01); this.mouth.add(teeth);
     // arms: thin, black, with white cartoon gloves; the right one has the pen
     for (const [arm, s] of [[this.armL, -1], [this.armR, 1]] as const) {
-      const a = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.75, 8), ink); a.position.y = -0.375; arm.add(a);
+      const a = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.75, 8), ink); a.position.y = -0.375; arm.add(a);
       const hand = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), white); hand.position.y = -0.8; arm.add(hand);
-      arm.position.set(s * (PW / 2 + 0.02), 0.35, 0.05); arm.rotation.z = s * 0.6; this.g.add(arm);
+      arm.position.set(s * (PW / 2 + 0.16), 0.35, -0.05); arm.rotation.z = s * 0.6; this.g.add(arm);
     }
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 1.15, 10), new THREE.MeshStandardMaterial({ color: 0xe0352f, roughness: 0.35, emissive: 0x401010 })); this.pen.add(body);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 1.15, 12), gloss(0xe0352f, { emissive: 0x401010 })); this.pen.add(body);
     const tip = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.22, 10), ink); tip.position.y = -0.68; tip.rotation.z = Math.PI; this.pen.add(tip);
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.2, 10), ink); cap.position.y = 0.55; this.pen.add(cap);
     this.pen.position.y = -0.95; this.armR.add(this.pen);
@@ -406,7 +412,7 @@ export class BossFight {
     const sq = 1 + this.flash * 0.12; this.g.scale.set(sq * S, (2 - sq) * S, S);
     // the paper ripples, more toward the bottom
     const pos = this.paper.geometry.attributes.position as THREE.BufferAttribute, a = pos.array as Float32Array, r = this.rest;
-    for (let i = 0; i < a.length; i += 3) { const yy = r[i + 1], k = (PH / 2 - yy) / PH; a[i + 2] = Math.sin(this.t * 5 + yy * 3.2) * 0.07 * k; a[i] = r[i] + Math.sin(this.t * 3.1 + yy * 2) * 0.035 * k; }
+    for (let i = 0; i < a.length; i += 3) { const yy = r[i + 1], k = (PH / 2 - yy) / PH; const kk = Math.max(0, k - 0.45) * 1.8; a[i + 2] = (0.5 + 0.5 * Math.sin(this.t * 5 + yy * 3.2)) * 0.12 * kk * kk; }
     pos.needsUpdate = true;
     (this.paper.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.45 + this.flash * 1.6;
     // face: it watches him; laughing flaps the mouth; dizzy sends the pupils round
@@ -426,7 +432,7 @@ export class BossFight {
     // sticky notes
     const g = 13, T = P2 ? 1.0 : 1.2;
     for (const n of [...this.notes]) {
-      if (n.wait > 0) { n.wait -= dt; if (n.wait > 0) continue; n.x = this.x - HW; n.y = this.y + 1.2; n.vx = (n.tx - n.x) / T; n.vy = (F + 0.2 - n.y + 0.5 * g * T * T) / T; n.m.visible = true; }
+      if (n.wait > 0) { n.wait -= dt; if (n.wait > 0) continue; n.x = this.x - HW - 0.3; n.y = this.y + 1.2; n.vx = (n.tx - n.x) / T; n.vy = (F + 0.2 - n.y + 0.5 * g * T * T) / T; n.m.visible = true; }
       if (n.down > 0) { n.down -= dt; n.m.scale.setScalar(Math.max(0.01, Math.min(1, n.down * 3))); if (n.down <= 0) this.noteGone(n); continue; }
       n.t += dt; n.vy -= g * dt; n.x += n.vx * dt; n.y += n.vy * dt;
       n.m.position.set(n.x, n.y, 0.7); n.m.rotation.z = n.t * 7; n.m.rotation.x = Math.sin(n.t * 9) * 0.5;
