@@ -142,6 +142,9 @@ export function noHassles(m: number) { return m < CALM_TO || (m >= STORM_FROM - 
 /** the highest boss beaten, kept for good: the only thing that lets a climb start higher up */
 export function bossDone(): number { return Number(read('boss.v1', 0)) || 0; }
 export function bossSet(m: number) { if (m > bossDone()) write('boss.v1', m); }
+/** the level picked on the Levels page */
+export function levelPick(): number { return Number(read('level.v1', 0)) || 0; }
+export function levelPickSet(n: number) { write('level.v1', n); }
 export function stageAt(m: number) { return Math.max(0, Math.min(STAGES.length - 1, Math.floor(m / 500))); }
 export function knobs(m: number): Knobs {
   const s = stageAt(m), storm = m >= STORM_FROM && m < BOSS_AT;

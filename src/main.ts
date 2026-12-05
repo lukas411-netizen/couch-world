@@ -55,6 +55,8 @@ import { load as loadSave, store, K, STAGE } from './save';
 import { fontsReady } from './fonts';
 import { BossFight, makeArena, bossCss } from './boss';
 import { CheeseFight } from './boss2';
+import * as LVL from './levels';
+import { makeLevelsUi, type LevelsUi } from './levelsui';
 import { makeTruck } from './truck';
 import { makeCheese } from './cheese';
 
@@ -1389,10 +1391,10 @@ function play(who?: number, daily?: boolean, now = false) {
   audio.setIntensity(1);
   audio.click();
   if (state === 'over') toTitle();
-  outro = null;
+  outro = null; levelWon = null; levelDoneT = 0;
   if (SOLO) {
     // out of the living room and onto the big sofa at the bottom of the couch (or, by the elevator, at a 500 m mark)
-    setupRun(dailyRun ? 0 : BOSS_LINK ? BOSS_MARKS[BOSS_N] - 6 : Number(params.get('from')) || liftNow());   // ?boss: just under the boss. A boss beaten since the game was opened: from its cushion
+    setupRun(dailyRun ? 0 : BOSS_LINK ? BOSS_MARKS[0] - 6 : Number(params.get('from')) || liftNow());   // ?boss: just under the boss. A boss beaten since the game was opened: from its cushion
     leaveRoom();
     kids.forEach((k, i) => { k.root.visible = i === who; });
     bob.root.scale.setScalar(me().scale); bob.root.position.set(0, run.base, 0);
@@ -1956,7 +1958,7 @@ function showRecap(score: number, isBest: boolean, prevBest: number) {
   const recap = $('recap'); recap.classList.remove('skip');
   recap.onclick = (e) => { if (!(e.target as HTMLElement).closest('button')) recap.classList.add('skip'); };
   const zone = zoneOf(score), nz = nextZone(score);
-  $('overTitle').textContent = cameOut() ? 'You made it out!' : isBest ? 'Your highest climb yet!' : score >= prevBest * 0.8 && score > 30 ? 'So close to your best' : score < 20 ? 'Oof. Shake it off' : 'Nice climb';
+  $('overTitle').textContent = cameOut() && levelWon ? `Level ${levelWon.n} beaten!` : cameOut() ? 'You made it out!' : isBest ? 'Your highest climb yet!' : score >= prevBest * 0.8 && score > 30 ? 'So close to your best' : score < 20 ? 'Oof. Shake it off' : 'Nice climb';
   show(ui.newBest, isBest);
   countUp(ui.overScore, score, (n) => n + ' m', 300);
   if (SOLO) { lastRun = { m: score, floor: zone.name, idx: ZONES.indexOf(zone) + 1, who: me().name, face: faces[Math.max(0, kids.indexOf(bob as Buddy))] ?? '', daily: dailyRun, out: cameOut(), best: isBest }; show($('shareBtn'), true); }
@@ -1981,7 +1983,7 @@ function showRecap(score: number, isBest: boolean, prevBest: number) {
     }
   }
   const firstTime = isBest && zone.m > 0 && prevBest < zone.m;
-  $('overZone').innerHTML = cameOut() ? 'All the way up and out of the couch.' : firstTime ? `You made it to <b>${zone.name}</b> for the first time!` : `You climbed to <b>${zone.name}</b>.`;
+  $('overZone').innerHTML = cameOut() && levelWon ? `<b>${levelWon.bossName}</b> is done.` : cameOut() ? 'All the way up and out of the couch.' : firstTime ? `You made it to <b>${zone.name}</b> for the first time!` : `You climbed to <b>${zone.name}</b>.`;
   // what came back with you, one row at a time
   const rows = $('overRows'); rows.innerHTML = '';
   let i = 2;
@@ -2022,7 +2024,8 @@ function showRecap(score: number, isBest: boolean, prevBest: number) {
   const nx = $('overNext'); nx.style.setProperty('--i', String(i));
   nx.innerHTML = SOLO ? '' : !isBest && prevBest - score > 0 && prevBest - score <= 60 ? `Next: just <b>${prevBest - score + 1} m</b> more beats your best.`
     : nz ? `Next: <b>${nz.name}</b> is ${nz.m - score} m higher.` : 'Next: see how far past the light you can get.';
-  if (cameOut()) nx.innerHTML = 'Next: <b>do it again</b> as somebody else.';
+  if (cameOut() && levelWon) { const nxt = LVL.levelDef(levelWon.n + 1); nx.innerHTML = nxt.n > levelWon.n && nxt.ready ? `Next: <b>Level ${nxt.n}, ${nxt.name}</b>` : 'Next: <b>more levels are on the way.</b>'; }
+  else if (cameOut()) nx.innerHTML = 'Next: <b>do it again</b> as somebody else.';
   else if (SOLO) {
     // the one next thing: the first goal still open on a floor already reached
     const top = floorAt(Math.max(score, prevBest)), gi = GOALS_OFF ? -1 : FLOORS.findIndex((f, k) => k <= top && goals[k] < f.need);
@@ -2053,6 +2056,8 @@ function fitRecap() {
 // living room, full size again, and the family is awake for once. Then the recap. Same room, same crack, the jump-in run backwards.
 const END_M = meta.TOP_M;   // round 5 (Luke 2026-12-01): the way out is at the very top, 10,000 m
 const OUT_DARK = 0.45, OUT_POP = 1.25, OUT_END = 4.6;
+/** the level whose boss was just beaten: the ticket says so, and the next climb is the next level */
+let levelWon: LVL.LevelDef | null = null;
 let outro: null | { t: number; who: number; lit: boolean; landed: boolean; spit?: boolean; acted?: boolean } = null;
 function exitSkip() { ACT.over = true; }
 /** true only for the real way out at the top (a fall also ends in the living room now, but nobody made it out) */
@@ -3966,7 +3971,12 @@ function buildPicker() {
   });
   // round 11: the fifth snapshot is the Spotlight (outfits and the workshop)
   if (SOLO) { const sb = document.createElement('button'); sb.className = 'fam spotfam'; sb.style.setProperty('--r', '4deg'); sb.setAttribute('aria-label', 'The Shop: plaid shirts');
-    sb.innerHTML = '<i></i><b>Shop</b><span id="spotDot" class="dot hidden"></span>'; sb.onclick = () => openSpot('looks'); who.appendChild(sb); }
+    sb.innerHTML = '<i></i><b>Shop</b><span id="spotDot" class="dot hidden"></span>'; sb.onclick = () => openSpot('looks'); who.appendChild(sb);
+    // the Levels photo and its page (levelsui.ts). A tap on a level picks it and Dad jumps straight in
+    if (!levelsUi) levelsUi = makeLevelsUi({ oldBoss: () => meta.bossDone(), minisDone: () => 0,
+      pick: (d) => { LV = d; levelPickStore(d.n); setHome(); audio.click(); play(BDAY ? heroSel : undefined, BDAY ? false : undefined); },
+      opened: () => { audio.click(); sheetUp = 'levels'; }, closed: () => { if (sheetUp === 'levels') sheetUp = ''; } });
+    who.appendChild(levelsUi.button); levelsUi.setNow(LV.n); }
   if (!canPlay(heroSel)) heroSel = SOLO ? 4 : 0;
   pickFam(heroSel, false);
 }
@@ -4011,7 +4021,7 @@ function nearJar() {
 }
 let liftSel = -1;
 /** where a climb may start: the bottom, and nothing else until the first boss is beaten. After that its cushion, and (with the elevator) the stops above it */
-function startStops() { if (!SOLO || !bossCp) return [0]; return [0, ...BOSS_MARKS.filter((k) => k <= bossCp)]; }
+function startStops() { return [0]; }   // the levels: every climb is a level from its bottom
 function liftNow() { if (!SOLO) return 0; const st = startStops(); return st.includes(liftSel) ? liftSel : st[st.length - 1]; }
 function setLiftUi() {
   const b = document.getElementById('liftBtn'); if (!b) return;
@@ -4037,6 +4047,7 @@ function askStep() {
   askEl.style.setProperty('--tail', Math.min(120, Math.max(14, p.x - 18)) + 'px');
 }
 setPlaying(() => (heroIdxSafe() === 1 ? 'mila' : 'keira'));
+let levelsUi: LevelsUi | null = null;
 function setHome() {
   const best = save.best, nz = nextZone(best), lad = document.getElementById('homeLadder');
   if (!lad) return;
@@ -4045,6 +4056,7 @@ function setHome() {
   $('climbNext').innerHTML = best <= 0 ? `First stop: <b>${ZONES[1].name}</b>, ${ZONES[1].m} m up`
     : nz ? `${nz.m - best} m to <b>${nz.name}</b>` : SOLO && best < END_M ? `${END_M - best} m to <b>the way out</b>` : `Past <b>${zoneOf(best).name}</b>, nobody knows`;
   if (SOLO) {
+    $('climbBest').textContent = ''; $('climbNext').innerHTML = `<b>Level ${LV.n}</b> &middot; ${LV.name}`; levelsUi?.setNow(LV.n);
     const set = (id: string, t: string) => { const el = document.getElementById(id); if (el) el.textContent = t; };
     set('floorsN', (GOALS_OFF ? (save.best > 0 ? floorAt(save.best) + 1 : 0) : goalsDone(goals)) + '/' + FLOORS.length); set('quotesN', String(banter.heardLoad().size)); set('boxN', meta.jarsFull().size + '/' + meta.JARS.length); set('shopN', String(meta.pennies()));
     { const any = spot.clothesToBuy(); show($('shopDot'), meta.UPGRADES.some((u) => { const p = meta.upPrice(u.id); return p > 0 && p <= meta.pennies(); })); const sd = document.getElementById('spotDot'); if (sd) show(sd, any); }
@@ -5014,6 +5026,7 @@ function step(dt: number) {
       const m = Math.floor(maxY * METERS);
       if (SOLO && run.startM <= FLOORS[9].m && m >= FLOORS[9].m && goals[9] < FLOORS[9].need && m - FLOORS[9].m > goals[9]) goalSet(9, Math.min(m, FLOORS[10].m) - FLOORS[9].m);
       if (SOLO && m >= END_M && !outro && state === 'play') { goal('out', 1, END_M - 1); startOutro(); }
+      if (SOLO && levelDoneT > 0 && state === 'play' && !outro && (levelDoneT -= dt) <= 0) { levelDoneT = 0; levelWon = LV; startOutro(); }
       if (SOLO && state === 'play') twistStep(dt, m);
       if (SOLO && m >= restNext && m < END_M - 150) { restNext += REST_EVERY; pitDue = true; pitFloor = zoneAt(m).index; }
       if (SOLO) {
@@ -5169,10 +5182,18 @@ function step(dt: number) {
 // Claude's reading of the tap: on the ground a tap jumps; in the air a tap is his kick (or the football).
 // Luke 2026-12-05: "also do another boss for 2000 meters ... the first boss earns you the kick". Two bosses: the list at 1000 m,
 // the big cheese at 2000 m. ?boss is the first, ?boss=2 the second (he has the kick there). ?bossm=40 puts them at 40 m and 80 m.
-const BOSS_MARKS = params.has('bossm') ? [Math.max(20, Number(params.get('bossm')) || 40), Math.max(20, Number(params.get('bossm')) || 40) * 2] : [1000, 2000];
-const BOSS_N = params.get('boss') === '2' ? 1 : 0;
+// Luke 2026-12-05 (the levels): one climb is one level with ONE final boss at the top of it (levels.ts). ?level=2 is level 2 on its own;
+// ?boss=2 still means "straight to the second boss", which is now level 2's. Without a link it is the furthest level that is open.
+const BOSS_MARKS = params.has('bossm') ? [Math.max(20, Number(params.get('bossm')) || 40)] : [LVL.LEVEL_M];
+const LEVEL_LINK = SOLO && (params.has('level') || params.get('boss') === '2');
+/** the level picked on the Levels page, kept for next time (only ever one that is open) */
+function levelPicked() { const n = Number(meta.levelPick()) || 0, far = LVL.furthest(meta.bossDone()); return n >= 1 && n <= far ? n : far; }
+function levelPickStore(n: number) { meta.levelPickSet(n); }
+let LV = LVL.levelDef(!SOLO ? 1 : params.has('level') ? Number(params.get('level')) : params.get('boss') === '2' ? 2 : levelPicked());
+if (!LV.ready) LV = LVL.levelDef(1);
+let levelDoneT = 0;
 /** his kick is the prize for the first boss: before that a tap in a climb does nothing */
-function kickOwned() { return !SOLO || bossCp >= BOSS_MARKS[0] || (BOSS_LINK && BOSS_N >= 1) || params.has('kick'); }   // ?bossm=60 puts it at 60 m, for trying the walk up to it
+function kickOwned() { return !SOLO || LV.n >= 2 || LVL.isBeaten(1, meta.bossDone()) || params.has('kick'); }   // ?bossm=60 puts it at 60 m, for trying the walk up to it
 const BOSS_LINK = SOLO && params.has('boss');
 const BOSS_RUN = 6.2, BOSS_JUMP = 12, BOSS_FLOOR = 2.9;   // run speed, jump speed (about 3.1 high), how far the cushion sits above the bottom of the screen
 // Luke 2026-12-05 (later): "the jump feels terrible and floaty ... i wish we just had a physics framework in place that things follow so consistency
@@ -5180,7 +5201,7 @@ const BOSS_RUN = 6.2, BOSS_JUMP = 12, BOSS_FLOOR = 2.9;   // run speed, jump spe
 // the jump is a short hop (12: about 2.25 high, 0.75 s) because a tap on the ground is now a jump AND a kick in one (see bossTap).
 const BOSS_G_UP = G, BOSS_G_DOWN = G;
 const STAND_TIP = +(params.get('standtip') ?? 0.04);   // Luke 2026-12-05 ("when he stops he's tilted"): stood still on straight legs he needs next to no forward pitch, whichever way he is turned   // Luke 2026-12-05 asked for a snappier jump and a quicker fall; 46 and 66 was "way worse" and left no time to kick in the air. This is 0.81 s in the air (the first build was 0.9 s at 32 both ways)
-let bossCp = params.has('bossm') ? 0 : meta.bossDone();                        // the last boss beaten since the game was opened: climbs start there (not saved: gone when the game is closed)
+let bossCp = params.has('bossm') ? 0 : LVL.beatenList(meta.bossDone()).length ? LVL.LEVEL_M : 0;                        // the last boss beaten since the game was opened: climbs start there (not saved: gone when the game is closed)
 const bossBeat = new Set<number>();
 let arena: null | { m: number; y: number; g: THREE.Group; seat: boolean; over: boolean; done: boolean } = null;
 let BOSS: BossFight | CheeseFight | null = null; const bossSeen = new Set<number>();
@@ -5232,8 +5253,8 @@ function bossBegin() {
   particles.emit(B.x, a.y + 0.05, 0.3, 16, { color: [0xd9c3a0, 0xf2e6cf, 0xffffff], speed: 2.4, up: 1.2, size: 0.12, life: 0.6, grow: 0.8, spread: 1.2 });
   document.body.classList.add('bossing'); show(ui.hint, false); if (teachEl) show(teachEl, false);
   camTargetY = a.y + halfH - BOSS_FLOOR;
-  const bi = Math.max(0, BOSS_MARKS.indexOf(a.m));
-  BOSS = new (bi === 1 ? CheeseFight : BossFight)({
+  const bi = LV.n - 1;
+  BOSS = new (LV.boss === 'cheese' ? CheeseFight : BossFight)({
     kick: kickOwned(),
     scene, audio, pops: ui.pops, emit: (x, y, z, n, o) => particles.emit(x, y, z, n, o), toScreen,
     shake: (k) => { shake = Math.max(shake, k); }, vibrate, hitStop: (t) => { hitStop = Math.max(hitStop, t); },
@@ -5329,7 +5350,7 @@ function bossStep(dt: number) {
 /** all ten ticked off: the bounce comes back, the couch's seats go on up from here, and climbs start here from now on */
 function bossWon() {
   const a = arena!, h = bob as CastHero;
-  bossBeat.add(a.m); bossCp = Math.max(bossCp, a.m); if (!params.has('bossm')) meta.bossSet(a.m); liftSel = -1; BF.end = ''; a.done = true;
+  bossBeat.add(a.m); bossCp = Math.max(bossCp, a.m); if (!params.has('bossm')) { meta.bossSet(LV.n * LVL.LEVEL_M); LVL.setBeaten(LV.n); const nx = LVL.levelDef(LV.n + 1); if (!LEVEL_LINK && nx.n > LV.n && nx.ready) levelPickStore(nx.n); } liftSel = -1; BF.end = ''; a.done = true; levelDoneT = 0.8;   // the level is beaten: up he goes, and out into the living room
   BOSS!.dispose(); BOSS = null; document.body.classList.remove('bossing');
   h.ov = null; h.tip = 0; bob.twirl = 0; bob.root.visible = true;
   level.fill(a.y + 40);
@@ -5338,7 +5359,6 @@ function bossWon() {
   B.y = a.y; B.vy = 21; BF.ground = false; bob.play('jump', 0.05); bob.kick(-9); audio.spring(); launchFx(1); shake = Math.max(shake, 0.3); refill(); vibrate(40);
   particles.emit(B.x, a.y, 0.2, 20, { color: [0xf3d9d2, 0xffffff, 0xe8c8a0], speed: 3.5, up: 1, size: 0.12, life: 0.5, grow: 1, spread: 1.6 });
   handReset(a.m); tiltRecenter(); tilt.calib = 0;
-  heroSay('And the bounce is back.', 2.2, 0.5);
 }
 /** out of health: he is knocked off the cushion and the climb is over, the same as any fall */
 function bossLost() { bossOff(); BF.end = ''; bob.root.visible = true; gameOver(); }
@@ -5768,17 +5788,25 @@ function warm() {
   const heroQ = new URLSearchParams(location.search).get('hero');
   if (BDAY && FROM_HOUSE && (heroQ === 'keira' || heroQ === 'mila')) pickHero(heroQ === 'mila' ? 1 : 0, false);
   if (BDAY && !SOLO && kids[0] instanceof CastHero && (params.has('intro') || FROM_HOUSE)) startIntro();
-  if (SOLO && room && !BOSS_LINK && (params.has('intro') || (!introSeen(FAMILY_INTRO.id) && !params.has('nointro') && !autopilot))) startStory();
+  if (SOLO && room && !BOSS_LINK && !LEVEL_LINK && (params.has('intro') || (!introSeen(FAMILY_INTRO.id) && !params.has('nointro') && !autopilot))) startStory();
   // ?boss (Luke: "create a link straight to the boss for me"): one tap (the phone needs a tap for sound and tilt) and Dad
   // starts a few seats under the boss. Falling or losing and pressing AGAIN comes back to the same place.
   if (BOSS_LINK) {
-    const go = document.createElement('button'); go.id = 'bossGo'; go.innerHTML = BOSS_N === 1 ? '<i>HASSLE No. 2</i><b>THE BIG<br>CHEESE</b><u>TAP TO FIGHT</u>' : '<i>HASSLE No. 1</i><b>THE<br>HONEY-DO<br>LIST</b><u>TAP TO FIGHT</u>';
+    const go = document.createElement('button'); go.id = 'bossGo'; go.innerHTML = LV.n === 2 ? '<i>HASSLE No. 2</i><b>THE BIG<br>CHEESE</b><u>TAP TO FIGHT</u>' : '<i>HASSLE No. 1</i><b>THE<br>HONEY-DO<br>LIST</b><u>TAP TO FIGHT</u>';
+    go.onclick = () => { go.remove(); tiltAsked = true; enableTilt(); audio.unlock(); play(4, false, true); };
+    bossCss(); document.body.appendChild(go);
+  }
+  // ?level=2 (Luke: "polish each level without having to load the whole game"): one tap and Dad is at the bottom of that level,
+  // no living room first. &from=700 starts part way up. Falling and pressing AGAIN comes back to the same level.
+  else if (LEVEL_LINK) {
+    const go = document.createElement('button'); go.id = 'bossGo'; go.innerHTML = `<i>LEVEL ${LV.n}</i><b>${LV.name.toUpperCase().replace(/ (AND|LITTLE) /, ' $1<br>')}</b><u>TAP TO PLAY</u>`;
     go.onclick = () => { go.remove(); tiltAsked = true; enableTilt(); audio.unlock(); play(4, false, true); };
     bossCss(); document.body.appendChild(go);
   }
   (window as any).__storm = { STORM, zapped, get stops() { return startStops(); }, get haz() { const h = level.hazards.map((z) => Math.round(z.y * METERS)); const w = window as any; w.__firstHz = w.__firstHz || []; w.__hzSeen = w.__hzSeen || new Set(); for (const z of level.hazards) if (!w.__hzSeen.has(z)) { w.__hzSeen.add(z); w.__firstHz.push(Math.round(z.y * METERS)); } return h; } };
   (window as any).__cheese = (x = 2.2, sc = 1) => { if (!arena) return null; const c = makeCheese(); c.g.position.set(x, arena.y, -0.3); c.g.scale.setScalar(sc); scene.add(c.g); return c; };
   (window as any).__truck = (x = 1.6, open = 0) => { if (!arena) return null; const t = makeTruck(); t.g.position.set(x, arena.y, -0.2); t.hood.rotation.z = -open; t.engine.visible = open > 0; scene.add(t.g); return t; };
+  (window as any).__level = { get now() { return LV; }, get won() { return levelWon; }, LVL };
   (window as any).__boss = { get fight() { return BOSS; }, get arena() { return arena; }, BF, get cp() { return bossCp; }, begin() { if (arena && !BOSS) { B.x = 0; arena.over = true; bossBegin(); } }, hit(n = 1) { for (let i = 0; i < n; i++) { if (BOSS) { if (BOSS.phase === 'fight') (BOSS as any).damage(1); } } } };
   (window as any).__r19 = { get dead() { return dead; }, killedBy, undies,
     /** test hook: put a creature just above him. kind 'brick' | 'bunny' | 'crumb' */
