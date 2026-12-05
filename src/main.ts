@@ -5273,8 +5273,8 @@ function bossStep(dt: number) {
       } else h.ov = null;
       (bob as any).airVy = null;
     } else { h.ov = null; if (!h.moveK) bob.play(B.vy > 1 ? 'jump' : 'fall', 0.1); (bob as any).airVy = B.vy; }
-    bob.idle = false; bob.lean = BF.ground ? 0 : THREE.MathUtils.clamp(B.vx / STEER_MAX, -1, 1) * 0.5;   // on the ground he is turned side on, and the climb's sideways lean would tip him over backwards
-    const face = moving ? cartDir * (0.75 + 0.45 * Math.min(1, Math.abs(B.vx) / 3)) : BF.ground ? THREE.MathUtils.clamp((f.x - B.x) * 0.4, -0.5, 0.5) : cartDir * 0.5;
+    bob.idle = false; { const want = BF.ground ? 0 : cartDir * Math.max(0.38, Math.min(0.85, Math.abs(B.vx) / BOSS_RUN)); bob.lean += (want - bob.lean) * Math.min(1, dt * 14); }   // Luke 2026-12-05 ("he's back to jumping leaned back"): in the air he always leans into the way he faces, as much as in a climb, however slowly he is moving   // on the ground he is turned side on, and the climb's sideways lean would tip him over backwards
+    const face = moving ? cartDir * (0.75 + 0.45 * Math.min(1, Math.abs(B.vx) / 3)) : BF.ground ? THREE.MathUtils.clamp((f.x - B.x) * 0.4, -0.5, 0.5) : cartDir * 0.35;
     bob.twirl += (face - bob.twirl) * Math.min(1, dt * 12);
     // side on, his easy slouch reads as falling over backwards: he is tipped forward the way he faces, more when he runs
     h.tip += ((BF.ground ? 0.1 + Math.abs(bob.twirl) * (moving ? 0.42 : 0.26) : 0.1) - h.tip) * Math.min(1, dt * 12); if (Math.abs(h.tip) < 0.004) h.tip = 0;
