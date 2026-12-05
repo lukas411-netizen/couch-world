@@ -24,7 +24,7 @@ const BDAY = document.body.dataset.edition === 'bday';
 import { Audio } from './audio';
 import { Particles, makeSky, makeStars, makeCloud, popText, WEIRD_STAGES, cloudMat } from './fx';
 import { WeirdScenery } from './weird';
-import { makeCouchWall, makeFurniture, FINDS, zoneAt, ZONES, SPECIAL, PLAT_STYLE } from './couch';
+import { makeCouchWall, makeFurniture, FINDS, zoneAt, ZONES, SPECIAL, PLAT_STYLE, SPRING_HALF } from './couch';
 const FIND_NAMES: Record<string, string> = Object.fromEntries(FINDS.map((f) => [f.id, f.name]));
 import { Gaze } from './eye';
 import { Book, ENTRIES as BOOK_ENTRIES, bookId } from './book';
@@ -1591,7 +1591,7 @@ function land(p: Platform) {
     particles.emit(B.x, top, 0.1, 6, { color: [0xd8b898, 0xeee2cc], speed: 1.5, up: 0.6, size: 0.1, life: 0.5, grow: 1 });
     return;
   }
-  if (p.type === 'spring') {
+  if (p.type === 'spring' && !(PLAT_STYLE === 'a' && SOLO && Math.abs(B.x - p.x) > SPRING_HALF)) {   // round 20 (Luke: "if you land beside it's a normal bounce")
     B.vy = SPRING; gum = false; goal('spring'); launchFx();
     if (SOLO && meta.knobs(top * METERS).snap) {
       // round 5: rusty springs. One good bounce and it snaps

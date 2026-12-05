@@ -495,6 +495,7 @@ export const SNAP_CYCLE = 3.0, SNAP_OPEN = 1.6;
 // ---------- level generator ----------
 /** the most one piece may sit above the last solid one: a normal bounce tops out at 3.75 */
 export const MAX_STEP = 3.25;
+const RIDER_STEP = 2.6;   // the most a hassle's seat sits above the one below it (round 20)
 /** No near misses (Luke): a jump that tops out up to CATCH short of a seat it is under still makes it (main.ts reachG).
  *  Above that, a seat straight overhead would still look nearly reachable until it clears her head and hands by a good way,
  *  so the generator keeps any seat in that band off to the side of the seats below it. */
@@ -699,14 +700,16 @@ export class Level {
       const r = R();
       this.sinceStar += gap; this.sinceThing += gap;
       // Jet Set Go's star seat comes round often. In Couch World it is the warm breath from below: rare, and giant.
-      if (h > 60 && this.sinceStar > (this.weird ? 250 + R() * 100 : 130 + R() * 60)) { type = 'star'; this.sinceStar = 0; }
+      // round 20 (Luke: "too many at 18. i like safe sliding breaking and spring. we can add to it later"): cushions only come in those four
+      const four = SOLO && this.weird && PLAT_STYLE === 'a';
+      if (!four && h > 60 && this.sinceStar > (this.weird ? 250 + R() * 100 : 130 + R() * 60)) { type = 'star'; this.sinceStar = 0; }
       else if (r < 0.07 + (h > 50 ? 0.05 : 0) + (this.bias?.(h * 2).spring ?? 0)) type = 'spring';
       else if (h > 30 && r < 0.13 + 0.16 * d + (kn?.moving ?? 0)) type = 'moving';
       else if (h > 60 && r < 0.2 + 0.31 * d + (kn?.moving ?? 0) + (kn?.crumble ?? 0)) type = 'crumble';
 
       // Now and then a lost thing stands in for the seat: a fork, a spoon, the old remote...
       let thing = '';
-      if (this.weird && type === 'normal' && h > 5 && this.sinceThing > (this.bias?.(h * 2).thing ? 4 : 8) + R() * 6) { thing = this.nextThing(h); this.sinceThing = 0; }
+      if (!four && this.weird && type === 'normal' && h > 5 && this.sinceThing > (this.bias?.(h * 2).thing ? 4 : 8) + R() * 6) { thing = this.nextThing(h); this.sinceThing = 0; }
       if (thing === 'comb' || thing === 'zipper') {
         // The comb is a ladder: touch it anywhere and she runs up the teeth. Its foot is within a normal bounce.
         const ch = 4.3, cx = THREE.MathUtils.clamp((R() * 2 - 1) * (hw - 1.1), -hw + 1.1, hw - 1.1), cy = Math.min(this.topY + gap, this.reachY + 2.9);
@@ -733,8 +736,8 @@ export class Level {
       else if (thing === 'quarter') { look = 'quarter'; w = 1.5; }
       else if (thing === 'battery') { type = 'moving'; look = 'battery'; w = 1.5; }
       else if (thing === 'slipper') { look = 'slipper'; w = 1.4; }
-      else if (this.weird && type === 'moving' && R() < 0.5) { look = 'card'; w = Math.max(w, 1.45); }
-      else if (this.weird && type === 'crumble' && R() < 0.5) look = 'puff';
+      else if (!four && this.weird && type === 'moving' && R() < 0.5) { look = 'card'; w = Math.max(w, 1.45); }
+      else if (!four && this.weird && type === 'crumble' && R() < 0.5) look = 'puff';
       else if (this.weird && type === 'star') { look = 'breath'; w = Math.max(w, 1.7); }
       // a spring, a spoon or a dust bunny sometimes has a long empty stretch above it: only the bounce gets you there
       const leap = (type === 'spring' && h > 50 && R() < 0.6) || (type === 'spoon' && R() < 0.6) || type === 'bunny' || (look === 'footrest' && R() < 0.7);
@@ -751,6 +754,8 @@ export class Level {
       }
       const rider = RIDERS.includes(creature as HazardKind);   // lives on the seat itself
       if (this.longGap && !rider) creature = '';   // never widen a gap that is already a long one
+      if (four && rider) w = Math.max(w, 1.75);
+      if (four && type === 'spring') w = Math.max(w, 1.6);   // room to land beside the spring (a plain bounce)   // round 20: room to come down on a hassle, or beside it
       const flyer = creature !== '' && !rider;
       if (flyer) gap = Math.max(gap, 3.0);
       const gap0 = 1.6 + d * 1.0;
@@ -767,7 +772,9 @@ export class Level {
       // nudge it up, but never past what a normal bounce from the last solid piece can reach
       // (a worn cushion's solid neighbour sits 0.6 higher, and it is the one that has to be in reach)
       if (type === 'crumble') y = Math.min(y, this.reachY + MAX_STEP - 0.7);
-      const cap = type === 'crumble' ? y : Math.max(y, this.reachY + MAX_STEP);
+      // round 20: a seat with a hassle on it is never a full stretch up, so there is always air to come down on top of it
+      if (four && rider) y = Math.min(y, this.reachY + RIDER_STEP);
+      const cap = type === 'crumble' ? y : four && rider ? Math.max(y, this.reachY + RIDER_STEP) : Math.max(y, this.reachY + MAX_STEP);
       const bad = () => this.boxHits(x, y, w, type === 'moving') || (type !== 'moving' && this.nearMiss(x, y, w));
       for (let i = 0; i < 14 && bad(); i++) {
         if (i % 2 === 0) { if (type === 'fork') side = -side; x = pickX(); }
@@ -786,7 +793,7 @@ export class Level {
       if (kn && type === 'moving') p.vx *= kn.movingFast;
       // round 5 twists: a plain seat that drifts from side to side, or one that fades in and out (never two fading in a row)
       let twisted = false;
-      if (kn && type === 'normal' && !look && !creature) {
+      if (kn && !four && type === 'normal' && !look && !creature) {
         if (kn.fade > 0 && !this.lastFade && R() < kn.fade) { p.fade = R() * 4; twisted = true; }
         else if (kn.drift > 0 && R() < kn.drift) { p.drift = { x0: x, amp: Math.min(0.55, hw - w / 2 - Math.abs(x)) , ph: R() * 6 }; if (p.drift.amp < 0.15) p.drift = undefined; else twisted = true; }
       }
@@ -800,7 +807,7 @@ export class Level {
       }
       // popcorn: a kernel off to one side of a plain seat. One bounce, a good one, and it is popcorn.
       let kernelAt: number | null = null;
-      if (this.weird && type === 'normal' && !thing && !creature && h > 5 && R() < 0.1) {
+      if (!four && this.weird && type === 'normal' && !thing && !creature && h > 5 && R() < 0.1) {
         let x2 = THREE.MathUtils.clamp(-x + (R() - 0.5) * 1.5, -hw + 0.5, hw - 0.5);
         if (Math.abs(x2 - x) < w / 2 + 1.1) x2 = THREE.MathUtils.clamp(x > 0 ? x - w / 2 - 1.3 : x + w / 2 + 1.3, -hw + 0.5, hw - 0.5);
         const y2 = y + 0.3 + R() * 0.4;
@@ -812,6 +819,16 @@ export class Level {
       }
       void kernelAt;
 
+      // round 20 (Luke: "having to stomp on the hassle to progress isn't such a bad thing. maybe that's not every configuration
+      // though, sometimes there's one beside it"): half the hassle seats get a plain seat across from them, a way round
+      if (four && rider && crumbleX2 === null && R() < 0.5) {
+        const w2 = 1.35; let x2 = THREE.MathUtils.clamp(-x + (R() - 0.5), -hw + w2 / 2, hw - w2 / 2);
+        if (Math.abs(x2 - x) < w / 2 + w2 / 2 + 0.9) x2 = THREE.MathUtils.clamp(x > 0 ? x - w / 2 - w2 / 2 - 1.1 : x + w / 2 + w2 / 2 + 1.1, -hw + w2 / 2, hw - w2 / 2);
+        if (Math.abs(x2 - x) >= w / 2 + w2 / 2 + 0.8 && !this.boxHits(x2, y - 0.2, w2) && !this.nearMiss(x2, y - 0.2, w2)) {
+          this.add('normal', x2, y - 0.2, w2);
+          this.clearBolts((b) => Math.abs(b.x - x2) < w2 / 2 + 0.55 && b.y > y - 0.95 && b.y < y + 0.78);
+        }
+      }
       // the creature
       if (creature) {
         const rr: [number, number] = [-hw + 0.4, hw - 0.4];

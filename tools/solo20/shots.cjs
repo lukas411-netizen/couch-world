@@ -10,6 +10,9 @@ const VET = `try { const s = (k, v) => localStorage.setItem('cw.' + k, typeof v 
   const { browser, page, errors } = await open('?nohint&nointro' + (process.env.Q || ''), { w: 390, h: 844, init: VET, clock: true, dpr: 2, seed: +(process.env.SEED || 7) });
   await page.clock.runFor(1500);
   await page.evaluate(() => window.__game.play(4)); await page.clock.runFor(5200);
+  for (let i = 0; i < 80 && (await page.evaluate(() => window.__game.state)) !== 'play'; i++) await page.evaluate(() => window.__r9.sim(0.5));   // step through the couch entry scene (round 20)
+  for (let i = 0; i < 6 && (await page.evaluate(() => !!window.__r14.pit)); i++) { await page.evaluate(() => window.__r14.pitEnd()); await page.clock.runFor(400); }   // skip the first-time-inside scene
+  await page.evaluate(() => window.__r9.sim(1.5)); await page.clock.runFor(2500);
   let i = 0;
   for (const s of sims) {
     const r = await page.evaluate((s) => window.__r9.sim(s), s); await page.clock.runFor(250);

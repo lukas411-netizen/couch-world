@@ -208,17 +208,17 @@ export function makeRemote() {
 // ?plat=a  every plain seat is a cushion off the family's own couch (one colour); colour tells you what a seat does
 // ?plat=c  the couch's insides: pine slats, a webbing strap that slides, a cracked slat, a spring on a slat
 // (?plat=b is Dad's stuff standing in for seats: world.ts add). Nothing here is on unless the address asks for it.
-export const PLAT_STYLE = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('plat') ?? '' : '';
+export const PLAT_STYLE = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('plat') ?? (SOLO ? 'a' : '') : '';   // Luke 2026-12-05: cushions are the seats (?plat=old brings the little furniture back)
 let COUCH_TAN = 0xb5713a, SLIDE_TEAL = 0x4d8a84;   // the living room couch's own rust (Luke 2026-12-05: "Couch Now over the Dusty Brown")
 /** round 20 pictures: try another pair of colours (safe, sliding) */
 export function setTone(tan: number, teal: number) { COUCH_TAN = tan; SLIDE_TEAL = teal; }
 /** which cushion (?cush=1..9, the viewer sets it): 1 corduroy like the family couch, 2 plump with a button, 3 boxed with piping,
  *  4 striped, 5 tufted, 6 two seats, 7 plaid, 8 patched, 9 quilted. flat (?flat=1): seen straight on, a little lower. */
 const q20 = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams('');
-export const CUSH = { n: +(q20.get('cush') ?? 1) || 1, flat: q20.get('flat') === '1', wale: +(q20.get('wale') ?? 0) || 0 };
+export const CUSH = { n: +(q20.get('cush') ?? 7) || 7,   /* Luke 2026-12-05: "plaid a little top down wins" */ flat: q20.get('flat') === '1', wale: +(q20.get('wale') ?? 0) || 0 };
 /** ?ang=1..3: every seat is seen from the same side, a little from above and from one end (1 slight, 2 middle, 3 full three-quarter).
  *  The game's camera has depth, so without this a seat high on the screen shows its underside and a low one its top. */
-export const ANG = +(q20.get('ang') ?? 0) || 0;
+export const ANG = +(q20.get('ang') ?? 4) || 0;
 const TILT = [0, 0.2, 0.38, 0.6, 0.3, 0], YAW = [0, 0.12, 0.25, 0.45, 0, 0];   // 4: a little top down, no side (Luke: "angled is a no go"); 5: dead straight on
 export function faceSeat(g: THREE.Object3D, x: number, y: number, camX: number, camY: number, camD: number) {
   if (!ANG || PLAT_STYLE !== 'a') return;
@@ -275,8 +275,9 @@ function cushion(w: number, c: number) {
   } else if (n === 7) { soft(pattern(c, 'plaid', w)); welt(mid, 0.035); }                  // plaid
   else if (n === 8) {     // patched: mended more than once
     soft(f); welt();
-    const edge = new THREE.Mesh(rb(0.3, 0.24, 0.02, 0.02), pipeM(c)); edge.position.set(w * 0.2, mid + 0.01, zf + 0.0); edge.rotation.z = -0.12; g.add(edge);
-    const patch = new THREE.Mesh(rb(0.25, 0.19, 0.02, 0.02), flat(c, 1.45)); patch.position.set(w * 0.2, mid + 0.01, zf + 0.006); patch.rotation.z = -0.12; g.add(patch);
+    const edge = new THREE.Mesh(rb(0.46, 0.3, 0.02, 0.02), pipeM(c)); edge.position.set(w * 0.16, mid + 0.005, zf + 0.0); edge.rotation.z = -0.12; g.add(edge);
+    const patch = new THREE.Mesh(rb(0.4, 0.24, 0.02, 0.02), flat(0x6f8fa8)); patch.position.set(w * 0.16, mid + 0.005, zf + 0.006); patch.rotation.z = -0.12; g.add(patch);
+    const p2 = patch.clone(); p2.rotation.set(-Math.PI / 2, 0, 0.2); p2.scale.set(0.8, 1.1, 1); p2.position.set(-w * 0.2, TOP + 0.002, 0.05); g.add(p2);   // and one on top, seen from above
     for (let i = 0; i < 4; i++) { const st = new THREE.Mesh(rb(0.012, 0.05, 0.01, 0.004), pipeM(c)); st.position.set(-w * 0.22 + i * 0.045, mid + 0.02, zf + 0.004); st.rotation.z = i % 2 ? 0.5 : -0.5; g.add(st); }
   } else if (n === 9) { soft(pattern(c, 'quilt', w), 0.14); }                             // quilted
   else { soft(cord(c, w)); welt(); }                                                      // corduroy: the family couch's own cushion
@@ -285,10 +286,13 @@ function cushion(w: number, c: number) {
 }
 /** round 20 (Luke: "lose the white fluff around the springs ... the spring should be bigger, sometimes you land beside the
  *  spring but still get the enhanced bounce"): one wide spring across most of the cushion, nothing else on it */
+/** how far from the middle of a spring cushion still counts as landing on the spring (main.ts): beside it is a plain bounce */
+export const SPRING_HALF = 0.5;
 function bigSpring(w: number, c: number) {
   const g = new THREE.Group(); const cu = cushion(w, c); cu.position.y = -0.25; g.add(cu);
   // the coil stands on the cushion (its top is at -0.08) and comes up to the landing height
-  const coil = new THREE.Group(), k = (w * 0.36) / 0.2, kz = CUSH.flat ? 0.3 : 1.5;
+  // Luke 2026-12-05: "the spring is too wide now ... put it back to not as wide": about the old size (SPRING_HALF is what counts as landing on it)
+  const coil = new THREE.Group(), k = 1.3, kz = CUSH.flat ? 0.3 : 1.3; void w;
   const sp = new THREE.Mesh(SPRING_GEO, steel); sp.position.y = -0.1; sp.scale.set(k, 0.5, kz); coil.add(sp);
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.225, 0.04, 24), steel); cap.scale.set(k, 1, kz); cap.position.y = TOP - 0.02; coil.add(cap);
   g.add(coil); return { g, coil };
