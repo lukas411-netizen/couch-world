@@ -153,3 +153,13 @@ const P_body = (t: any) => t.g;
   view(0, 1.0, Math.max(2.6, poses.length * gap / 2 + 0.3)); r.render(sc, cam);
   return names;
 };
+
+// any GLB from art/pipeline/minis/meshy, front, framed on a height band: window.raw('dadY1r.glb', ry, cy, half)
+(window as any).raw = async (file: string, ry = 0, cy = 0.5, half = 0.6, x = 0) => {
+  const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
+  sc.background = new THREE.Color(0x9aa3ad);
+  const g = (await new GLTFLoader().loadAsync('/art/pipeline/minis/meshy/' + file)).scene;
+  const b = new THREE.Box3().setFromObject(g); const s = 1 / (b.max.y - b.min.y); g.scale.setScalar(s);
+  g.position.set(x - ((b.min.x + b.max.x) / 2) * s, -b.min.y * s, -((b.min.z + b.max.z) / 2) * s); g.rotation.y = ry; sc.add(g);
+  view(0, cy, half); r.render(sc, cam);
+};
