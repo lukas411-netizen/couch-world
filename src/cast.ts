@@ -75,7 +75,7 @@ export class CastHero {
 
   private setup(scene: THREE.Object3D, anims: THREE.AnimationClip[]) {
     scene.traverse((o) => {
-      if (o.name) this.nodes[o.name] = o;
+      if (o.name) { this.nodes[o.name] = o; if ((o as any).isBone) this.restQ[o.name] = o.quaternion.clone(); }
       if (/^Flame_/.test(o.name) && (o as any).isBone) this.flames.push(o);
       if (/^Eye_[LR]$/.test(o.name)) this.eyes.push(o);
       if (o.userData?.height_m) { this.height = Number(o.userData.height_m); this.name = o.name; }
@@ -128,10 +128,13 @@ export class CastHero {
       const hip = lbind(iu), knee = lbind(il), foot = lbind(ift);
       for (let i = 0; i < lp.count; i++) {
         let wu = 0, wl = 0; for (let k = 0; k < 4; k++) { const bi = lsi.getComponent(i, k), w = lsw.getComponent(i, k); if (bi === iu) wu += w; else if (bi === il) wl += w; }
-        if (wu + wl < 0.5) continue;
+        if (wu + wl < 0.5 && wu < 0.05) continue;
         v.fromBufferAttribute(lp, i).applyMatrix4(lm.bindMatrix);
         const [p0, p1] = wu >= wl ? [hip, knee] : [knee, foot]; ax.subVectors(p1, p0).normalize();
-        d.subVectors(v, p0); const along = d.dot(ax); d.addScaledVector(ax, -along).multiplyScalar(0.6).addScaledVector(ax, along).add(p0);
+        d.subVectors(v, p0); const along = d.dot(ax);
+        // round 20 (Luke: "holes in his pants on the backside"): thinner still up by the hip, where his jeans fold when he bends right over
+        const keep = wu >= wl ? 0.3 + 0.3 * Math.min(1, Math.max(0, along / p0.distanceTo(p1))) : 0.6;
+        d.addScaledVector(ax, -along).multiplyScalar(keep).addScaledVector(ax, along < 0 ? along * 0.3 : along).add(p0);   // and the very top of the leg tucks down out of his waistband
         d.applyMatrix4(lm.bindMatrixInverse); lp.setXYZ(i, d.x, d.y, d.z);
       }
     }
@@ -190,7 +193,22 @@ export class CastHero {
   // body forward about its feet in its OWN frame (whichever way it is turned), which the couch entry needs.
   ov: Record<string, [number, number, number]> | null = null; ovW = 1;
   tip = 0;
-  private ovLayer() { const o = this.ov; if (!o) return; for (const k in o) { const r = o[k]; this.bend(k, r[0], r[1], r[2], this.ovW); } }
+  private ovOn: string[] | null = null; private restQ: Record<string, THREE.Quaternion> = {};
+  /** every bone a held pose has hold of, back to how the model was made. Also run just before a new animation starts: the
+   *  animation mixer remembers how each bone stood when a clip began and blends back toward that, so a clip that began
+   *  while he was folded upside down kept turning him upside down long after the pose was let go. */
+  private ovRest() { if (this.ovOn) for (const k of this.ovOn) { const b = this.nodes[k]; if (b) b.quaternion.copy(this.restQ[k] ?? (this.restQ[k] = new THREE.Quaternion())); } }
+  private ovLayer() {
+    const o = this.ov;
+    if (!o) {
+      // the pose has been let go: every bone it held goes back to how the model was made. (His hips are in no animation clip, so
+      // without this he stayed however the pose left him: upside down from the waist, bouncing up the couch on his head.)
+      if (this.ovOn) { this.ovRest(); this.ovOn = null; }
+      return;
+    }
+    if (!this.ovOn) { this.ovOn = Object.keys(o); }
+    for (const k in o) { const r = o[k]; this.bend(k, r[0], r[1], r[2], this.ovW); }
+  }
 
   private bend(name: string, x: number, y: number, z: number, w: number) {
     const b = this.nodes[name]; if (!b) return;
@@ -565,6 +583,7 @@ export class CastHero {
     const next = this.actions[name];
     if (!next || this.clip === name) return;
     const prev = this.actions[this.clip];
+    this.ovRest();
     next.reset().setEffectiveWeight(1).play();
     if (prev && prev !== next) prev.crossFadeTo(next, fade, false);
     this.clip = name;

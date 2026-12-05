@@ -9,12 +9,13 @@ fs.mkdirSync(D, { recursive: true });
   const init = `try { localStorage.setItem('cw.km.intros.v1', JSON.stringify({ family: 1 })); localStorage.setItem('cw.ung_runs','3'); } catch (e) {}`;
   const { browser, page, errors } = await open('?nohint&nointro', { w: W, h: H, init, clock: true, dpr: 1 });
   const fast = async (ms) => { await page.evaluate(() => { const r = window.__game.renderer; if (!r.__real) { r.__real = r.render; } r.render = () => {}; }); await page.clock.runFor(ms); await page.evaluate(() => { const r = window.__game.renderer; r.render = r.__real; }); await page.clock.runFor(34); };
-  await fast(3000);
+  await page.addStyleTag({ content: '#toast{display:none!important}' }); await fast(3000);
   await page.evaluate(() => window.__game.play(4));
   await fast(100);
   const edit = process.env.EDIT ? JSON.parse(process.env.EDIT) : {};
   await page.evaluate((ed) => { const P = window.__e20.E.POSES; for (const id in ed) { const e = ed[id]; if (!P[id]) P[id] = JSON.parse(JSON.stringify(P[e.like || 'kneel'])); if (e.p) P[id].p = e.p; if (e.yaw !== undefined) P[id].yaw = e.yaw; for (const k in (e.b || {})) P[id].b[k] = e.b[k]; for (const k of ['grope', 'kick', 'clip']) if (e[k] !== undefined) P[id][k] = e[k]; } }, edit);
-  const cams = { front: [-0.5, 1.25, 3.2, -0.5, 0.95, 0, 34], side: [-3.4, 1.3, 0.9, -0.5, 0.85, 0.25, 30], top: [-0.5, 3.6, 1.6, -0.5, 0.6, 0.2, 30] };
+  if (process.env.TINT) console.log(await page.evaluate((t) => { const names = []; window.__e20.kids[4].root.traverse((o) => { if (o.isMesh) { names.push(o.name); if (o.name === t) { o.material = o.material.clone(); o.material.color.set(0xff00ff); if (o.material.map) o.material.map = null; o.material.needsUpdate = true; } } }); return names.join(' '); }, process.env.TINT));
+  const cams = { front: [-0.6, 1.5, 3.0, -0.6, 0.95, 0, 34], side: [-3.6, 1.5, 0.5, -0.6, 0.85, 0.05, 30], top: [-0.6, 3.6, 1.2, -0.6, 0.6, 0.0, 30] };
   const info = [];
   for (const id of (process.env.POSES || 'kneel,reach,headin,legs').split(',')) {
     await page.evaluate((id) => window.__e20.hold(id), id);

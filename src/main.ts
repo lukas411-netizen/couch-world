@@ -957,6 +957,7 @@ function roomStep(dt: number) {
   void iris; void lulu;
   banterIdle(dt);
   // the couch hums. Nobody has noticed.
+  if (!ACT.kind && GAP.k > 0) gapSet(GAP.k < 0.02 ? 0 : GAP.k * Math.exp(-dt * 7));   // the back cushion falls back into place
   fam.hum += ((state === 'jumpin' ? (ACT.kind ? 0.25 : 1) : 0) - fam.hum) * Math.min(1, dt * 5);
   room.update(dt, time, fam.hum);
   room.lamp.intensity = 3.3; 
@@ -1059,12 +1060,40 @@ const ACT = { kind: '' as '' | 'in' | 'out', steps: [] as E.Step[], i: -1, st: 0
 const SIT_B: Record<string, E.V3> = { Hips: [-0.66, 0, 0], Spine: [0.27, 0, 0], Chest: [0.2, 0, 0], Neck: [0.16, 0, 0], Head: [0.06, 0, 0.07],
   UpperLeg_L: [-0.86, 0, 0.36], LowerLeg_L: [1.42, 0, 0], Foot_L: [0.1, 0.3, 0], UpperLeg_R: [-0.86, 0, -0.36], LowerLeg_R: [1.42, 0, 0], Foot_R: [0.1, -0.3, 0],
   UpperArm_L: [-0.38, 0, 0.12], LowerArm_L: [-0.85, -0.5, 0], Hand_L: [0, 0, 0], UpperArm_R: [-0.5, 0, -0.2], LowerArm_R: [-0.75, 0, 0], Hand_R: [0, 0, 0] };
+// the slot he goes down: the back cushion at Dad's end tips back and a dark gap shows between it and the seat cushion
+const GAP = { k: 0, back: null as THREE.Object3D | null, z0: 0, slot: null as THREE.Mesh | null };
+function gapSet(k: number) {
+  if (!room) return;
+  if (!GAP.back) {
+    GAP.back = room.couch.getObjectByName('back_0') ?? null; if (!GAP.back) return; GAP.z0 = GAP.back.position.z;
+    // in the couch model's own metres (it is scaled after): a strip of dark on the seat top, under where the cushion stands
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.69, 0.25), new THREE.MeshBasicMaterial({ color: 0x2b170c })); m.rotation.x = -Math.PI / 2; m.position.set(GAP.back.position.x, 0.6035, -0.18); m.visible = false;
+    GAP.back.parent!.add(m); GAP.slot = m;
+  }
+  GAP.k = k; const e = k * k * (3 - 2 * k);
+  GAP.back.position.z = GAP.z0 - 0.25 * e; GAP.back.rotation.x = -0.1 * e;
+  if (GAP.slot) GAP.slot.visible = k > 0.02;
+}
+// his pop: left standing on the arm of the couch while he is at it, back in his hand when he is in the climb or sat down again
+const CANP = { parent: null as THREE.Object3D | null, pos: new THREE.Vector3(), rot: new THREE.Euler(), scl: new THREE.Vector3(), rest: null as THREE.Vector3 | null };
+let DAD_BARE = false;
+/** round 20 (Luke: "holes in his pants on the backside"): his bare legs live inside his jeans and poke through when he folds right over, so they are simply not drawn while he acts (unless he is in his beach outfit). */
+function legSkin(on: boolean) { const o = kids[4]?.root.getObjectByName('Dad_skin'); if (o) o.visible = on || DAD_BARE; }
+function canPark() {
+  legSkin(false);
+  const can = R17.can, h = kids[4] as CastHero; if (!can || !room || CANP.parent) return;
+  h.root.updateWorldMatrix(true, true);
+  if (!CANP.rest) { CANP.rest = can.getWorldPosition(new THREE.Vector3()); CANP.rest.y -= ROOM_Y; }
+  CANP.parent = can.parent; CANP.pos.copy(can.position); CANP.rot.copy(can.rotation); CANP.scl.copy(can.scale);
+  room.group.attach(can); can.position.set(CANP.rest.x, CANP.rest.y + ROOM_Y - room.group.position.y, CANP.rest.z);
+}
+function canBack() { legSkin(true); const can = R17.can; if (!can || !CANP.parent) return; CANP.parent.add(can); can.position.copy(CANP.pos); can.rotation.copy(CANP.rot); can.scale.copy(CANP.scl); CANP.parent = null; }
 function dadSitPose(): E.Pose { const q = E.blankPose(); q.p = [SPOT.dad.x, SEAT_Y + DAD_SIT - hipH[4], SPOT.dad.z]; q.yaw = 0; q.clip = false; for (const k of E.BONES) q.b[k] = (SIT_B[k] ?? [0, 0, 0]).slice() as E.V3; return q; }
 function actPose(id: string) { return id === 'sit' ? dadSitPose() : E.POSES[id]; }
 function actStart(kind: 'in' | 'out', steps: E.Step[], from: E.Pose, onFx: (n: string) => void) {
   ACT.kind = kind; ACT.steps = steps; ACT.i = -1; ACT.st = 0; ACT.dur = 0; ACT.t = 0; ACT.over = false; ACT.onFx = onFx;
   ACT.cur = E.clonePose(from); ACT.cur.clip = from.clip; ACT.from = E.clonePose(from); ACT.to = ACT.cur;
-  R17.can?.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) for (const mt of (Array.isArray(m.material) ? m.material : [m.material])) if (!mt.clippingPlanes?.length) { mt.clippingPlanes = [heroClip[4]]; mt.needsUpdate = true; } });   // his pop goes into the couch with him
+  canPark();
   const h = kids[4] as CastHero; h.seat = ''; h.napping = false; h.soft = false; h.crouchOv = null; h.airVy = null; h.sip = 0; h.spin = 0; h.lean = 0; h.settle(); h.play('idle', 0.15); h.root.scale.setScalar(1);
   actNext(); actApply(0);
 }
@@ -1091,7 +1120,7 @@ function actNext() {
     let at: THREE.Object3D | null = k.nodes?.Head ?? null, x = k.root.position.x, z = k.root.position.z;
     if (wi === 4) {
       const v = new THREE.Vector3(); h.root.updateWorldMatrix(true, true); h.nodes.Head?.getWorldPosition(v);
-      if (!h.root.visible) { at = null; x = E.DAD.CX - 0.2; z = E.DAD.EZ; ACT.t = -1; }
+      if (!h.root.visible) { at = null; x = E.DAD.CX; z = E.DAD.EZ; }
       else if (v.y < ROOM_Y + SEAT_Y + 0.12) at = ACT.cur.kick! > 0.5 ? (h.nodes.LowerLeg_L ?? null) : (h.nodes.Hips ?? null);
     }
     ACT.el = roomSay(s.text, x, z, ACT.dur * 1000 + 250, ['iris', 'lulu', 'geo', 'mom', 'dad'][wi] + (s.muf ? ' muf' : ''), at, !h.root.visible && wi === 4 ? 0.55 : undefined);
@@ -1117,7 +1146,7 @@ function actApply(dt: number) {
   h.ov = L; h.ovW = 1; h.seat = ''; h.twirl = c.yaw; h.spin = 0; h.lean = 0;
   const u = ACT.dur > 0 ? Math.min(1, ACT.st / ACT.dur) : 1;
   h.root.position.set(c.p[0], ROOM_Y + c.p[1] + Math.sin(Math.PI * u) * ACT.hop, c.p[2]);
-  clipAt(4, c.clip ? ROOM_Y + SEAT_Y - 0.004 : null);
+  clipAt(4, c.clip ? ROOM_Y + SEAT_Y - 0.004 : null); gapSet(c.gap ?? 0);
   if ((g > 0.3 || kk > 0.3) && Math.random() < dt * 14) particles.emit(c.p[0] + (Math.random() - 0.5) * 0.3, ROOM_Y + SEAT_Y + 0.03, E.DAD.EZ, 1, { color: [0xd9c3a0, 0xf2e6cf, 0xffffff], speed: 0.5, up: 0.9, size: 0.04, life: 0.6 });
 }
 function actStep(dt: number) {
@@ -1129,7 +1158,7 @@ function actStep(dt: number) {
   actApply(dt);
   if (ACT.st >= ACT.dur) actNext();
 }
-function actEnd() { const h = kids[4] as CastHero; actSayOff(); ACT.kind = ''; h.ov = null; h.twirl = 0; clipAt(4, null); }
+function actEnd() { const h = kids[4] as CastHero; actSayOff(); ACT.kind = ''; h.ov = null; h.twirl = 0; clipAt(4, null); canBack(); }
 function entryCount() { try { return Number(localStorage.getItem('entry.v1')) || 0; } catch { return 0; } }
 function entryStep(dt: number) {
   const j = jump!, h = kids[4] as CastHero;
@@ -1144,7 +1173,7 @@ function entryStep(dt: number) {
       else if (fx === 'sfx:gone') audio.whoosh();
       else if (fx === 'gone') {
         j.gone = true; h.root.visible = false; audio.magic(); vibrate(30); fam.jig = 1;
-        particles.emit(E.DAD.CX - 0.2, ROOM_Y + SEAT_Y + 0.05, E.DAD.EZ, 26, { color: [0x9fffe0, 0xffffff, 0xffe0a0], speed: 2.2, up: 1.6, size: 0.06, life: 0.8, spread: 1.2 });
+        particles.emit(E.DAD.CX, ROOM_Y + SEAT_Y + 0.05, E.DAD.EZ, 26, { color: [0x9fffe0, 0xffffff, 0xffe0a0], speed: 2.2, up: 1.6, size: 0.06, life: 0.8, spread: 1.2 });
       }
     });
   }
@@ -1934,7 +1963,7 @@ function outroStep(dt: number) {
   // hauls himself up and drops back into his seat. Then the landing below takes over (the couch jumps, the talk, the ticket).
   if (SOLO && o.spit && o.who === 4 && !o.acted) {
     if (!ACT.kind) { h.root.scale.setScalar(1); actStart('out', E.EXIT, E.POSES.under, (fx) => {
-      if (fx === 'sfx:pop') { audio.pop(); fam.jig = Math.max(fam.jig, 0.6); }
+      if (fx === 'sfx:pop') { audio.thwung(0.5); fam.jig = Math.max(fam.jig, 0.6); }
       else if (fx === 'sfx:out') { audio.thwung(0.8); fam.jig = Math.max(fam.jig, 0.8); h.eyeShut = 1.3; }
     }); }
     actStep(dt);
@@ -2186,6 +2215,7 @@ function numberTex(txt: string, fg: string, edge: string) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 function dadKit(dad: CastHero, fit: string) {
+  DAD_BARE = fit === 'dad-beach';
   const fb = fit === 'dad-football', beach = fit === 'dad-beach', wed = fit === 'dad-wedding', ski = fit === 'dad-ski';
   // the trucker hat comes off for the helmet; the shirt buttons are hidden on the jersey
   for (const k of ['Dad_cap', 'Dad_capfront', 'Dad_cappeak', 'Dad_cappatch']) { const o = dad.nodes[k] ?? dad.root.getObjectByName(k); if (o) o.visible = !fb; }
@@ -4886,12 +4916,7 @@ function updateCamera(dt: number) {
     // round 11: the Spotlight, with a slow drift between the Looks and the Workshop framing
     if (SP.on) { const sp = new THREE.Vector3(), sl = new THREE.Vector3(); stageCam(sp, sl); SPC.p.lerp(sp, SPC.fresh ? 1 : Math.min(1, dt * 4)); SPC.l.lerp(sl, SPC.fresh ? 1 : Math.min(1, dt * 4)); SPC.fresh = false; camera.position.copy(SPC.p); look.copy(SPC.l); }
     else SPC.fresh = true;
-    // round 20: the camera comes in on Dad's end of the couch while he goes in or comes out, so the acting can be seen on a phone
-    ACT.zoom += ((ACT.kind ? 1 : 0) - ACT.zoom) * Math.min(1, dt * (ACT.kind ? 3 : 2.2));
-    if (ACT.zoom > 0.002 && !SP.on) {
-      const z = ACT.zoom * ACT.zoom * (3 - 2 * ACT.zoom), mx = -0.34, dz = Math.max(1.02 / (th * camera.aspect), 1.2 / th);
-      camera.position.lerp(new THREE.Vector3(mx, ROOM_Y + 1.38, dz), z); look.lerp(new THREE.Vector3(mx, ROOM_Y + 1.12, 0), z);
-    }
+    // (round 20's first pass pushed the camera in on Dad while he went in. Luke: "lose the zoom in when he dives into the couch. Keep it the same as the rest of the scene.")
   }
   // round 17: the rest stop. No cut: the camera just comes in on him a little, and goes back out when he is off again
   pitZoom += ((pit && pit.out < 0 && state === 'play' ? 1 : 0) - pitZoom) * Math.min(1, dt * (pit ? 3.2 : 4.5));
@@ -5190,7 +5215,7 @@ function warm() {
   };
   (window as any).__r14 = { get bob() { return bob; }, clash: clashNow, get solid() { return couchSolid && { n: couchSolid.n, full: couchSolid.cells.reduce((a: number, b: number) => a + b, 0) }; }, get pit() { return pit; }, arm(f = 1) { pitDue = true; pitFloor = f; }, pitTap, pitEnd, sneeze, kick, openSheet, banterAfter, get B() { return B; }, get state() { return state; } };
   // round 17 test hooks: put a Brick Man on the seat nearest above, a cheese puff in front of the hero
-  (window as any).__e20 = { ACT, E, kids, actStart, actStep, dadSitPose, get jump() { return jump; }, get outro() { return outro; }, get first() { return firstInside; }, ROOM_Y, hipH, hold(id: string, from = 'kneel') { const h = kids[4] as any; ACT.kind = 'in'; ACT.steps = [{ to: id, dur: 1 }]; ACT.i = 0; ACT.st = 1; ACT.dur = 1; ACT.over = false; ACT.from = actPose(from); ACT.to = actPose(id); E.lerpPose(ACT.from, ACT.to, 1, ACT.cur); ACT.cur.clip = ACT.to.clip; ACT.freeze = 1; h.play('idle', 0); } };
+  (window as any).__e20 = { ACT, E, CANP, kids, actStart, actStep, dadSitPose, get jump() { return jump; }, get outro() { return outro; }, get first() { return firstInside; }, ROOM_Y, hipH, hold(id: string, from = 'kneel') { const h = kids[4] as any; ACT.kind = 'in'; ACT.steps = [{ to: id, dur: 1 }]; ACT.i = 0; ACT.st = 1; ACT.dur = 1; ACT.over = false; ACT.from = actPose(from); ACT.to = actPose(id); E.lerpPose(ACT.from, ACT.to, 1, ACT.cur); ACT.cur.clip = ACT.to.clip; ACT.freeze = 1; h.play('idle', 0); canPark(); } };
   (window as any).__r17 = { get level() { return level; }, get B() { return B; }, get puffT() { return puffT; }, get cp() { return cp; }, get pit() { return pit; }, get rst() { return rst; }, setMove: setDadMove, dadTap, roomSay, at() { return toScreen(B.x, B.y + 1.0); }, R17, heroSay, rest() { pitDue = true; pitFloor = zoneAt(Math.floor(maxY * METERS)).index; },
     brick(dy = 3) { const p = level.platforms.filter((q) => q.type === 'normal' && !q.look && q.y > B.y + dy - 1.5).sort((a, b) => a.y - b.y)[0]; if (!p) return null; const h = makeBrickMan(p); level.hazards.push(h); level.scene.add(h.m); return { x: p.x, y: p.y }; },
     puff(dx = 1.2, dy = 2.5) { const pw = makePower('puff', B.x + dx, B.y + dy); level.powers.push(pw); level.scene.add(pw.m); return pw; } };

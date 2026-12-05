@@ -243,14 +243,25 @@ Not in the game: dog's ball and RC car (maybes), permission slip (axed), the toy
   say something funny. The first time he's in the game we should do a little scene ... where am I then he starts jumping."
 - `src/entry.ts`: the poses (kneel, reach, headin, legs, gone; under, canup, headup, stand) and the scripts (ENTRY_FULL the
   first time, `entryQuick(n)` about three seconds with one rotating line after that, EXIT, FIRST_INSIDE). Poses are written
-  from Dad's measured sizes (DAD). His can arm points at the ceiling in every pose: the pop goes in last and comes out first.
+  from Dad's measured sizes (DAD). (First pass had his can arm pointing at the ceiling; gone, see the rework below.)
 - `main.ts` ACT / actStart / actStep runs a script (move to a pose, a line, a pause); a tap hurries the line that is up.
   entryStep replaces the old dive for Dad; outroStep runs EXIT for Dad after a fall, then the old landing (jolt, talk, ticket).
-  The camera comes in on Dad's end of the couch while ACT runs; the girls sit and watch.
+  The girls sit and watch. (First pass zoomed in on Dad's end; Luke: "lose the zoom", so the camera stays put.)
 - `cast.ts`: `ov` / `ovW` (a hand-set pose over everything else) and `tip`.
 - First time inside: `firstInside` -> the launch drops him in sat, then a rest-stop style scene (pitStart first=true).
 - Save: `cw.entry.v1` counts entries (0 = the long version and the first-inside scene). `?entrylong` and `?firstin` force them.
 - Story fixes: Lulu kneels ON the cushion to look down the back (intro_family.ts KNEEL, knees measured onto the seat); the
   remote now lies on top of the couch back and drops down the face of the back cushion (it went through Mom's hand).
+- Rework after Luke's look (2026-12-04): "he goes through the couch instead of behind the cushion. I'd like him to kind of
+  slip between the back of the cushion and the face of the backrest. That goes for in and out and anybody else fishing
+  around in there." -> main.ts GAP / gapSet(k): Dad's back cushion (`back_0`) tips back and a dark slot opens behind the seat
+  cushion; every pose has `gap` 0..1 and goes in and out through that slot (DAD.EZ). Anyone else who goes in must use gapSet too.
+- No zoom. Pop: canPark() stands it on the couch arm for the whole act, canBack() puts it in his hand when he sits (no more
+  odd can hold or twisted armpit). He turns AWAY from Iris (YAW = -PI). Feet: Foot x negative so the toes point at the room.
+- "Holes in his pants": his bare legs (Dad_skin) inside the jeans poked through when he folds over. Thinner near the hip
+  (cast.ts slimUnderSleeves) and not drawn at all during the act unless he is in the beach outfit (main.ts legSkin).
+- "Bouncing on his head in the game": the animation mixer remembers how a bone stood when a clip started and blends back to
+  it, and his hips were upside down at that moment. cast.ts ovRest() puts held bones back to rest before any clip starts and
+  when the pose is let go. tools/solo20/after.cjs prints his hips in the climb (must be 0,0,0).
 - Tools: `tools/solo20` pose.cjs (hold one pose, four cameras), entry.cjs, exit.cjs, intro.cjs. They stub the renderer while
   fast-forwarding, so a whole strip takes about a minute.
