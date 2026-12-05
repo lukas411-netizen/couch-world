@@ -91,8 +91,9 @@ export class Audio {
 
   private tone(type: Osc, f0: number, f1: number, dur: number, vol: number, when = 0, bus?: AudioNode) {
     const ctx = this.ctx; if (!ctx) return;
+    const M = this.mod; f0 *= M.p; f1 *= M.p; dur = Math.max(0.012, dur * M.t); when = when * M.t + M.at; vol *= this.lv; if (M.wave) type = M.wave;
     const t = ctx.currentTime + when;
-    const o = ctx.createOscillator(); o.type = type;
+    const o = ctx.createOscillator(); o.type = type; if (M.vib) this.wob(o, t, dur, f0);
     o.frequency.setValueAtTime(f0, t);
     o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
     const g = ctx.createGain();
@@ -105,6 +106,7 @@ export class Audio {
 
   private hiss(dur: number, vol: number, f0: number, f1: number, when = 0, q = 1.2, type: BiquadFilterType = 'bandpass', bus?: AudioNode) {
     const ctx = this.ctx; if (!ctx) return;
+    const M = this.mod; f0 *= M.p; f1 *= M.p; dur = Math.max(0.012, dur * M.t); when = when * M.t + M.at; vol *= this.lv;
     const t = ctx.currentTime + when;
     const src = ctx.createBufferSource(); src.buffer = this.noise;
     const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q;
@@ -120,9 +122,26 @@ export class Audio {
   // ---- round 19, Luke's picks from the sound board (2026-12-04). t2 and n2 are the sound board's own two voices, so what
   // he heard there is what plays here. `lv` turns a whole sound down (a hassle further away is quieter).
   private lv = 1;
+  // ---- the Studio (Luke 2026-12-05: "anything that has a sound in the game should be changeable in the studio with multiple
+  // sfx"). Every sound goes through styled(): Luke's saved choice for it (tuning.json) can swap it for a stock sound, put a
+  // style on it (higher, deeper, echo...), and set its loudness, pitch and speed. mod is what the style does to every voice.
+  private mod: { p: number; t: number; at: number; wave: Osc | null; vib: number } = { p: 1, t: 1, at: 0, wave: null, vib: 0 };
+  private depth = 0; argv: any[] = [];
+  private wob(o: OscillatorNode, t: number, dur: number, f: number) { const c = this.ctx!, l = c.createOscillator(), lg = c.createGain(); l.frequency.value = this.mod.vib; lg.gain.value = f * 0.06; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dur + 0.05); }
+  styled(id: string, level: number, fn: () => void) {
+    if (this.depth > 0) { fn(); return; }   // a sound made of other sounds: only the outside one is styled
+    const t = TUNE.sounds[id] ?? {}, st = STYLE_BY[t.style as string], stock = typeof t.pick === 'string' ? STOCK_BY[t.pick] : null;
+    const run = stock ? () => stock[1](this, 1) : fn, lv = level * (t.vol ?? 1) * (st?.vol ?? 1), p = (t.pitch ?? 1) * (st?.p ?? 1), tt = (st?.t ?? 1) / (t.speed ?? 1);
+    this.depth++;
+    try {
+      this.lv = lv; this.mod = { p, t: tt, at: 0, wave: st?.wave ?? null, vib: st?.vib ?? 0 }; run();
+      for (const [dt, k, pp] of st?.again ?? []) { this.lv = lv * k; this.mod.at = dt; this.mod.p = p * pp; run(); }
+    } finally { this.depth--; this.lv = 1; this.mod = { p: 1, t: 1, at: 0, wave: null, vib: 0 }; }
+  }
   t2(type: Osc, f0: number, f1: number, dur: number, vol = 0.2, at = 0, o2: { lp?: number; trem?: number; tremType?: Osc; vib?: number; vibAmt?: number; hold?: boolean; attack?: number } = {}) {
     const c = this.ctx; if (!c) return; vol *= this.lv;
-    const t = c.currentTime + at + 0.01, o = c.createOscillator(), g = c.createGain();
+    const M = this.mod; f0 *= M.p; f1 *= M.p; dur = Math.max(0.012, dur * M.t); at = at * M.t + M.at; if (M.wave) type = M.wave;
+    const t = c.currentTime + at + 0.01, o = c.createOscillator(), g = c.createGain(); if (M.vib && !o2.vib) this.wob(o, t, dur, f0);
     o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + (o2.attack ?? 0.005));
     if (o2.hold) g.gain.setValueAtTime(vol, t + dur - 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -134,6 +153,7 @@ export class Audio {
   }
   n2(dur: number, vol = 0.2, type: BiquadFilterType = 'bandpass', f0 = 1000, f1 = f0, at = 0, q = 1, o2: { hold?: boolean; attack?: number } = {}) {
     const c = this.ctx; if (!c) return; vol *= this.lv;
+    const M = this.mod; f0 *= M.p; f1 *= M.p; dur = Math.max(0.012, dur * M.t); at = at * M.t + M.at;
     const t = c.currentTime + at + 0.01, s = c.createBufferSource(); s.buffer = this.noise; s.loop = true;
     const f = c.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); if (f1 !== f0) f.frequency.exponentialRampToValueAtTime(f1, t + dur);
     const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + (o2.attack ?? 0.005)); if (o2.hold) g.gain.setValueAtTime(vol, t + dur - 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -149,22 +169,24 @@ export class Audio {
   pickOf(id: string) { const g = SFX_BY[id]; if (!g) return 0; const k = this.picks[id] ?? TUNE.sounds[id]?.pick; return Number.isInteger(k) && k >= 0 && k < g.opts.length ? k : g.def; }
   setPick(id: string, k: number) { this.picks[id] = k; try { localStorage.setItem('sfxpicks.v1', JSON.stringify(this.picks)); } catch { /* storage blocked */ } }
   /** play a sound-board sound: the picked option (or option k), level 0..1 (further away is quieter), p = pitch */
-  sfx(id: string, level = 1, p = 1, k = this.pickOf(id)) { const g = SFX_BY[id]; if (!g || !this.ctx) return; const t = TUNE.sounds[id]; this.lv = level * (t?.vol ?? 1); try { g.opts[k][1](this, p * (t?.pitch ?? 1)); } finally { this.lv = 1; } }
+  sfx(id: string, level = 1, p = 1, k = this.pickOf(id)) { const g = SFX_BY[id]; if (!g || !this.ctx) return; this.styled(id, level, () => g.opts[k][1](this, p)); }
   /** a chip breaking: lots of tiny sharp cracks packed close together, loud first then trailing off */
   bite(at = 0, dur = 0.2, n = 14, vol = 0.5) { const R = (x: number, y: number) => x + Math.random() * (y - x); this.n2(0.03, vol, 'highpass', 1800, 1800, at); for (let i = 0; i < n; i++) { const k = i / n; this.n2(R(0.006, 0.016), vol * (1 - k * 0.7) * R(0.5, 1), 'bandpass', R(2200, 6500), R(1500, 3000), at + k * dur + R(0, dur / n), R(0.6, 2)); } this.n2(dur, vol * 0.12, 'lowpass', 900, 300, at); }
   /** the other chip: thousands of tiny snaps built into the sound itself */
   chip(at = 0, dur = 0.28, centre = 3200, vol = 0.9, rate = 420) {
     const c = this.ctx; if (!c) return; vol *= this.lv;
+    const at0 = at; { const M = this.mod; dur = Math.max(0.03, dur * M.t); at = at * M.t + M.at; centre *= M.p; }
     const n = Math.floor(c.sampleRate * dur), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); let env = 0;
     for (let i = 0; i < n; i++) { const k = i / n, pr = (rate * (1 - k * 0.8) + 30) / c.sampleRate; if (Math.random() < pr || i === 0) env = Math.max(env, (i === 0 ? 1 : Math.pow(Math.random(), 1.5)) * (1 - k * 0.75)); env *= 0.9965; d[i] = (Math.random() * 2 - 1) * env; }
     const s = c.createBufferSource(); s.buffer = b; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = centre; bp.Q.value = 0.45;
     const hs = c.createBiquadFilter(); hs.type = 'highshelf'; hs.frequency.value = 5000; hs.gain.value = 6; const g = c.createGain(); g.gain.value = vol;
     s.connect(bp); bp.connect(hs); hs.connect(g); g.connect(this.sfxBus); s.start(c.currentTime + at + 0.01);
-    this.t2('sine', 140, 70, 0.07, vol * 0.25 / Math.max(0.01, this.lv), at);
+    this.t2('sine', 140, 70, 0.07, vol * 0.25 / Math.max(0.01, this.lv), at0);
   }
   /** a housefly: a thin nasal buzz near 200 Hz whose pitch never sits still, swelling as it comes close */
   fly(dur: number, f: number, at: number, vol: number) {
     const c = this.ctx; if (!c) return; vol *= this.lv; const R = (a: number, b: number) => a + Math.random() * (b - a);
+    { const M = this.mod; f *= M.p; dur = Math.max(0.1, dur * M.t); at = at * M.t + M.at; }
     const t = c.currentTime + at + 0.01, o = c.createOscillator(), bp = c.createBiquadFilter(), hp = c.createBiquadFilter(), g = c.createGain();
     o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t);
     for (let x = 0.05; x < dur; x += R(0.04, 0.09)) o.frequency.linearRampToValueAtTime(f * R(0.9, 1.14), t + x);
@@ -481,7 +503,7 @@ export class Audio {
 // THE SOUND BOARD (round 19's artifact, brought into the game in round 21). One entry per sound, each with its options;
 // def is Luke's pick so far. On the pause card: Sounds. Saved in sfxpicks.v1 (never rename).
 type Opt = [string, (a: Audio, p: number) => void];
-export interface SfxGroup { id: string; name: string; def: number; opts: Opt[] }
+export interface SfxGroup { id: string; name: string; def: number; opts: Opt[]; cat?: string }
 const R = (a: number, b: number) => a + Math.random() * (b - a);
 export const SFX: SfxGroup[] = [
   { id: 'bounce', name: 'Bounce', def: 2, opts: [
@@ -555,4 +577,99 @@ export const SFX: SfxGroup[] = [
     ['Sputter', (a) => { for (let i = 0; i < 7; i++) { const at = i * 0.09 + R(0, 0.03); a.t2('sawtooth', R(55, 75), 45, 0.07, 0.3, at, { lp: 500 }); a.n2(0.05, 0.12, 'lowpass', 700, 300, at); } }],
     ["Won't start", (a) => { for (let i = 0; i < 3; i++) a.t2('sawtooth', 105, 72, 0.22, 0.22, i * 0.3, { lp: 700, trem: 18, tremType: 'sine' }); a.t2('sawtooth', 70, 40, 0.3, 0.15, 0.95, { lp: 400 }); }]] },
 ];
-const SFX_BY: Record<string, SfxGroup> = Object.fromEntries(SFX.map((g) => [g.id, g]));
+// ---------------------------------------------------------------------------------------------------------------------
+// THE STUDIO's sound shelf. STYLES change any sound; STOCK is a shelf of ready sounds that can stand in for any sound;
+// SFX_MORE is every other sound the game makes (each Audio method below), so all of them can be picked in the Studio.
+export interface SfxStyle { id: string; name: string; p?: number; t?: number; vol?: number; wave?: Osc; vib?: number; again?: [number, number, number][] }   // again: [seconds later, how loud, pitch]
+export const STYLES: SfxStyle[] = [
+  { id: 'high', name: 'Higher', p: 1.35 }, { id: 'low', name: 'Lower', p: 0.74 }, { id: 'tiny', name: 'Tiny and quick', p: 1.8, t: 0.7 }, { id: 'giant', name: 'Big and slow', p: 0.55, t: 1.5 },
+  { id: 'quick', name: 'Quick', t: 0.6 }, { id: 'long', name: 'Drawn out', t: 1.7 }, { id: 'soft', name: 'Soft and round', wave: 'sine', vol: 1.15 }, { id: 'hollow', name: 'Hollow', wave: 'triangle', vol: 1.1 },
+  { id: 'buzzy', name: 'Buzzy', wave: 'sawtooth', vol: 0.7 }, { id: 'chip', name: 'Old video game', wave: 'square', vol: 0.6 }, { id: 'wobble', name: 'Wobbly', vib: 7 }, { id: 'shiver', name: 'Shivery', vib: 26 },
+  { id: 'echo', name: 'Echo', again: [[0.18, 0.45, 1], [0.36, 0.2, 1]] }, { id: 'double', name: 'Twice', again: [[0.14, 0.9, 1]] }, { id: 'thick', name: 'Thick (two at once)', again: [[0, 0.6, 1.5]] }, { id: 'deep', name: 'With a deep one under', again: [[0, 0.7, 0.5]] },
+  { id: 'up', name: 'Then one higher', again: [[0.13, 0.9, 1.26]] }, { id: 'down', name: 'Then one lower', again: [[0.13, 0.9, 0.79]] },
+];
+const STYLE_BY: Record<string, SfxStyle> = Object.fromEntries(STYLES.map((s) => [s.id, s]));
+export const STOCK: Opt[] = [
+  ['Boing', (a) => a.t2('sine', 200, 620, 0.16, 0.3)],
+  ['Rubber boing', (a) => a.t2('triangle', 150, 420, 0.3, 0.28, 0, { vib: 22, vibAmt: 40 })],
+  ['Cartoon spring', (a) => a.t2('sine', 180, 1300, 0.4, 0.28, 0, { vib: 34, vibAmt: 60 })],
+  ['Pop', (a) => { a.t2('sine', 700, 180, 0.05, 0.4); a.n2(0.03, 0.2, 'highpass', 2500, 2500); }],
+  ['Cork pop', (a) => { a.t2('sine', 420, 900, 0.06, 0.4); a.n2(0.05, 0.25, 'bandpass', 1200, 600, 0, 2); }],
+  ['Bubble', (a) => a.t2('sine', 300, 900, 0.09, 0.3)],
+  ['Blip', (a) => a.t2('square', 880, 880, 0.06, 0.14, 0, { lp: 3000 })],
+  ['Two blips up', (a) => { a.t2('square', 660, 660, 0.06, 0.14, 0, { lp: 3000 }); a.t2('square', 990, 990, 0.08, 0.14, 0.07, { lp: 3000 }); }],
+  ['Ding', (a) => a.bell(1568, 0, 0.22, 0.6)],
+  ['Ding dong', (a) => { a.bell(1319, 0, 0.2, 0.5); a.bell(1047, 0.22, 0.2, 0.7); }],
+  ['Little chime', (a) => { [1319, 1568, 2093].forEach((f, i) => a.bell(f, i * 0.07, 0.15, 0.4)); }],
+  ['Triangle ting', (a) => a.bell(3520, 0, 0.14, 0.9)],
+  ['Glass clink', (a) => { a.bell(2400, 0, 0.16, 0.2); a.bell(3100, 0.03, 0.1, 0.15); }],
+  ['Coin', (a) => { a.t2('square', 988, 988, 0.06, 0.12, 0, { lp: 5000 }); a.t2('square', 1319, 1319, 0.22, 0.12, 0.06, { lp: 5000 }); }],
+  ['Cash register', (a) => { a.n2(0.05, 0.25, 'highpass', 3000, 3000); a.bell(1568, 0.06, 0.2, 0.5); a.bell(2093, 0.14, 0.2, 0.7); }],
+  ['Thud', (a) => { a.t2('sine', 150, 45, 0.18, 0.5); a.n2(0.08, 0.2, 'lowpass', 400, 150); }],
+  ['Bonk', (a) => a.t2('triangle', 420, 180, 0.09, 0.4)],
+  ['Wood knock', (a) => { a.t2('sine', 520, 300, 0.04, 0.4); a.n2(0.02, 0.2, 'bandpass', 1800, 1800, 0, 4); }],
+  ['Drum hit', (a) => { a.t2('sine', 220, 60, 0.2, 0.5); a.n2(0.12, 0.25, 'bandpass', 2200, 900, 0, 0.8); }],
+  ['Clap', (a) => { for (let i = 0; i < 3; i++) a.n2(0.02, 0.3, 'bandpass', 1500, 1500, i * 0.012, 1.2); a.n2(0.12, 0.25, 'bandpass', 1400, 900, 0.03, 1); }],
+  ['Slap', (a) => { a.n2(0.05, 0.45, 'highpass', 1800, 1800); a.n2(0.14, 0.15, 'bandpass', 900, 400, 0.02, 1); }],
+  ['Whoosh', (a) => a.n2(0.45, 0.3, 'bandpass', 400, 2600, 0, 0.9, { attack: 0.15 })],
+  ['Swish', (a) => a.n2(0.18, 0.35, 'bandpass', 1200, 5000, 0, 1.4, { attack: 0.03 })],
+  ['Whip crack', (a) => { a.n2(0.16, 0.25, 'bandpass', 600, 4000, 0, 2, { attack: 0.1 }); a.n2(0.03, 0.5, 'highpass', 3000, 3000, 0.16); }],
+  ['Slide whistle up', (a) => a.t2('sine', 400, 1500, 0.4, 0.25, 0, { vib: 6, vibAmt: 10 })],
+  ['Slide whistle down', (a) => a.t2('sine', 1500, 300, 0.5, 0.25, 0, { vib: 6, vibAmt: 10 })],
+  ['Whistle', (a) => { a.t2('sine', 1700, 2100, 0.12, 0.2); a.t2('sine', 2100, 1500, 0.2, 0.2, 0.13); }],
+  ['Squeak', (a) => a.t2('sine', 1400, 2300, 0.08, 0.22)],
+  ['Squeaky toy', (a) => { a.t2('triangle', 900, 1500, 0.1, 0.25); a.t2('triangle', 1500, 800, 0.14, 0.2, 0.12); }],
+  ['Honk', (a) => a.t2('sawtooth', 300, 290, 0.22, 0.22, 0, { lp: 1400, hold: true })],
+  ['Bike horn', (a) => { a.t2('sawtooth', 420, 400, 0.12, 0.2, 0, { lp: 1800, hold: true }); a.t2('sawtooth', 330, 310, 0.22, 0.2, 0.15, { lp: 1600, hold: true }); }],
+  ['Kazoo', (a) => a.t2('sawtooth', 350, 420, 0.3, 0.2, 0, { lp: 2200, trem: 40, hold: true })],
+  ['Raspberry', (a) => a.t2('sawtooth', 110, 70, 0.35, 0.25, 0, { lp: 900, trem: 32 })],
+  ['Zap', (a) => a.t2('sawtooth', 1800, 200, 0.16, 0.2, 0, { lp: 5000 })],
+  ['Laser pew', (a) => a.t2('square', 1600, 300, 0.2, 0.14, 0, { lp: 6000 })],
+  ['Power up', (a) => { [523, 659, 784, 1047, 1319].forEach((f, i) => a.t2('triangle', f, f, 0.09, 0.2, i * 0.06)); }],
+  ['Power down', (a) => { [1047, 784, 659, 523, 392].forEach((f, i) => a.t2('triangle', f, f, 0.1, 0.2, i * 0.07)); }],
+  ['Ta-da', (a) => { a.t2('triangle', 523, 523, 0.12, 0.22); [659, 784, 1047].forEach((f) => a.t2('triangle', f, f, 0.5, 0.16, 0.14)); }],
+  ['Uh oh', (a) => { a.t2('triangle', 392, 392, 0.16, 0.25, 0, { hold: true }); a.t2('triangle', 294, 277, 0.3, 0.25, 0.2); }],
+  ['Sad trombone', (a) => { a.t2('sawtooth', 311, 300, 0.28, 0.2, 0, { lp: 900 }); a.t2('sawtooth', 277, 196, 0.6, 0.2, 0.3, { lp: 800, vib: 5, vibAmt: 5 }); }],
+  ['Wah wah', (a) => { a.t2('sawtooth', 330, 300, 0.25, 0.2, 0, { lp: 1000, vib: 6, vibAmt: 8 }); a.t2('sawtooth', 262, 220, 0.4, 0.2, 0.28, { lp: 800, vib: 6, vibAmt: 8 }); }],
+  ['Record scratch', (a) => { a.n2(0.22, 0.3, 'bandpass', 3000, 400, 0, 4); a.t2('sawtooth', 600, 90, 0.22, 0.1, 0, { lp: 1500 }); }],
+  ['Crunch', (a) => a.bite(0, 0.2, 14, 0.5)],
+  ['Crackle', (a) => a.chip(0, 0.3, 3000, 0.8)],
+  ['Paper rustle', (a) => { for (let i = 0; i < 4; i++) a.n2(R(0.04, 0.08), 0.2, 'highpass', R(3000, 6000), 4000, i * 0.07); }],
+  ['Zip', (a) => { for (let i = 0; i < 10; i++) a.n2(0.02, 0.18, 'bandpass', 2500 + i * 350, 3000, i * 0.022, 3); }],
+  ['Splat', (a) => { a.n2(0.25, 0.3, 'lowpass', 1400, 200, 0, 4); a.t2('sine', 160, 70, 0.25, 0.25, 0.02); }],
+  ['Drip', (a) => a.t2('sine', 1200, 500, 0.07, 0.3)],
+  ['Fizz', (a) => a.n2(0.6, 0.25, 'highpass', 5000, 7500, 0, 0.8, { attack: 0.05 })],
+  ['Puff', (a) => a.n2(0.14, 0.3, 'lowpass', 900, 250)],
+  ['Tick', (a) => a.n2(0.015, 0.35, 'bandpass', 2600, 2600, 0, 6)],
+  ['Tick tock', (a) => { a.n2(0.02, 0.35, 'bandpass', 2600, 2600, 0, 6); a.n2(0.02, 0.35, 'bandpass', 1900, 1900, 0.25, 6); }],
+  ['Beep', (a) => a.t2('square', 1040, 1040, 0.12, 0.14, 0, { lp: 3000, hold: true })],
+  ['Buzzer', (a) => a.t2('sawtooth', 140, 140, 0.4, 0.2, 0, { lp: 900, hold: true })],
+  ['Heartbeat', (a) => { a.t2('sine', 90, 45, 0.14, 0.55); a.t2('sine', 80, 40, 0.16, 0.4, 0.2); }],
+  ['Low rumble', (a) => { a.n2(0.7, 0.35, 'lowpass', 160, 90, 0, 1, { attack: 0.2 }); a.t2('sine', 55, 45, 0.7, 0.3, 0, { attack: 0.2 }); }],
+  ['Bark', (a) => { a.t2('sawtooth', 320, 170, 0.1, 0.25, 0, { lp: 1800 }); a.n2(0.08, 0.2, 'bandpass', 1400, 500, 0, 1.2); }],
+  ['Meow', (a) => a.t2('sawtooth', 620, 900, 0.18, 0.14, 0, { lp: 2600, attack: 0.05 })],
+  ['Quack', (a) => a.t2('sawtooth', 520, 380, 0.12, 0.22, 0, { lp: 1900, trem: 55 })],
+  ['Snore', (a) => { a.n2(0.6, 0.2, 'bandpass', 240, 170, 0, 2.5, { attack: 0.2 }); a.t2('sawtooth', 75, 60, 0.6, 0.15, 0, { lp: 300, trem: 24, attack: 0.2 }); }],
+  ['Gulp', (a) => { a.t2('sine', 260, 140, 0.09, 0.35); a.t2('sine', 140, 300, 0.08, 0.3, 0.1); }],
+  ['Hiccup', (a) => a.t2('sine', 380, 950, 0.07, 0.3)],
+  ['Silence', () => { /* nothing */ }],
+];
+const STOCK_BY: Record<string, Opt> = Object.fromEntries(STOCK.map((o) => [o[0], o]));
+/** every other sound the game makes: [the Audio method, its plain name]. Listed by where you hear it. */
+const MORE: Record<string, [string, string][]> = {
+  'Dad and the family': [['scream', 'Falling scream'], ['fall', 'The long way down'], ['yelp', 'Startled yelp'], ['oof', 'Oof'], ['burp', 'Burp'], ['sneeze', 'Big sneeze'], ['pant', 'Out of breath'], ['yawn', 'Yawn'], ['snoreZ', 'Asleep on a seat'], ['snort', 'Waking snort'], ['hup', 'Hup'], ['woof', 'George barks']],
+  "Dad's moves and things": [['upper', 'Uppercut'], ['horse', 'Flying kick'], ['swish', 'Kick swish'], ['thwack', 'Kick lands'], ['punch', 'Flying punch'], ['fizz', 'Pop can fizz'], ['pfft', 'Empty can'], ['hatSpin', 'Hat spin'], ['hatBack', 'Hat back on'], ['hike', 'Jeans hauled up']],
+  'Seats and platforms': [['spring', 'Spring'], ['crumble', 'Seat crumbles'], ['flump', 'Slipper flump'], ['thwung', 'Rubber band'], ['twang', 'Fork twang'], ['clunk', 'Footrest clunk'], ['bubble', 'Bubble wrap'], ['kernel', 'Popcorn kernel'], ['zip', 'Zipper tooth'], ['ring', 'Quarter rings'], ['fling', 'Spoon fling'], ['pluck', 'Comb tooth'], ['clink', 'Clink'], ['squelch', 'Squelch'], ['note', 'Fresh seat note']],
+  'Pickups and finds': [['silver', 'Dime or quarter'], ['jingle', 'Keys'], ['magic', 'Sparkle'], ['pop', 'Pop'], ['channel', 'Old remote'], ['homeHum', 'Lost thing goes home'], ['rollLost', 'Roll lost'], ['ready', 'Move ready'], ['boost', 'Boost'], ['snore', 'Pug rocket'], ['charge', 'Charge up'], ['laser', 'Laser']],
+  'The couch and the hand': [['dive', 'Diving in'], ['rip', 'Fabric rips'], ['whoosh', 'Whoosh'], ['breath', 'Warm breath from below'], ['lamp', 'Lamp finds you'], ['lampAim', 'Lamp narrows'], ['eyeOpen', 'Eye opens'], ['eyeCaught', 'Eye catches you'], ['eyeHidden', 'Stayed hidden'], ['groan', 'Brick knocks'], ['clack', 'Clack']],
+  'Buttons and screens': [['click', 'Button tap'], ['blip', 'Blip'], ['buy', 'Buying'], ['milestone', 'Milestone'], ['gameOver', 'Game over']],
+};
+export const SFX_MORE: SfxGroup[] = [];
+for (const [cat, list] of Object.entries(MORE)) for (const [id, name] of list) {
+  const orig = (Audio.prototype as any)[id] as (...a: any[]) => void; if (typeof orig !== 'function') continue;
+  SFX_MORE.push({ id, name, def: 0, cat, opts: [['As it is now', (a) => orig.apply(a, a.argv)]] });
+  (Audio.prototype as any)[id] = function (this: Audio, ...args: any[]) { if (!this.ctx) return; this.argv = args; this.styled(id, 1, () => orig.apply(this, args)); };
+}
+for (const g of SFX) g.cat = ['bounce', 'stomp', 'caught', 'penny', 'crunch', 'wind'].includes(g.id) ? 'The basics' : 'Hassles';
+export const SFX_ALL: SfxGroup[] = [...SFX, ...SFX_MORE];
+const SFX_BY: Record<string, SfxGroup> = Object.fromEntries(SFX_ALL.map((g) => [g.id, g]));
