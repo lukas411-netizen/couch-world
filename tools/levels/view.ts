@@ -131,3 +131,7 @@ const P_body = (t: any) => t.g;
   add(new THREE.CylinderGeometry(0.61, 0.62, 0.1, 32), red, 0, Hh + 0.14, 0);
   view(0, 0.6, 1.9); r.render(sc, cam);
 };
+// today's Dad alone on plain grey (the starting picture for his Meshy redo); ry turns him
+(window as any).dadRef = async (ry = 0, half = 1.25, cy = 1.05) => {
+  sc.background = new THREE.Color(0x9aa3ad); const h = await dad(0, 0); h.root.rotation.y = ry; view(0, cy, half); r.render(sc, cam);
+};
