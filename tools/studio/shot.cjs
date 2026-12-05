@@ -10,7 +10,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: W < 600 ? 2 : 1, hasTouch: W < 600 });
   const page = await ctx.newPage(); const errors = [];
   page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push('CONSOLE ' + m.text().slice(0, 200)); }); page.on('response', (r) => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
-  await page.addInitScript(`try { localStorage.setItem('cw.km.intros.v1', JSON.stringify({ family: 1 })); localStorage.removeItem('cw.studio.draft.v1'); } catch (e) {}`);
+  await page.addInitScript(`try { localStorage.setItem('cw.km.intros.v1', JSON.stringify({ family: 1 })); localStorage.removeItem('cw.studio.draft.v1'); if ('SEATS' in window === false) localStorage.setItem('cw.studio.seats', ${JSON.stringify(process.env.SEATS || '')}); } catch (e) {}`);
   await page.goto(`http://localhost:${PORT}/studio.html`);
   const game = () => page.frames().find((f) => f.url().includes('keira.html'));
   await page.waitForFunction(() => !!document.getElementById('game').contentWindow.__game, null, { timeout: 120000 });
