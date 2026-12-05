@@ -32,6 +32,7 @@ const BOOK_TOTAL = BOOK_ENTRIES.length;
 import { seeded, daySeed, checkIn, finish as finishDaily, streakNow, loadDaily, today as dayKey } from './daily';
 import { makeBrickMan } from './lost';
 import { LIFE, LIFE_WORD, LIFE_EVERY, makeLife, lifeBoxes } from './life';
+import { TUNE } from './tuning';
 import { makeCrumb } from './lost';
 import { standOut } from './world';
 import { Level, Platform, PLAT_H, CATCH, Hazard, Power, Bolt, setWeirdPlatforms, makePeeper, makeMoth, makeSnapper, makeLantern, makePower, makePlatform, makePenny, SNAP_CYCLE, SNAP_OPEN } from './world';
@@ -670,7 +671,9 @@ const FEELS = [
   { id: 'doodle', name: 'Doodle', tilt: 'doodle', steer: 1.45, grip: 2.2, tempo: 1.06, bounce: 1 },
 ] as const;
 type Feel = typeof FEELS[number];
-let FEEL: Feel = (() => { const q = params.get('feel'); let v: string | null = q; if (!v) try { v = JSON.parse(localStorage.getItem('feel.v1') || 'null'); } catch { /* storage blocked */ } return FEELS.find((f) => f.id === v) ?? FEELS[0]; })();
+// the Studio: the feel Luke saved there (tuning.json) is the one the game starts with, until one is picked on the pause card
+const TUNED_FEEL = TUNE.jump?.steer ? ({ id: 'studio', name: 'Studio', tilt: TUNE.jump.tilt ?? 'both', steer: TUNE.jump.steer, grip: TUNE.jump.grip ?? 1, tempo: TUNE.jump.tempo ?? 1, bounce: TUNE.jump.bounce ?? 1 } as unknown as Feel) : null;
+let FEEL: Feel = (() => { const q = params.get('feel'); let v: string | null = q; if (!v) try { v = JSON.parse(localStorage.getItem('feel.v1') || 'null'); } catch { /* storage blocked */ } return FEELS.find((f) => f.id === v) ?? TUNED_FEEL ?? FEELS[0]; })();
 if (FEEL.id !== 'now' && !params.get('tilt')) tiltFeel = FEEL.tilt;
 function feelSet(f: Feel) { FEEL = f; tiltFeel = f.tilt; tiltS.g = tilt.gamma - tilt.zero; tiltS.on = 0; try { localStorage.setItem('feel.v1', JSON.stringify(f.id)); } catch { /* storage blocked */ } }
 const feelMade = new WeakMap<Member, { f: Feel; m: Member }>();

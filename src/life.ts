@@ -4,6 +4,7 @@
 // Picture options first; nothing here is in the game until Luke picks.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { TUNE, onTune, printOf, applyLook } from './tuning';   // the Studio: Luke's own changes, saved in tuning.json
 
 export interface Life { g: THREE.Group; parts: Record<string, THREE.Object3D>; h: number }
 const pm = (c: number, extra: Partial<THREE.MeshPhysicalMaterialParameters> = {}) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.4, clearcoat: 0.4, emissive: c, emissiveIntensity: 0.12, ...extra });
@@ -34,15 +35,16 @@ export function honeyDo(): Life {
   // Luke 2026-12-04: "increase the detail on the bill and the todo list". Drawn at 1024 on a 512 grid (u = one old pixel).
   // Luke 2026-12-05: he could not read the list in the game. Two fat words and three fat jobs, nothing fine.
   const f = print(0.7, 0.92, (c, W, H) => {
-    const u = W / 512, fat = '"Arial Black", Impact, Arial, sans-serif';
-    c.fillStyle = '#ffe24d'; c.fillRect(0, 0, W, H);
-    c.fillStyle = '#c0261c'; c.fillRect(0, 0, W, H * 0.06);
-    c.fillStyle = '#12205e'; c.textAlign = 'center'; c.font = `900 ${112 * u}px ${fat}`; c.fillText('HONEY', W / 2, H * 0.36); c.fillText('DO', W / 2, H * 0.51);
+    const u = W / 512, fat = '"Arial Black", Impact, Arial, sans-serif', q = printOf('honeyDo');
+    c.fillStyle = q.paper; c.fillRect(0, 0, W, H);
+    c.fillStyle = q.band; c.fillRect(0, 0, W, H * 0.06);
+    c.fillStyle = q.ink; c.textAlign = 'center'; c.font = `900 ${112 * u}px ${fat}`;
+    c.save(); c.translate(W / 2 + q.x * W, H * 0.43 + q.y * H); c.scale(q.size, q.size); c.fillText(q.line1, 0, -H * 0.07); c.fillText(q.line2, 0, H * 0.08); c.restore();
     c.fillRect(W * 0.08, H * 0.545, W * 0.84, 12 * u);
     for (let k = 0; k < 3; k++) { const y = H * (0.66 + k * 0.125);
-      c.strokeStyle = '#12205e'; c.lineWidth = 12 * u; c.strokeRect(W * 0.1, y - 30 * u, 60 * u, 60 * u);
-      c.fillStyle = '#12205e'; c.fillRect(W * 0.3, y - 12 * u, W * (k === 1 ? 0.46 : 0.6), 24 * u);
-      if (k === 0) { c.strokeStyle = '#d0140f'; c.lineWidth = 18 * u; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); c.moveTo(W * 0.09, y - 6 * u); c.lineTo(W * 0.15, y + 22 * u); c.lineTo(W * 0.27, y - 52 * u); c.stroke(); } }
+      c.strokeStyle = q.ink; c.lineWidth = 12 * u; c.strokeRect(W * 0.1, y - 30 * u, 60 * u, 60 * u);
+      c.fillStyle = q.ink; c.fillRect(W * 0.3, y - 12 * u, W * (k === 1 ? 0.46 : 0.6), 24 * u);
+      if (k === 0) { c.strokeStyle = q.tick; c.lineWidth = 18 * u; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); c.moveTo(W * 0.09, y - 6 * u); c.lineTo(W * 0.15, y + 22 * u); c.lineTo(W * 0.27, y - 52 * u); c.stroke(); } }
   }, false, 1024); f.position.set(0, 0.72, 0.027); body.add(f);
   void 0;
   eyes(body, 1.1, 0.03, 0.13, 0.085);
@@ -70,9 +72,10 @@ export function buzzPhone(): Life {
   const tilt = new THREE.Group(); tilt.position.y = 0.72; tilt.rotation.z = 0.14; body.add(tilt); P.tilt = tilt;
   const shell = new THREE.Mesh(new RoundedBoxGeometry(0.56, 1.0, 0.09, 4, 0.045), pm(0x23262e, { roughness: 0.2, clearcoat: 1 })); tilt.add(shell);
   const scr = print(0.5, 0.92, (c, W, H) => {
-    const gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#1b3a5c'); gr.addColorStop(1, '#0c1626'); c.fillStyle = gr; c.fillRect(0, 0, W, H);
-    c.fillStyle = '#9fb6cc'; c.textAlign = 'center'; c.font = '44px Arial, sans-serif'; c.fillText('incoming call', W / 2, H * 0.13);
-    c.fillStyle = '#ffffff'; c.font = 'bold 120px Arial, sans-serif'; c.fillText('WORK', W / 2, H * 0.29);
+    const q = printOf('phone');
+    const gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, q.top); gr.addColorStop(1, q.bottom); c.fillStyle = gr; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#9fb6cc'; c.textAlign = 'center'; c.font = '44px Arial, sans-serif'; c.fillText(q.small, W / 2, H * 0.13);
+    c.fillStyle = q.ink; c.font = `bold ${120 * q.size}px Arial, sans-serif`; c.fillText(q.word, W / 2, H * 0.29);
     // the face of the call: two tired eyes
     for (const s of [-1, 1]) { c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(W / 2 + s * 90, H * 0.48, 58, 66, 0, 0, 7); c.fill(); c.fillStyle = '#15121a'; c.beginPath(); c.arc(W / 2 + s * 82, H * 0.5, 26, 0, 7); c.fill(); c.fillRect(W / 2 + s * 90 - 75, H * 0.48 - 92, 150, 22); }
     c.fillStyle = '#e23b35'; c.beginPath(); c.arc(W * 0.26, H * 0.8, 70, 0, 7); c.fill(); c.fillStyle = '#35b06a'; c.beginPath(); c.arc(W * 0.74, H * 0.8, 70, 0, 7); c.fill();
@@ -121,11 +124,11 @@ export function bill(): Life {
   // Luke 2026-12-05: "i still cant see the writing ... maybe it should have PAST DUE on it". At game size only a couple
   // of fat words survive, so the whole face of the envelope is the stamp.
   const f = print(0.96, 0.58, (c, W, H) => {
-    const u = W / 512;
-    c.fillStyle = '#fffdf4'; c.fillRect(0, 0, W, H);
+    const u = W / 512, q = printOf('bill');
+    c.fillStyle = q.paper; c.fillRect(0, 0, W, H);
     c.strokeStyle = '#cfc8b2'; c.lineWidth = 5 * u; c.lineJoin = 'round'; c.beginPath(); c.moveTo(0, 0); c.lineTo(W / 2, H * 0.3); c.lineTo(W, 0); c.stroke();
-    c.save(); c.translate(W / 2, H * 0.6); c.rotate(-0.06); c.strokeStyle = '#d0140f'; c.fillStyle = '#d0140f'; c.lineWidth = 16 * u; c.strokeRect(-232 * u, -98 * u, 464 * u, 196 * u);
-    c.textAlign = 'center'; c.font = `900 ${118 * u}px "Arial Black", Impact, Arial, sans-serif`; c.fillText('PAST', 0, -8 * u); c.fillText('DUE', 0, 88 * u); c.restore();
+    c.save(); c.translate(W / 2 + q.x * W, H * 0.6 + q.y * H); c.rotate(q.tilt); c.scale(q.size, q.size); c.strokeStyle = q.ink; c.fillStyle = q.ink; c.lineWidth = 16 * u; if (q.frame) c.strokeRect(-232 * u, -98 * u, 464 * u, 196 * u);
+    c.textAlign = 'center'; c.font = `900 ${118 * u}px "Arial Black", Impact, Arial, sans-serif`; c.fillText(q.line1, 0, -8 * u); c.fillText(q.line2, 0, 88 * u); c.restore();
   }, false, 1024); f.position.set(0, 0.7, 0.027); body.add(f);
   void 0;
   eyes(body, 0.94, 0.04, 0.13, 0.07); brows(body, 1.03, 0.07, 0.13);
@@ -146,7 +149,7 @@ export function slip(): Life {
   plane.add(tri([0.62, 0, 0, -0.5, 0, -0.04, -0.5, 0.02, -0.42], 0xf1efe8));
   plane.add(tri([0.62, 0, 0, -0.5, 0, 0.04, -0.5, -0.2, 0], 0xdedbd0));
   plane.add(tri([0.62, 0, 0, -0.5, -0.2, 0, -0.5, 0, -0.04], 0xd2cfc4));
-  const lab = print(0.62, 0.2, (c, W, H) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H); c.fillStyle = '#d2201f'; c.font = 'bold 64px Arial, sans-serif'; c.fillText('SIGN HERE', 12, 62); c.fillStyle = '#1d2b6b'; c.font = 'bold 70px Arial, sans-serif'; c.fillText('✗', 14, 148); c.fillRect(90, 142, W - 110, 7); }, true);
+  const lab = print(0.62, 0.2, (c, W, H) => { const q = printOf('slip'); c.fillStyle = q.paper; c.fillRect(0, 0, W, H); c.fillStyle = q.ink; c.font = `bold ${64 * q.size}px Arial, sans-serif`; c.fillText(q.word, 12, 62); c.fillStyle = '#1d2b6b'; c.font = 'bold 70px Arial, sans-serif'; c.fillText('✗', 14, 148); c.fillRect(90, 142, W - 110, 7); }, true);
   lab.rotation.x = -Math.PI / 2; lab.position.set(-0.12, 0.012, 0.2); lab.rotation.z = -0.32; plane.add(lab);
   const face = new THREE.Group(); face.position.set(0.1, -0.06, 0.03); face.rotation.y = 0.0; plane.add(face);
   // speed lines behind it
@@ -445,4 +448,13 @@ export function updateLife(h: Hazard, dt: number): boolean {
   }
   h.m.position.set(h.x, h.y + lift, 0.15);
   return true;
+}
+
+// ---- THE STUDIO (Luke 2026-12-05). Every hassle is made as it was built, then Luke's saved changes go on top (tuning.json):
+// colours, places and sizes of its parts, the writing on it (printOf, above), how big it is and how fast it moves.
+{
+  const built = LIFE.map((d) => ({ k: d.k ?? 1, speed: d.speed, make: d.make, every: LIFE_EVERY[d.id] ?? 2 }));
+  LIFE.forEach((d, i) => { d.make = () => { const l = built[i].make(); applyLook(d.id, l.g); return l; }; });
+  const retune = () => LIFE.forEach((d, i) => { const t = TUNE.hassles[d.id]; d.k = built[i].k * (t?.size ?? 1); d.speed = built[i].speed * (t?.speed ?? 1); LIFE_EVERY[d.id] = built[i].every * (TUNE.sounds[d.id]?.every ?? 1); });
+  retune(); onTune(retune);
 }
