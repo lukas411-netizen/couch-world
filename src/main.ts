@@ -493,6 +493,8 @@ function kick() {
 function kickHit(h: Hazard) {
   h.alive = false; kickHits++;
   const hy = hazY(h);
+  // round 35 (Luke: 'he should say "thats how the cookie crumbles" when he kills the cookie'): it takes the place of the kick shout
+  if (SOLO && h.life === 'cookie') { ui.pops.querySelectorAll('.pop.say').forEach((o) => { if (KICK_SAY.includes(o.textContent ?? '')) o.remove(); }); pop("That's how the cookie crumbles.", 'say talk', toScreen(B.x, B.y + 2.1)); }
   // it flies off the way it was hit
   h.fly = Math.sign(h.x - B.x || (cartDir || 1)) * 9;
   const word = { iris: 'POW!', lulu: 'WHAM!', george: 'WOOF!', mom: 'SWISH!', dad: DAD_HIT[dadMove] }[meId()];
@@ -4442,7 +4444,8 @@ const ROCKET_LINES = ['Excuse me.', 'That was the pop.', 'Better out than in.', 
 // from outside the couch"). Once a climb, the first time a garbage can comes onto the screen. The kids take turns.
 const GARB_BACK: [number, string][] = [[0, 'What garbage?'], [1, 'What garbage?']];   // Luke's pick of six (2026-12-04): "maybe what garbage". The two kids take turns saying it.
 // round 27 (Luke: "when he kicks can he say something kind silly like hi ya! or karate chop!"): about one kick in three, never the same twice running
-const KICK_SAY = ['Hi-ya!', 'Karate chop!', 'Hoo-wah!', 'Take that!', 'Black belt!', 'Ka-pow!'];
+// round 35 (Luke: "he should always say something when he kicks. you can add a few more funny kick lines")
+const KICK_SAY = ['Hi-ya!', 'Karate chop!', 'Hoo-wah!', 'Take that!', 'Black belt!', 'Ka-pow!', 'Judo chop!', 'Wa-taaa!', 'Dad kick!', 'Not today!', 'Off my couch!', 'Go to your room!', 'Because I said so!', 'Out you go!', 'I pay the bills here!', 'Still got it!', 'Ow, my hip!', 'Shoo!'];
 let kickSayN = -1, kickSaid = false;
 let garbSaid = false, garbN = 0;
 const FLOP_LINES = ['I meant to do that.', 'Nailed it.', 'My everything.', "That's going to bruise.", 'Ten out of ten.'];
@@ -4506,7 +4509,7 @@ function dadTap() {
     prelude(0, 0.3); pound = false; hb.tuck = 0; kickR = 0.56; kickFoot = { x: dir * 0.62, y: 0.55 }; spellRing.position.set(B.x + kickFoot.x, B.y + kickFoot.y, 0.1);
     hb.move('kick', 0.34, dir); audio.sfx('kick'); vibrate(10);
     // the shout is a big word by his head (Luke could not see it as a small bubble at the bottom): always on the first kick of a climb, then about one in three
-    if (!kickSaid || Math.random() < 0.35) { kickSaid = true; let n = Math.floor(Math.random() * KICK_SAY.length); if (n === kickSayN) n = (n + 1) % KICK_SAY.length; kickSayN = n; pop(KICK_SAY[n], 'say', toScreen(B.x, B.y + 2.1)); audio.blip(260); }
+    { kickSaid = true; let n = Math.floor(Math.random() * KICK_SAY.length); if (n === kickSayN) n = (n + 1) % KICK_SAY.length; kickSayN = n; pop(KICK_SAY[n], 'say', toScreen(B.x, B.y + 2.1)); audio.blip(260); }
   } else if (dadMove === 'upper') {
     if (kickCD > 0) return;
     prelude(who.reach + 0.25, 0.4); pound = false; hb.tuck = 0; spellRing.position.set(B.x, B.y + 1.5, 0.1);
