@@ -810,7 +810,9 @@ export class Level {
         let x2 = THREE.MathUtils.clamp(-x + (R() - 0.5), -hw + 0.6, hw - 0.6);
         if (Math.abs(x2 - x) < w) x2 = x > 0 ? x - w - 0.8 : x + w + 0.8;
         x2 = THREE.MathUtils.clamp(x2, -hw + 0.6, hw - 0.6);
-        if (Math.abs(x2 - x) > w * 0.9 + 0.3 && !this.boxHits(x2, y + 0.6, w * 0.8) && !this.nearMiss(x2, y + 0.6, w * 0.8)) crumbleX2 = x2; else { type = 'normal'; look = undefined; }
+        // round 27: the solid neighbour keeps out of the clear air over a hassle too (it was the one seat in 33 that still got there)
+        { const oh = this.overHassle(x2, y + 0.6, w * 0.8); if (oh) { const d = w * 0.4 + 0.7; const c = [oh.x - d, oh.x + d].filter((v) => Math.abs(v) <= hw - 0.6 && Math.abs(v - x) > w * 0.9 + 0.3); if (c.length) x2 = c[0]; } }
+        if (Math.abs(x2 - x) > w * 0.9 + 0.3 && !this.boxHits(x2, y + 0.6, w * 0.8) && !this.nearMiss(x2, y + 0.6, w * 0.8) && !this.overHassle(x2, y + 0.6, w * 0.8)) crumbleX2 = x2; else { type = 'normal'; look = undefined; }
       }
       // the fork is stuck in at one side; the spoon's handle points whichever way has room
       if (type === 'spoon') side = x > 0 ? -1 : 1;
@@ -836,7 +838,7 @@ export class Level {
         let x2 = THREE.MathUtils.clamp(-x + (R() - 0.5) * 1.5, -hw + 0.5, hw - 0.5);
         if (Math.abs(x2 - x) < w / 2 + 1.1) x2 = THREE.MathUtils.clamp(x > 0 ? x - w / 2 - 1.3 : x + w / 2 + 1.3, -hw + 0.5, hw - 0.5);
         const y2 = y + 0.3 + R() * 0.4;
-        if (Math.abs(x2 - x) >= w / 2 + 1.0 && !this.boxHits(x2, y2, 0.85) && !this.nearMiss(x2, y2, 0.85)) {
+        if (Math.abs(x2 - x) >= w / 2 + 1.0 && !this.boxHits(x2, y2, 0.85) && !this.nearMiss(x2, y2, 0.85) && !this.overHassle(x2, y2, 0.85)) {
           this.add('popcorn', x2, y2, 0.85, 'kernel'); kernelAt = x2;   // (no lift: the next row must stay within a plain bounce of the seat)
           this.clearBolts((b) => Math.abs(b.x - x2) < 0.98 && b.y > y2 - 0.75 && b.y < y2 + 0.98);
           if (!SOLO) { this.tryBolt(x2, y2 + 1.3); this.tryBolt(x2, y2 + 2.1); } this.tryBolt(x2, y2 + 2.9);
@@ -849,7 +851,7 @@ export class Level {
       if (four && rider && crumbleX2 === null && R() < 0.5) {
         const w2 = 1.35; let x2 = THREE.MathUtils.clamp(-x + (R() - 0.5), -hw + w2 / 2, hw - w2 / 2);
         if (Math.abs(x2 - x) < w / 2 + w2 / 2 + 0.9) x2 = THREE.MathUtils.clamp(x > 0 ? x - w / 2 - w2 / 2 - 1.1 : x + w / 2 + w2 / 2 + 1.1, -hw + w2 / 2, hw - w2 / 2);
-        if (Math.abs(x2 - x) >= w / 2 + w2 / 2 + 0.8 && !this.boxHits(x2, y - 0.2, w2) && !this.nearMiss(x2, y - 0.2, w2)) {
+        if (Math.abs(x2 - x) >= w / 2 + w2 / 2 + 0.8 && !this.boxHits(x2, y - 0.2, w2) && !this.nearMiss(x2, y - 0.2, w2) && !this.overHassle(x2, y - 0.2, w2)) {
           this.add('normal', x2, y - 0.2, w2);
           this.clearBolts((b) => Math.abs(b.x - x2) < w2 / 2 + 0.55 && b.y > y - 0.95 && b.y < y + 0.78);
         }
