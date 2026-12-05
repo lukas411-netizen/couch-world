@@ -106,7 +106,8 @@ export function vacuum(): Life {
   const top = new THREE.Mesh(new RoundedBoxGeometry(0.9, 0.24, 0.34, 3, 0.07), red); head.add(top);
   const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.07, 0.3), flat(0x120c10)); mouth.position.y = 0.11; head.add(mouth);
   const lip = new THREE.Mesh(new RoundedBoxGeometry(0.92, 0.05, 0.36, 2, 0.02), dark); lip.position.y = 0.16; head.add(lip);
-  for (let i = 0; i < 9; i++) { const br = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.11, 5), dark); br.position.set(-0.38 + i * 0.095, 0.23, 0.14); head.add(br); }
+  // round 23 (Luke: "did the vacuum always have teeth?"): they were its brush, nine points under the head; with the head turned up they read as teeth. Now a soft flat brush.
+  { const br = new THREE.Mesh(new RoundedBoxGeometry(0.8, 0.07, 0.1, 2, 0.03), pm(0x4a4e58)); br.position.set(0, 0.2, 0.12); head.add(br); }
   eyes(head, -0.01, 0.17, 0.2, 0.08);
   for (const sx of [-1, 1]) { const bw = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.035, 0.02), flat(0x15121a)); bw.position.set(sx * 0.2, 0.085, 0.19); bw.rotation.z = -sx * 0.3; head.add(bw); }
   // what it is sucking up

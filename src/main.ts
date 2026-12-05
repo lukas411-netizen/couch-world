@@ -618,6 +618,8 @@ let paused = false;
 const B = { float: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, steer: 0, dragDX: 0, boostReady: true, boostTrail: 0, spinV: 0, magnet: 0, rush: 0, hurt: 0 };
 let perfectStreak = 0;
 let wrapW = 3;
+const BAND_IN = 1.0;   // how far inside the wrap line the unseen elastic sides are (Dad stays whole on the screen)
+let bandT = 0;
 // tilt.gamma is the phone's sideways lean in degrees; tilt.zero is how it was being held
 // when the run started, so steering is measured from the player's own resting pose
 const tilt = { active: false, gamma: 0, zero: 0, calib: 0, sum: 0, n: 0 };
@@ -644,9 +646,12 @@ const TILT_FEELS = {
   both: { name: 'Both', dead: 2.5, full: 7, curve: 0.8, smooth: 0.1, grip: 1.4, keys: 0, on: 0, off: 0, blend: 1 },
   // round 21: the lean IS the speed, straight and even over a wide lean, nothing held back near level (the old phone jumpers)
   doodle: { name: 'Doodle', dead: 0.4, full: 15, curve: 1, smooth: 0.03, grip: 2.2, keys: 0, on: 0, off: 0 },
+  // round 23 (Luke: "what people end up doing is not tilting the phone but these micro tilts"): Doodle for small wrists. Full speed by
+  // 8 degrees, and a quick flick counts for a little more than where the phone has got to (lead: seconds of looking ahead)
+  wrist: { name: 'Small tilts', dead: 0.3, full: 8, curve: 0.9, smooth: 0.03, grip: 2.4, keys: 0, on: 0, off: 0, lead: 0.07 },
 } as const;
 type TiltFeel = keyof typeof TILT_FEELS;
-const tiltS = { g: 0, on: 0 };
+const tiltS = { g: 0, on: 0, prev: 0, rate: 0 };
 function tiltFeelId(): TiltFeel {
   const q = params.get('tilt') as TiltFeel | null; if (q && q in TILT_FEELS) return q;
   try { const v = JSON.parse(localStorage.getItem('tiltfeel.v2') || 'null'); if (v in TILT_FEELS) return v; } catch { /* storage blocked */ }
@@ -669,11 +674,12 @@ const FEELS = [
   { id: 'big', name: 'Big bounce', tilt: 'both', steer: 1.05, grip: 1, tempo: 0.94, bounce: 1.1 },
   { id: 'keys', name: 'All or nothing', tilt: 'keys', steer: 1, grip: 1.3, tempo: 1, bounce: 1 },
   { id: 'doodle', name: 'Doodle', tilt: 'doodle', steer: 1.45, grip: 2.2, tempo: 1.06, bounce: 1 },
+  { id: 'wrist', name: 'Small tilts', tilt: 'wrist', steer: 1.45, grip: 2.2, tempo: 1.06, bounce: 1 },
 ] as const;
 type Feel = typeof FEELS[number];
 // the Studio: the feel Luke saved there (tuning.json) is the one the game starts with, until one is picked on the pause card
 const TUNED_FEEL = TUNE.jump?.steer ? ({ id: 'studio', name: 'Studio', tilt: TUNE.jump.tilt ?? 'both', steer: TUNE.jump.steer, grip: TUNE.jump.grip ?? 1, tempo: TUNE.jump.tempo ?? 1, bounce: TUNE.jump.bounce ?? 1 } as unknown as Feel) : null;
-let FEEL: Feel = (() => { const q = params.get('feel'); let v: string | null = q; if (!v) try { v = JSON.parse(localStorage.getItem('feel.v1') || 'null'); } catch { /* storage blocked */ } return FEELS.find((f) => f.id === v) ?? TUNED_FEEL ?? FEELS[0]; })();
+let FEEL: Feel = (() => { const q = params.get('feel'); let v: string | null = q; if (!v) try { v = JSON.parse(localStorage.getItem('feel.v1') || 'null'); } catch { /* storage blocked */ } return FEELS.find((f) => f.id === v) ?? TUNED_FEEL ?? FEELS.find((f) => f.id === 'doodle')!; })();   // round 23 (Luke: "the doodle one in the jump category feels the best"): Doodle is where everyone starts
 if (FEEL.id !== 'now' && !params.get('tilt')) tiltFeel = FEEL.tilt;
 function feelSet(f: Feel) { FEEL = f; tiltFeel = f.tilt; tiltS.g = tilt.gamma - tilt.zero; tiltS.on = 0; try { localStorage.setItem('feel.v1', JSON.stringify(f.id)); } catch { /* storage blocked */ } }
 const feelMade = new WeakMap<Member, { f: Feel; m: Member }>();
@@ -685,7 +691,8 @@ function tiltWant(dt: number): [number, number] {
   const blend = 'blend' in f;
   const sm = blend ? f.smooth - 0.05 * Math.min(1, Math.abs(raw) / 10) : f.smooth;   // a big lean answers sooner
   tiltS.g = sm > 0 ? tiltS.g + (raw - tiltS.g) * Math.min(1, dt / sm) : raw;
-  const g = tiltS.g, a = Math.abs(g);
+  if (dt > 0) { tiltS.rate += ((tiltS.g - tiltS.prev) / dt - tiltS.rate) * Math.min(1, dt * 14); tiltS.prev = tiltS.g; }
+  const g = tiltS.g + ('lead' in f ? THREE.MathUtils.clamp(tiltS.rate * f.lead, -3, 3) : 0), a = Math.abs(g);
   if (tilt.calib > 0) return [0, f.grip];
   if (f.keys) {
     if (tiltS.on && (a < f.off || Math.sign(g) !== tiltS.on)) tiltS.on = 0;
@@ -2114,7 +2121,7 @@ function outroStep(dt: number) {
       h.spin = Math.sin(lt * 8) * 0.22 * Math.exp(-lt * 2.2);
     } else h.root.position.y = stand.y + Math.max(0, Math.sin(lt * 7)) * 0.12 * Math.exp(-lt * 0.8);   // a little happy bounce on the cushion
   }
-  if (o.t >= END && state === 'out') { h.spin = o.spit ? 0 : h.spin; state = 'play'; gameOver(); }
+  if (o.t >= END && state === 'out') { h.spin = o.spit ? 0 : h.spin; if (goingHome && fell) { state = 'over'; overT = 0; const ms = banterAfter(fell.m, fell.best, fell.last, fell.top, fell.opened); ticketT = window.setTimeout(showTicket, Math.max(900, ms + 600)); } else { state = 'play'; gameOver(); } }
 }
 
 // What Dad says about what came back up (Luke 2026-12-01). When Dad himself went down, Mom has the line.
@@ -3601,11 +3608,18 @@ function gameOver() {
   } catch { /* storage blocked */ }
   // round 11: after a fall the family has their say first; the ticket comes when they are done (or at a tap)
   const opened14 = SOLO ? canList().map((c, k) => (c && !openAtStart[k] ? k : -1)).filter((k) => k >= 0) : [];
+  if (SOLO && !outro) fell = { m: score, best: isBest && score > 0, last: dailyRun ? 0 : lastBefore, top: bestBefore, opened: opened14 };
   const talkMs = SOLO && outro?.spit ? banterAfter(score, isBest && score > 0, dailyRun ? 0 : lastBefore, bestBefore, opened14) : 0;
   ticketT = window.setTimeout(showTicket, outro?.spit ? Math.max(350, talkMs + 150) : 900);
 }
 let ticketT = 0;
-function showTicket() { clearTimeout(ticketT); if (state === 'over' && ui.over.classList.contains('hidden')) { show(ui.over, true); show(ui.hud, false); show($('wallet'), !BDAY); setWallet(); if (SOLO) fitRecap(); } }
+// round 23: what the family needs to know about the fall, kept for when HOME is pressed; goingHome = the tumble home is playing
+let fell: null | { m: number; best: boolean; last: number; top: number; opened: number[] } = null, goingHome = false;
+function goHome() {
+  if (!(SOLO && room && state === 'over' && !outro && fell)) { toTitle(); return; }
+  goingHome = true; show(ui.over, false); ui.over.classList.remove('shown'); startSpit();
+}
+function showTicket() { clearTimeout(ticketT); if (goingHome) { if (state === 'over') { goingHome = false; fell = null; banterStop(); toTitle(); } return; } if (state === 'over' && ui.over.classList.contains('hidden')) { show(ui.over, true); show(ui.hud, false); show($('wallet'), !BDAY); setWallet(); if (SOLO) fitRecap(); } }
 
 // ---------------------------------------------------------------- skins screen
 function openSkins() {
@@ -4093,7 +4107,7 @@ function setDailyLabel() {
 }
 $('again').onclick = () => play();
 { const sb = document.getElementById('shareBtn'); if (sb) sb.onclick = () => { void shareRun(); }; }
-$('home').onclick = () => { audio.click(); toTitle(); };
+$('home').onclick = () => { audio.click(); goHome(); };
 $('overSkins').onclick = () => openSkins();
 $('skinsBtn').onclick = () => openSkins();
 $('skinsBack').onclick = () => closeSkins();
@@ -4713,12 +4727,20 @@ function step(dt: number) {
         B.dragDX = 0;
       } else {
         const mb = SOLO ? me() : null;
+        if (bandT > 0) { bandT -= dt; want = 0; gripK = 0.12 / Math.max(0.2, mb ? mb.grip / 10 : 1); }   // just pinged off the side: the band has him for a moment
         B.vx += (want * (mb ? mb.steer : STEER_MAX) - B.vx) * Math.min(1, dt * (mb ? mb.grip : 10) * gripK);
         B.x += B.vx * dt;
       }
       if (shove !== 0 && !hold) { B.x += shove * dt; shove *= Math.exp(-LAUNCH.fade * dt); if (Math.abs(shove) < 0.05) shove = 0; }
       // wrap-around: out one side, in the other
-      if (B.x > wrapW) { B.x -= wrapW * 2; wrapFx(); if (++R9.wraps >= 2) secret('round'); }
+      // round 23 (Luke: "the sides of the phone being like an elastic band you cant see. they bounce you off instead of letting you pass through")
+      if (SOLO && Math.abs(B.x) > wrapW - BAND_IN) {
+        const s = Math.sign(B.x); B.x = s * (wrapW - BAND_IN);
+        if (dead <= 0 && B.vx * s >= 0) { B.vx = -s * Math.min(8, Math.max(5, Math.abs(B.vx) * 0.8)); shove = 0; bandT = 0.22; audio.thwung(0.75); vibrate(12); (bob as any).flailOut?.(-s, 0.35, 0.6);
+          particles.emit(B.x + s * 0.25, B.y + 0.7, 0.3, 7, { color: [0xffffff, 0xf3e9d6], speed: 2.4, size: 0.07, life: 0.35, spread: 0.5 });
+          if (++R9.wraps >= 2) secret('round'); }
+      }
+      else if (B.x > wrapW) { B.x -= wrapW * 2; wrapFx(); if (++R9.wraps >= 2) secret('round'); }
       else if (B.x < -wrapW) { B.x += wrapW * 2; wrapFx(); if (++R9.wraps >= 2) secret('round'); }
     }
     const prevY = B.y;
@@ -4793,7 +4815,7 @@ function step(dt: number) {
         sightsStep();
       }
       if (m >= nextMilestone) { bumpEl(ui.height); audio.milestone(); pop(`${nextMilestone} m!`, 'milestone', { x: VW() / 2, y: window.innerHeight * 0.25 }); nextMilestone += 100; }
-      if (B.y < camY - halfH - 1.2) { if (SOLO && cp) { audio.scream(meId()); cpFall(); } else if (SOLO && run.catches > 0) catchFall(); else if (SOLO && room) startSpit(); else gameOver(); }
+      if (B.y < camY - halfH - 1.2) { if (SOLO && cp) { audio.scream(meId()); cpFall(); } else if (SOLO && run.catches > 0) catchFall(); else gameOver(); }   // round 23 (Luke: "when you die maybe we should stay in game. it'll say AGAIN, HOME, SHARE"): the fall ends here; HOME is the tumble back to the living room
       // air pose
       bob.idle = false;
       (bob as any).hang = BDAY && B.rush > 0 && H.st !== 'haul' ? 1 : 0;

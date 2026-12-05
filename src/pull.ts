@@ -70,7 +70,7 @@ export const SECRETS: Secret[] = [
   { id: 'fingers', hint: 'Almost missing is not missing.', name: 'By the Fingernails', what: 'Three fingertip saves in one climb.' },
   { id: 'roll', hint: 'Never sit in the same seat twice.', name: 'Thirteen Fresh Seats', what: 'A run of thirteen seats, every one of them new.' },
   { id: 'comfy', hint: 'Found a comfy one? Stay a while.', name: 'The Comfy One', what: 'Thirteen bounces on the very same seat.' },
-  { id: 'round', hint: 'The couch has no sides.', name: 'Round the Back', what: 'Out one side and in the other, twice in one jump.' },
+  { id: 'round', hint: 'The couch has springy sides.', name: 'Round the Back', what: 'Off the sides twice in one jump.' },
   { id: 'skint', hint: 'Leave the money. All of it. For a while.', name: 'Skint', what: 'A hundred metres up without one penny.' },
   { id: 'heads', hint: 'Their heads are seats too.', name: 'Stepping Stones', what: 'Three creatures bounced on in a row, no seat between.' },
   { id: 'unlucky', hint: 'Unlucky for some.', name: 'Unlucky for Some', what: 'A climb that ended on a 13.' },
