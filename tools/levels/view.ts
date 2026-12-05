@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import '../../src/fonts';
 import { CastHero } from '../../src/cast';
 import { DAD_GLB } from '../../src/cast_glb';
-import { olive, pepperoni, pickle, cracker, type CrackerKind } from '../../src/board';
+import { olive, pepperoni, pickle, cracker, pepperoniNib, pickle2, type CrackerKind } from '../../src/board';
 const W = innerWidth, H = innerHeight;
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(devicePixelRatio); r.setSize(W, H); document.body.appendChild(r.domElement);
 r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace;
@@ -50,5 +50,12 @@ function wall(halfW: number, hh: number) {
   await dad(-0.35, 6.6, 'jump', 5);
   // a party pick and a button to collect
   view(0, cy, halfW); r.render(sc, cam);
+};
+(window as any).picks = async (s = 1.5) => {
+  sc.background = new THREE.Color(0x24382c);
+  const fl = new THREE.Mesh(new THREE.BoxGeometry(30, 0.3, 4), new THREE.MeshStandardMaterial({ color: 0x8a5a2e, roughness: 0.8 })); fl.position.y = -0.15; sc.add(fl);
+  await dad(-5.0, 0);
+  [pepperoniNib('cut'), pepperoniNib('tied'), pickle2('whole'), pickle2('bitten')].forEach((t, i) => { t.g.scale.setScalar(s); t.g.position.set(-2.6 + i * 2.3 + (i > 1 ? 0.5 : 0), 0, 0); sc.add(t.g); });
+  view(0, 1.25, 6.2); r.render(sc, cam);
 };
 (window as any).sc = sc; (window as any).render = () => r.render(sc, cam); (window as any).ready = true;
