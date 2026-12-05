@@ -32,28 +32,17 @@ export function honeyDo(): Life {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
   const page = new THREE.Mesh(new RoundedBoxGeometry(0.74, 0.96, 0.05, 2, 0.02), pm(0xffe566)); page.position.y = 0.72; body.add(page);
   // Luke 2026-12-04: "increase the detail on the bill and the todo list". Drawn at 1024 on a 512 grid (u = one old pixel).
+  // Luke 2026-12-05: he could not read the list in the game. Two fat words and three fat jobs, nothing fine.
   const f = print(0.7, 0.92, (c, W, H) => {
-    const u = W / 512, hand = '"Comic Sans MS", "Marker Felt", "Chalkboard SE", cursive, sans-serif';
-    c.fillStyle = '#ffe566'; c.fillRect(0, 0, W, H);
-    const sh = c.createLinearGradient(0, 0, W, H); sh.addColorStop(0, 'rgba(255,255,255,0.25)'); sh.addColorStop(1, 'rgba(190,140,0,0.22)'); c.fillStyle = sh; c.fillRect(0, 0, W, H);
-    // the gummed red strip the page tore off, with its perforations
-    c.fillStyle = '#b3261e'; c.fillRect(0, 0, W, H * 0.07); c.fillStyle = '#7d1712'; c.fillRect(0, H * 0.06, W, H * 0.012);
-    c.fillStyle = '#ffe566'; for (let x = 10; x < 512; x += 22) { c.beginPath(); c.arc(x * u, H * 0.074, 4 * u, 0, 7); c.fill(); }
-    // ruled lines and the double red margin
-    c.strokeStyle = '#6fa3d8'; c.lineWidth = 3 * u; for (let k = 0; k < 5; k++) { const y = H * (0.47 + k * 0.128); c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
-    c.strokeStyle = '#e06a6a'; c.lineWidth = 2.5 * u; for (const x of [0.2, 0.215]) { c.beginPath(); c.moveTo(W * x, H * 0.07); c.lineTo(W * x, H); c.stroke(); }
-    // a coffee ring from the kitchen counter
-    c.strokeStyle = 'rgba(120,70,20,0.33)'; c.lineWidth = 9 * u; c.beginPath(); c.arc(W * 0.78, H * 0.9, 52 * u, 0.4, 5.6); c.stroke();
-    // the heading, underlined twice
-    c.fillStyle = '#17245f'; c.textAlign = 'center'; c.font = `900 ${84 * u}px ${hand}`; c.fillText('HONEY-DO', W / 2, H * 0.3);
-    c.strokeStyle = '#17245f'; c.lineCap = 'round'; c.lineWidth = 6 * u; for (const dy of [0, 0.022]) { c.beginPath(); c.moveTo(W * 0.1, H * (0.33 + dy)); c.quadraticCurveTo(W * 0.5, H * (0.317 + dy), W * 0.9, H * (0.333 + dy)); c.stroke(); }
-    // the jobs
-    c.textAlign = 'left'; c.font = `900 ${56 * u}px ${hand}`;
-    ['Gutters', 'Fix tap', 'Garbage', 'GUTTERS!'].forEach((t, k) => { const y = H * (0.455 + k * 0.128);
-      c.strokeStyle = '#17245f'; c.lineWidth = 7 * u; c.strokeRect(W * 0.05, y - 44 * u, 44 * u, 44 * u); c.fillStyle = k === 3 ? '#c0261c' : '#17245f'; c.fillText(t, W * 0.25, y);
-      if (k === 2) { c.strokeStyle = '#c0261c'; c.lineWidth = 11 * u; c.beginPath(); c.moveTo(W * 0.05, y - 26 * u); c.lineTo(W * 0.09, y - 4 * u); c.lineTo(W * 0.18, y - 66 * u); c.stroke(); c.lineWidth = 5 * u; c.beginPath(); c.moveTo(W * 0.24, y - 20 * u); c.lineTo(W * 0.74, y - 24 * u); c.stroke(); }
-      if (k === 3) { c.strokeStyle = '#c0261c'; c.lineWidth = 6 * u; c.beginPath(); c.ellipse(W * 0.57, y - 19 * u, 178 * u, 40 * u, -0.03, 0, 7); c.stroke(); } });
-    c.fillStyle = '#c0261c'; c.font = `900 ${44 * u}px ${hand}`; c.save(); c.translate(W * 0.08, H * 0.965); c.rotate(-0.06); c.fillText('♥ xo', 0, 0); c.restore();
+    const u = W / 512, fat = '"Arial Black", Impact, Arial, sans-serif';
+    c.fillStyle = '#ffe24d'; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#c0261c'; c.fillRect(0, 0, W, H * 0.06);
+    c.fillStyle = '#12205e'; c.textAlign = 'center'; c.font = `900 ${112 * u}px ${fat}`; c.fillText('HONEY', W / 2, H * 0.36); c.fillText('DO', W / 2, H * 0.51);
+    c.fillRect(W * 0.08, H * 0.545, W * 0.84, 12 * u);
+    for (let k = 0; k < 3; k++) { const y = H * (0.66 + k * 0.125);
+      c.strokeStyle = '#12205e'; c.lineWidth = 12 * u; c.strokeRect(W * 0.1, y - 30 * u, 60 * u, 60 * u);
+      c.fillStyle = '#12205e'; c.fillRect(W * 0.3, y - 12 * u, W * (k === 1 ? 0.46 : 0.6), 24 * u);
+      if (k === 0) { c.strokeStyle = '#d0140f'; c.lineWidth = 18 * u; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); c.moveTo(W * 0.09, y - 6 * u); c.lineTo(W * 0.15, y + 22 * u); c.lineTo(W * 0.27, y - 52 * u); c.stroke(); } }
   }, false, 1024); f.position.set(0, 0.72, 0.027); body.add(f);
   void 0;
   eyes(body, 1.1, 0.03, 0.13, 0.085);
@@ -121,31 +110,17 @@ export function bill(): Life {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
   body.rotation.z = -0.1;
   const env = new THREE.Mesh(new RoundedBoxGeometry(1.0, 0.62, 0.05, 2, 0.02), pm(0xf7f4ea)); env.position.y = 0.7; body.add(env);
+  // Luke 2026-12-05: "i still cant see the writing ... maybe it should have PAST DUE on it". At game size only a couple
+  // of fat words survive, so the whole face of the envelope is the stamp.
   const f = print(0.96, 0.58, (c, W, H) => {
     const u = W / 512;
-    c.fillStyle = '#f7f4ea'; c.fillRect(0, 0, W, H);
-    // the flap, with a little shadow under its edge
-    c.fillStyle = '#ece7d6'; c.beginPath(); c.moveTo(0, 0); c.lineTo(W / 2, H * 0.44); c.lineTo(W, 0); c.closePath(); c.fill();
-    c.strokeStyle = '#b9b29c'; c.lineWidth = 4 * u; c.lineJoin = 'round'; c.beginPath(); c.moveTo(0, 0); c.lineTo(W / 2, H * 0.44); c.lineTo(W, 0); c.stroke();
-    c.strokeStyle = '#d9d3c0'; c.lineWidth = 2 * u; c.beginPath(); c.moveTo(0, H); c.lineTo(W * 0.4, H * 0.5); c.moveTo(W, H); c.lineTo(W * 0.6, H * 0.5); c.stroke();
-    // FINAL NOTICE, top left
-    c.fillStyle = '#c81e1e'; c.fillRect(W * 0.03, H * 0.3, W * 0.3, H * 0.13); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = `900 ${22 * u}px Arial, sans-serif`; c.fillText('FINAL NOTICE', W * 0.18, H * 0.393);
-    // postage, top right, cancelled
-    c.fillStyle = '#3a6fd0'; c.fillRect(W * 0.8, H * 0.06, W * 0.15, H * 0.24); c.strokeStyle = '#f7f4ea'; c.lineWidth = 3 * u; c.setLineDash([5 * u, 5 * u]); c.strokeRect(W * 0.81, H * 0.075, W * 0.13, H * 0.21); c.setLineDash([]);
-    c.fillStyle = '#fff'; c.font = `900 ${34 * u}px Arial, sans-serif`; c.fillText('$', W * 0.875, H * 0.225);
-    c.strokeStyle = '#3d3d44'; c.lineWidth = 3 * u; for (let k = 0; k < 4; k++) { c.beginPath(); for (let x = 0; x <= 12; x++) { const px = W * (0.6 + x * 0.018), py = H * (0.1 + k * 0.045) + Math.sin(x * 1.3) * 5 * u; x ? c.lineTo(px, py) : c.moveTo(px, py); } c.stroke(); }
-    // the window: Dad's name, and the number
-    c.fillStyle = '#cfe6f2'; c.strokeStyle = '#7f98a6'; c.lineWidth = 4 * u; c.beginPath(); c.roundRect(W * 0.06, H * 0.52, W * 0.5, H * 0.36, 14 * u); c.fill(); c.stroke();
-    c.fillStyle = 'rgba(255,255,255,0.55)'; c.beginPath(); c.moveTo(W * 0.1, H * 0.52); c.lineTo(W * 0.2, H * 0.52); c.lineTo(W * 0.12, H * 0.88); c.lineTo(W * 0.06, H * 0.88); c.closePath(); c.fill();
-    c.fillStyle = '#2d343c'; c.textAlign = 'left'; c.font = `900 ${28 * u}px Arial, sans-serif`; c.fillText('TO: DAD', W * 0.1, H * 0.63);
-    for (let k = 0; k < 2; k++) c.fillRect(W * 0.1, H * (0.67 + k * 0.055), W * (0.34 - k * 0.1), 7 * u);
-    c.fillStyle = '#c81e1e'; c.font = `900 ${30 * u}px Arial, sans-serif`; c.fillText('DUE $487.63', W * 0.1, H * 0.85);
-    // the stamp
-    c.save(); c.translate(W * 0.79, H * 0.7); c.rotate(-0.16); c.scale(0.95, 0.95); c.strokeStyle = '#c81e1e'; c.fillStyle = '#c81e1e'; c.lineWidth = 9 * u; c.strokeRect(-100 * u, -62 * u, 200 * u, 124 * u); c.lineWidth = 3 * u; c.strokeRect(-88 * u, -50 * u, 176 * u, 100 * u);
-    c.textAlign = 'center'; c.font = `900 ${56 * u}px Arial, sans-serif`; c.fillText('PAST', 0, -4 * u); c.fillText('DUE', 0, 44 * u); c.restore();
+    c.fillStyle = '#fffdf4'; c.fillRect(0, 0, W, H);
+    c.strokeStyle = '#cfc8b2'; c.lineWidth = 5 * u; c.lineJoin = 'round'; c.beginPath(); c.moveTo(0, 0); c.lineTo(W / 2, H * 0.3); c.lineTo(W, 0); c.stroke();
+    c.save(); c.translate(W / 2, H * 0.6); c.rotate(-0.06); c.strokeStyle = '#d0140f'; c.fillStyle = '#d0140f'; c.lineWidth = 16 * u; c.strokeRect(-232 * u, -98 * u, 464 * u, 196 * u);
+    c.textAlign = 'center'; c.font = `900 ${118 * u}px "Arial Black", Impact, Arial, sans-serif`; c.fillText('PAST', 0, -8 * u); c.fillText('DUE', 0, 88 * u); c.restore();
   }, false, 1024); f.position.set(0, 0.7, 0.027); body.add(f);
   void 0;
-  eyes(body, 0.86, 0.04, 0.14, 0.08); brows(body, 0.965, 0.07, 0.14);
+  eyes(body, 0.94, 0.04, 0.13, 0.07); brows(body, 1.03, 0.07, 0.13);
   // two little paper wings so it can hang in the air
   for (const [n, s] of [['wingL', -1], ['wingR', 1]] as [string, number][]) { const piv = new THREE.Group(); piv.position.set(s * 0.5, 0.78, -0.02); piv.rotation.z = s * 0.5; body.add(piv); P[n] = piv;
     const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(s * 0.36, 0.14); sh.lineTo(s * 0.3, -0.02); sh.lineTo(s * 0.34, -0.14); sh.lineTo(0, -0.1); sh.closePath();
