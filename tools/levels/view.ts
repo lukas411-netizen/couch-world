@@ -170,9 +170,11 @@ const P_body = (t: any) => t.g;
   const pm = new THREE.PMREMGenerator(r); sc.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
   sc.children.filter((o: any) => o.isLight).forEach((o) => sc.remove(o));
   const k = new THREE.DirectionalLight(0xffffff, 1.3); k.position.set(1.5, 3, 4); sc.add(k);
-  r.toneMappingExposure = (window as any).EXPO || 1.05;
+  r.toneMappingExposure = (window as any).EXPO || 1.05; const Wn: any = window; if (Wn.TONE === 'neutral') r.toneMapping = THREE.NeutralToneMapping; if (Wn.ENVI != null) sc.environmentIntensity = Wn.ENVI; if (Wn.KEY != null) k.intensity = Wn.KEY; if (Wn.KEYC) k.color.set(Wn.KEYC);
   await (window as any).raw(file, ry, cy, half);
   sc.background = new THREE.Color(0xe6e6e6);
+  if (Wn.ROUGH) sc.traverse((o: any) => { if (o.isMesh) { o.material.roughnessMap = null; o.material.roughness = Wn.ROUGH; o.material.metalness = 0; o.material.needsUpdate = true; } });
+  if (Wn.FILL) { const hl = new THREE.HemisphereLight(0xfff2e6, 0x6b5a50, Wn.FILL); sc.add(hl); }
   if (rough > 0) sc.traverse((o: any) => { if (o.isMesh) { const m = o.material; o.material = new THREE.MeshPhysicalMaterial({ map: m.map, normalMap: m.normalMap, roughness: rough, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.25, sheen: 0.3, envMapIntensity: 1.0 }); } });
   r.render(sc, cam);
 };
