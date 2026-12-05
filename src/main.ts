@@ -5278,7 +5278,7 @@ function bossTap(): boolean {
   if (BF.ground) {
     BF.ground = false; B.vy = BOSS_JUMP; bob.kick(-7); audio.sfx('dadJump'); vibrate(8);
     particles.emit(B.x, B.y + 0.05, 0.3, 6, { color: [0xd9c3a0, 0xf2e6cf], speed: 1.6, up: 0.6, size: 0.09, life: 0.35, spread: 0.6 });
-    return true;   // Luke 2026-12-05: "it's hard because you have to jump before you can kick": one tap is the hop and the kick together (the kick only if he has won it)
+    return false;   // Luke 2026-12-05: first "it's hard because you have to jump before you can kick" (one tap did both), then "i think i liked it better when he had to jump before the kick": so a tap on the ground is the hop, a tap in the air is the kick
   }
   return true;
 }
