@@ -135,3 +135,21 @@ const P_body = (t: any) => t.g;
 (window as any).dadRef = async (ry = 0, half = 1.25, cy = 1.05) => {
   sc.background = new THREE.Color(0x9aa3ad); const h = await dad(0, 0); h.root.rotation.y = ry; view(0, cy, half); r.render(sc, cam);
 };
+
+// a Meshy rigged + animated GLB, one copy per pose: window.anim('dadU3-anim.glb', [['Idle',0.2],['Regular_Jump',0.5]], turn)
+(window as any).anim = async (file: string, poses: [string, number][], ry = 0.35, gap = 1.7) => {
+  const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
+  sc.background = new THREE.Color(0x24382c);
+  const fl = new THREE.Mesh(new THREE.BoxGeometry(40, 0.3, 4), new THREE.MeshStandardMaterial({ color: 0x8a5a2e, roughness: 0.8 })); fl.position.y = -0.15; sc.add(fl);
+  const names: string[] = [];
+  for (let i = 0; i < poses.length; i++) {
+    const gl = await new GLTFLoader().loadAsync('/art/pipeline/minis/meshy/' + file);
+    if (!i) { names.push(...gl.animations.map((a) => a.name + ':' + a.duration.toFixed(2))); }
+    const [nm, f] = poses[i]; const clip = gl.animations.find((a) => a.name === nm) || gl.animations[+nm];
+    const g = gl.scene; g.traverse((o: any) => { o.frustumCulled = false; });
+    if (clip) { const mx = new THREE.AnimationMixer(g); mx.clipAction(clip).play(); mx.setTime(clip.duration * f); }
+    const w = new THREE.Group(); w.add(g); w.position.x = (i - (poses.length - 1) / 2) * gap; w.rotation.y = ry; sc.add(w);
+  }
+  view(0, 1.0, Math.max(2.6, poses.length * gap / 2 + 0.3)); r.render(sc, cam);
+  return names;
+};
