@@ -21,7 +21,7 @@ import { CAST_SCALE, CastHero } from './cast';
 
 // The birthday edition (keira.html) plays as Keira or Mila instead of Bob.
 const BDAY = document.body.dataset.edition === 'bday';
-import { Audio } from './audio';
+import { Audio, SFX } from './audio';
 import { Particles, makeSky, makeStars, makeCloud, popText, WEIRD_STAGES, cloudMat } from './fx';
 import { WeirdScenery } from './weird';
 import { makeCouchWall, makeFurniture, FINDS, zoneAt, ZONES, SPECIAL, PLAT_STYLE, SPRING_HALF } from './couch';
@@ -31,7 +31,7 @@ import { Book, ENTRIES as BOOK_ENTRIES, bookId } from './book';
 const BOOK_TOTAL = BOOK_ENTRIES.length;
 import { seeded, daySeed, checkIn, finish as finishDaily, streakNow, loadDaily, today as dayKey } from './daily';
 import { makeBrickMan } from './lost';
-import { LIFE, LIFE_WORD, LIFE_EVERY, makeLife } from './life';
+import { LIFE, LIFE_WORD, LIFE_EVERY, makeLife, lifeBoxes } from './life';
 import { makeCrumb } from './lost';
 import { standOut } from './world';
 import { Level, Platform, PLAT_H, CATCH, Hazard, Power, Bolt, setWeirdPlatforms, makePeeper, makeMoth, makeSnapper, makeLantern, makePower, makePlatform, makePenny, SNAP_CYCLE, SNAP_OPEN } from './world';
@@ -201,7 +201,13 @@ let inRoom = false;             // the title is the family on the couch; a run i
 let faces: string[] = [];       // a snapshot of each of the family, for the picker
 const hipH: number[] = [];      // how high each one's hips are when standing
 /** whoever is playing, as the standalone's family member (the family's own game: the two girls, same feel for both) */
-const me = (): Member => { const f = FAMILY[SOLO ? Math.max(0, kids.indexOf(bob as Buddy)) : 0]; return perked[f.id] ?? f; };
+const me = (): Member => {
+  const f = FAMILY[SOLO ? Math.max(0, kids.indexOf(bob as Buddy)) : 0], base = perked[f.id] ?? f;
+  if (!SOLO || FEEL.id === 'now') return base;
+  let c = feelMade.get(base);   // round 21: the feel picked on the pause card, on top of whoever is playing
+  if (!c || c.f !== FEEL) { c = { f: FEEL, m: { ...base, steer: base.steer * FEEL.steer, grip: base.grip * FEEL.grip, bounce: base.bounce * FEEL.bounce } }; feelMade.set(base, c); }
+  return c.m;
+};
 // round 5: what this climb has going for it (worked out when it starts): jar perks, upgrades bought with pennies
 let perked: Partial<Record<string, Member>> = {};
 const run = { bounce: 1, catches: 0, magnetT: 8, magnetR: 5, kickPay: 5, sockPay: 0, launch: 19, base: 0, startM: 0, goalPay: 0, extra: 1, jars: new Set<string>() };
@@ -635,6 +641,8 @@ const TILT_FEELS = {
   // horizontal distances. Can we have both?" Steady's gentle, smooth curve near level; past about 6 degrees it climbs fast to
   // full speed by 9.5, with Snappy's grip and lighter smoothing on a big lean. (blend: 1 = the two-part curve below)
   both: { name: 'Both', dead: 2.5, full: 7, curve: 0.8, smooth: 0.1, grip: 1.4, keys: 0, on: 0, off: 0, blend: 1 },
+  // round 21: the lean IS the speed, straight and even over a wide lean, nothing held back near level (the old phone jumpers)
+  doodle: { name: 'Doodle', dead: 0.4, full: 15, curve: 1, smooth: 0.03, grip: 2.2, keys: 0, on: 0, off: 0 },
 } as const;
 type TiltFeel = keyof typeof TILT_FEELS;
 const tiltS = { g: 0, on: 0 };
@@ -644,6 +652,28 @@ function tiltFeelId(): TiltFeel {
   return 'both';
 }
 let tiltFeel: TiltFeel = tiltFeelId();
+// ---- round 21 (Luke: "throw ten different jumping movements (the tilt movement) in the pause menu. it's still not there so i
+// want to keep trying different ones"). Ten whole feels, picked on the pause card, saved in feel.v1 (never rename). Each one is
+// a tilt curve plus how he moves: steer = top speed sideways, grip = how fast he gets up to it and stops, tempo = how fast the
+// up and down runs (under 1 hangs in the air longer, over 1 is quicker; the HEIGHT of every bounce stays the same, so the
+// climb is never out of reach), bounce = times the height (only ever up).
+const FEELS = [
+  { id: 'now', name: 'Like now', tilt: 'both', steer: 1, grip: 1, tempo: 1, bounce: 1 },
+  { id: 'floaty', name: 'Floaty', tilt: 'both', steer: 1, grip: 0.8, tempo: 0.84, bounce: 1 },
+  { id: 'quick', name: 'Quick', tilt: 'snappy', steer: 1.05, grip: 1.5, tempo: 1.16, bounce: 1 },
+  { id: 'fast', name: 'Fast sides', tilt: 'both', steer: 1.35, grip: 1.25, tempo: 1, bounce: 1 },
+  { id: 'slow', name: 'Slow sides', tilt: 'steady', steer: 0.78, grip: 1, tempo: 1, bounce: 1 },
+  { id: 'slide', name: 'Slidey', tilt: 'both', steer: 1.1, grip: 0.4, tempo: 1, bounce: 1 },
+  { id: 'tight', name: 'Tight', tilt: 'now', steer: 1, grip: 2.8, tempo: 1.05, bounce: 1 },
+  { id: 'big', name: 'Big bounce', tilt: 'both', steer: 1.05, grip: 1, tempo: 0.94, bounce: 1.1 },
+  { id: 'keys', name: 'All or nothing', tilt: 'keys', steer: 1, grip: 1.3, tempo: 1, bounce: 1 },
+  { id: 'doodle', name: 'Doodle', tilt: 'doodle', steer: 1.45, grip: 2.2, tempo: 1.06, bounce: 1 },
+] as const;
+type Feel = typeof FEELS[number];
+let FEEL: Feel = (() => { const q = params.get('feel'); let v: string | null = q; if (!v) try { v = JSON.parse(localStorage.getItem('feel.v1') || 'null'); } catch { /* storage blocked */ } return FEELS.find((f) => f.id === v) ?? FEELS[0]; })();
+if (FEEL.id !== 'now' && !params.get('tilt')) tiltFeel = FEEL.tilt;
+function feelSet(f: Feel) { FEEL = f; tiltFeel = f.tilt; tiltS.g = tilt.gamma - tilt.zero; tiltS.on = 0; try { localStorage.setItem('feel.v1', JSON.stringify(f.id)); } catch { /* storage blocked */ } }
+const feelMade = new WeakMap<Member, { f: Feel; m: Member }>();
 function tiltFeelSet(id: TiltFeel) { tiltFeel = id; try { localStorage.setItem('tiltfeel.v2', JSON.stringify(id)); } catch { /* storage blocked */ } }
 /** how hard to steer from the lean, -1..1, and how much quicker than usual to get there */
 function tiltWant(dt: number): [number, number] {
@@ -1055,7 +1085,7 @@ function jumpStep(dt: number) {
 // something else then finally all the way in. The girls say something funny."). entry.ts has the poses and the scripts;
 // this runs one: a list of steps (move to a pose, somebody says a line, a pause), a tap hurries the line that is up.
 // The first time is the long one with every line; after that it is the three second one with one line that changes.
-const ACT = { lp: { G: 17, v0: 0, tu: 0 }, kind: '' as '' | 'in' | 'out', steps: [] as E.Step[], i: -1, st: 0, dur: 0, hop: 0, from: E.blankPose(), to: E.blankPose(), cur: E.blankPose(), live: {} as Record<string, E.V3>,
+const ACT = { fast: false, lp: { G: 17, v0: 0, tu: 0 }, kind: '' as '' | 'in' | 'out', steps: [] as E.Step[], i: -1, st: 0, dur: 0, hop: 0, from: E.blankPose(), to: E.blankPose(), cur: E.blankPose(), live: {} as Record<string, E.V3>,
   el: null as HTMLElement | null, t: 0, zoom: 0, over: false, onFx: (_n: string) => {}, freeze: -1 };
 const SIT_B: Record<string, E.V3> = { Hips: [-0.66, 0, 0], Spine: [0.27, 0, 0], Chest: [0.2, 0, 0], Neck: [0.16, 0, 0], Head: [0.06, 0, 0.07],
   UpperLeg_L: [-0.86, 0, 0.36], LowerLeg_L: [1.42, 0, 0], Foot_L: [0.1, 0.3, 0], UpperLeg_R: [-0.86, 0, -0.36], LowerLeg_R: [1.42, 0, 0], Foot_R: [0.1, -0.3, 0],
@@ -1116,7 +1146,7 @@ function canBack() { legSkin(true); const can = R17.can; if (!can || !CANP.paren
 function dadSitPose(): E.Pose { const q = E.blankPose(); q.p = [SPOT.dad.x, SEAT_Y + DAD_SIT - hipH[4], SPOT.dad.z]; q.yaw = 0; q.clip = false; for (const k of E.BONES) q.b[k] = (SIT_B[k] ?? [0, 0, 0]).slice() as E.V3; return q; }
 function actPose(id: string) { return id === 'sit' ? dadSitPose() : E.POSES[id]; }
 function actStart(kind: 'in' | 'out', steps: E.Step[], from: E.Pose, onFx: (n: string) => void) {
-  ACT.kind = kind; ACT.steps = steps; ACT.i = -1; ACT.st = 0; ACT.dur = 0; ACT.t = 0; ACT.over = false; ACT.onFx = onFx;
+  ACT.kind = kind; ACT.steps = steps; ACT.fast = false; ACT.i = -1; ACT.st = 0; ACT.dur = 0; ACT.t = 0; ACT.over = false; ACT.onFx = onFx;
   ACT.cur = E.clonePose(from); ACT.cur.clip = from.clip; ACT.from = E.clonePose(from); ACT.to = ACT.cur;
   canPark();
   const h = kids[4] as CastHero; h.seat = ''; h.napping = false; h.soft = false; h.crouchOv = null; h.airVy = null; h.sip = 0; h.spin = 0; h.lean = 0; h.settle(); h.play('idle', 0.15); h.root.scale.setScalar(1);
@@ -1162,7 +1192,7 @@ function actNext() {
   }
 }
 /** a tap: the line that is up has been read, on with it */
-function actTap() { const s = ACT.steps[ACT.i]; if (ACT.kind && s && 'say' in s && ACT.st > 0.3) ACT.st = ACT.dur; }
+function actTap() { const s = ACT.steps[ACT.i]; if (ACT.kind && s && 'say' in s && ACT.st > 0.15) { ACT.st = ACT.dur; ACT.fast = true; } }
 function actApply(dt: number) {
   const h = kids[4] as CastHero, c = ACT.cur, t = ACT.t, L = ACT.live;
   for (const k of E.BONES) { const a = c.b[k], o = L[k] ?? (L[k] = [0, 0, 0]); o[0] = a[0]; o[1] = a[1]; o[2] = a[2]; }
@@ -1185,8 +1215,9 @@ function actApply(dt: number) {
 function actStep(dt: number) {
   if (!ACT.kind || ACT.over) return;
   ACT.t += dt; if (ACT.freeze >= 0) { actApply(dt); return; }
-  ACT.st += dt;
   const s = ACT.steps[ACT.i];
+  if (s && 'say' in s) ACT.fast = false;
+  ACT.st += dt * (ACT.fast && s && !('leap' in s) ? 2.5 : 1);   // round 21: after a tap, straight on to the next line
   if (s && 'to' in s) { E.lerpPose(ACT.from, ACT.to, ACT.st / ACT.dur, ACT.cur); if (ACT.st >= ACT.dur) ACT.cur.clip = ACT.to.clip; }
   if (s && 'leap' in s) {
     const L = ACT.lp, t = Math.min(ACT.st, ACT.dur), u = t / ACT.dur, tk = E.POSES.tuck, c = ACT.cur, sm = (x: number) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
@@ -2902,6 +2933,7 @@ function sightsStep() {
     if (l.seen || state !== 'play' || camY < l.y0 - 2) continue;
     l.seen = true;
     if (!pull.sightSee(l.i)) continue;
+    if (SOLO) continue;   // round 21 (Luke: "remove sights like you saw the zipper. i dont need to be told that"): still remembered, never announced
     R9.sights.push(l.i); meta.penniesAdd(pull.SIGHT_PAY);
     const v = toScreen(l.x0 * 0.55, l.y0 + 2.2, -6);
     const el = document.createElement('div'); el.className = 'pop sight';
@@ -3071,9 +3103,24 @@ function pinchHold(dt: number) {
 // ================================================================ round 11: the family talks (banter.ts)
 // After a climb the family has something to say about it, a few lines in turn; now and then on the start screen too.
 // The ticket waits for them (a tap skips straight to it).
-const BT = { q: [] as number[], until: 0, idleT: 16, els: [] as HTMLElement[] };
+const BT = { q: [] as number[], until: 0, idleT: 16, els: [] as HTMLElement[], lines: [] as { i: number; text: string; ms: number }[], k: 0, ok: (() => false) as () => boolean };
 const WHO_I: Record<string, number> = { iris: 0, lulu: 1, geo: 2, mom: 3, dad: 4 };
-function banterStop() { for (const t of BT.q) clearTimeout(t); BT.q = []; BT.until = 0; for (const e of BT.els) e.remove(); BT.els = []; }
+function banterStop() { for (const t of BT.q) clearTimeout(t); BT.q = []; BT.until = 0; for (const e of BT.els) e.remove(); BT.els = []; BT.lines = []; BT.k = 0; }
+/** the next line of the scene goes up, and books the one after */
+function banterLine() {
+  const L = BT.lines[BT.k]; if (!L || !BT.ok()) return;
+  talk(L.i, L.text, L.ms); BT.k++;
+  if (BT.k < BT.lines.length) BT.q = [window.setTimeout(banterLine, L.ms - 250)];
+}
+/** round 21 (Luke: "if i tap during dialogue boxes it should skip directly to the next dialog box"). Returns how long the
+ *  rest of the scene now takes in ms, or -1 when that was the last line. */
+function banterSkip() {
+  if (BT.k >= BT.lines.length) return -1;
+  for (const t of BT.q) clearTimeout(t); BT.q = []; for (const e of BT.els) e.remove(); BT.els = [];
+  let left = 300; for (let k = BT.k; k < BT.lines.length; k++) left += BT.lines[k].ms - 250;
+  banterLine(); BT.until = performance.now() + left;
+  return left;
+}
 function talk(i: number, text: string, ms: number) {
   if (!room) return;
   const h = kids[i] as CastHero | undefined, head = h?.nodes?.Head, v = new THREE.Vector3();
@@ -3095,9 +3142,10 @@ function playScene(sc: banter.Scene, c: banter.Ctx, meI: number, ok: () => boole
     const text = raw.replace('{m}', c.m.toLocaleString()).replace('{find}', c.find).replace('{floor}', c.floor ?? '').replace('{last}', (c.last ?? 0).toLocaleString());
     const i = w === 'me' ? meI : WHO_I[w];
     const ms = THREE.MathUtils.clamp(1500 + text.length * 50, 1900, 3600);
-    BT.q.push(window.setTimeout(() => { if (ok()) talk(i, text, ms); }, t));
+    BT.lines.push({ i, text, ms });
     t += ms - 250;
   }
+  BT.k = 0; BT.ok = ok; BT.q = [window.setTimeout(banterLine, 0)];
   BT.until = performance.now() + t + 300;
   return t;
 }
@@ -3414,7 +3462,7 @@ function twistStep(dt: number, m: number) {
   // drafts: a gust every few seconds, shown by streaks of fluff blowing across
   if (k.wind > 0) {
     // round 9: a draft is seen and heard for half a second before it pushes (WIND_LEAD), so it is never a shove out of nowhere
-    if (wind.on <= 0) { wind.next -= dt; if (wind.next <= 0) { wind.on = GUST; wind.lead = WIND_LEAD; wind.dir = Math.random() < 0.5 ? -1 : 1; audio.whoosh(); } }
+    if (wind.on <= 0) { wind.next -= dt; if (wind.next <= 0) { wind.on = GUST; wind.lead = WIND_LEAD; wind.dir = Math.random() < 0.5 ? -1 : 1; audio.gust(); } }
     if (wind.on > 0 && wind.lead > 0) { wind.lead -= dt; wind.env = 0; wind.show = Math.min(1, 1 - wind.lead / WIND_LEAD) * 0.7; }
     else if (wind.on > 0) {
       wind.on -= dt; const u = 1 - wind.on / GUST; wind.env = Math.min(1, Math.sin(Math.PI * u) * 1.5); wind.show = Math.max(wind.env, u < 0.5 ? 0.7 : 0);
@@ -3639,7 +3687,7 @@ window.addEventListener('pointerdown', (e) => {
   audio.unlock();
   if (state === 'jumpin') { actTap(); return; }
   if (state === 'out' && outro?.spit && outro.lit) { if (ACT.kind === 'out') exitSkip(); else outro.t = Math.max(outro.t, SPIT_END); return; }   // a tap skips the tumble
-  if (state === 'over' && SOLO && ui.over.classList.contains('hidden')) { banterStop(); showTicket(); return; }   // round 11: a tap skips the talk
+  if (state === 'over' && SOLO && ui.over.classList.contains('hidden')) { const left = banterSkip(); if (left < 0) { banterStop(); showTicket(); } else { clearTimeout(ticketT); ticketT = window.setTimeout(showTicket, left + 150); } return; }   // round 21: a tap is the next line (the ticket after the last one)
   if (state === 'title') { titlePoke(e.clientX, e.clientY); return; }
   if (state !== 'play' && state !== 'dive') return;
   if (tilt.active || ptrs.size > 0) boost(); // tilt mode: every tap boosts. second finger always boosts
@@ -3676,11 +3724,33 @@ function tiltRowPaint() {
     box.appendChild(b);
   }
 }
+// ---- round 21: the pause card holds two try-out boxes. JUMP FEEL: the ten feels, one tap and it is the feel (keep going and
+// it is live). SOUNDS: the sound board, every sound with all its options; a tap plays it through the game's own sound engine
+// and makes it the one the game uses.
+let pauseOpen = '';
+function pauseBox(which: string) {
+  pauseOpen = pauseOpen === which ? '' : which;
+  const fb = document.getElementById('feelBox'), sb = document.getElementById('sfxBox'); if (!fb || !sb) return;
+  show(fb, pauseOpen === 'feel'); show(sb, pauseOpen === 'sfx');
+  document.getElementById('pFeel')?.classList.toggle('on', pauseOpen === 'feel'); document.getElementById('pSfx')?.classList.toggle('on', pauseOpen === 'sfx');
+  if (pauseOpen === 'feel') {
+    fb.innerHTML = '';
+    for (const f of FEELS) { const b = document.createElement('button'); b.textContent = f.name; b.className = f === FEEL ? 'on' : ''; b.onclick = () => { feelSet(f); audio.click(); for (const o of Array.from(fb.children)) o.classList.toggle('on', o === b); }; fb.appendChild(b); }
+  }
+  if (pauseOpen === 'sfx' && !sb.childElementCount) {
+    for (const g of SFX) {
+      const h = document.createElement('h4'); h.textContent = g.name; const row = document.createElement('div');
+      g.opts.forEach(([name], k) => { const b = document.createElement('button'); b.textContent = name; b.className = audio.pickOf(g.id) === k ? 'on' : '';
+        b.onclick = () => { audio.unlock(); audio.setPick(g.id, k); audio.sfx(g.id, 1, 1, k); for (const o of Array.from(row.children)) o.classList.toggle('on', o === b); }; row.appendChild(b); });
+      sb.append(h, row);
+    }
+  }
+}
 function togglePause(force?: boolean) {
   if (state !== 'play' && state !== 'dive' && !paused) return;
   paused = force ?? !paused;
   show(ui.pause, paused);
-  if (paused) tiltRowPaint();
+  if (paused) { tiltRowPaint(); pauseBox(''); }
   if (paused) audio.stopMusic(); else { audio.startMusic(1); tiltRecenter(); }
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) togglePause(true); });
@@ -3706,7 +3776,7 @@ function backOnce(): boolean {
 onBack(backOnce);
 (window as any).__r8 = { APP, backOnce };
 
-let cartDir = 1;
+let cartDir = 1, leanV = 0;
 let heroSel = 0;
 try { const h = localStorage.getItem(K('ung_hero')); heroSel = SOLO ? (FAMILY.findIndex((f) => f.id === h) >= 0 ? FAMILY.findIndex((f) => f.id === h) : 4) : h === 'mila' ? 1 : 0; /* round 14: Dad first */ } catch { /* storage blocked */ }
 // who can be played (standalone): George from The Springs, Mom from The Coin Seam, Dad when his remote is in the box
@@ -3883,8 +3953,7 @@ function openSheet(kind: 'floors' | 'box' | 'settings' | 'grown' | 'shop' | 'sec
   const body = $('sheetBody'), title = $('sheetTitle'), count = $('sheetCount'); body.innerHTML = ''; body.scrollTop = 0;
   scrapTabs(kind);
   if (kind === 'floors') {
-    const sights = pull.sightsSeen();
-    title.textContent = 'Scrapbook'; count.textContent = `${GOALS_OFF ? `${save.best > 0 ? floorAt(save.best) + 1 : 0} of ${FLOORS.length} floors` : `${goalsDone(goals)} of ${FLOORS.length} goals`} · ${sights.size} of ${pull.SIGHTS.length} sights`;
+    title.textContent = 'Scrapbook'; count.textContent = `${GOALS_OFF ? `${save.best > 0 ? floorAt(save.best) + 1 : 0} of ${FLOORS.length} floors` : `${goalsDone(goals)} of ${FLOORS.length} goals`}`;
     const top = floorAt(save.best);
     // round 15: the floors nobody has reached fold into one row, so the list opens on where you are, not on 13 rows of "? ? ?"
     const hidden = FLOORS.length - 1 - (top + 1);
@@ -3895,7 +3964,7 @@ function openSheet(kind: 'floors' | 'box' | 'settings' | 'grown' | 'shop' | 'sec
       const pct = Math.round(Math.min(1, goals[i] / f.need) * 100);
       d.innerHTML = `<span class="no">${i + 1}</span><span class="tx"><b>${seen ? f.name : '? ? ?'}</b><small>${seen ? (GOALS_OFF ? `${i > top ? 'Starts at' : 'From'} ${f.m.toLocaleString()} m.` : (i > top ? `Starts at ${f.m} m. ` : '') + f.goal) : 'Nobody has been up this far.'}</small>`
         + (!GOALS_OFF && seen && !done && f.need > 1 && i <= top ? `<i class="bar"><u style="width:${pct}%"></u></i>` : '')
-        + (sights.has(i) ? `<small class="sg">${pull.SIGHTS[i][0]}. ${pull.SIGHTS[i][1]}</small>` : '') + `</span>` + (done ? '<em>DONE</em>' : GOALS_OFF ? (i === top && save.best > 0 ? `<em class="here">${save.best.toLocaleString()} m</em>` : i < top ? '<em>BEEN</em>' : '') : seen && i <= top && f.need > 1 ? `<em class="n">${Math.floor(goals[i])}/${f.need}</em>` : '');
+        + `</span>` + (done ? '<em>DONE</em>' : GOALS_OFF ? (i === top && save.best > 0 ? `<em class="here">${save.best.toLocaleString()} m</em>` : i < top ? '<em>BEEN</em>' : '') : seen && i <= top && f.need > 1 ? `<em class="n">${Math.floor(goals[i])}/${f.need}</em>` : '');
       body.appendChild(d);
     }
   } else if (kind === 'quotes') {
@@ -4026,6 +4095,7 @@ $('skinsBtn').onclick = () => openSkins();
 $('skinsBack').onclick = () => closeSkins();
 $('pauseBtn').onclick = () => togglePause(true);
 $('resume').onclick = () => togglePause(false);
+{ const pf = document.getElementById('pFeel'), ps = document.getElementById('pSfx'); if (pf) pf.onclick = () => { audio.click(); pauseBox('feel'); }; if (ps) ps.onclick = () => { audio.click(); pauseBox('sfx'); }; }
 $('quit').onclick = () => { togglePause(false); paused = false; show(ui.pause, false); toTitle(); };
 ui.soundBtn.onclick = () => {
   audio.unlock();
@@ -4053,7 +4123,7 @@ function wrapFx() {
 }
 
 const hazY = (h: Hazard) => (h.kind === 'snapper' ? h.y + 0.55 * (h.big ?? 1) : h.y) + (h.kind === 'snapper' ? 0 : h.lift ?? 0);
-function hitHazard(h: Hazard) {
+function hitHazard(h: Hazard, stomp?: boolean) {
   // stomp it from above for a bounce and a reward; touch it any other way and you get knocked down.
   // A Snapper with its jaws open can't be stomped: it bites whatever lands on it.
   const iced = (h.frozen ?? 0) > 0;
@@ -4068,7 +4138,7 @@ function hitHazard(h: Hazard) {
     return;
   }
   // the inchworm sock lives on the seat, so coming down on it at all is a stomp
-  if (B.rush > 0 || pound || (!biting && B.vy < 0 && B.y > hazY(h) + (SOLO ? STOMP_LOW : 0.05)) || (h.kind === 'sock' && (B.vy < 0 || justLanded) && B.y > h.y - 0.2)) {
+  if (B.rush > 0 || pound || (stomp ?? (!biting && B.vy < 0 && B.y > hazY(h) + (SOLO ? STOMP_LOW : 0.05))) || (h.kind === 'sock' && (B.vy < 0 || justLanded) && B.y > h.y - 0.2)) {
     h.alive = false;
     if (h.kind === 'sock') goal('sock');
     if (pound) { goal('kick'); pop('FLATTENED! +5', 'boing'); collect(5, true); addCombo(toScreen(h.x, hazY(h) + 1.4), 'SMASH'); particles.emit(h.x, h.y, 0, 20, { color: [0xff2d55, 0x3a0b63, 0xffe14a], speed: 6, size: 0.12, life: 0.6 }); shake = 0.3; return; }
@@ -4087,7 +4157,7 @@ function hitHazard(h: Hazard) {
     if (!h.life) particles.emit(h.x, h.y, 0, 20, { color: [0xff2d55, 0x3a0b63, 0xffe14a], speed: 6, size: 0.12, life: 0.6 });
     return;
   }
-  if (B.hurt > 0) return;
+  if (B.hurt > 0 && !SOLO) return;
   if (SOLO) { killedBy(h); return; }
   ev('hurt:' + h.kind); rollBreak();
   if (biting) h.t += SNAP_OPEN - (h.t % SNAP_CYCLE);   // the trap snaps shut on you
@@ -4119,6 +4189,31 @@ function killedBy(h: Hazard) {
   audio.caught(); shake = 0.55; vibrate(120); hitStop = 0.14;
   pop((h.life ? LIFE_WORD[h.life] : h.armed ? 'POKED!' : HIT_WORD[h.kind]) ?? 'OOF!', 'boing', toScreen(B.x, B.y + 2.2));
   particles.emit(B.x, B.y + 0.7, 0.2, 22, { color: [0xffe14a, 0xffffff, 0xff5a4a], speed: 6.5, size: 0.11, life: 0.5 });
+}
+/** round 21 (Luke: "sometimes when i hit the side of a hassle nothing happens"): the hassle's own shape, slice by slice
+ *  (life.ts lifeBoxes), against Dad's body. 0 = clear, 1 = it got him, 2 = he came down on top of it (a stomp).
+ *  The stomp is still the generous one: wider than his body, and anywhere in the top two thirds. */
+const DAD_HALF = 0.27, DAD_TOP = 1.3, STOMP_WIDE = 0.4;
+function lifeTouch(h: Hazard): 0 | 1 | 2 {
+  if (DBG_GOD) return 0;
+  const falling = B.vy < 0, bs = lifeBoxes(h), n = h.shape!.length; let touch = false;
+  for (let i = 0; i < bs.length; i++) {
+    const [x0, y0, x1, y1] = bs[i];
+    if (B.y + DAD_TOP < y0 || B.y + 0.06 > y1) continue;
+    const dx = B.x < x0 ? x0 - B.x : B.x > x1 ? B.x - x1 : 0;
+    if (falling && dx < STOMP_WIDE && B.y > (i < n ? hazY(h) + STOMP_LOW : (y0 + y1) / 2 - 0.2)) return 2;
+    if (dx < DAD_HALF) touch = true;
+  }
+  return touch ? 1 : 0;
+}
+// ?boxes: draw every hassle's collider (and Dad's) as green outlines, for checking them against the picture
+const DBG_BOX = params.has('boxes'), DBG_GOD = params.has('god') /* ?god: nothing can touch him (test pictures) */; let boxLines: THREE.LineSegments | null = null;
+function boxDraw() {
+  if (!boxLines) { boxLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x35ff6a, depthTest: false })); boxLines.renderOrder = 999; boxLines.frustumCulled = false; boxLines.layers.set(1); scene.add(boxLines); }
+  const v: number[] = [], add = (x0: number, y0: number, x1: number, y1: number) => v.push(x0, y0, 1, x1, y0, 1, x1, y0, 1, x1, y1, 1, x1, y1, 1, x0, y1, 1, x0, y1, 1, x0, y0, 1);
+  for (const h of level.hazards) if (h.alive && h.shape) for (const b of lifeBoxes(h)) add(b[0], b[1], b[2], b[3]);
+  add(B.x - DAD_HALF, B.y + 0.06, B.x + DAD_HALF, B.y + DAD_TOP);
+  boxLines.geometry.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
 }
 function hazardsAndPowers(dt: number) {
   if (tilt.calib > 0) tilt.calib -= dt;
@@ -4163,7 +4258,11 @@ function hazardsAndPowers(dt: number) {
       }
       continue;
     }
-    if (SOLO) {
+    if (SOLO && h.shape) {
+      // round 21: on a kite or a paper plane (or in the hand) nothing can touch him, and he flattens nothing either
+      if (dead > 0 || B.rush > 0) continue;
+      const hit = lifeTouch(h); if (hit) { hitHazard(h, hit === 2); continue; }
+    } else if (SOLO) {
       if (dead > 0) continue;
       // a stomp counts from a little wider than the creature; a touch has to be a real touch
       const falling = B.vy < 0 && B.y > hazY(h) + STOMP_LOW, ahead = h.armed && Math.sign(B.x - h.x) === (Math.sign(h.vx) || 1);
@@ -4248,7 +4347,8 @@ function eatPuff(p: Power) {
   pop('CHEESE BALL!', 'perfect');
   heroSayOnce('puff', PUFF_LINES[meId()] ?? PUFF_LINES.dad, 0.4);
   particles.emit(p.x, p.y, 0, 18, { color: [0xff6a00, 0xff8c1a, 0xffc060], speed: 3.2, size: 0.07, life: 0.6 });
-  if (B.vy < 6) B.vy = Math.max(B.vy, 0) * 0.4 + 9;   // and a kick upward right now, so you feel it
+  // round 21 (Luke: "sometimes i get a bounce off the cheeseball"): it used to kick him upward when he ate it on the way down.
+  // Gone: he eats it and carries on exactly as he was going.
   launchFx(0.7);
 }
 /** called as a bounce leaves a seat: a cheesy one goes higher and leaves a puff of orange dust */
@@ -4600,6 +4700,7 @@ function step(dt: number) {
       else if (tilt.active) [want, gripK] = tiltWant(dt);
       else if (autopilot) want = B.steer;
       if (dead > 0) { want = 0; B.dragDX = 0; }
+      if (H.st === 'haul') { want = 0; B.dragDX = 0; B.vx = 0; }   // round 21 (Luke: "when the hand grabs dad he shouldnt be able to move the hand around by tilting")
       if (curse.kind === 'mirror') { want = -want; B.dragDX = -B.dragDX; }
       if (stuck > 0) { want *= 0.4; B.dragDX *= 0.4; }   // gum on her shoe
       if (B.dragDX !== 0) {
@@ -4618,6 +4719,7 @@ function step(dt: number) {
     }
     const prevY = B.y;
     justLanded = false;
+    const vt = SOLO && B.float <= 0 && dead <= 0 && B.rush <= 0 ? FEEL.tempo : 1;   // round 21: the feel's tempo (same heights, quicker or slower in time)
     if (hold) holdStep(dt);
     else {
       if (B.float > 0) {
@@ -4625,8 +4727,8 @@ function step(dt: number) {
         B.vy = Math.max(B.vy - G * 0.25 * dt, -1.5);
         if (B.float <= 0) { bubble.visible = false; audio.pop(); particles.emit(B.x, B.y + 0.7, 0, 18, { color: [0xff7fc8, 0xffc2e4, 0xffffff], speed: 5, size: 0.1, life: 0.5 }); }
       } else if (dead > 0) { dead += dt; B.vy -= G * 1.5 * dt; bob.spin += dt * 7 * (Math.sign(B.vx) || 1); }
-      else { const g = G * (curse.kind === 'floaty' ? 0.55 : 1) * (SOLO && B.vy < 0 && !pound ? me().fall : 1); B.vy -= reachG(g) * dt; }
-      B.y += B.vy * dt;
+      else { const g = G * (curse.kind === 'floaty' ? 0.55 : 1) * (SOLO && B.vy < 0 && !pound ? me().fall : 1); B.vy -= reachG(g) * dt * vt; }
+      B.y += B.vy * dt * vt;
     }
 
     if (state === 'play') {
@@ -4692,8 +4794,16 @@ function step(dt: number) {
       bob.idle = false;
       (bob as any).hang = BDAY && B.rush > 0 && H.st !== 'haul' ? 1 : 0;
       if (B.rush > 0) bob.play(BDAY ? 'jump' : 'boost', 0.1); else if (bob.busy('flip')) { /* let the somersault finish */ } else if (B.vy < -3) bob.play('fall', 0.2); else if (B.vy > 1 && bob.pose !== 'boost') bob.play('jump', 0.12);
-      bob.lean = THREE.MathUtils.clamp(B.vx / STEER_MAX, -1, 1);
-      bob.twirl += (B.vx * 0.06 - bob.twirl) * Math.min(1, dt * 8);
+      // round 21 (Luke: on the desktop "his bounce looks better like he's straight up or leaning forward slightly and on phone he
+      // looks like he's leaning back"). Same code and same camera on both; the difference was the steering. A key held is full
+      // speed at once, so he leans a good 17 degrees into the way he is going and turns his head that way. A phone leaned 5
+      // degrees is only a sixth of that speed, so he stayed bolt upright, chest to the camera. Now on tilt the lean of his body
+      // follows the lean of the phone (full by about 6.5 degrees), whatever speed that works out to.
+      let lv = B.vx;
+      if (SOLO && tilt.active && dead <= 0 && H.st !== 'haul' && tilt.calib <= 0) { const g = tiltS.g, k = Math.min(1, Math.max(0, (Math.abs(g) - 1.5) / 5)) * STEER_MAX; if (Math.abs(lv) < k) lv = Math.sign(g) * k; }
+      leanV += (lv - leanV) * Math.min(1, dt * 12);
+      bob.lean = THREE.MathUtils.clamp(leanV / STEER_MAX, -1, 1);
+      bob.twirl += (leanV * 0.06 - bob.twirl) * Math.min(1, dt * 8);
     } else {
       // game over: tumble away
       overT += dt;
@@ -4971,6 +5081,7 @@ function updateCamera(dt: number) {
     camera.position.lerp(new THREE.Vector3(pitCam.x * 0.75, pitCam.top + 1.35, d), z); look.lerp(new THREE.Vector3(pitCam.x * 0.75, pitCam.top + 1.05, 0), z);
   } else if (!pit) pitZoom = 0;
   heroSayStep(dt);
+  if (DBG_BOX) boxDraw();
   if (SOLO && room && inRoom) famLayers(true);
   shake *= Math.exp(-dt * 9);
   const sh = shake * 0.45;   // softer shake: it read as twitchy on phones
@@ -5242,7 +5353,7 @@ function warm() {
   if (SOLO && room && (params.has('intro') || (!introSeen(FAMILY_INTRO.id) && !params.has('nointro') && !autopilot))) startStory();
   (window as any).__r19 = { get dead() { return dead; }, killedBy, undies,
     /** test hook: put a creature just above him. kind 'brick' | 'bunny' | 'crumb' */
-    spawn(kind: string, armed = false, dy = 3) { const p = level.platforms.filter((q) => q.type === 'normal' && !q.look && !q.broken && q.y > B.y + dy).sort((a, b) => a.y - b.y)[0]; if (!p) return null; for (const o of level.hazards) if (Math.abs(o.y - p.y) < 2.5) { o.alive = false; o.m.visible = false; } const ld = LIFE.find((d) => d.id === kind); const h = ld ? makeLife(ld, ld.mode === 'walk' || ld.mode === 'hop' ? p : null, p.x, p.y - 1.4, [p.x - 1.2, p.x + 1.2]) : kind === 'brick' ? makeBrickMan(p, armed) : kind === 'bunny' ? makePeeper(p.x, p.y - 1.4, [p.x - 0.6, p.x + 0.6]) : makeCrumb(p.x, p.y - 1.4, [p.x - 0.8, p.x + 0.8], armed); standOut(h); level.hazards.push(h); scene.add(h.m); return h; } };
+    spawn(kind: string, armed = false, dy = 3) { const p = level.platforms.filter((q) => q.type === 'normal' && !q.look && !q.broken && q.y > B.y + dy).sort((a, b) => a.y - b.y)[0]; if (!p) return null; for (const o of level.hazards) if (Math.abs(o.y - p.y) < 2.5) { o.alive = false; o.m.visible = false; } const ld = LIFE.find((d) => d.id === kind); const h = ld ? makeLife(ld, ld.mode !== 'float' && ld.mode !== 'hang' ? p : null, p.x, p.y - 1.4, [p.x - 1.2, p.x + 1.2]) : kind === 'brick' ? makeBrickMan(p, armed) : kind === 'bunny' ? makePeeper(p.x, p.y - 1.4, [p.x - 0.6, p.x + 0.6]) : makeCrumb(p.x, p.y - 1.4, [p.x - 0.8, p.x + 0.8], armed); standOut(h); level.hazards.push(h); scene.add(h.m); return h; } };
   (window as any).__r6 = { H, hand, tv13, tv, get hitStop() { return hitStop; } };
   (window as any).__r8 = { H, get B() { return B; }, shareCard, LM, lmPut, lmReset, fam, get camY() { return camY; } };
   (window as any).__r11 = { SP, SPC, openSpot, closeSpot, dress, stageCam, get camera() { return camera; } };
@@ -5265,7 +5376,8 @@ function warm() {
   (window as any).__r17 = { get level() { return level; }, get B() { return B; }, get puffT() { return puffT; }, get cp() { return cp; }, get pit() { return pit; }, get rst() { return rst; }, setMove: setDadMove, dadTap, roomSay, at() { return toScreen(B.x, B.y + 1.0); }, R17, heroSay, rest() { pitDue = true; pitFloor = zoneAt(Math.floor(maxY * METERS)).index; },
     brick(dy = 3) { const p = level.platforms.filter((q) => q.type === 'normal' && !q.look && q.y > B.y + dy - 1.5).sort((a, b) => a.y - b.y)[0]; if (!p) return null; const h = makeBrickMan(p); level.hazards.push(h); level.scene.add(h.m); return { x: p.x, y: p.y }; },
     puff(dx = 1.2, dy = 2.5) { const pw = makePower('puff', B.x + dx, B.y + dy); level.powers.push(pw); level.scene.add(pw.m); return pw; } };
-  (window as any).__r20 = { makeLife, LIFE, standOut };   // round 20 review pictures
+  (window as any).__r20 = { makeLife, LIFE, standOut };
+  (window as any).__r21 = { lifeBoxes, lifeTouch, FEELS, feelSet, pauseBox, togglePause, H, get feel() { return FEEL; }, get level() { return level; }, get B() { return B; }, get scene() { return scene; }, get dead() { return dead; }, get camY() { return camY; } };   // round 20 review pictures
   (window as any).__r9 = { trail, wind, R9, R10, run, fam, poke, secret, newBest, closeCall, sightsStep, pop, toast, get flickObj() { return flick; }, get lastMark() { return lastMark; }, frame0: () => room!.frames[0], get flick() { return flick; }, spots() { const v = new THREE.Vector3(), at = (o: THREE.Object3D, dy = 0) => { o.getWorldPosition(v); return toScreen(v.x, v.y + dy, v.z); }; const d = kids[4] as any; return { dad: at(d.nodes?.Head ?? d.root, d.nodes?.Head ? 0.05 : 1.1), george: at(kids[2].root, 0.16), picture: at(room!.frames[0], -0.35), mom: at((kids[3] as any).nodes?.Head ?? kids[3].root, (kids[3] as any).nodes?.Head ? 0.05 : 1.0) }; }, sim(secs: number) { const t0 = time; let seen = state === 'play', topT = time, top = maxY, stuck = false; while (time - t0 < secs) { step(STEP); step(STEP); updateCamera(STEP * 2); if (maxY > top + 0.5) { top = maxY; topT = time; } if (time - topT > 25) { stuck = true; break; } if (state === 'play') seen = true; else if (seen && state !== 'launch' && state !== 'dive') break; } if (stuck) return { m: Math.floor(maxY * METERS), t: time - t0, state: 'STUCK', wind: 0, last: level.platforms.filter((q) => !q.broken && Math.abs(q.y - B.y) < 9).map((q) => `${q.type}${(q as any).spare ? '*' : ''}${q.look ? ':' + q.look : ''}(${q.x.toFixed(1)},${(q.y - maxY).toFixed(1)},w${q.w.toFixed(1)})`).concat(level.combs.map((c) => `comb(${c.x.toFixed(1)},${(c.y - maxY).toFixed(1)})`), [`B(${B.x.toFixed(1)},${(B.y - maxY).toFixed(1)})`]) }; return { m: Math.floor(maxY * METERS), t: time - t0, state, wind: wind.env, saves: R9.saves, roll: R9.rollMax, last: trail.filter((e) => e.t > time - 5).map((e) => e.tag + '@' + (time - e.t).toFixed(1)) }; } };
   (window as any).__r7 = { GEO, startSpit, get outro() { return outro; } };
   (window as any).__game = { tiltOn: () => { tiltAsked = true; enableTilt(); }, get tilt() { return tilt; }, scenery, book, get daily() { return dailyRun; }, camera, gaze, curse, tag, get combo() { return combo; }, charges, hz: { makePeeper, makeMoth, makeSnapper, makeLantern, makeSockWorm, makeLolly, makeBall, makeTeeth, makeComb, makeKeys, makePower }, scene, get state() { return state; }, get kids() { return kids; }, play, boost, kick, audio, get kickCD() { return kickCD; }, B, openSkins, gameOver, startDive, level, collectPower, land, get catching() { return catching; }, STAGE, renderer, get hold() { return hold; }, get ride() { return ride; }, get camY() { return camY; }, get maxY() { return maxY; }, get runBolts() { return runBolts; }, particles };

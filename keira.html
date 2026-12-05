@@ -478,6 +478,15 @@
   .rc-btns { display:flex; flex-direction:column; align-items:center; gap:14px; margin:0; width:min(300px,100%); pointer-events:auto; } .rc-btns .gobtn { width:100%; flex:none; height:66px; font-size:30px !important; }
   .rc-btns .row2 { display:flex; gap:14px; } #home, #shareBtn, #overHouse { font-size:17px !important; rotate:2deg; cursor:pointer; } #home b, #shareBtn b, #overHouse b { font:inherit !important; } #shareBtn { rotate:-2deg; } #overHouse { rotate:-2deg; }
   /* ---- pause and the Book ---- */
+  /* round 21: the two try-out boxes on the pause card (jump feel, sounds) */
+  .prow { display:grid; grid-template-columns:1fr 1fr; gap:8px; width:min(300px, 74vw); }
+  .prow button, .pbox button { all:unset; cursor:pointer; box-sizing:border-box; text-align:center; min-height:42px; padding:4px 6px; font:400 16px/1.1 var(--slab); color:var(--ink); border:2px solid currentColor; border-radius:3px; opacity:.6; display:flex; align-items:center; justify-content:center; }
+  .prow button.on, .pbox button.on { opacity:1; background:var(--ink); color:var(--card); border-color:var(--ink); }
+  .pbox { display:grid; grid-template-columns:1fr 1fr; gap:7px; width:min(300px, 74vw); max-height:min(46vh, 420px); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; touch-action:pan-y; padding:2px; }
+  .pbox.hidden { display:none; }
+  .pbox.sfx { display:block; } .pbox.sfx.hidden { display:none; }
+  .pbox.sfx h4 { margin:10px 0 5px; font:400 13px var(--slab); letter-spacing:.12em; text-transform:uppercase; color:var(--ink); opacity:.65; text-align:left; } .pbox.sfx h4:first-child { margin-top:0; }
+  .pbox.sfx > div { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; } .pbox.sfx button { font-size:13.5px; min-height:44px; }
   .tiltrow { display:flex; flex-direction:column; align-items:center; gap:8px; } .tiltrow > span { font:400 15px var(--slab); letter-spacing:.12em; text-transform:uppercase; opacity:.6; }
   .tiltrow > div { display:grid; grid-template-columns:1fr 1fr; gap:8px; width:230px; }
   .tiltrow button { all:unset; cursor:pointer; box-sizing:border-box; text-align:center; height:42px; font:400 17px/42px var(--slab); color:var(--ink); border:2px solid currentColor; border-radius:3px; opacity:.55; }
@@ -990,7 +999,7 @@
 </div>
 
 <div id="paused" class="center hidden">
-  <div class="panel stack"><h2>Paused</h2><button id="resume" class="big">Keep going</button><div id="tiltRow" class="tiltrow hidden"><span>Tilt</span><div></div></div><button id="quit" class="pill">Home</button></div>
+  <div class="panel stack"><h2>Paused</h2><button id="resume" class="big">Keep going</button><div class="prow"><button id="pFeel">Jump feel</button><button id="pSfx">Sounds</button></div><div id="feelBox" class="pbox hidden"></div><div id="sfxBox" class="pbox sfx hidden"></div><div id="tiltRow" class="tiltrow hidden"><span>Tilt</span><div></div></div><button id="quit" class="pill">Home</button></div>
 </div>
 <div id="sheet" class="sheet hidden">
   <div class="panel">

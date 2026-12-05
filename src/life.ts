@@ -84,23 +84,31 @@ export function buzzPhone(): Life {
   return { g, parts: P, h: 1.25 };
 }
 
-/** THE VACUUM: Saturday morning comes down the crack. A ribbed hose from above with the floor head on the end. */
+/** THE VACUUM: Saturday morning. Round 21 (Luke: "the vacuum should stay on a platform and move its arm/hose around trying
+ *  to get dad"): the canister sits on a seat and the hose is an arm with the floor head on the end, swinging over the top
+ *  from one side to the other. parts.arm turns about the top of the canister. Decoration is marked userData.soft (no collider). */
 export function vacuum(): Life {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
-  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0.55, 2.3, -0.1), new THREE.Vector3(0.5, 1.7, 0), new THREE.Vector3(0.1, 1.25, 0), new THREE.Vector3(-0.05, 0.85, 0), new THREE.Vector3(0, 0.52, 0)]);
-  const hose = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.085, 12), pm(0x8a8f99)); body.add(hose);
-  for (let i = 0; i <= 30; i++) { const t = i / 30, p = curve.getPoint(t), d = curve.getTangent(t); const rib = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.014, 6, 16), pm(0x5d626c)); rib.position.copy(p); rib.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d); body.add(rib); }
-  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.2, 14), pm(0xd8342c)); cuff.position.y = 0.45; body.add(cuff);
-  const head = new THREE.Group(); head.position.y = 0.22; body.add(head); P.head = head;
-  const top = new THREE.Mesh(new RoundedBoxGeometry(0.95, 0.24, 0.34, 3, 0.07), pm(0xd8342c, { roughness: 0.2, clearcoat: 1 })); head.add(top);
-  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.07, 0.3), flat(0x120c10)); mouth.position.y = -0.11; head.add(mouth);
-  const lip = new THREE.Mesh(new RoundedBoxGeometry(0.97, 0.05, 0.36, 2, 0.02), pm(0x2a2d36)); lip.position.y = -0.16; head.add(lip);
-  for (let i = 0; i < 9; i++) { const br = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.11, 5), pm(0x2a2d36)); br.rotation.x = Math.PI; br.position.set(-0.4 + i * 0.1, -0.23, 0.14); head.add(br); }
-  eyes(head, 0.03, 0.17, 0.2, 0.08);
-  for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.035, 0.02), flat(0x15121a)); b.position.set(s * 0.2, 0.12, 0.19); b.rotation.z = -s * 0.3; head.add(b); }
+  const red = pm(0xd8342c, { roughness: 0.2, clearcoat: 1 }), dark = pm(0x2a2d36);
+  const can = new THREE.Mesh(new RoundedBoxGeometry(0.78, 0.46, 0.5, 4, 0.16), red); can.position.y = 0.3; body.add(can);
+  const band = new THREE.Mesh(new RoundedBoxGeometry(0.8, 0.1, 0.52, 2, 0.04), dark); band.position.y = 0.22; body.add(band);
+  for (const sx of [-1, 1]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.08, 16), dark); w.rotation.x = Math.PI / 2; w.position.set(sx * 0.27, 0.13, 0.26); body.add(w); }
+  const port = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.1, 14), dark); port.position.y = 0.55; body.add(port);
+  const arm = new THREE.Group(); arm.position.y = 0.55; body.add(arm); P.arm = arm;
+  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.09, 0.3, 0), new THREE.Vector3(-0.07, 0.62, 0), new THREE.Vector3(0, 0.9, 0)]);
+  const hose = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, 0.085, 12), pm(0x8a8f99)); arm.add(hose);
+  for (let i = 0; i <= 13; i++) { const t = i / 13, p = curve.getPoint(t), d = curve.getTangent(t); const rib = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.014, 6, 16), pm(0x5d626c)); rib.position.copy(p); rib.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d); arm.add(rib); }
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.18, 14), red); cuff.position.y = 0.96; arm.add(cuff);
+  const head = new THREE.Group(); head.position.y = 1.16; arm.add(head); P.head = head;
+  const top = new THREE.Mesh(new RoundedBoxGeometry(0.9, 0.24, 0.34, 3, 0.07), red); head.add(top);
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.07, 0.3), flat(0x120c10)); mouth.position.y = 0.11; head.add(mouth);
+  const lip = new THREE.Mesh(new RoundedBoxGeometry(0.92, 0.05, 0.36, 2, 0.02), dark); lip.position.y = 0.16; head.add(lip);
+  for (let i = 0; i < 9; i++) { const br = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.11, 5), dark); br.position.set(-0.38 + i * 0.095, 0.23, 0.14); head.add(br); }
+  eyes(head, -0.01, 0.17, 0.2, 0.08);
+  for (const sx of [-1, 1]) { const bw = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.035, 0.02), flat(0x15121a)); bw.position.set(sx * 0.2, 0.085, 0.19); bw.rotation.z = -sx * 0.3; head.add(bw); }
   // what it is sucking up
-  for (const [x, y, r] of [[-0.55, 0.12, 0.05], [0.6, 0.2, 0.04], [-0.38, -0.02, 0.035], [0.42, 0.02, 0.05], [0.7, 0.02, 0.03]]) { const d = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), pm(0xb9b3a8)); d.position.set(x, y, 0.1); body.add(d); }
-  return { g, parts: P, h: 2.3 };
+  for (const [x, y, r] of [[-0.3, 0.42, 0.05], [0.26, 0.5, 0.04], [0.05, 0.62, 0.035]]) { const d = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), pm(0xb9b3a8)); d.position.set(x, y, 0.1); d.userData.soft = true; head.add(d); }
+  return { g, parts: P, h: 1.9 };
 }
 
 const brows = (g: THREE.Object3D, y: number, z: number, gap: number, w = 0.16) => { for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, 0.034, 0.02), flat(0x15121a)); b.position.set(s * gap, y, z); b.rotation.z = -s * 0.3; g.add(b); } };
@@ -307,7 +315,9 @@ export function dishes(): Life {
 // IN THE GAME. Luke 2026-12-04: "Yeah they're all good." Ten everyday hassles, a new one every couple of floors.
 // from = world units (metres / 2). mode: walk/hop live on a seat, float/hang have a lane of air to themselves.
 import type { Hazard, Platform } from './world';
-type Mode = 'walk' | 'hop' | 'float' | 'hang';
+type Mode = 'walk' | 'hop' | 'float' | 'hang' | 'sit';
+/** lives on a seat (the others have a lane of air to themselves) */
+export const isRider = (d: LifeDef) => d.mode === 'walk' || d.mode === 'hop' || d.mode === 'sit';
 export interface LifeDef { id: string; make: () => Life; mode: Mode; from: number; word: string; speed: number; mid: number; k?: number }
 export const LIFE: LifeDef[] = [
   { id: 'sock', make: sock, mode: 'hop', from: 0, word: 'SOCKED!', speed: 0.45, mid: 0.55 },
@@ -315,7 +325,7 @@ export const LIFE: LifeDef[] = [
   { id: 'bill', make: bill, mode: 'float', from: 0, word: 'PAST DUE!', speed: 1.1, mid: 0.7, k: 1.15 },
   { id: 'phone', make: buzzPhone, mode: 'walk', from: 75, word: "IT'S WORK!", speed: 0.85, mid: 0.62 },
   { id: 'garbage', make: garbage, mode: 'walk', from: 150, word: 'GARBAGE NIGHT!', speed: 0.4, mid: 0.6 },
-  { id: 'vacuum', make: vacuum, mode: 'hang', from: 250, word: 'VACUUMED!', speed: 0.8, mid: 0.2 },
+  { id: 'vacuum', make: vacuum, mode: 'sit', from: 250, word: 'VACUUMED!', speed: 0.8, mid: 0.3 },
   { id: 'alarm', make: alarm, mode: 'hop', from: 350, word: 'RISE AND SHINE!', speed: 0.7, mid: 0.6 },
   { id: 'chirper', make: chirper, mode: 'float', from: 450, word: 'CHIRP!', speed: 0.7, mid: 0.7 },
   { id: 'dishes', make: dishes, mode: 'walk', from: 575, word: 'YOUR TURN!', speed: 0.45, mid: 0.62, k: 0.85 },
@@ -324,31 +334,88 @@ export const LIFE: LifeDef[] = [
 /** how often each one makes its noise while it is on screen (seconds) */
 export const LIFE_EVERY: Record<string, number> = { sock: 1.26, honeyDo: 1.7, bill: 2.8, phone: 2.2, garbage: 2.4, vacuum: 1.7, alarm: 1.7, chirper: 2.4, dishes: 1.5, engine: 2.8 };
 export const LIFE_WORD: Record<string, string> = Object.fromEntries(LIFE.map((d) => [d.id, d.word]));
-/** which hassle turns up at this height. The newest one that fits is twice as likely, so each floor has its own face. */
-export function pickLife(h: number, rider: boolean, r: number): LifeDef {
-  const ok = LIFE.filter((d) => d.from <= h && (d.mode === 'walk' || d.mode === 'hop') === rider);
-  const wt = ok.map((_, i) => (i === ok.length - 1 && ok.length > 1 ? 2 : 1)); let k = r * wt.reduce((a, b) => a + b, 0);
+/** which hassle turns up at this height. The newest one that fits is twice as likely, so each floor has its own face.
+ *  Round 21 (Luke: "dont spawn the same hassle close together"): never one of the last two, while there is anything else to send. */
+export function pickLife(h: number, avoid: string[], r: number): LifeDef {
+  const all = LIFE.filter((d) => d.from <= h);
+  let ok = all.filter((d) => !avoid.includes(d.id));
+  if (!ok.length) ok = all.filter((d) => d.id !== avoid[avoid.length - 1]);
+  if (!ok.length) ok = all;
+  const wt = ok.map((d) => (d === all[all.length - 1] && all.length > 1 ? 2 : 1)); let k = r * wt.reduce((a, b) => a + b, 0);
   for (let i = 0; i < ok.length; i++) { k -= wt[i]; if (k <= 0) return ok[i]; }
   return ok[ok.length - 1];
 }
-export function makeLife(d: LifeDef, p: Platform | null, x: number, y: number, range: [number, number]): Hazard {
+// ---- round 21, colliders that follow the shape (Luke: "sometimes when i hit the side of a hassle nothing happens. they need
+// proper colliders that follow their mesh"). Each hassle is cut into BANDS slices from feet to top, and each slice is as wide as
+// the model really is there. Worked out once from the meshes when it is made (decoration marked userData.soft is left out:
+// flies, buzz marks, dust), kept relative to the hazard's own middle, and moved with it. The vacuum's arm is done as a row of
+// small squares along the hose and across the head, turned with the arm every frame.
+export type Box = [number, number, number, number];   // x0, y0, x1, y1
+const BANDS = 6, TRIM = 0.9;
+function shapeOf(root: THREE.Object3D, skip?: THREE.Object3D): Box[] {
+  root.updateWorldMatrix(true, true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), bs: THREE.Box3[] = [], all = new THREE.Box3();
+  const walk = (o: THREE.Object3D) => {
+    if (o === skip || o.userData.soft || (o as THREE.Sprite).isSprite) return;
+    const m = o as THREE.Mesh;
+    if (m.isMesh) {
+      // marks drawn around it are not it: buzz and ring arcs, stink lines, flies, dust, bubbles, the dash light's halo
+      const gp = m.geometry as unknown as { type: string; parameters?: Record<string, number> }, par = gp.parameters ?? {}, mat = m.material as THREE.Material;
+      if ((gp.type === 'TorusGeometry' && par.arc < 6) || (gp.type === 'TubeGeometry' && par.radius < 0.02) || (gp.type === 'SphereGeometry' && par.radius <= 0.05) || (gp.type === 'CircleGeometry' && mat.transparent) || (mat.transparent && mat.opacity < 0.9)) return;
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); const bb = m.geometry.boundingBox!.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)); bs.push(bb); all.union(bb);
+    }
+    for (const c of o.children) walk(c);
+  };
+  walk(root);
+  const out: Box[] = [], y0 = all.min.y, dy = (all.max.y - all.min.y) / BANDS;
+  for (let i = 0; i < BANDS; i++) {
+    const a = y0 + i * dy, b = a + dy; let x0 = 1e9, x1 = -1e9;
+    for (const bb of bs) if (bb.max.y > a + dy * 0.15 && bb.min.y < b - dy * 0.15) { x0 = Math.min(x0, bb.min.x); x1 = Math.max(x1, bb.max.x); }
+    if (x1 > x0) { const c = (x0 + x1) / 2, w = (x1 - x0) / 2 * TRIM; out.push([c - w, a, c + w, b]); }
+  }
+  return out;
+}
+const ARM_PTS: [number, number, number][] = [[0, 0.25, 0.1], [0, 0.55, 0.1], [0, 0.85, 0.1], [-0.3, 1.2, 0.17], [0, 1.2, 0.17], [0.3, 1.2, 0.17]];   // x, y along the arm, half size (model units)
+const V = new THREE.Vector3();
+/** where this hassle is solid right now, in world units */
+export function lifeBoxes(h: Hazard): Box[] {
+  const sh = h.shape; if (!sh) return [];
+  const x = h.m.position.x, y = h.m.position.y, flip = h.parts?.model && h.parts.model.scale.x < 0;
+  const out: Box[] = sh.map((b) => (flip ? [x - b[2], y + b[1], x - b[0], y + b[3]] : [x + b[0], y + b[1], x + b[2], y + b[3]]));
+  const arm = h.life === 'vacuum' ? h.parts?.arm : null;
+  if (arm) { arm.updateWorldMatrix(true, false); const k = kOf(DEF.vacuum) * (h.big ?? 1);
+    for (const [ax, ay, r] of ARM_PTS) { V.set(ax, ay, 0); arm.localToWorld(V); out.push([V.x - r * k, V.y - r * k, V.x + r * k, V.y + r * k]); } }
+  return out;
+}
+/** r picks how a floating one drifts: a little side to side, or a little up and down (never across the whole screen) */
+export function makeLife(d: LifeDef, p: Platform | null, x: number, y: number, range: [number, number], r = Math.random()): Hazard {
   const t = d.make(), m = new THREE.Group(), k = kOf(d);
   t.g.scale.setScalar(k); t.g.position.y = -d.mid * k; m.add(t.g);
   const P = t.parts; P.model = t.g;
   if (p) { x = p.x; y = p.y + 0.17 + d.mid * k; }
   m.position.set(x, y, 0.15);
-  return { kind: 'life', life: d.id, x, y, vx: (Math.random() < 0.5 ? -1 : 1) * d.speed, m, alive: true, t: Math.random() * 5, range, plat: p ?? undefined, parts: P };
+  const hz: Hazard = { kind: 'life', life: d.id, x, y, vx: (Math.random() < 0.5 ? -1 : 1) * d.speed, m, alive: true, t: Math.random() * 5, range, plat: p ?? undefined, parts: P };
+  hz.shape = shapeOf(m, P.arm);
+  if (!p) hz.home = [x, y, r < 0.5 ? 0 : 1];
+  return hz;
 }
 const SIZE = 1.25, kOf = (d: LifeDef) => (d.k ?? 1) * SIZE;   // a little bigger than modelled, so they read on a phone
 const DEF: Record<string, LifeDef> = Object.fromEntries(LIFE.map((d) => [d.id, d]));
 export function updateLife(h: Hazard, dt: number): boolean {
   if (h.kind !== 'life' || !h.life || !h.parts) return false;
   const d = DEF[h.life], P = h.parts, dir = Math.sign(h.vx) || 1; let lift = 0;
-  if (d.mode === 'walk' || d.mode === 'hop') {
+  if (d.mode === 'sit') {
+    // the vacuum: the canister shudders on its seat, the hose swings over the top from side to side like a wiper
+    const pl = h.plat;
+    if (pl) { if (pl.broken || !pl.alive) { h.alive = false; return true; } h.x = pl.x; h.y = pl.y + 0.17 + d.mid * kOf(d); }
+    if (P.arm) P.arm.rotation.z = Math.sin(h.t * 1.5) * 1.2;
+    if (P.head) P.head.rotation.z = Math.sin(h.t * 1.5 + 0.9) * 0.25;
+    P.body.position.x = Math.sin(h.t * 55) * 0.008;
+  } else if (d.mode === 'walk' || d.mode === 'hop') {
     const pl = h.plat;
     if (pl) {
       if (pl.broken || !pl.alive) { h.alive = false; return true; }
-      const half = Math.max(0.05, pl.w / 2 - 0.45);
+      const half = Math.min(0.5, Math.max(0.05, pl.w / 2 - 0.45));   // round 21 (Luke: "move only a little bit"): a short walk about the middle of the seat
       const hopping = d.mode === 'hop', air = hopping ? Math.max(0, Math.sin(h.t * 5)) : 1;
       let off = h.x - pl.x + (air > 0 ? h.vx * dt * (hopping ? 1.6 : 1) : 0);
       if (off > half) { off = half; h.vx = -Math.abs(h.vx); }
@@ -366,12 +433,12 @@ export function updateLife(h: Hazard, dt: number): boolean {
     if (h.life === 'honeyDo' && P.armR) P.armR.rotation.z = 2.3 + Math.sin(h.t * 4) * 0.25;
     if (h.life === 'dishes') P.body.rotation.z = Math.sin(h.t * 3.2) * 0.1;
   } else {
-    h.x += h.vx * dt;
-    if (h.x > h.range[1]) { h.x = h.range[1]; h.vx = -Math.abs(h.vx); }
-    if (h.x < h.range[0]) { h.x = h.range[0]; h.vx = Math.abs(h.vx); }
-    if (d.mode === 'hang') { lift = Math.sin(h.t * 1.7) * 0.22; if (P.head) P.head.rotation.z = Math.sin(h.t * 3) * 0.08; }
-    else {
-      lift = Math.sin(h.t * 2.4) * 0.12; P.body.rotation.z = (h.life === 'bill' ? -0.1 : 0) + Math.sin(h.t * 2.4 + 1) * 0.07;
+    // round 21 (Luke: "they should move only a little bit, either small up down or left and right motions. not across the whole screen")
+    const hm = h.home ?? (h.home = [h.x, h.y, 0]), w = 0.9 + d.speed * 0.5, s = Math.sin(h.t * w);
+    if (hm[2] === 0) { h.x = THREE.MathUtils.clamp(hm[0] + s * 0.7, h.range[0], h.range[1]); h.vx = (Math.cos(h.t * w) >= 0 ? 1 : -1) * d.speed; }
+    else { h.x = hm[0]; lift = s * 0.45; }
+    {
+      lift += Math.sin(h.t * 2.4) * (hm[2] === 0 ? 0.12 : 0.04); P.body.rotation.z = (h.life === 'bill' ? -0.1 : 0) + Math.sin(h.t * 2.4 + 1) * 0.07;
       if (P.wingL && P.wingR) { const f = Math.sin(h.t * 14) * 0.5; P.wingL.rotation.z = -0.5 - f; P.wingR.rotation.z = 0.5 + f; }
       if (h.life === 'chirper') { const c = (h.t % 2.2) < 0.18 ? 1.12 : 1; P.body.scale.setScalar(c); }
     }
