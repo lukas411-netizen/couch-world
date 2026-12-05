@@ -1371,7 +1371,7 @@ function play(who?: number, daily?: boolean, now = false) {
   outro = null;
   if (SOLO) {
     // out of the living room and onto the big sofa at the bottom of the couch (or, by the elevator, at a 500 m mark)
-    setupRun(dailyRun ? 0 : BOSS_LINK ? BOSS_MARKS[0] - 24 : Math.max(liftNow(), bossCp));   // ?boss: just under the boss. A boss beaten since the game was opened: from its cushion
+    setupRun(dailyRun ? 0 : BOSS_LINK ? BOSS_MARKS[0] - 6 : Math.max(liftNow(), bossCp));   // ?boss: just under the boss. A boss beaten since the game was opened: from its cushion
     leaveRoom();
     kids.forEach((k, i) => { k.root.visible = i === who; });
     bob.root.scale.setScalar(me().scale); bob.root.position.set(0, run.base, 0);
