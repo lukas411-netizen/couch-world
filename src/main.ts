@@ -382,7 +382,7 @@ function pitStart(top: number, p?: Platform, dream = false, first = false) {
   if (first) { audio.flump(); particles.emit(B.x, top + 0.05, 0.2, 14, { color: [0xd9c3a0, 0xf2e6cf], speed: 1.8, up: 1.1, size: 0.1, life: 0.6, grow: 1 }); }
   else if (!dream) { audio.flump(); audio.yawn(); particles.emit(B.x, top + 0.05, 0.2, 10, { color: [0xd9c3a0, 0xf2e6cf], speed: 1.6, up: 1, size: 0.1, life: 0.5, grow: 1 }); }
   // this seat is the one restart (a fall after a dream restart is a real fall)
-  if (!dream && !first && p) { cp = { x: p.x, y: p.y, w: p.w }; cpChip(); }
+  if (!dream && !first && p && bossCp > 0) { cp = { x: p.x, y: p.y, w: p.w }; cpChip(); }
   FS.up.classList.remove('on'); FS.me.classList.remove('on'); FS.tag.classList.remove('on');
   FS.root!.className = 'on live';
 }
@@ -1373,13 +1373,13 @@ function play(who?: number, daily?: boolean, now = false) {
   outro = null;
   if (SOLO) {
     // out of the living room and onto the big sofa at the bottom of the couch (or, by the elevator, at a 500 m mark)
-    setupRun(dailyRun ? 0 : BOSS_LINK ? BOSS_MARKS[0] - 6 : Math.max(liftNow(), bossCp));   // ?boss: just under the boss. A boss beaten since the game was opened: from its cushion
+    setupRun(dailyRun ? 0 : BOSS_LINK ? BOSS_MARKS[0] - 6 : Number(params.get('from')) || liftNow());   // ?boss: just under the boss. A boss beaten since the game was opened: from its cushion
     leaveRoom();
     kids.forEach((k, i) => { k.root.visible = i === who; });
     bob.root.scale.setScalar(me().scale); bob.root.position.set(0, run.base, 0);
     B.y = run.base; startCloud.position.set(0, run.base - 0.62, 0); startCloud.visible = true;
     camBlend = 0; camBlendTarget = 0; camY = camTargetY = run.base + 3.5; runGoals = []; openAtStart = canList(); askDone = false; sneezeN = 0; r17Reset(); pitReset();
-    stageShown = meta.stageAt(run.startM); twistReset();
+    stageShown = meta.stageAt(run.startM); stormSaid = false; twistReset();
     if (run.startM > 0) setTimeout(() => pop(zoneOf(run.startM).name.toUpperCase(), 'zone', { x: VW() / 2, y: window.innerHeight * 0.3 }), 500);
     if (dailyRun) setTimeout(() => pop("TODAY'S COUCH", 'zone', { x: VW() / 2, y: window.innerHeight * 0.3 }), 500);
   } else run.base = 0;
@@ -1940,7 +1940,7 @@ function showRecap(score: number, isBest: boolean, prevBest: number) {
     const gapEl = $('overGap'), cands: { d: number; from: number; to: number; label: string }[] = [];
     if (!isBest && prevBest > score) cands.push({ d: prevBest - score + 1, from: 0, to: prevBest + 1, label: 'beats your best' });
     if (nz) cands.push({ d: nz.m - score, from: zone.m, to: nz.m, label: `to <b>${nz.name}</b>` });
-    if (meta.upLevel('lift')) { const stop = (Math.floor(score / 500) + 1) * 500; if (stop < END_M && stop > Math.max(prevBest, score)) cands.push({ d: stop - score, from: stop - 500, to: stop, label: `to a new elevator stop at <b>${stop.toLocaleString('en-US')} m</b>` }); }
+    if (meta.upLevel('lift') && bossCp > 0) { const stop = (Math.floor(score / 500) + 1) * 500; if (stop > bossCp && stop < END_M && stop > Math.max(prevBest, score)) cands.push({ d: stop - score, from: stop - 500, to: stop, label: `to a new elevator stop at <b>${stop.toLocaleString('en-US')} m</b>` }); }
     cands.sort((a, b) => a.d - b.d);
     const c = cands[0], past = isBest && prevBest >= 30 ? score - prevBest : 0;
     show(gapEl, !cameOut() && (!!c || past > 0));
@@ -3459,7 +3459,7 @@ if (calEl) calEl.onclick = () => play(heroSel, true);
 if (noteEl) noteEl.onclick = () => openSheet('secrets');
 
 // ---- round 5: the twists each 500 m stage adds (meta.ts knobs), and the pillow that catches a fall
-let stageShown = 0;
+let stageShown = 0, stormSaid = false;
 const wind = { next: 4, on: 0, dir: 1, env: 0, lead: 0, show: 0 };
 const WIND_LEAD = 0.5;
 const LINT_THROUGH = 13;   // rising faster than this, lint is burst, not bumped into (a plain bounce starts at 15.5 and is under 13 after 0.08 s)
@@ -3479,17 +3479,87 @@ function makeLint() {
   for (let i = 0; i < 10; i++) { const h = new THREE.Mesh(hairG, lintHair); const a = Math.random() * Math.PI * 2, b = Math.random() * Math.PI; h.position.set(Math.sin(b) * Math.cos(a) * 0.3, Math.cos(b) * 0.3, Math.sin(b) * Math.sin(a) * 0.3); h.lookAt(h.position.clone().multiplyScalar(3)); h.rotateX(Math.PI / 2); g.add(h); }
   return g;
 }
+// ---- the storm before the first boss (Luke 2026-12-05: "751 - 1000 wind and rain and thunder. the lightening can kill you if it strikes you")
+// rain slants with the wind, thunder rolls, and every few seconds a strike is called on where he is: a bright strip crackles for
+// a second (STORM_WARN) and then the bolt comes down it. Still in the strip then: zapped, and that is the climb
+const STORM_WARN = 1.15, STORM_HALF = 0.62;
+const STORM = { k: 0, next: 3.5, warn: 0, x: 0, bolt: 0, far: 5, rainT: 0, flash: 0 };
+const rainG = new THREE.Group(); scene.add(rainG); rainG.visible = false;
+const rainM = new THREE.MeshBasicMaterial({ color: 0xb9d2f2, transparent: true, opacity: 0, depthWrite: false, fog: false });
+for (let i = 0; i < 70; i++) { const d = new THREE.Mesh(new THREE.PlaneGeometry(0.028, 0.5 + Math.random() * 0.4), rainM); d.position.set((Math.random() * 2 - 1) * 6, Math.random() * 16 - 8, 0.4 + Math.random() * 1.2); rainG.add(d); }
+const warnM = new THREE.MeshBasicMaterial({ color: 0xfff2a0, transparent: true, opacity: 0, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
+const warnStrip = new THREE.Mesh(new THREE.PlaneGeometry(STORM_HALF * 2, 60), warnM); warnStrip.visible = false; scene.add(warnStrip);
+const boltCore = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1, depthWrite: false, fog: false });
+const boltGlow = new THREE.MeshBasicMaterial({ color: 0xffe873, transparent: true, opacity: 0.45, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
+const boltG = new THREE.Group(); boltG.visible = false; scene.add(boltG);
+const segG = new THREE.PlaneGeometry(1, 1);
+function boltDraw(x: number) {
+  boltG.clear(); let px = x + (Math.random() * 2 - 1) * 0.5, py = camY + halfH + 1; const bot = camY - halfH - 1;
+  while (py > bot) {
+    const ny = py - (0.7 + Math.random() * 0.9), nx = ny < bot + 2 ? x : x + (Math.random() * 2 - 1) * 0.42, len = Math.hypot(nx - px, ny - py), a = Math.atan2(nx - px, py - ny);
+    for (const [mat, w, z] of [[boltGlow, 0.5, 1.5], [boltCore, 0.13, 1.6]] as [THREE.Material, number, number][]) { const s2 = new THREE.Mesh(segG, mat); s2.scale.set(w, len + 0.1, 1); s2.position.set((px + nx) / 2, (py + ny) / 2, z); s2.rotation.z = a; boltG.add(s2); }
+    px = nx; py = ny;
+  }
+  boltG.visible = true;
+}
+let stormEl: HTMLElement | null = null, flashEl: HTMLElement | null = null;
+function stormDom() {
+  if (stormEl) return;
+  stormEl = document.createElement('div'); stormEl.style.cssText = 'position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;background:linear-gradient(#0a1030cc,#1a2248aa 60%,#0a103088)';
+  flashEl = document.createElement('div'); flashEl.style.cssText = 'position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;background:#f4f8ff';
+  document.body.appendChild(stormEl); document.body.appendChild(flashEl);
+}
+function stormOff() { STORM.k = 0; STORM.next = 3.5; STORM.warn = 0; STORM.bolt = 0; STORM.far = 5; STORM.flash = 0; rainG.visible = false; rainM.opacity = 0; warnStrip.visible = false; boltG.visible = false; if (stormEl) stormEl.style.opacity = '0'; if (flashEl) flashEl.style.opacity = '0'; }
+function zapped(x: number) {
+  killedBy({ kind: 'lightning', x: x + (B.x >= x ? -0.01 : 0.01) } as unknown as Hazard);
+  audio.sfx('stormZap'); B.vy = 3; shake = 0.8; vibrate(200);
+  particles.emit(B.x, B.y + 0.8, 0.2, 30, { color: [0xfff2a0, 0xffffff, 0x9fd0ff], speed: 7, size: 0.1, life: 0.5 });
+}
+function stormStep(dt: number, on: boolean) {
+  STORM.k = THREE.MathUtils.clamp(STORM.k + (on ? dt / 2.5 : -dt / 1.5), 0, 1);
+  if (STORM.k <= 0 && !on) { if (rainG.visible || boltG.visible) stormOff(); return; }
+  stormDom(); const k = STORM.k;
+  // rain: down fast, slanted by the gust that is blowing
+  rainG.visible = true; rainM.opacity = 0.5 * k; const slant = wind.dir * wind.env * 0.5;
+  for (const d of rainG.children) {
+    d.position.y -= 24 * dt; d.position.x += slant * 24 * dt; d.rotation.z = slant;
+    if (d.position.y < camY - halfH - 1) { d.position.y = camY + halfH + 1 + Math.random() * 2; d.position.x = (Math.random() * 2 - 1) * 6; }
+    if (d.position.y > camY + halfH + 4) d.position.y = camY + (Math.random() * 2 - 1) * halfH;
+    if (d.position.x > 6) d.position.x -= 12; if (d.position.x < -6) d.position.x += 12;
+  }
+  STORM.rainT -= dt; if (STORM.rainT <= 0) { STORM.rainT = 1.0; audio.sfx('stormRain', k); }
+  // thunder a long way off: a soft flash and a roll, just weather
+  STORM.far -= dt; if (STORM.far <= 0 && on) { STORM.far = 6 + Math.random() * 5; STORM.flash = Math.max(STORM.flash, 0.3); audio.sfx('stormFar'); }
+  // the strike that is meant for him
+  if (STORM.bolt > 0) { STORM.bolt -= dt; boltG.visible = STORM.bolt > 0.2 || (STORM.bolt > 0 && STORM.bolt < 0.14); boltCore.opacity = Math.min(1, STORM.bolt * 6); boltGlow.opacity = 0.45 * Math.min(1, STORM.bolt * 6); }
+  if (STORM.warn > 0) {
+    STORM.warn -= dt; const u = 1 - STORM.warn / STORM_WARN;
+    warnStrip.visible = true; warnStrip.position.set(STORM.x, camY, 0.3); warnM.opacity = (0.4 + 0.6 * u) * (0.65 + 0.35 * Math.sin(time * (18 + u * 30)));
+    if (STORM.warn <= 0) {
+      warnStrip.visible = false; boltDraw(STORM.x); STORM.bolt = 0.34; STORM.flash = 1; audio.sfx('stormThunder'); shake = Math.max(shake, 0.4); vibrate(60);
+      let dx = B.x - STORM.x; if (wrapW) dx -= Math.round(dx / (wrapW * 2)) * wrapW * 2;
+      if (Math.abs(dx) < STORM_HALF && state === 'play' && dead <= 0 && B.rush <= 0 && !hold) zapped(STORM.x);
+    }
+  } else if (on && k >= 1) {
+    STORM.next -= dt;
+    if (STORM.next <= 0 && dead <= 0) { STORM.next = 4.2 + Math.random() * 3; STORM.warn = STORM_WARN; STORM.x = THREE.MathUtils.clamp(B.x + (Math.random() * 2 - 1) * 0.35, -playHalfW + 0.5, playHalfW - 0.5); audio.sfx('stormWarn'); }
+  }
+  STORM.flash = Math.max(0, STORM.flash - dt * 3.2);
+  stormEl!.style.opacity = String(0.6 * k); flashEl!.style.opacity = String(STORM.flash * 0.3);
+}
 let flick = { next: 8, on: 0 };
 const dimEl = document.getElementById('dim');
 function twistReset() {
   wind.next = 3; wind.on = 0; wind.env = 0; wind.lead = 0; wind.show = 0; streaks.visible = false; streakM.opacity = 0;
   for (const l of lints) scene.remove(l.m); lints.length = 0; lintNext = 2;
   flick = { next: 6, on: 0 }; if (dimEl) dimEl.style.opacity = '0';
-  level.hzSpeed = 1;
+  level.hzSpeed = 1; stormOff();
 }
 function twistStep(dt: number, m: number) {
   const k = meta.knobs(m);
   level.hzSpeed = k.hzSpeed;
+  if (k.storm && !stormSaid) { stormSaid = true; pop('STORM!', 'zone twist', { x: VW() / 2, y: window.innerHeight * 0.38 }); }
+  stormStep(dt, k.storm);
   // a new stage: one short banner naming what it adds
   const st = meta.stageAt(m);
   if (st > stageShown) { stageShown = st; const S = meta.STAGES[st]; if (S.twist) pop('NEW: ' + S.twist.toUpperCase(), 'zone twist', { x: VW() / 2, y: window.innerHeight * 0.38 }); }
@@ -3912,10 +3982,12 @@ function nearJar() {
   return best;
 }
 let liftSel = -1;
-function liftNow() { if (!SOLO || !meta.upLevel('lift')) return 0; const st = meta.liftStops(save.best); return st.includes(liftSel) ? liftSel : st[st.length - 1]; }
+/** where a climb may start: the bottom, and nothing else until the first boss is beaten. After that its cushion, and (with the elevator) the stops above it */
+function startStops() { if (!SOLO || !bossCp) return [0]; return [0, bossCp, ...(meta.upLevel('lift') ? meta.liftStops(save.best).filter((s2) => s2 > bossCp) : [])]; }
+function liftNow() { if (!SOLO) return 0; const st = startStops(); return st.includes(liftSel) ? liftSel : st[st.length - 1]; }
 function setLiftUi() {
   const b = document.getElementById('liftBtn'); if (!b) return;
-  const on = SOLO && !!meta.upLevel('lift') && meta.liftStops(save.best).length > 1; show(b, on); if (!on) return;
+  const on = SOLO && startStops().length > 1; show(b, on); if (!on) return;
   const m = liftNow(); liftSel = m;
   b.innerHTML = `<svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zm2 2v14h10V5zm5 2 3.5 4h-7zm0 10-3.5-4h7z"/></svg>Start at <b>${m ? m.toLocaleString() + ' m' : 'the bottom'}</b><i>tap to change</i>`;
 }
@@ -4042,7 +4114,7 @@ function openSheet(kind: 'floors' | 'box' | 'settings' | 'grown' | 'shop' | 'sec
       for (const u of meta.UPGRADES) {
         const lv = meta.upLevel(u.id), price = meta.upPrice(u.id), d = document.createElement('div'); d.className = 'shoprow';
         const pips = u.prices.length > 1 ? `<span class="pips">${u.prices.map((_, k) => `<i class="${k < lv ? 'on' : ''}"></i>`).join('')}</span>` : '';
-        const sub = u.id === 'lift' && lv ? (save.best >= 500 ? 'Pick where to start, just above JUMP IN' : 'Reach 500 m to open the first stop') : u.what;
+        const sub = u.id === 'lift' && lv ? (bossCp > 0 ? 'Pick where to start, just above JUMP IN' : 'Beat the first boss to open the stops') : u.what;
         d.innerHTML = `<span class="ic">${UP_ICON[u.id]}</span><span class="tx"><b>${u.name}</b><small>${sub}</small>${pips}</span>`;
         const b = document.createElement('button');
         if (!price) { b.className = 'max'; b.textContent = u.prices.length > 1 ? 'MAX' : 'OWNED'; }
@@ -4114,7 +4186,7 @@ if (SOLO) {
   { const sb = document.getElementById('scrapBtn'); if (sb) { show(sb, true); sb.onclick = () => openSheet(scrapLast); } }
   document.getElementById('bookBtn')?.style.setProperty('display', 'none');
   { const b = document.getElementById('shopBtn'); if (b) { show(b, true); b.onclick = () => openSheet('shop'); } }   // round 11: the pennies open the Workshop in the Spotlight   // round 5: the Book is a row in the Jars sheet
-  const lb = document.getElementById('liftBtn'); if (lb) lb.onclick = () => { const st = meta.liftStops(save.best); liftSel = st[(st.indexOf(liftNow()) + 1) % st.length]; audio.click(); setLiftUi(); };
+  const lb = document.getElementById('liftBtn'); if (lb) lb.onclick = () => { const st = startStops(); liftSel = st[(st.indexOf(liftNow()) + 1) % st.length]; audio.click(); setLiftUi(); };
   const back = document.getElementById('sheetBack'); if (back) back.onclick = () => { audio.click(); if (sheetUp === 'grown') openSheet('settings'); else closeSheet(); };
   ui.soundBtn.style.display = 'none';
 }
@@ -4217,7 +4289,7 @@ function hitHazard(h: Hazard, stomp?: boolean) {
 /** round 19: a creature touched him and it was not a stomp or a move. That is the end of this climb: a jolt, a yelp, and he
  *  drops out of the bottom of the picture (the rest stop's one dream restart still counts). */
 const STOMP_LOW = -0.3;   // coming down with his feet anywhere in the top two thirds of a creature is a stomp (generous on purpose)
-const HIT_WORD: Record<string, string> = { snapper: 'CHOMP!', moth: 'MOTHED!', peeper: 'DUSTED!', brick: 'BONK!', crayon: 'SCRIBBLED!', crumb: 'CRUNCH!', sock: 'SOCKED!', ball: 'BOWLED OVER!' };
+const HIT_WORD: Record<string, string> = { lightning: 'ZAPPED!', snapper: 'CHOMP!', moth: 'MOTHED!', peeper: 'DUSTED!', brick: 'BONK!', crayon: 'SCRIBBLED!', crumb: 'CRUNCH!', sock: 'SOCKED!', ball: 'BOWLED OVER!' };
 function killedBy(h: Hazard) {
   if (dead > 0) return;
   dead = 0.0001; ev('hurt:' + (h.life ?? h.kind)); ev('dead'); rollBreak();
@@ -5069,7 +5141,7 @@ function step(dt: number) {
 const BOSS_MARKS = [Math.max(20, Number(params.get("bossm")) || 1000)];   // ?bossm=60 puts it at 60 m, for trying the walk up to it
 const BOSS_LINK = SOLO && params.has('boss');
 const BOSS_RUN = 6.2, BOSS_JUMP = 14.4, BOSS_FLOOR = 2.9;   // run speed, jump speed (about 3.2 high), how far the cushion sits above the bottom of the screen
-let bossCp = 0;                        // the last boss beaten since the game was opened: climbs start there (not saved: gone when the game is closed)
+let bossCp = params.has('bossm') ? 0 : meta.bossDone();                        // the last boss beaten since the game was opened: climbs start there (not saved: gone when the game is closed)
 const bossBeat = new Set<number>();
 let arena: null | { m: number; y: number; g: THREE.Group; seat: boolean; over: boolean; done: boolean } = null;
 let BOSS: BossFight | null = null, bossSeen = false;
@@ -5083,7 +5155,7 @@ function bossOff() {
 function bossArm() {
   bossOff();
   if (!SOLO || dailyRun) return;
-  const m = BOSS_MARKS.find((k) => k > run.startM && (BOSS_LINK || !bossBeat.has(k)));
+  const m = BOSS_MARKS.find((k) => k > run.startM && true);
   if (m === undefined) return;
   const y = m / METERS; arena = { m, y, g: makeArena(y, wrapW), seat: false, over: false, done: false }; scene.add(arena.g);
 }
@@ -5106,7 +5178,7 @@ function bossClear() {
 function bossBegin() {
   const a = arena!, h = bob as CastHero;
   B.y = a.y; B.vy = 0; B.vx = 0; shove = 0; hold = null; pound = false; h.tuck = 0; kickT = 0; kickCD = 0.25; B.rush = 0; B.magnet = 0; B.float = 0; B.hurt = 0; stuck = 0; gum = false; puffT = 0; curse.kind = ''; curse.t = 0;
-  stopRide(); tvOff(); handReset(a.m); geoOff(); hatOff(); fbClear(); bubble.visible = false;
+  stopRide(); tvOff(); handReset(a.m); geoOff(); hatOff(); fbClear(); bubble.visible = false; stormOff();
   pitDue = false; if (restNext <= a.m + 20) restNext = a.m + REST_EVERY;   // no nap straight after a boss
   bob.spin = 0; B.spinV = 0; h.settle?.(); h.play('idle', 0.1); bob.kick(8);
   BF.ground = true; BF.hurt = 0; BF.end = ''; BF.cheer = false; BF.runT = 0;
@@ -5208,7 +5280,7 @@ function bossStep(dt: number) {
 /** all ten ticked off: the bounce comes back, the couch's seats go on up from here, and climbs start here from now on */
 function bossWon() {
   const a = arena!, h = bob as CastHero;
-  bossBeat.add(a.m); bossCp = Math.max(bossCp, a.m); BF.end = ''; a.done = true;
+  bossBeat.add(a.m); bossCp = Math.max(bossCp, a.m); if (!params.has('bossm')) meta.bossSet(a.m); liftSel = -1; BF.end = ''; a.done = true;
   BOSS!.dispose(); BOSS = null; document.body.classList.remove('bossing');
   h.ov = null; h.tip = 0; bob.twirl = 0; bob.root.visible = true;
   level.fill(a.y + 40);
@@ -5655,6 +5727,7 @@ function warm() {
     go.onclick = () => { go.remove(); tiltAsked = true; enableTilt(); audio.unlock(); play(4, false, true); };
     bossCss(); document.body.appendChild(go);
   }
+  (window as any).__storm = { STORM, zapped, get stops() { return startStops(); }, get haz() { const h = level.hazards.map((z) => Math.round(z.y * METERS)); const w = window as any; w.__firstHz = w.__firstHz || []; w.__hzSeen = w.__hzSeen || new Set(); for (const z of level.hazards) if (!w.__hzSeen.has(z)) { w.__hzSeen.add(z); w.__firstHz.push(Math.round(z.y * METERS)); } return h; } };
   (window as any).__boss = { get fight() { return BOSS; }, get arena() { return arena; }, BF, get cp() { return bossCp; }, begin() { if (arena && !BOSS) { B.x = 0; arena.over = true; bossBegin(); } }, hit(n = 1) { for (let i = 0; i < n; i++) { if (BOSS) { if (BOSS.phase === 'fight') (BOSS as any).damage(1); } } } };
   (window as any).__r19 = { get dead() { return dead; }, killedBy, undies,
     /** test hook: put a creature just above him. kind 'brick' | 'bunny' | 'crumb' */
