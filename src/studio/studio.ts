@@ -236,7 +236,8 @@ function soundCard(g: SfxGroup): HTMLElement {
   const redo = () => { c.replaceWith(soundCard(g)); };
   const name = el('span', { textContent: g.name + (now ? '  •' : '') }); name.style.cursor = 'pointer'; name.style.flex = '1';
   const play = el('button', { cls: 'btn small go', textContent: 'Play' }); play.onclick = () => hear(g);
-  const head = el('h3', {}, name, play); name.onclick = () => { soundOpen = open ? '' : g.id; soundList(); };
+  const chg = el('button', { cls: 'btn small' + (open ? ' on' : ''), textContent: open ? 'Close' : 'Change' });
+  const head = el('h3', {}, name, chg, play); name.onclick = chg.onclick = () => { soundOpen = open ? '' : g.id; soundList(); };
   const c = el('div', { cls: 'card' + (open ? '' : ' shut') }, head);
   if (!open) return c;
   if (g.opts.length > 1) { const opts = el('div', { cls: 'opts' }); g.opts.forEach(([n], k) => { const b = el('button', { cls: 'btn small' + (pickNow(g) === k ? ' on' : ''), textContent: n }); b.onclick = () => { s().pick = k; gamePick(g.id, k); changed(); hear(g); redo(); }; opts.append(b); }); c.append(opts); }
@@ -257,7 +258,7 @@ function soundList() { const box = $('soundList'); if (!box) return; box.textCon
 function soundPanel(p: HTMLElement) {
   const chips = el('div', { cls: 'chips' });
   for (const cat of CATS) { const n = SFX_ALL.filter((g) => (g.cat ?? 'Other') === cat).length; const b = el('button', { cls: 'chip' + (cat === soundCat ? ' on' : ''), textContent: `${cat} (${n})` }); b.onclick = () => { soundCat = cat; soundOpen = ''; for (const o of Array.from(chips.children)) o.classList.toggle('on', o === b); soundList(); }; chips.append(b); }
-  p.append(chips, el('div', { cls: 'hint', textContent: `Every sound in the game (${SFX_ALL.length}). Play one, or tap its name to change it: swap it for any of ${STOCK.length} stock sounds, put a style on it, and set loudness, pitch and speed. The game on the left uses it straight away.` }), el('div', { id: 'soundList' }));
+  p.append(chips, el('div', { cls: 'hint', textContent: `Every sound in the game (${SFX_ALL.length}). Play one, or tap Change to swap it for any of ${STOCK.length} stock sounds, put a style on it, and set its loudness, pitch and speed. The game on the left uses it straight away.` }), el('div', { id: 'soundList' }));
   soundList();
   const back = el('button', { cls: 'btn small', textContent: 'Put all the sounds back how they were' }); back.onclick = () => { for (const g of SFX) gamePick(g.id, g.def); tune.sounds = {}; changed(); panel(); };
   p.append(el('div', { cls: 'btns' }, back));
