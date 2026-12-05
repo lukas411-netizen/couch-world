@@ -342,3 +342,11 @@ start at that level until you exit the game." One boss so far.
   switch still turns it off), and 14 sounds in `SFX` under the Studio shelf "Boss fight".
 - Tools: tools/boss (fight.cjs the whole fight in pictures, LOSE=1 to lose; climb.cjs the walk up to it, the new start, AGAIN;
   stance.cjs close-ups of Dad). Debug hook window.__boss (`begin()`, `hit(n)`).
+
+### The road to the first boss (Luke 2026-12-05)
+0 to 250 m no hassles. 250 to 500 hassles. 500 to 750 hassles and wind. 750 to 1000 the storm: wind, rain, thunder, no hassles,
+and lightning. A bright strip crackles for about a second where the bolt will land; still in it when it lands and the climb is over.
+Then the boss at 1000 m. Nothing is saved before the first boss is beaten: no restart from the 500 m nap and no elevator stops.
+Beating it is kept for good (`cw.boss.v1`): climbs then start at 1000 m, and the start button on the home screen switches to the bottom.
+Marks are in `src/meta.ts` (`CALM_TO`, `STORM_FROM`, `BOSS_AT`). The storm is in `src/main.ts` (search `STORM`). Sounds: Studio shelf "Storm".
+Test: `GPU=1 PORT=5185 node tools/boss/storm.cjs` (`ZAP=1`, `FROM=`, `CALM=`); `?from=760` starts a climb at 760 m.

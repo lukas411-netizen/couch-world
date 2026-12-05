@@ -596,6 +596,24 @@ export const SFX: SfxGroup[] = [
     ['Long whoosh', (a) => { a.n2(1.3, 0.3, 'bandpass', 300, 1500, 0, 0.8, { attack: 0.7 }); a.n2(1.6, 0.26, 'bandpass', 1500, 380, 1.0, 0.8, { attack: 0.35 }); }],
     ['Soft gust', (a) => { a.n2(2.2, 0.34, 'lowpass', 700, 260, 0, 0.7, { attack: 0.8 }); }],
     ['Whistling draft', (a) => { a.n2(2.2, 0.2, 'bandpass', 500, 1200, 0, 0.8, { attack: 0.7 }); a.t2('sine', 720, 980, 1.1, 0.05, 0.3, { attack: 0.5, vib: 5, vibAmt: 14 }); a.t2('sine', 980, 640, 1.0, 0.05, 1.3, { attack: 0.2, vib: 5, vibAmt: 14 }); }]] },
+  { id: 'stormRain', name: 'Rain', def: 0, opts: [
+    ['Steady rain', (a) => { a.n2(1.5, 0.11, 'highpass', 3800, 3400, 0, 0.5, { attack: 0.5 }); a.n2(1.5, 0.07, 'bandpass', 1400, 1100, 0, 0.6, { attack: 0.5 }); }],
+    ['Light patter', (a) => { a.n2(1.5, 0.08, 'highpass', 5200, 4800, 0, 0.5, { attack: 0.5 }); }],
+    ['Downpour', (a) => { a.n2(1.5, 0.15, 'highpass', 2600, 2400, 0, 0.5, { attack: 0.5 }); a.n2(1.5, 0.1, 'lowpass', 900, 700, 0, 0.6, { attack: 0.5 }); }]] },
+  { id: 'stormThunder', name: 'Thunder', def: 0, opts: [
+    ['Crack and roll', (a) => { a.n2(0.09, 0.6, 'highpass', 2500, 900, 0); a.n2(1.9, 0.5, 'lowpass', 420, 60, 0.05, 0.7); a.t2('sine', 70, 34, 1.6, 0.4, 0.05); a.n2(1.2, 0.22, 'lowpass', 200, 60, 1.1, 0.7, { attack: 0.3 }); }],
+    ['Long rumble', (a) => { a.n2(2.6, 0.42, 'lowpass', 260, 50, 0, 0.7, { attack: 0.25 }); a.t2('sine', 58, 30, 2.2, 0.35, 0.1, { trem: 9 }); }],
+    ['Big boom', (a) => { a.n2(0.06, 0.7, 'highpass', 3000, 1200, 0); a.t2('sine', 110, 28, 1.1, 0.6, 0.02); a.n2(1.4, 0.5, 'lowpass', 600, 70, 0.02, 0.7); }]] },
+  { id: 'stormFar', name: 'Thunder, far off', def: 0, opts: [
+    ['Low roll', (a) => { a.n2(2.4, 0.2, 'lowpass', 180, 50, 0, 0.7, { attack: 0.6 }); a.t2('sine', 50, 34, 2.0, 0.14, 0.2, { attack: 0.5, trem: 7 }); }],
+    ['Two rolls', (a) => { a.n2(1.2, 0.17, 'lowpass', 200, 70, 0, 0.7, { attack: 0.4 }); a.n2(1.6, 0.2, 'lowpass', 160, 50, 1.0, 0.7, { attack: 0.4 }); }]] },
+  { id: 'stormWarn', name: 'Lightning coming', def: 0, opts: [
+    ['Crackle up', (a) => { for (let i = 0; i < 9; i++) a.n2(0.03, 0.2 + i * 0.03, 'highpass', 5000, 7000, i * 0.11 * (1 - i * 0.03)); a.t2('sawtooth', 220, 880, 1.0, 0.07, 0, { attack: 0.6 }); }],
+    ['Rising hum', (a) => { a.t2('sawtooth', 110, 660, 1.05, 0.1, 0, { attack: 0.5, trem: 28 }); }],
+    ['Three ticks', (a) => { a.t2('square', 1400, 1400, 0.05, 0.14, 0); a.t2('square', 1600, 1600, 0.05, 0.16, 0.35); a.t2('square', 1900, 1900, 0.05, 0.18, 0.7); }]] },
+  { id: 'stormZap', name: 'Struck by lightning', def: 0, opts: [
+    ['Bzzt', (a) => { a.t2('sawtooth', 1500, 90, 0.45, 0.3, 0, { trem: 45, tremType: 'square' }); a.n2(0.4, 0.3, 'highpass', 4000, 1500, 0); }],
+    ['Cartoon fry', (a) => { for (let i = 0; i < 6; i++) a.t2('square', 900 + (i % 2) * 500, 700, 0.06, 0.2, i * 0.07); a.n2(0.3, 0.22, 'highpass', 5000, 2500, 0.42); }]] },
   { id: 'sock', name: 'Lone sock', def: 3, opts: [
     ['Sad slide', (a) => a.t2('sine', 620, 290, 0.55, 0.25, 0, { vib: 6, vibAmt: 8 })],
     ['Two sighs', (a) => { a.t2('triangle', 440, 392, 0.22, 0.25); a.t2('triangle', 349, 294, 0.34, 0.25, 0.26); }],
@@ -808,6 +826,6 @@ for (const [cat, list] of Object.entries(MORE)) for (const [id, name] of list) {
   SFX_MORE.push({ id, name, def: 0, cat, opts: [['As it is now', (a) => orig.apply(a, a.argv)]] });
   (Audio.prototype as any)[id] = function (this: Audio, ...args: any[]) { if (!this.ctx) return; this.argv = args; this.styled(id, 1, () => orig.apply(this, args)); };
 }
-for (const g of SFX) g.cat = ['bounce', 'stomp', 'caught', 'penny', 'crunch', 'wind', 'kick', 'kickHit'].includes(g.id) ? 'The basics' : /^(boss|dadJump|dadOuch)/.test(g.id) ? 'Boss fight' : 'Hassles';
+for (const g of SFX) g.cat = ['bounce', 'stomp', 'caught', 'penny', 'crunch', 'wind', 'kick', 'kickHit'].includes(g.id) ? 'The basics' : /^(boss|dadJump|dadOuch)/.test(g.id) ? 'Boss fight' : /^storm/.test(g.id) ? 'Storm' : 'Hassles';
 export const SFX_ALL: SfxGroup[] = [...SFX, ...SFX_MORE];
 const SFX_BY: Record<string, SfxGroup> = Object.fromEntries(SFX_ALL.map((g) => [g.id, g]));

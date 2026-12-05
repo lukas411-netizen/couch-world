@@ -1,4 +1,5 @@
 import type { Knobs } from './meta';
+import { noHassles } from './meta';
 import { SOLO } from './solo';
 // Platforms, pennies, hazards, power-ups and the level generator.
 import * as THREE from 'three';
@@ -777,7 +778,7 @@ export class Level {
       this.rows++;
       let lifeDef: LifeDef | null = null;
       if (SOLO) {
-        if (this.rows >= this.nextHz && type === 'normal' && !thing && !this.platforms.slice(-10).some((q) => q.type === 'spring' && q.y > this.topY - SPRING_CLEAR)) { /* never just above a spring: it waits a row or two */ lifeDef = pickLife(h, this.recent, R()); creature = 'life'; }
+        if (this.rows >= this.nextHz && !noHassles(h * 2) && type === 'normal' && !thing && !this.platforms.slice(-10).some((q) => q.type === 'spring' && q.y > this.topY - SPRING_CLEAR)) { /* never just above a spring: it waits a row or two */ lifeDef = pickLife(h, this.recent, R()); creature = 'life'; }
       } else if (h > (this.kind ? 40 : 25) && type === 'normal' && !thing && R() < (0.16 + d * 0.16) * (kn?.creature ?? 1)) {
         if (this.weird) {
           const fav = this.bias?.(h * 2).creature, wt = (c: [HazardKind, number, number]) => (c[0] === fav ? c[1] * 7 : c[1]);
@@ -893,7 +894,7 @@ export class Level {
         if (hz && lifeDef) {
           // the next one: about 13 seats on at first, down to about 5 once a dozen have come by (the stage knob still squeezes it)
           this.hzN++; this.recent.push(lifeDef.id); if (this.recent.length > 2) this.recent.shift();
-          const every = Math.max(5, 13 - this.hzN * 0.65) / (kn?.creature ?? 1);
+          const every = Math.max(5, 13 - (this.hzN + 5) * 0.65) / (kn?.creature ?? 1);   // +5: they start later now (250 m, Luke 2026-12-05), so they start a little closer together
           this.nextHz = this.rows + Math.max(3, Math.round(every * (0.75 + R() * 0.5)));
         }
       }
