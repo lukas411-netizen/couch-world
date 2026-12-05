@@ -213,6 +213,7 @@ const me = (): Member => {
 let perked: Partial<Record<string, Member>> = {};
 const run = { bounce: 1, catches: 0, magnetT: 8, magnetR: 5, kickPay: 5, sockPay: 0, launch: 19, base: 0, startM: 0, goalPay: 0, extra: 1, jars: new Set<string>() };
 function setupRun(startM: number) {
+  fbClear();
   const full = meta.jarsFull(), has = (id: string) => full.has(id);
   perked = {};
   for (const f of FAMILY) {
@@ -837,7 +838,7 @@ function vibrate(ms: number) { try { navigator.vibrate?.(ms); } catch { /* not s
 
 // ---------------------------------------------------------------- run control
 function toTitle() {
-  state = 'title';
+  state = 'title'; fbClear();
   keySync(); level.reset(1.2);
   particles.clear();
   B.x = 0; B.y = 0; B.z = 0; B.vx = 0; B.vy = 0; B.steer = 0; B.magnet = 0; B.rush = 0; B.hurt = 0; shove = 0;
@@ -1116,7 +1117,7 @@ function gapSet(k: number) {
 }
 // his pop: left standing on the arm of the couch while he is at it, back in his hand when he is in the climb or sat down again
 const CANP = { parent: null as THREE.Object3D | null, pos: new THREE.Vector3(), rot: new THREE.Euler(), scl: new THREE.Vector3(), rest: null as THREE.Vector3 | null };
-let DAD_BARE = false;
+let DAD_BARE = false, DAD_FB = false;   // DAD_FB: he has the old football gear on (round 24: a tap throws a football)
 /** round 20 (Luke: "holes in his pants on the backside"): his bare legs live inside his jeans and poke through when he folds right over, so they are simply not drawn while he acts (unless he is in his beach outfit). */
 function legSkin(on: boolean) { const o = kids[4]?.root.getObjectByName('Dad_skin'); if (o) o.visible = on || DAD_BARE; }
 // Luke 2026-12-04: "can you make his bum a little more round when he's digging in the couch, looks like two triangles right now".
@@ -2318,7 +2319,7 @@ function numberTex(txt: string, fg: string, edge: string) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 function dadKit(dad: CastHero, fit: string) {
-  DAD_BARE = fit === 'dad-beach';
+  DAD_BARE = fit === 'dad-beach'; DAD_FB = fit === 'dad-football';
   const fb = fit === 'dad-football', beach = fit === 'dad-beach', wed = fit === 'dad-wedding', ski = fit === 'dad-ski';
   // the trucker hat comes off for the helmet; the shirt buttons are hidden on the jersey
   for (const k of ['Dad_cap', 'Dad_capfront', 'Dad_cappeak', 'Dad_cappatch']) { const o = dad.nodes[k] ?? dad.root.getObjectByName(k); if (o) o.visible = !fb; }
@@ -4430,8 +4431,47 @@ const HORSE_LINES = ['Hi-ya. Ow.', 'I took one karate class.', "That's my good h
 const R18 = { dashT: 0, dashDir: 1, hop: false, upT: 0 };
 const HIKE_LINES = ['There we go.', 'Too far.', 'Higher.', "That's better. No it isn't."];
 const R17 = { rocketT: 0, burpT: -1, hat: null as null | { m: THREE.Group; t: number; dir: number; x0: number; y0: number; x: number; y: number; hit: Set<object> }, hatMesh: null as THREE.Group | null, caps: [] as THREE.Object3D[], can: null as THREE.Object3D | null, groanT: 3, hikes: 0 };
+// ---- round 24 (Luke: "The football outfit should come with a football toss as a weapon. You can use them to shoot at hassles").
+// With the old football gear on, a tap is a throw instead of his usual move. The ball goes for the nearest hassle above him
+// (straight up if there is none) and knocks down the first one it meets, the same as a kick.
+const FB: { m: THREE.Group; x: number; y: number; vx: number; vy: number; t: number }[] = [];
+function fbMesh() {
+  const g = new THREE.Group();
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 10), new THREE.MeshStandardMaterial({ color: 0x8a4a24, roughness: 0.6 })); ball.scale.set(0.62, 1, 0.62); g.add(ball);
+  const white = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const lace = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.15, 0.02), white); lace.position.z = 0.105; g.add(lace);
+  for (let i = -1; i <= 1; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.02, 0.02), white); st.position.set(0, i * 0.05, 0.108); g.add(st); }
+  for (const s of [-1, 1]) { const band = new THREE.Mesh(new THREE.TorusGeometry(0.083, 0.012, 6, 16), white); band.rotation.x = Math.PI / 2; band.position.y = s * 0.105; g.add(band); }
+  return g;
+}
+function fbClear() { for (const f of FB) scene.remove(f.m); FB.length = 0; }
+function fbToss() {
+  if (kickCD > 0) return;
+  kickCD = 0.4; setKickUi(); show(ui.hint, false);
+  let tx = B.x, ty = B.y + 9, best = 1e9;
+  for (const h of level.hazards) { if (!h.alive || h.kind === 'lolly') continue; const dx = h.x - B.x, dy = hazY(h) + 0.5 - (B.y + 1); if (dy < -1.5 || dy > 9 || Math.abs(dx) > 5) continue; const d = dx * dx + dy * dy; if (d < best) { best = d; tx = h.x; ty = hazY(h) + 0.5; } }
+  const x = B.x, y = B.y + 1.25, d = Math.hypot(tx - x, ty - y) || 1, m = fbMesh();
+  m.scale.setScalar(1.6); m.position.set(x, y, 0.3); scene.add(m);
+  FB.push({ m, x, y, vx: (tx - x) / d * 17, vy: (ty - y) / d * 17, t: 0 });
+  const dir = tx > x + 0.2 ? 1 : tx < x - 0.2 ? -1 : cartDir; cartDir = dir;
+  (bob as CastHero).move('upper', 0.32, dir); audio.swish(); vibrate(12);
+}
+function fbStep(dt: number) {
+  for (let i = FB.length - 1; i >= 0; i--) {
+    const f = FB[i]; f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt;
+    f.m.position.set(f.x, f.y, 0.3); f.m.rotation.z = Math.atan2(f.vy, f.vx) - Math.PI / 2; f.m.rotation.y = f.t * 22;
+    let gone = f.t > 1.1 || f.y > camY + halfH + 1;
+    if (!gone) for (const h of level.hazards) {
+      if (!h.alive || h.kind === 'lolly') continue;
+      const hit = h.shape ? lifeBoxes(h).some((b) => f.x > b[0] - 0.2 && f.x < b[2] + 0.2 && f.y > b[1] - 0.2 && f.y < b[3] + 0.2) : Math.hypot(h.x - f.x, hazY(h) + 0.4 - f.y) < 0.75;
+      if (hit) { kickHits = 0; kickHit(h); h.fly = Math.sign(f.vx || cartDir || 1) * 9; gone = true; break; }
+    }
+    if (gone) { scene.remove(f.m); FB.splice(i, 1); }
+  }
+}
 function dadTap() {
   if (state !== 'play' || paused || B.rush > 0 || hold || dead > 0) return;
+  if (SOLO && DAD_FB) { fbToss(); return; }
   const who = me(), hb = bob as CastHero;
   const dir = Math.abs(B.vx) > 0.4 ? Math.sign(B.vx) : cartDir; cartDir = dir;
   const prelude = (reach: number, time: number) => { kickCD = Math.max(KICK_CD, time + 0.1); kickT = time; kickHits = 0; kickR = reach + (reach > 0 && run.jars.has('flannel') ? 0.7 : 0); bob.spin = 0; B.spinV = 0; spellT = 0.2; spellRing.position.set(B.x, B.y + 0.9, 0.1); show(ui.hint, false); setKickUi(); };
@@ -4792,7 +4832,7 @@ function step(dt: number) {
           B.y = run.base; B.vy = BOUNCE + 2; bob.kick(9); audio.boing(0.8); refill(); setTeamUi();
         }
       }
-      hazardsAndPowers(dt);
+      hazardsAndPowers(dt); if (FB.length) fbStep(dt);
       if (BDAY) lostThings();
       if (SOLO) { handStep(dt); tvStep(dt); geoStep(dt); r17Step(dt); }
       if (trailT > 0) { trailT -= dt; if (B.vy > 12 && Math.random() < 0.5) particles.emit(B.x + (Math.random() - 0.5) * 0.4, B.y + 0.35, -0.1, 1, { color: SOLO ? me().color : [0xffffff], speed: 0.5, up: -2, size: 0.09, life: 0.32 }); }
