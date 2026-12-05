@@ -10,7 +10,7 @@ const WAITS = (process.env.WAITS || '').split(',').filter(Boolean).map(Number);
 const save = `try { const s = (k, v) => localStorage.setItem('cw.' + k, typeof v === 'string' ? v : JSON.stringify(v));
   s('km.intros.v1', { family: 1 }); s('ung_runs', '24'); s('entry.v1', '5'); s('keiramila.save.v1', { bolts: 0, best: 1320, owned: ['emerald'], skin: 'emerald', muted: false }); } catch (e) {}`;
 (async () => {
-  const { browser, page, errors } = await open('?nohint&nointro&all&autopilot&god' + (BOX ? '&boxes' : ''), { w: 390, h: 844, init: save, clock: true, dpr: 2, seed: +(process.env.SEED || 7) });
+  const { browser, page, errors } = await open('?nohint&nointro&all&autopilot&god' + (BOX ? '&boxes' : '') + (process.env.Q || ''), { w: 390, h: 844, init: save, clock: true, dpr: 2, seed: +(process.env.SEED || 7) });
   await page.addStyleTag({ content: '#pops, .hsay, #toast { display: none !important; }' });
   await page.clock.runFor(1500);
   await page.evaluate(() => window.__game.play(4)); await page.clock.runFor(9000);

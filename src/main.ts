@@ -213,7 +213,7 @@ const me = (): Member => {
 let perked: Partial<Record<string, Member>> = {};
 const run = { bounce: 1, catches: 0, magnetT: 8, magnetR: 5, kickPay: 5, sockPay: 0, launch: 19, base: 0, startM: 0, goalPay: 0, extra: 1, jars: new Set<string>() };
 function setupRun(startM: number) {
-  fbClear();
+  fbClear(); garbSaid = false;
   const full = meta.jarsFull(), has = (id: string) => full.has(id);
   perked = {};
   for (const f of FAMILY) {
@@ -4270,6 +4270,7 @@ function hazardsAndPowers(dt: number) {
   }
   for (const h of level.hazards) {
     if (!h.alive) continue;
+    if (SOLO && !garbSaid && h.life === 'garbage' && meId() === 'dad' && Math.abs(h.y - camY) < halfH - 1.2 && HS.t <= 0) { garbSaid = true; heroSay('Who forgot to take the garbage out?', 2.4); const [w, t] = GARB_BACK[garbN++ % GARB_BACK.length]; heroSay(t, 2.4, 2.6, w); }
     if (BDAY && !h.seen && Math.abs(h.y - camY) < halfH - 0.5) { h.seen = true; book.see(bookId(h)); }
     if (h.kind === 'lantern' && h.lure && h.parts) {
       // the lanternfish's lure: harmless, and good for a few pennies
@@ -4433,6 +4434,10 @@ let dadMove: DadMove = (() => { const q = params.get('move'); if (isMove(q)) ret
 function setDadMove(m: DadMove) { dadMove = m; try { localStorage.setItem('dadmove.v3', m); } catch { /* storage blocked */ } }
 const dadMoveName = () => DAD_MOVES.find((d) => d.id === dadMove)!.name;
 const ROCKET_LINES = ['Excuse me.', 'That was the pop.', 'Better out than in.', 'Pardon.', "Don't tell your mother."];
+// round 26 (Luke: "when he sees the garbage he can say who forgot to take the garbage out and the kids yell something back
+// from outside the couch"). Once a climb, the first time a garbage can comes onto the screen. The kids take turns.
+const GARB_BACK: [number, string][] = [[0, 'NOT IT!'], [1, 'It was Dad\'s turn!'], [0, 'What garbage?'], [1, 'You did, Dad. In March.'], [0, 'Mom said it\'s a dad job.'], [1, 'We can\'t hear you!']];
+let garbSaid = false, garbN = 0;
 const FLOP_LINES = ['I meant to do that.', 'Nailed it.', 'My everything.', "That's going to bruise.", 'Ten out of ten.'];
 const HAT_LINES = ['Good hat.', 'Still got it.', "That's my good hat.", 'Fetch.'];
 const UPPER_LINES = ['Saw that on TV.', 'Yellow belt. Nineteen eighty-six.', 'I pulled something.', "Don't tell your mother I can do that.", 'My shoulder.'];

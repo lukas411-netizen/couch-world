@@ -87,6 +87,77 @@ export function buzzPhone(): Life {
   return { g, parts: P, h: 1.25 };
 }
 
+// round 26 (Luke: "the garbage bag looks terrible. i think maybe a garbage can with stinky garbage in it.. medium sized").
+// Three cans to pick from (?can=a|b|c): a, the dented metal can with its lid knocked sideways and the garbage piled out of
+// the top; b, the green wheelie bin with the lid thrown back and a bag bulging out; c, the metal can with something looking out
+// from under the lid. Stink lines and flies on all three (decoration: the collider leaves them out).
+export const CAN_LOOK = ((): 'a' | 'b' | 'c' => { try { const q = new URLSearchParams(location.search).get('can'); if (q === 'b' || q === 'c') return q; } catch { /* no page */ } return 'a'; })();
+function stink(body: THREE.Object3D, y: number, w: number) {
+  for (const [x, ph] of [[-w, 0], [w * 1.05, 1.5], [-0.05, 3]] as [number, number][]) { const pts = []; for (let i = 0; i <= 12; i++) pts.push(new THREE.Vector3(x + Math.sin(i * 0.9 + ph) * 0.05, y + i * 0.03, 0)); body.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, 0.014, 5), flat(0x9ad06a))); }
+  for (const [x, yy] of [[-w - 0.14, y - 0.3], [w + 0.16, y - 0.12]]) { const fly = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), flat(0x15121a)); fly.position.set(x, yy, 0.1); body.add(fly); for (const s of [-1, 1]) { const wg = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), flat(0xffffff)); wg.scale.set(1.3, 0.6, 0.2); wg.position.set(x + s * 0.04, yy + 0.035, 0.1); body.add(wg); } }
+}
+function metalCan(body: THREE.Object3D) {
+  const steel = pm(0xc3c9d2, { roughness: 0.3, metalness: 0.55, clearcoat: 0.6, emissiveIntensity: 0.3 }), dark = pm(0x7d8490, { roughness: 0.4, metalness: 0.5 });
+  const can = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.33, 0.7, 22), steel); can.position.y = 0.59; body.add(can);
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, rib = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.56, 0.035), dark); rib.position.set(Math.sin(a) * 0.365, 0.59, Math.cos(a) * 0.365); rib.rotation.z = -Math.sin(a) * 0.1; rib.rotation.x = Math.cos(a) * 0.1; body.add(rib); }
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.03, 8, 24), steel); rim.rotation.x = Math.PI / 2; rim.position.y = 0.94; body.add(rim);
+  const foot = new THREE.Mesh(new THREE.TorusGeometry(0.335, 0.025, 8, 24), dark); foot.rotation.x = Math.PI / 2; foot.position.y = 0.25; body.add(foot);
+  return { steel, dark };
+}
+function canLid(steel: THREE.Material, dark: THREE.Material) {
+  const lid = new THREE.Group();
+  const d = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.45, 0.09, 22), steel); lid.add(d);
+  const e = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.025, 8, 24), dark); e.rotation.x = Math.PI / 2; e.position.y = -0.04; lid.add(e);
+  const k = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.07, 10), dark); k.position.y = 0.08; lid.add(k);
+  return lid;
+}
+function heap(body: THREE.Object3D, y: number) {
+  const bag = new THREE.Mesh(new THREE.SphereGeometry(0.27, 14, 10), pm(0x2f3238, { roughness: 0.35, clearcoat: 0.8 })); bag.scale.set(1.15, 0.7, 1); bag.position.set(-0.06, y, 0); body.add(bag);
+  const peel = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.04, 6, 12, 2.4), pm(0xf5d21c, { emissiveIntensity: 0.35 })); peel.position.set(0.3, y - 0.07, 0.24); peel.rotation.z = -0.5; body.add(peel);
+  const tin = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.17, 10), pm(0xe2574c)); tin.position.set(0.2, y + 0.15, 0.05); tin.rotation.z = -0.6; body.add(tin);
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), pm(0xb7d36a)); core.scale.y = 1.3; core.position.set(-0.28, y + 0.1, 0.16); body.add(core);
+  // a fish bone sticking up
+  const bone = new THREE.Group(); bone.position.set(-0.02, y + 0.26, 0.1); bone.rotation.z = 0.35; body.add(bone);
+  const sp = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.3, 0.02), flat(0xf4f1e6)); bone.add(sp);
+  for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.15 - i * 0.03, 0.022, 0.02), flat(0xf4f1e6)); r.position.y = -0.06 + i * 0.07; bone.add(r); }
+  const hd = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.1, 3), flat(0xf4f1e6)); hd.position.y = 0.19; hd.scale.z = 0.3; bone.add(hd);
+}
+export function garbage(): Life {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
+  if (CAN_LOOK === 'b') {
+    // the green wheelie bin
+    const green = pm(0x58b947, { roughness: 0.35, clearcoat: 0.6, emissiveIntensity: 0.3 }), dk = pm(0x3c8a31);
+    const bin = new THREE.Mesh(new RoundedBoxGeometry(0.64, 0.74, 0.5, 3, 0.06), green); bin.position.y = 0.6; body.add(bin);
+    const lipB = new THREE.Mesh(new RoundedBoxGeometry(0.7, 0.07, 0.56, 2, 0.03), dk); lipB.position.y = 0.95; body.add(lipB);
+    const lid = new THREE.Mesh(new RoundedBoxGeometry(0.7, 0.06, 0.56, 2, 0.03), dk); lid.position.set(0, 1.2, -0.3); lid.rotation.x = -1.15; body.add(lid);
+    for (const s of [-1, 1]) { const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.07, 14), pm(0x23262e)); wh.rotation.z = Math.PI / 2; wh.position.set(s * 0.33, 0.24, -0.1); body.add(wh); }
+    const bagM = pm(0xf6f6f2, { roughness: 0.3, clearcoat: 0.8, emissiveIntensity: 0.45 });
+    const bag = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 10), bagM); bag.scale.set(1, 0.75, 0.8); bag.position.set(0, 1.08, 0); body.add(bag);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.1, 0.12, 10), bagM); neck.position.y = 1.33; body.add(neck);
+    const tie = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.02, 8, 14), pm(0xe23b35)); tie.rotation.x = Math.PI / 2; tie.position.y = 1.35; body.add(tie);
+    const peel = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.04, 6, 12, 2.4), pm(0xf5d21c, { emissiveIntensity: 0.35 })); peel.position.set(0.25, 0.93, 0.27); peel.rotation.z = -0.5; body.add(peel);
+    eyes(body, 0.66, 0.26, 0.14, 0.085); brows(body, 0.77, 0.27, 0.14);
+    stink(body, 1.45, 0.42); legs(body, P, 0.16, 0.24);
+    return { g, parts: P, h: 1.45 };
+  }
+  const { steel, dark } = metalCan(body);
+  if (CAN_LOOK === 'c') {
+    // something lives in it: the lid lifted on the dark, and two eyes looking out of the gap
+    const gap = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.37, 0.2, 18), flat(0x15121a)); gap.position.y = 1.02; body.add(gap);
+    const lid = canLid(steel, dark); lid.position.set(0, 1.17, 0); lid.rotation.z = -0.08; body.add(lid);
+    eyes(body, 1.03, 0.34, 0.13, 0.08);
+    const peel = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.04, 6, 12, 2.4), pm(0xf5d21c, { emissiveIntensity: 0.35 })); peel.position.set(0.3, 0.92, 0.26); peel.rotation.z = -0.5; body.add(peel);
+    stink(body, 1.36, 0.42); legs(body, P, 0.16, 0.24);
+    return { g, parts: P, h: 1.35 };
+  }
+  // a: lid knocked sideways like a hat, garbage piled out of the top, a cross face on the can
+  heap(body, 1.02);
+  const lid = canLid(steel, dark); lid.position.set(-0.3, 1.2, -0.05); lid.rotation.z = 0.6; body.add(lid);
+  eyes(body, 0.66, 0.38, 0.14, 0.085); brows(body, 0.77, 0.4, 0.14);
+  stink(body, 1.45, 0.45); legs(body, P, 0.16, 0.24);
+  return { g, parts: P, h: 1.45 };
+}
+
 /** THE VACUUM: Saturday morning. Round 21 (Luke: "the vacuum should stay on a platform and move its arm/hose around trying
  *  to get dad"): the canister sits on a seat and the hose is an arm with the floor head on the end, swinging over the top
  *  from one side to the other. parts.arm turns about the top of the canister. Decoration is marked userData.soft (no collider). */
@@ -238,7 +309,7 @@ export function rcCar(): Life {
 }
 
 /** GARBAGE NIGHT: the bag that should have gone out Tuesday. It waddles. Flies come with it. */
-export function garbage(): Life {
+export function garbageBag(): Life {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P: Record<string, THREE.Object3D> = { body };
   const bagM = pm(0xf6f6f2, { roughness: 0.3, clearcoat: 0.8, emissiveIntensity: 0.45 });   // a white kitchen bag: Luke, "they need to pop against a dark background"
   const geo = new THREE.SphereGeometry(0.46, 24, 18); const pos = geo.attributes.position as THREE.BufferAttribute;
@@ -403,7 +474,7 @@ export function makeLife(d: LifeDef, p: Platform | null, x: number, y: number, r
   if (!p) hz.home = [x, y, r < 0.5 ? 0 : 1];
   return hz;
 }
-const SIZE = 1.25, kOf = (d: LifeDef) => (d.k ?? 1) * SIZE;   // a little bigger than modelled, so they read on a phone
+const SIZE = 1.0, kOf = (d: LifeDef) => (d.k ?? 1) * SIZE;   // round 26 (Luke: "take all the hassles down about 20 percent in size"): was 1.25
 const DEF: Record<string, LifeDef> = Object.fromEntries(LIFE.map((d) => [d.id, d]));
 export function updateLife(h: Hazard, dt: number): boolean {
   if (h.kind !== 'life' || !h.life || !h.parts) return false;
