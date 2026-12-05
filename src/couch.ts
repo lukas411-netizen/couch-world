@@ -219,7 +219,7 @@ export const CUSH = { n: +(q20.get('cush') ?? 1) || 1, flat: q20.get('flat') ===
 /** ?ang=1..3: every seat is seen from the same side, a little from above and from one end (1 slight, 2 middle, 3 full three-quarter).
  *  The game's camera has depth, so without this a seat high on the screen shows its underside and a low one its top. */
 export const ANG = +(q20.get('ang') ?? 0) || 0;
-const TILT = [0, 0.2, 0.38, 0.6], YAW = [0, 0.12, 0.25, 0.45];
+const TILT = [0, 0.2, 0.38, 0.6, 0.3, 0], YAW = [0, 0.12, 0.25, 0.45, 0, 0];   // 4: a little top down, no side (Luke: "angled is a no go"); 5: dead straight on
 export function faceSeat(g: THREE.Object3D, x: number, y: number, camX: number, camY: number, camD: number) {
   if (!ANG || PLAT_STYLE !== 'a') return;
   g.rotation.x = TILT[ANG] + Math.atan2(y - camY, camD); g.rotation.y = YAW[ANG] - Math.atan2(x - camX, camD);

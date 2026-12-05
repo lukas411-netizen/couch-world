@@ -31,6 +31,11 @@ const VET = `try { const s = (k, v) => localStorage.setItem('cw.' + k, typeof v 
     return { camY: g.camY, y0 };
   }, process.env.ENEMY !== '0');
   if (process.env.POOF) { await page.evaluate(() => { const g = window.__game, c = g.level.platforms.find((q) => q.type === 'crumble'); g.B.x = c.x; g.B.y = c.y + 0.6; g.B.vy = -6; g.B.vx = 0; }); await page.clock.runFor(+process.env.POOF); }
+  if (process.env.JUMP) {   // Dad comes down on the bottom seat and bounces: one picture per step (ms)
+    await page.evaluate(() => { const g = window.__game, b = g.level.platforms[0]; g.B.x = b.x; g.B.y = b.y + 0.17 + 1.2; g.B.vy = -3; g.B.vx = 0; });
+    let i = 0; for (const ms of process.env.JUMP.split(',').map(Number)) { await page.clock.runFor(ms); await page.evaluate(() => document.getAnimations().forEach((a) => a.pause())); await page.screenshot({ path: `${SH}/jump-${tag}-${++i}.png` }); }
+    console.log('jump', tag, await page.evaluate(() => JSON.stringify([window.__game.B.y, window.__game.B.vy]))); await browser.close(); return;
+  }
   await page.clock.runFor(120);
   await page.evaluate(() => document.getAnimations().forEach((a) => a.pause()));
   await page.screenshot({ path: `${SH}/stage-${tag}.png` }); console.log('shot', tag, JSON.stringify(info));
