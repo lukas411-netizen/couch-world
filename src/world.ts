@@ -497,6 +497,7 @@ export const SNAP_CYCLE = 3.0, SNAP_OPEN = 1.6;
 // ---------- level generator ----------
 /** the most one piece may sit above the last solid one: a normal bounce tops out at 3.75 */
 export const MAX_STEP = 3.25;
+const HASSLE_CLEAR = 3.6;   // clear air kept over a hassle (a plain bounce tops out 3.9 above a seat, so Dad can always come down on it)
 const RIDER_STEP = 2.6;   // the most a hassle's seat sits above the one below it (round 20)
 /** No near misses (Luke): a jump that tops out up to CATCH short of a seat it is under still makes it (main.ts reachG).
  *  Above that, a seat straight overhead would still look nearly reachable until it clears her head and hands by a good way,
@@ -641,6 +642,17 @@ export class Level {
   }
   private claim(x: number, y: number, r: number) { this.spots.push({ x, y, r }); }
   /** would a seat here hang just out of reach straight above a seat below it? */
+  /** round 27 (Luke: "we can't have a platform spawn right above a hassles head for x amount of vertical space. then you can't
+   *  stomp him"): would a seat here sit over a hassle, inside the clear air kept above its head? */
+  overHassle(x: number, y: number, w: number): Hazard | null {
+    if (!SOLO) return null;
+    for (let i = this.hazards.length - 1, n = 0; i >= 0 && n < 6; i--, n++) {
+      const h = this.hazards[i]; if (!h.life || !h.alive) continue;
+      const dy = y - h.y;
+      if (dy > 0.2 && dy < HASSLE_CLEAR && Math.abs(x - h.x) < w / 2 + 0.65) return h;
+    }
+    return null;
+  }
   nearMiss(x: number, y: number, w: number) {
     const lo = SOLO ? APEX - 0.15 : APEX + CATCH, hi = APEX + CATCH + MISS_BAND;   // round 22: no help up any more, so 'just out of reach' starts at the top of a plain bounce
     for (let i = this.platforms.length - 1, n = 0; i >= 0 && n < 12; i--, n++) {
@@ -786,11 +798,13 @@ export class Level {
       // round 20: a seat with a hassle on it is never a full stretch up, so there is always air to come down on top of it
       if (four && rider) y = Math.min(y, this.reachY + RIDER_STEP);
       const cap = type === 'crumble' ? y : four && rider ? Math.max(y, this.reachY + RIDER_STEP) : Math.max(y, this.reachY + MAX_STEP);
-      const bad = () => this.boxHits(x, y, w, type === 'moving') || (type !== 'moving' && this.nearMiss(x, y, w));
+      const bad = () => this.boxHits(x, y, w, type === 'moving') || (type !== 'moving' && this.nearMiss(x, y, w)) || !!this.overHassle(x, y, w + (type === 'moving' ? 1.6 : 0));
       for (let i = 0; i < 14 && bad(); i++) {
         if (i % 2 === 0) { if (type === 'fork') side = -side; x = pickX(); }
         else y = Math.min(cap, y + 0.3);
       }
+      // still over a hassle after all that: put it just clear of it, on whichever side has the room
+      { const oh = this.overHassle(x, y, w + (type === 'moving' ? 1.6 : 0)); if (oh && type !== 'fork') { const d = w / 2 + 0.7 + (type === 'moving' ? 0.8 : 0), lim = hw - w / 2, a = oh.x - d, b = oh.x + d; x = a >= -lim && (b > lim || Math.abs(a - this.lastX) <= Math.abs(b - this.lastX)) ? a : Math.min(b, lim); } }
       if (type === 'crumble') {
         // a worn cushion only ever comes with a solid seat beside it, so falling back never strands you
         let x2 = THREE.MathUtils.clamp(-x + (R() - 0.5), -hw + 0.6, hw - 0.6);
@@ -850,7 +864,7 @@ export class Level {
           this.clearBolts((b) => Math.hypot(b.x - x, b.y - y - 0.75) < 1.0);
         }
         else if (!this.platforms.some((q) => q !== p && Math.abs(q.y - fy) < 1.25) && !this.spots.some((sp) => sp.r >= 0.3 && Math.abs(sp.y - fy) < 0.9 + sp.r)) {
-          hz = lifeDef ? makeLife(lifeDef, null, THREE.MathUtils.clamp(x + (R() < 0.5 ? -1 : 1) * (1.2 + R() * 1.2), rr[0] + 0.9, rr[1] - 0.9), fy, rr, R()) : creature === 'buzzer' ? makeBuzzer(0, fy, rr)
+          hz = lifeDef ? makeLife(lifeDef, null, (() => { const off = w / 2 + 0.75 + R() * 0.8, s = R() < 0.5 ? -1 : 1, lo = rr[0] + 0.9, hi = rr[1] - 0.9; const a = x + s * off, b = x - s * off; return a >= lo && a <= hi ? a : b >= lo && b <= hi ? b : THREE.MathUtils.clamp(Math.abs(a - x) > Math.abs(THREE.MathUtils.clamp(b, lo, hi) - x) ? a : b, lo, hi); })(), fy, rr, R()) : creature === 'buzzer' ? makeBuzzer(0, fy, rr)
             : creature === 'lantern' ? makeLantern(0, fy, rr)
             : creature === 'crumb' ? makeCrumb(rr[R() < 0.5 ? 0 : 1] * 0.8, fy, rr, SOLO && h > ARMED_FROM && R() < 0.5)
             : creature === 'crayon' ? makeCrayon(rr[R() < 0.5 ? 0 : 1] * 0.8, fy, rr)

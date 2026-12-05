@@ -4436,7 +4436,10 @@ const dadMoveName = () => DAD_MOVES.find((d) => d.id === dadMove)!.name;
 const ROCKET_LINES = ['Excuse me.', 'That was the pop.', 'Better out than in.', 'Pardon.', "Don't tell your mother."];
 // round 26 (Luke: "when he sees the garbage he can say who forgot to take the garbage out and the kids yell something back
 // from outside the couch"). Once a climb, the first time a garbage can comes onto the screen. The kids take turns.
-const GARB_BACK: [number, string][] = [[0, 'NOT IT!'], [1, 'It was Dad\'s turn!'], [0, 'What garbage?'], [1, 'You did, Dad. In March.'], [0, 'Mom said it\'s a dad job.'], [1, 'We can\'t hear you!']];
+const GARB_BACK: [number, string][] = [[0, 'What garbage?'], [1, 'What garbage?']];   // Luke's pick of six (2026-12-04): "maybe what garbage". The two kids take turns saying it.
+// round 27 (Luke: "when he kicks can he say something kind silly like hi ya! or karate chop!"): about one kick in three, never the same twice running
+const KICK_SAY = ['Hi-ya!', 'Karate chop!', 'Hoo-wah!', 'Take that!', 'Black belt!', 'Ka-pow!'];
+let kickSayN = -1;
 let garbSaid = false, garbN = 0;
 const FLOP_LINES = ['I meant to do that.', 'Nailed it.', 'My everything.', "That's going to bruise.", 'Ten out of ten.'];
 const HAT_LINES = ['Good hat.', 'Still got it.', "That's my good hat.", 'Fetch.'];
@@ -4498,6 +4501,7 @@ function dadTap() {
     if (kickCD > 0) return;
     prelude(0, 0.3); pound = false; hb.tuck = 0; kickR = 0.42; kickFoot = { x: dir * 0.62, y: 0.55 }; spellRing.position.set(B.x + kickFoot.x, B.y + kickFoot.y, 0.1);
     hb.move('kick', 0.34, dir); audio.swish(); vibrate(10);
+    if (HS.t <= 0 && Math.random() < 0.35) { let n = Math.floor(Math.random() * KICK_SAY.length); if (n === kickSayN) n = (n + 1) % KICK_SAY.length; kickSayN = n; heroSay(KICK_SAY[n], 1.1); }
   } else if (dadMove === 'upper') {
     if (kickCD > 0) return;
     prelude(who.reach + 0.25, 0.4); pound = false; hb.tuck = 0; spellRing.position.set(B.x, B.y + 1.5, 0.1);

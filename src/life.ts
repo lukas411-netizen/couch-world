@@ -91,7 +91,7 @@ export function buzzPhone(): Life {
 // Three cans to pick from (?can=a|b|c): a, the dented metal can with its lid knocked sideways and the garbage piled out of
 // the top; b, the green wheelie bin with the lid thrown back and a bag bulging out; c, the metal can with something looking out
 // from under the lid. Stink lines and flies on all three (decoration: the collider leaves them out).
-export const CAN_LOOK = ((): 'a' | 'b' | 'c' => { try { const q = new URLSearchParams(location.search).get('can'); if (q === 'b' || q === 'c') return q; } catch { /* no page */ } return 'a'; })();
+export const CAN_LOOK = ((): 'a' | 'b' | 'c' => { try { const q = new URLSearchParams(location.search).get('can'); if (q === 'a' || q === 'b') return q; } catch { /* no page */ } return 'c'; })();   // Luke 2026-12-04 picked the metal can ("metal with something sticking out"), read as c
 function stink(body: THREE.Object3D, y: number, w: number) {
   for (const [x, ph] of [[-w, 0], [w * 1.05, 1.5], [-0.05, 3]] as [number, number][]) { const pts = []; for (let i = 0; i <= 12; i++) pts.push(new THREE.Vector3(x + Math.sin(i * 0.9 + ph) * 0.05, y + i * 0.03, 0)); body.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, 0.014, 5), flat(0x9ad06a))); }
   for (const [x, yy] of [[-w - 0.14, y - 0.3], [w + 0.16, y - 0.12]]) { const fly = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), flat(0x15121a)); fly.position.set(x, yy, 0.1); body.add(fly); for (const s of [-1, 1]) { const wg = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), flat(0xffffff)); wg.scale.set(1.3, 0.6, 0.2); wg.position.set(x + s * 0.04, yy + 0.035, 0.1); body.add(wg); } }
