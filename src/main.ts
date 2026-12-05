@@ -622,6 +622,7 @@ let perfectStreak = 0;
 let wrapW = 3;
 const BAND_IN = 1.0;   // how far inside the wrap line the unseen elastic sides are (Dad stays whole on the screen)
 let bandT = 0;
+const BAND_ON = false;   // Luke 2026-12-04, an hour later: "the elastic band on the sides of the game was a terrible idea of mine. lets go back to the way it was". Off: out one side, in the other.
 // tilt.gamma is the phone's sideways lean in degrees; tilt.zero is how it was being held
 // when the run started, so steering is measured from the player's own resting pose
 const tilt = { active: false, gamma: 0, zero: 0, calib: 0, sum: 0, n: 0 };
@@ -4808,7 +4809,7 @@ function step(dt: number) {
       if (shove !== 0 && !hold) { B.x += shove * dt; shove *= Math.exp(-LAUNCH.fade * dt); if (Math.abs(shove) < 0.05) shove = 0; }
       // wrap-around: out one side, in the other
       // round 23 (Luke: "the sides of the phone being like an elastic band you cant see. they bounce you off instead of letting you pass through")
-      if (SOLO && Math.abs(B.x) > wrapW - BAND_IN) {
+      if (BAND_ON && SOLO && Math.abs(B.x) > wrapW - BAND_IN) {
         const s = Math.sign(B.x); B.x = s * (wrapW - BAND_IN);
         if (dead <= 0 && B.vx * s >= 0) { B.vx = -s * Math.min(8, Math.max(5, Math.abs(B.vx) * 0.8)); shove = 0; bandT = 0.22; audio.thwung(0.75); vibrate(12); (bob as any).flailOut?.(-s, 0.35, 0.6);
           particles.emit(B.x + s * 0.25, B.y + 0.7, 0.3, 7, { color: [0xffffff, 0xf3e9d6], speed: 2.4, size: 0.07, life: 0.35, spread: 0.5 });
