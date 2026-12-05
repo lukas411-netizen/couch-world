@@ -5173,8 +5173,11 @@ const BOSS_N = params.get('boss') === '2' ? 1 : 0;
 /** his kick is the prize for the first boss: before that a tap in a climb does nothing */
 function kickOwned() { return !SOLO || bossCp >= BOSS_MARKS[0] || (BOSS_LINK && BOSS_N >= 1) || params.has('kick'); }   // ?bossm=60 puts it at 60 m, for trying the walk up to it
 const BOSS_LINK = SOLO && params.has('boss');
-const BOSS_RUN = 6.2, BOSS_JUMP = 15, BOSS_FLOOR = 2.9;   // run speed, jump speed (about 3.1 high), how far the cushion sits above the bottom of the screen
-const BOSS_G_UP = 36, BOSS_G_DOWN = 40;   // Luke 2026-12-05 asked for a snappier jump and a quicker fall; 46 and 66 was "way worse" and left no time to kick in the air. This is 0.81 s in the air (the first build was 0.9 s at 32 both ways)
+const BOSS_RUN = 6.2, BOSS_JUMP = 12, BOSS_FLOOR = 2.9;   // run speed, jump speed (about 3.1 high), how far the cushion sits above the bottom of the screen
+// Luke 2026-12-05 (later): "the jump feels terrible and floaty ... i wish we just had a physics framework in place that things follow so consistency
+// runs through the game with things like falling and jumping". So Dad falls under the SAME gravity here as in the climb (G), up and down, and
+// the jump is a short hop (12: about 2.25 high, 0.75 s) because a tap on the ground is now a jump AND a kick in one (see bossTap).
+const BOSS_G_UP = G, BOSS_G_DOWN = G;   // Luke 2026-12-05 asked for a snappier jump and a quicker fall; 46 and 66 was "way worse" and left no time to kick in the air. This is 0.81 s in the air (the first build was 0.9 s at 32 both ways)
 let bossCp = params.has('bossm') ? 0 : meta.bossDone();                        // the last boss beaten since the game was opened: climbs start there (not saved: gone when the game is closed)
 const bossBeat = new Set<number>();
 let arena: null | { m: number; y: number; g: THREE.Group; seat: boolean; over: boolean; done: boolean } = null;
@@ -5253,7 +5256,7 @@ function bossTap(): boolean {
   if (BF.ground) {
     BF.ground = false; B.vy = BOSS_JUMP; bob.kick(-7); audio.sfx('dadJump'); vibrate(8);
     particles.emit(B.x, B.y + 0.05, 0.3, 6, { color: [0xd9c3a0, 0xf2e6cf], speed: 1.6, up: 0.6, size: 0.09, life: 0.35, spread: 0.6 });
-    return false;
+    return true;   // Luke 2026-12-05: "it's hard because you have to jump before you can kick": one tap is the hop and the kick together (the kick only if he has won it)
   }
   return true;
 }
