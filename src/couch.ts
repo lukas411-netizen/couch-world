@@ -209,13 +209,21 @@ export function makeRemote() {
 // ?plat=c  the couch's insides: pine slats, a webbing strap that slides, a cracked slat, a spring on a slat
 // (?plat=b is Dad's stuff standing in for seats: world.ts add). Nothing here is on unless the address asks for it.
 export const PLAT_STYLE = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('plat') ?? '' : '';
-let COUCH_TAN = 0x8a6646, SLIDE_TEAL = 0x47736f;   // dusty brown (Luke 2026-12-05)
+let COUCH_TAN = 0xb5713a, SLIDE_TEAL = 0x4d8a84;   // the living room couch's own rust (Luke 2026-12-05: "Couch Now over the Dusty Brown")
 /** round 20 pictures: try another pair of colours (safe, sliding) */
 export function setTone(tan: number, teal: number) { COUCH_TAN = tan; SLIDE_TEAL = teal; }
 /** which cushion (?cush=1..9, the viewer sets it): 1 corduroy like the family couch, 2 plump with a button, 3 boxed with piping,
  *  4 striped, 5 tufted, 6 two seats, 7 plaid, 8 patched, 9 quilted. flat (?flat=1): seen straight on, a little lower. */
 const q20 = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams('');
 export const CUSH = { n: +(q20.get('cush') ?? 1) || 1, flat: q20.get('flat') === '1', wale: +(q20.get('wale') ?? 0) || 0 };
+/** ?ang=1..3: every seat is seen from the same side, a little from above and from one end (1 slight, 2 middle, 3 full three-quarter).
+ *  The game's camera has depth, so without this a seat high on the screen shows its underside and a low one its top. */
+export const ANG = +(q20.get('ang') ?? 0) || 0;
+const TILT = [0, 0.2, 0.38, 0.6], YAW = [0, 0.12, 0.25, 0.45];
+export function faceSeat(g: THREE.Object3D, x: number, y: number, camX: number, camY: number, camD: number) {
+  if (!ANG || PLAT_STYLE !== 'a') return;
+  g.rotation.x = TILT[ANG] + Math.atan2(y - camY, camD); g.rotation.y = YAW[ANG] - Math.atan2(x - camX, camD);
+}
 // corduroy: `wale` 0 as first shown, 1 calmer (softer ribs), 2 wide wale (half as many, soft), 3 barely there
 const cordTex = (n: number, lo: string) => { const t = canvasTex(64, (g, s) => { const gr = g.createLinearGradient(0, 0, s, 0); gr.addColorStop(0, lo); gr.addColorStop(0.3, '#ffffff'); gr.addColorStop(0.7, '#ffffff'); gr.addColorStop(1, lo); g.fillStyle = gr; g.fillRect(0, 0, s, s); }); t.repeat.set(n, 1); t.colorSpace = THREE.SRGBColorSpace; return t; };
 const cordCache = new Map<string, THREE.Material>();
@@ -313,7 +321,9 @@ function styled(type: PType, w: number, group: THREE.Group, p: Platform): boolea
   const a = PLAT_STYLE === 'a', c = PLAT_STYLE === 'c';
   if (!a && !c) return false;
   if (type === 'crumble') {
-    if (a) p.pieces = wornPieces(w, 0x9a8f86).map((m) => { if (CUSH.flat) m.scale.set(1, 0.86, 0.22); group.add(m); return { m, vx: 0, vy: 0, vr: 0 }; });
+    if (a) {   // Luke 2026-12-05: the patched cushion is the one that gives a single bounce and goes up in a puff of fluff
+      const keep = CUSH.n; CUSH.n = 8; const m = cushion(w, COUCH_TAN); CUSH.n = keep; group.add(m); p.pieces = [{ m, vx: 0, vy: 0, vr: 0 }]; p.body = m;
+    }
     else { const n = 3, pw = w / n; p.pieces = [0, 1, 2].map((i) => { const m = slat(pw - 0.06, true); const h = new THREE.Group(); h.add(m); h.position.set(-w / 2 + pw * (i + 0.5), (i - 1) * 0.03, 0); h.rotation.z = (i - 1) * 0.14 + 0.05; group.add(h); return { m: h, vx: 0, vy: 0, vr: 0 }; }); }
   } else if (type === 'moving') {
     if (a) { const g = cushion(w, SLIDE_TEAL); group.add(g); p.body = g; }

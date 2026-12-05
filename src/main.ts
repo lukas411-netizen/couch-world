@@ -24,7 +24,7 @@ const BDAY = document.body.dataset.edition === 'bday';
 import { Audio } from './audio';
 import { Particles, makeSky, makeStars, makeCloud, popText, WEIRD_STAGES, cloudMat } from './fx';
 import { WeirdScenery } from './weird';
-import { makeCouchWall, makeFurniture, FINDS, zoneAt, ZONES, SPECIAL } from './couch';
+import { makeCouchWall, makeFurniture, FINDS, zoneAt, ZONES, SPECIAL, PLAT_STYLE } from './couch';
 const FIND_NAMES: Record<string, string> = Object.fromEntries(FINDS.map((f) => [f.id, f.name]));
 import { Gaze } from './eye';
 import { Book, ENTRIES as BOOK_ENTRIES, bookId } from './book';
@@ -1511,7 +1511,7 @@ function land(p: Platform) {
     audio.clink();
     return;
   }
-  if (p.type === 'crumble') { level.breakPlatform(p); audio.crumble(); }
+  if (p.type === 'crumble') { level.breakPlatform(p); audio.crumble(); if (PLAT_STYLE === 'a' && !p.look) fluffPoof(p); }
   if (p.type === 'star' && (p.star || p.look === 'breath')) { gum = false; startDive(); return; }
   if (BDAY && p.look === 'remote') {
     chan = chan >= 13 ? 2 : chan + 1; goal('channel');
@@ -4001,6 +4001,14 @@ function heroSayOnce(key: string, lines: string[], delay = 0, later = 0.3) {
   if (n >= lines.length && Math.random() > later) return;
   HS.said[key] = n + 1; heroSay(n < lines.length ? lines[n] : lines[Math.floor(Math.random() * lines.length)], 3, delay);
 }
+/** round 20 (Luke: "one that maybe only gets one bounce and explodes into a puff of fluff (maybe he says something like that
+ *  when he bounces, a puff of fluff!)"): the patched cushion is gone in a cloud of stuffing */
+function fluffPoof(p: Platform) {
+  for (const pc of p.pieces ?? []) pc.m.visible = false;
+  particles.emit(p.x, p.y + 0.1, 0.2, 34, { color: [0xffffff, 0xf6efe2, 0xe8dfd0], speed: 3.2, up: 1.4, size: 0.26, life: 0.9, spread: p.w * 0.5, grow: 0.5 });
+  particles.emit(p.x, p.y, 0.2, 10, { color: [0xb5713a, 0x8a5a30], speed: 2.4, up: 1.2, size: 0.09, life: 0.7, spread: p.w * 0.4 });
+  heroSayOnce('fluff', ['A puff of fluff!', 'Huh. Fluff.', 'That one was mended.'], 0.15, 0.12);
+}
 function heroSayStep(dt: number) {
   if (!HS.el || HS.t <= 0) return;
   HS.t -= dt; if (HS.t <= 0 || state !== 'play') { HS.t = 0; HS.el.classList.remove('on'); }
@@ -4516,6 +4524,7 @@ function step(dt: number) {
   }
 
   level.target.x = B.x; level.target.y = B.y; level.target.flame = Math.max(0, level.target.flame - dt);
+  level.view.x = camera.position.x; level.view.y = camera.position.y; level.view.d = camera.position.z;
   level.update(dt, time);
   // spawn pop-in for the intro platforms
   for (const p of level.platforms) {

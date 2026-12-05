@@ -30,6 +30,7 @@ const VET = `try { const s = (k, v) => localStorage.setItem('cw.' + k, typeof v 
     B.x = 0.2; B.y = row(0) + 0.17 + 1.5; B.vy = 3; B.vx = 0; g.particles.clear && g.particles.clear();
     return { camY: g.camY, y0 };
   }, process.env.ENEMY !== '0');
+  if (process.env.POOF) { await page.evaluate(() => { const g = window.__game, c = g.level.platforms.find((q) => q.type === 'crumble'); g.B.x = c.x; g.B.y = c.y + 0.6; g.B.vy = -6; g.B.vx = 0; }); await page.clock.runFor(+process.env.POOF); }
   await page.clock.runFor(120);
   await page.evaluate(() => document.getAnimations().forEach((a) => a.pause()));
   await page.screenshot({ path: `${SH}/stage-${tag}.png` }); console.log('shot', tag, JSON.stringify(info));

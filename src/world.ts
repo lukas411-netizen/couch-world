@@ -3,7 +3,7 @@ import { SOLO } from './solo';
 // Platforms, pennies, hazards, power-ups and the level generator.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { makeFurniture, PLAT_STYLE, FindDef, pickFind, makeFindMesh, FINDS, KEY_M, SPECIAL } from './couch';
+import { makeFurniture, PLAT_STYLE, faceSeat, FindDef, pickFind, makeFindMesh, FINDS, KEY_M, SPECIAL } from './couch';
 import { makeBrickMan, makeCrumb, makeCrayon, updateLost } from './lost';
 import { pickLife, makeLife, updateLife } from './life';
 import { freshPuff, makeThing, updateThing, Look, makeComb, makeZipper, Comb, COMB_STEP, makeKeys, Keys, homeThing, HomeKind, HOME_KINDS, makeSockWorm, makeLolly, makeBall, makeTeeth, updateStuff } from './stuff';
@@ -561,6 +561,8 @@ export class Level {
   silverRate = 1;        // quarters, times
   magnetRate = 1;        // penny magnets, times
   private lastFade = false;
+  /** where the camera is (main.ts sets it each frame): round 20, every seat seen from the same side */
+  view = { x: 0, y: 0, d: 14 };
   topY = 0;
   sinceStar = 0;
   colorI = 0;
@@ -933,6 +935,7 @@ export class Level {
     const hw = this.halfW();
     for (const p of this.platforms) {
       p.t += dt;
+      if (this.weird && !p.look) faceSeat(p.group, p.x, p.y, this.view.x, this.view.y, this.view.d);
       if (p.drift && !p.broken) p.x = p.drift.x0 + Math.sin(time * 0.95 + p.drift.ph) * p.drift.amp;
       if (p.fade !== undefined) {
         // 2.8 s solid, then it flickers for half a second and is gone for 0.7 s, then flickers back
