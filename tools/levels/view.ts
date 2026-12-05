@@ -178,3 +178,14 @@ const P_body = (t: any) => t.g;
   if (rough > 0) sc.traverse((o: any) => { if (o.isMesh) { const m = o.material; o.material = new THREE.MeshPhysicalMaterial({ map: m.map, normalMap: m.normalMap, roughness: rough, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.25, sheen: 0.3, envMapIntensity: 1.0 }); } });
   r.render(sc, cam);
 };
+
+// re-light whatever is in the scene with the matte studio look (after window.anim etc.)
+(window as any).matte = async (bg = 0x2c3a30) => {
+  const { RoomEnvironment } = await import('three/examples/jsm/environments/RoomEnvironment.js');
+  const pm = new THREE.PMREMGenerator(r); sc.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; sc.environmentIntensity = 0.35;
+  sc.children.filter((o: any) => o.isLight).forEach((o) => sc.remove(o));
+  const k = new THREE.DirectionalLight(0xfff1e4, 1.0); k.position.set(1.5, 3, 4); sc.add(k); sc.add(new THREE.HemisphereLight(0xfff2e6, 0x6b5a50, 0.9));
+  r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 0.95; sc.background = new THREE.Color(bg);
+  sc.traverse((o: any) => { if (o.isMesh && o.material && 'roughness' in o.material) { o.material.roughnessMap = null; o.material.roughness = 0.75; o.material.metalness = 0; o.material.needsUpdate = true; } });
+  r.render(sc, cam);
+};
