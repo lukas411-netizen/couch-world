@@ -128,7 +128,7 @@ function stageBar() {
   bar.append(size('Phone', false), size('Tablet', true), again, seats);
   if (tab === 'hassles') bar.append(send);
   // tap it in the game: the next tap on the game picks the thing under it and opens its controls
-  const tapB = el('button', { cls: 'btn small' + (tapping ? ' go' : ''), textContent: tapping ? '👆 Now tap Dad or a hassle' : '👆 Tap to change' }); tapB.onclick = () => { tapping = !tapping; $('tapper').classList.toggle('on', tapping); stageBar(); };
+  const tapB = el('button', { cls: 'btn small' + (tapping ? ' go' : ''), textContent: tapping ? '👆 Tap one now' : '👆 Tap to change' }); tapB.onclick = () => { tapping = !tapping; $('tapper').classList.toggle('on', tapping); stageBar(); };
   bar.append(tapB, snap);
 }
 
