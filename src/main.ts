@@ -3680,7 +3680,7 @@ function gameOver() {
   if (SOLO) {
     goalsStore(goals);
     runEarned = runBolts;
-    runAskPay = meta.askPay();
+    runAskPay = 0;   // Dad's ask is gone (Luke 2026-12-05)
     runDaily = null; if (dailyRun) { const f = finishDaily(score), streak = streakNow(), pay = dailyPay(streak); runDaily = { best: f.best, isBest: f.isBest, streak, pay }; }
     runJars = meta.jarsNew(); meta.jarsSeen(runJars.map((j) => j.id));
     // round 9
@@ -4010,7 +4010,8 @@ function setAsk() {
 function askStep() {
   if (!askEl) return;
   const on = SOLO && state === 'title' && inRoom && !sheetUp && !SP.on && !!kids[4];
-  show(askEl, on); if (calEl) show(calEl, on); if (noteEl) show(noteEl, false); if (!on) return;
+  // Luke 2026-12-05: "scrapbook, dads ask and todays coach all gone"
+  show(askEl, false); if (calEl) show(calEl, false); if (noteEl) show(noteEl, false); if (on || !on) return;
   const head = (kids[4] as CastHero).nodes?.Head; if (!head) return;
   const w = head.getWorldPosition(new THREE.Vector3()), p = toScreen(w.x + 0.05, w.y + 0.32, w.z);
   askEl.style.left = '8px'; askEl.style.top = (p.y - 6) + 'px'; if (calEl && Math.abs(calTop - (p.y - 14)) > 10) { calTop = p.y - 14; calEl.style.top = calTop.toFixed(0) + 'px'; if (noteEl) noteEl.style.top = (calTop - 132).toFixed(0) + 'px'; }   // hung on the wall: it does not jiggle with Dad
@@ -4192,7 +4193,7 @@ if (SOLO) {
   applySettings();
   // round 15: the jars, floors, quotes and secrets are four tabs of one Scrapbook (one button instead of four labels and a note)
   { const g = document.getElementById('gearBtn'); if (g) { show(g, true); g.onclick = () => openSheet('settings'); } }
-  { const sb = document.getElementById('scrapBtn'); if (sb) { show(sb, true); sb.onclick = () => openSheet(scrapLast); } }
+  { const sb = document.getElementById('scrapBtn'); if (sb) { show(sb, false); sb.onclick = () => openSheet(scrapLast); } }
   document.getElementById('bookBtn')?.style.setProperty('display', 'none');
   { const b = document.getElementById('shopBtn'); if (b) { show(b, true); b.onclick = () => openSpot('looks'); } }   // round 11: the pennies open the Workshop in the Spotlight   // round 5: the Book is a row in the Jars sheet
   const lb = document.getElementById('liftBtn'); if (lb) lb.onclick = () => { const st = startStops(); liftSel = st[(st.indexOf(liftNow()) + 1) % st.length]; audio.click(); setLiftUi(); };
@@ -5259,7 +5260,7 @@ function bossStep(dt: number) {
   f.update(dt, { x: B.x, y: B.y, safe: BF.hurt > 0 });
   // how he looks: stood, running, or in the air
   if (!lost) {
-    const moving = BF.ground && Math.abs(B.vx) > 0.7;
+    const moving = BF.ground && Math.abs(B.vx) > 0.25;   // a small tilt of the phone moves him slowly: that is still a run, not a slide stood up straight
     if (f.beaten && !BF.cheer) { BF.cheer = true; h.play('cheer', 0.1); bob.kick(-9); }
     if (BF.ground) {
       if (!(f.beaten && h.busy('cheer'))) h.play('idle', 0.12);
@@ -5273,10 +5274,10 @@ function bossStep(dt: number) {
       (bob as any).airVy = null;
     } else { h.ov = null; if (!h.moveK) bob.play(B.vy > 1 ? 'jump' : 'fall', 0.1); (bob as any).airVy = B.vy; }
     bob.idle = false; bob.lean = BF.ground ? 0 : THREE.MathUtils.clamp(B.vx / STEER_MAX, -1, 1) * 0.5;   // on the ground he is turned side on, and the climb's sideways lean would tip him over backwards
-    const face = moving ? cartDir * 1.2 : BF.ground ? THREE.MathUtils.clamp((f.x - B.x) * 0.4, -0.5, 0.5) : cartDir * 0.5;
+    const face = moving ? cartDir * (0.75 + 0.45 * Math.min(1, Math.abs(B.vx) / 3)) : BF.ground ? THREE.MathUtils.clamp((f.x - B.x) * 0.4, -0.5, 0.5) : cartDir * 0.5;
     bob.twirl += (face - bob.twirl) * Math.min(1, dt * 12);
     // side on, his easy slouch reads as falling over backwards: he is tipped forward the way he faces, more when he runs
-    h.tip += ((BF.ground ? Math.abs(bob.twirl) * (moving ? 0.46 : 0.3) : 0) - h.tip) * Math.min(1, dt * 12); if (Math.abs(h.tip) < 0.004) h.tip = 0;
+    h.tip += ((BF.ground ? 0.1 + Math.abs(bob.twirl) * (moving ? 0.42 : 0.26) : 0.1) - h.tip) * Math.min(1, dt * 12); if (Math.abs(h.tip) < 0.004) h.tip = 0;
   } else { h.tip = 0; h.ov = null; bob.play('fall', 0.1); (bob as any).airVy = B.vy; }
   camTargetY = F + halfH - BOSS_FLOOR;
   level.target.x = B.x; level.target.y = B.y; level.view.x = camera.position.x; level.view.y = camera.position.y; level.view.d = camera.position.z;
