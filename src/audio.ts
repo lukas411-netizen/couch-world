@@ -599,29 +599,34 @@ export const SFX: SfxGroup[] = [
     ['Long whoosh', (a) => { a.n2(1.3, 0.3, 'bandpass', 300, 1500, 0, 0.8, { attack: 0.7 }); a.n2(1.6, 0.26, 'bandpass', 1500, 380, 1.0, 0.8, { attack: 0.35 }); }],
     ['Soft gust', (a) => { a.n2(2.2, 0.34, 'lowpass', 700, 260, 0, 0.7, { attack: 0.8 }); }],
     ['Whistling draft', (a) => { a.n2(2.2, 0.2, 'bandpass', 500, 1200, 0, 0.8, { attack: 0.7 }); a.t2('sine', 720, 980, 1.1, 0.05, 0.3, { attack: 0.5, vib: 5, vibAmt: 14 }); a.t2('sine', 980, 640, 1.0, 0.05, 1.3, { attack: 0.2, vib: 5, vibAmt: 14 }); }]] },
-  { id: 'remClick', name: 'Remote presses a button', def: 0, opts: [
-    ['Click and beep', (a) => { a.n2(0.03, 0.3, 'highpass', 2500, 4000, 0); a.t2('square', 1320, 1320, 0.09, 0.12, 0.05); }],
-    ['Soft click', (a) => { a.t2('sine', 900, 500, 0.04, 0.3); a.n2(0.02, 0.2, 'highpass', 4000, 5000, 0.01); }],
-    ['Two-tone beep', (a) => { a.t2('square', 990, 990, 0.07, 0.12); a.t2('square', 1480, 1480, 0.09, 0.12, 0.08); }]] },
-  { id: 'remWave', name: 'Volume wave', def: 0, opts: [
-    ['Wub', (a) => { a.t2('sawtooth', 90, 60, 0.45, 0.3, 0, { trem: 14 }); a.t2('sine', 180, 120, 0.4, 0.2, 0); }],
-    ['Bass thump', (a) => { a.t2('sine', 150, 45, 0.3, 0.6); a.n2(0.12, 0.14, 'lowpass', 500, 200, 0); }],
-    ['Speaker buzz', (a) => { a.t2('square', 110, 110, 0.4, 0.14, 0, { trem: 28, tremType: 'square' }); }]] },
-  { id: 'remBeam', name: 'Pause beam takes aim', def: 0, opts: [
-    ['Rising whine', (a) => { a.t2('sine', 600, 1800, 1.0, 0.1, 0, { attack: 0.2 }); a.t2('square', 1200, 1200, 0.05, 0.08, 0.75); a.t2('square', 1200, 1200, 0.05, 0.08, 0.9); }],
-    ['Beep beep beep', (a) => { for (let i = 0; i < 5; i++) a.t2('square', 1500, 1500, 0.05, 0.1, i * (0.24 - i * 0.02)); }]] },
-  { id: 'remPause', name: 'Dad is paused', def: 0, opts: [
-    ['Freeze', (a) => { a.t2('square', 880, 880, 0.08, 0.16); a.t2('square', 440, 440, 0.2, 0.16, 0.1); a.n2(0.3, 0.12, 'highpass', 6000, 3000, 0.05); }],
-    ['Record scratch', (a) => { a.n2(0.16, 0.34, 'bandpass', 2600, 500, 0, 2); a.t2('sawtooth', 500, 120, 0.16, 0.14); }]] },
-  { id: 'remRew', name: 'Rewind', def: 0, opts: [
-    ['Tape squeal', (a) => { a.t2('sawtooth', 500, 1500, 2.4, 0.07, 0, { attack: 0.2, trem: 30, vib: 12, vibAmt: 60 }); a.n2(2.4, 0.1, 'bandpass', 1500, 3200, 0, 1.5, { attack: 0.2 }); }],
-    ['Whirr', (a) => { a.t2('triangle', 300, 700, 2.4, 0.14, 0, { attack: 0.2, trem: 40 }); }]] },
-  { id: 'remHit', name: 'Remote is kicked', def: 0, opts: [
-    ['Crack and rattle', (a) => { a.t2('square', 420, 180, 0.08, 0.3); a.n2(0.05, 0.3, 'highpass', 2000, 3000, 0); for (let i = 0; i < 4; i++) a.t2('sine', R(1400, 2200), 1200, 0.04, 0.12, 0.1 + i * 0.06); }],
-    ['Plastic clonk', (a) => { a.t2('square', 520, 300, 0.07, 0.3); a.t2('sine', 1300, 900, 0.12, 0.14, 0.005); }]] },
-  { id: 'remLoud', name: 'Its speaker blows', def: 0, opts: [
-    ['Feedback squeal', (a) => { a.t2('sine', 1800, 3200, 0.5, 0.1, 0, { vib: 20, vibAmt: 80 }); a.t2('sawtooth', 200, 50, 0.5, 0.2, 0.3, { trem: 20, tremType: 'square' }); }],
-    ['Pop and fizzle', (a) => { a.t2('sine', 300, 60, 0.12, 0.5); a.n2(0.6, 0.2, 'highpass', 5000, 1500, 0.1); }]] },
+  { id: 'chzSniff', name: 'Cheese sucks his stink in', def: 0, opts: [
+    ['Long sniff', (a) => { a.n2(0.85, 0.3, 'bandpass', 500, 2600, 0, 1.2, { attack: 0.5 }); }],
+    ['Wet snort', (a) => { a.n2(0.8, 0.26, 'bandpass', 400, 1800, 0, 2, { attack: 0.4 }); a.t2('sawtooth', 70, 110, 0.8, 0.1, 0, { trem: 26, tremType: 'square' }); }]] },
+  { id: 'chzBurp', name: 'Cheese burps', def: 0, opts: [
+    ['Big belch', (a) => { a.t2('sawtooth', 130, 55, 0.7, 0.34, 0, { trem: 21, tremType: 'square' }); a.n2(0.6, 0.2, 'lowpass', 900, 300, 0, 0.7); }],
+    ['Rumbler', (a) => { a.t2('square', 90, 45, 0.9, 0.2, 0, { trem: 15, tremType: 'square' }); a.t2('sawtooth', 180, 70, 0.5, 0.16, 0.05, { trem: 30 }); }],
+    ['Short and rude', (a) => { a.t2('sawtooth', 160, 80, 0.3, 0.34, 0, { trem: 28, tremType: 'square' }); }]] },
+  { id: 'chzChunk', name: 'A chunk kicked off the cheese', def: 0, opts: [
+    ['Squelchy thunk', (a) => { a.t2('sine', 200, 70, 0.14, 0.5); a.n2(0.1, 0.3, 'lowpass', 1200, 300, 0.01, 0.8); a.t2('sine', 500, 900, 0.06, 0.12, 0.08); }],
+    ['Rubbery bonk', (a) => { a.t2('triangle', 300, 110, 0.16, 0.5); a.t2('sine', 150, 300, 0.1, 0.2, 0.1); }]] },
+  { id: 'chzFly', name: 'Fly buzzes', def: 0, opts: [
+    ['Buzz', (a) => { a.t2('sawtooth', 210, 240, 0.5, 0.09, 0, { trem: 60, vib: 30, vibAmt: 20 }); }],
+    ['Whiny buzz', (a) => { a.t2('square', 330, 290, 0.5, 0.05, 0, { trem: 80, vib: 22, vibAmt: 30 }); }]] },
+  { id: 'chzSplat', name: 'Fly swatted', def: 0, opts: [
+    ['Splat', (a) => { a.n2(0.07, 0.34, 'lowpass', 1800, 400, 0); a.t2('sine', 260, 90, 0.08, 0.3); }],
+    ['Pip', (a) => { a.t2('sine', 700, 200, 0.07, 0.3); }]] },
+  { id: 'chzString', name: 'String cheese shoots out', def: 0, opts: [
+    ['Stretch', (a) => { a.t2('sine', 200, 720, 0.35, 0.22, 0, { vib: 14, vibAmt: 30 }); }],
+    ['Boing', (a) => { a.t2('triangle', 160, 520, 0.3, 0.3, 0, { vib: 22, vibAmt: 50 }); }]] },
+  { id: 'chzSnap', name: 'String cheese snaps', def: 0, opts: [
+    ['Twang', (a) => { a.t2('triangle', 620, 180, 0.22, 0.3, 0, { vib: 30, vibAmt: 60 }); }],
+    ['Wet snap', (a) => { a.n2(0.05, 0.3, 'bandpass', 1600, 600, 0); a.t2('sine', 400, 150, 0.1, 0.25, 0.02); }]] },
+  { id: 'chzCough', name: 'Dad coughs in the stink', def: 0, opts: [
+    ['Two coughs', (a) => { a.n2(0.09, 0.34, 'bandpass', 900, 500, 0, 1.5); a.t2('sawtooth', 170, 110, 0.09, 0.14, 0); a.n2(0.11, 0.3, 'bandpass', 800, 450, 0.2, 1.5); a.t2('sawtooth', 150, 100, 0.11, 0.12, 0.2); }],
+    ['Gag', (a) => { a.t2('sawtooth', 140, 90, 0.3, 0.18, 0, { trem: 12, tremType: 'square' }); a.n2(0.25, 0.2, 'bandpass', 700, 400, 0.05); }]] },
+  { id: 'chzSqueak', name: 'The mouse', def: 0, opts: [
+    ['Squeak squeak', (a) => { a.t2('sine', 2200, 3000, 0.07, 0.16); a.t2('sine', 2400, 3200, 0.07, 0.16, 0.13); }],
+    ['One squeak', (a) => { a.t2('sine', 2600, 3400, 0.1, 0.18); }]] },
   { id: 'stormRain', name: 'Rain', def: 0, opts: [
     ['Steady rain', (a) => { a.n2(1.5, 0.11, 'highpass', 3800, 3400, 0, 0.5, { attack: 0.5 }); a.n2(1.5, 0.07, 'bandpass', 1400, 1100, 0, 0.6, { attack: 0.5 }); }],
     ['Light patter', (a) => { a.n2(1.5, 0.08, 'highpass', 5200, 4800, 0, 0.5, { attack: 0.5 }); }],
@@ -852,6 +857,6 @@ for (const [cat, list] of Object.entries(MORE)) for (const [id, name] of list) {
   SFX_MORE.push({ id, name, def: 0, cat, opts: [['As it is now', (a) => orig.apply(a, a.argv)]] });
   (Audio.prototype as any)[id] = function (this: Audio, ...args: any[]) { if (!this.ctx) return; this.argv = args; this.styled(id, 1, () => orig.apply(this, args)); };
 }
-for (const g of SFX) g.cat = ['bounce', 'stomp', 'caught', 'penny', 'crunch', 'wind', 'kick', 'kickHit'].includes(g.id) ? 'The basics' : /^(boss|rem[A-Z]|dadJump|dadOuch)/.test(g.id) ? 'Boss fight' : /^storm/.test(g.id) ? 'Storm' : 'Hassles';
+for (const g of SFX) g.cat = ['bounce', 'stomp', 'caught', 'penny', 'crunch', 'wind', 'kick', 'kickHit'].includes(g.id) ? 'The basics' : /^(boss|chz|dadJump|dadOuch)/.test(g.id) ? 'Boss fight' : /^storm/.test(g.id) ? 'Storm' : 'Hassles';
 export const SFX_ALL: SfxGroup[] = [...SFX, ...SFX_MORE];
 const SFX_BY: Record<string, SfxGroup> = Object.fromEntries(SFX_ALL.map((g) => [g.id, g]));

@@ -363,9 +363,11 @@ No other outfits, extras or move picker; Dad's move is the kick. The first boss 
 "also do another boss for 2000 meters. it can be a totally different setup. the first boss earns you the kick."
 - The kick is won from the first boss (`kickOwned()` in main.ts: a boss beaten, kept in `cw.boss.v1`). Before that a tap in a climb does
   nothing, and the Honey-Do List is beaten by jumping on it: its slam leaves it lying flat on the cushion for about three seconds.
-- THE REMOTE at 2000 m (`src/boss2.ts`, same outside shape as `BossFight`; Luke swapped it in for a vacuum: "the vacuum doesnt loook great and
-  we have him in the lower game"). It floats out of reach and presses its own buttons. VOLUME: sound waves roll along the cushion (jump
-  them), then its speaker blows and it sags low. PAUSE: a red beam picks a spot, anyone stood on it is frozen (`freeze`, read in main.ts),
-  then it slams down there and sticks. REWIND: Dad is dragged toward one wall (`pullV`) and the waves come from that wall. It can only be
-  kicked while it is down, twice per opening; 8 hits. FAST FORWARD at half health makes everything quicker.
-- Its sounds are on the Studio's "Boss fight" shelf (ids starting `rem`); its music is the next boss tune along from the one picked.
+- THE BIG CHEESE at 2000 m (`src/boss2.ts` the fight, `src/cheese.ts` the body; same outside shape as `BossFight`). Luke turned down a
+  vacuum, a remote and a truck first, then asked for "a stinky block of cheese ... he's been down there for a long time". The smell is the
+  fight: a green cloud round him that Dad cannot stand in (cough, shoved out, a heart if he stays); the SNIFF sucks it all in and leaves
+  the cushion clear for about 2.7 s (run in and kick, two kicks at most); the BURP blows Dad back. Between sniffs: flies that hang over Dad
+  then dive (kick them or step aside), and a string of cheese that sticks to him and reels him in (any kick snaps it, a jump dodges it).
+  Every kick knocks a chunk off: he shrinks, that is his health. 8 kicks, then a mouse carries the last cube away.
+- Its sounds are on the Studio's "Boss fight" shelf (ids starting `chz`); its music is the next boss tune along from the one picked.
+- `src/truck.ts` (a 1980 pickup) is left over from the try before and is not used.
