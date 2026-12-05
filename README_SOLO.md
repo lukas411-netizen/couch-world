@@ -236,3 +236,21 @@ couple of floors (`from`, in world units). Seat ones walk or hop, air ones float
 hazard kind `life` with `h.life` naming which. The music is off in Couch World (`audio.ts NO_MUSIC`): "we need to calm
 the scene and we want the sfx to pop". Pictures: `tools/solo19/life.cjs`; close-ups `window.lifeAll()` in the viewer.
 Not in the game: dog's ball and RC car (maybes), permission slip (axed), the toy monsters in `src/toys.ts`.
+
+### Round 20, Dad's way in and out of the couch (Luke 2026-12-04)
+- Luke: "Dad just quickly and clunkily jumps in and out. I think he should reach his hand in, say something, then his head,
+  say something again, then his legs are only sticking out and he says something else then finally all the way in. The girls
+  say something funny. The first time he's in the game we should do a little scene ... where am I then he starts jumping."
+- `src/entry.ts`: the poses (kneel, reach, headin, legs, gone; under, canup, headup, stand) and the scripts (ENTRY_FULL the
+  first time, `entryQuick(n)` about three seconds with one rotating line after that, EXIT, FIRST_INSIDE). Poses are written
+  from Dad's measured sizes (DAD). His can arm points at the ceiling in every pose: the pop goes in last and comes out first.
+- `main.ts` ACT / actStart / actStep runs a script (move to a pose, a line, a pause); a tap hurries the line that is up.
+  entryStep replaces the old dive for Dad; outroStep runs EXIT for Dad after a fall, then the old landing (jolt, talk, ticket).
+  The camera comes in on Dad's end of the couch while ACT runs; the girls sit and watch.
+- `cast.ts`: `ov` / `ovW` (a hand-set pose over everything else) and `tip`.
+- First time inside: `firstInside` -> the launch drops him in sat, then a rest-stop style scene (pitStart first=true).
+- Save: `cw.entry.v1` counts entries (0 = the long version and the first-inside scene). `?entrylong` and `?firstin` force them.
+- Story fixes: Lulu kneels ON the cushion to look down the back (intro_family.ts KNEEL, knees measured onto the seat); the
+  remote now lies on top of the couch back and drops down the face of the back cushion (it went through Mom's hand).
+- Tools: `tools/solo20` pose.cjs (hold one pose, four cameras), entry.cjs, exit.cjs, intro.cjs. They stub the renderer while
+  fast-forwarding, so a whole strip takes about a minute.

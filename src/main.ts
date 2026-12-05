@@ -41,6 +41,7 @@ import type { GoalKind, Member } from './solo';
 import * as meta from './meta';
 import * as pull from './pull';
 import { makeRewards, type Rewards } from './family';
+import * as E from './entry';
 import { makeRoom, loadCouch, makeCan, hipHeight, snapFaces, SEAT_Y, SPOT, CRACK, COUCH_HALF, DAD_SIT, MOM_SIT, ARM_X, SEAT_FRONT } from './family';
 import type { Room } from './family';
 import { popWrap, quarterLean, pressSlipper, zipTo } from './newthings';
@@ -314,7 +315,7 @@ const mult = () => (BDAY && !SOLO ? 1 + combo : 1);   // the standalone has no c
 // room scene but in the game. Really make it fun." So: on the first plain seat of each new floor the screen fades, and comes
 // back close on whoever is climbing, sat down, with the family shouting down the crack. A tap moves it on; it fades back.
 type FsLine = [string, string];
-let pit: null | { t: number; x: number; top: number; i: number; lines: FsLine[]; li: number; lt: number; ld: number; cut: boolean; out: number; isNew: boolean; side: number; nap: number; woke: boolean; zN: number; dream: boolean } = null;
+let pit: null | { t: number; x: number; top: number; i: number; lines: FsLine[]; li: number; lt: number; ld: number; cut: boolean; out: number; isNew: boolean; side: number; nap: number; woke: boolean; zN: number; dream: boolean; first?: boolean; ring?: number } = null;
 // ---- ROUND 17: REST STOPS (Luke: "instead of a cut scene he lands on a platform and stops bouncing. the camera zooms in on
 // him.. just a little rest.. maybe he takes a nap zzzzz.. then he's gotta do or say something funny and off he goes, cam
 // zooms out... there should be a point to it" -> "a pit stop being good for one restart at that position, just one").
@@ -354,25 +355,33 @@ const DREAM: Record<string, string[]> = {
   dad: ['I dreamt I fell.', 'Huh. Weird dream.', 'Not again.', 'I was falling. There was a raisin.', "I'm up. I'm up."],
   mom: ['Goodness. I must have dozed.', 'What a peculiar dream.'], iris: ['That was a dream. Statistically.', 'Noted: do not do that again.'], lulu: ['I DREAMED I COULD FLY! ...Down.', 'Again! No. Not again.'],
 };
-function pitStart(top: number, p?: Platform, dream = false) {
+function pitStart(top: number, p?: Platform, dream = false, first = false) {
   pitDue = false; fsDom(); const h = bob as CastHero, idx = Math.max(0, kids.indexOf(bob as Buddy));
   let sc: { id: string; lines: FsLine[] }, isNew = false;
-  if (dream) { const ls = DREAM[meId()] ?? DREAM.dad; sc = { id: '', lines: [[meId(), ls[Math.floor(Math.random() * ls.length)]]] }; }
+  if (first) sc = { id: '', lines: E.FIRST_INSIDE.map((l) => [l[0], l[1]] as FsLine) };
+  else if (dream) { const ls = DREAM[meId()] ?? DREAM.dad; sc = { id: '', lines: [[meId(), ls[Math.floor(Math.random() * ls.length)]]] }; }
   else { sc = pitLines(); isNew = banter.heardAdd(sc.id); if (isNew) R14.newQuotes++; }
-  pit = { t: 0, x: B.x, top, i: idx, lines: sc.lines, li: -1, lt: 0, ld: 0, cut: true, out: -1, isNew, side: B.x > 0 ? -1 : 1, nap: dream ? 1.5 : NAP, woke: false, zN: 0, dream };
+  pit = { t: 0, x: B.x, top, i: idx, lines: sc.lines, li: -1, lt: 0, ld: 0, cut: true, out: -1, isNew, side: B.x > 0 ? -1 : 1, nap: dream ? 1.5 : NAP, woke: first, zN: 0, dream, first };
+  if (first) { pit.lt = -0.9; }
   pitCam.x = B.x; pitCam.top = top;
   h.settle(); h.seat = 'kid'; h.play('idle', 0.15); h.twirl = pit.side * 0.38;   // turned a little, so he reads as sitting
-  h.steady = 0; (h as any).flop = 0; h.eyeShut = dream ? 0.1 : 0.55;
+  h.steady = 0; (h as any).flop = 0; h.eyeShut = first ? 1.3 : dream ? 0.1 : 0.55;
   h.root.position.y = top - (hipH[idx] ?? 0.8) * bob.root.scale.y + 0.04;
   h.root.position.z = B.z + PIT_Z;   // sat at the front edge, so the knees hang over it and not through the cushion
-  if (!dream) { audio.flump(); audio.yawn(); particles.emit(B.x, top + 0.05, 0.2, 10, { color: [0xd9c3a0, 0xf2e6cf], speed: 1.6, up: 1, size: 0.1, life: 0.5, grow: 1 }); }
+  if (first) { audio.flump(); particles.emit(B.x, top + 0.05, 0.2, 14, { color: [0xd9c3a0, 0xf2e6cf], speed: 1.8, up: 1.1, size: 0.1, life: 0.6, grow: 1 }); }
+  else if (!dream) { audio.flump(); audio.yawn(); particles.emit(B.x, top + 0.05, 0.2, 10, { color: [0xd9c3a0, 0xf2e6cf], speed: 1.6, up: 1, size: 0.1, life: 0.5, grow: 1 }); }
   // this seat is the one restart (a fall after a dream restart is a real fall)
-  if (!dream && p) { cp = { x: p.x, y: p.y, w: p.w }; cpChip(); }
+  if (!dream && !first && p) { cp = { x: p.x, y: p.y, w: p.w }; cpChip(); }
   FS.up.classList.remove('on'); FS.me.classList.remove('on'); FS.tag.classList.remove('on');
   FS.root!.className = 'on live';
 }
 function pitSay() {
   if (!pit) return; const [w, text] = pit.lines[pit.li], mine = w === meId();
+  if (w === 'ring') {
+    // round 20, the first time inside: somewhere above him, a phone. He looks up at it.
+    pit.lt = 0; pit.ld = 1.7; FS.me.classList.remove('on'); FS.up.classList.remove('on'); audio.life('phone');
+    FS.up.querySelector('b')!.textContent = 'A phone, upstairs'; FS.up.querySelector('span')!.textContent = 'RING RING. RING RING.'; FS.up.dataset.who = 'mom'; void FS.up.offsetWidth; FS.up.classList.add('on'); pit.ring = 1; return;
+  }
   pit.lt = 0; pit.ld = THREE.MathUtils.clamp(1.0 + text.length * 0.05, 1.4, 3.0);
   const el = mine ? FS.me : FS.up, other = mine ? FS.up : FS.me;
   other.classList.remove('on'); el.classList.remove('on'); void el.offsetWidth;
@@ -389,8 +398,9 @@ function pitTap() {
   if (pit.li < pit.lines.length - 1) { pit.li++; pitSay(); } else pitOut();
 }
 function pitOut() { if (!pit || pit.out >= 0) return; pit.out = 0; FS.up.classList.remove('on'); FS.me.classList.remove('on'); FS.tag.classList.remove('on'); }
+const FI = { up: 0, ov: { Head: [0, 0, 0], Neck: [0, 0, 0] } as Record<string, E.V3> };
 function pitEnd() {
-  if (!pit) return; const h = bob as CastHero;
+  if (!pit) return; const h = bob as CastHero; h.ov = null; h.lookAt = 0; FI.up = 0;
   h.seat = ''; h.eyeShut = null; h.twirl = 0; h.lean = 0; h.settle(); h.play('jump', 0.05); bob.kick(-6);
   pit = null; FS.root!.className = '';
   h.root.position.z = B.z; audio.spring(); refill(); launchFx(0.5);
@@ -420,6 +430,14 @@ function pitStep(dt: number) {
   if (pit.li < 0) { pit.lt += dt; if (pit.lt >= 0) { pit.li = 0; pitSay(); } return; }
   if (pit.li >= 0) {
     pit.lt += dt;
+    if (pit.first) {
+      // where am I: a slow look one way, then the other; it's quiet: he settles; the phone: he looks up; nope: eyes front
+      const li = pit.li, k = Math.min(1, dt * 5);
+      h.lookAt += ((li === 0 ? Math.sin(pit.lt * 2.6) * 0.75 : 0) - h.lookAt) * k;
+      const up = pit.ring ? (li === 3 ? 1 : 0.15) : 0; pit.ring = pit.ring ? pit.ring : 0;
+      FI.up += (up - FI.up) * k; FI.ov.Head[0] = -0.75 * FI.up; FI.ov.Neck[0] = -0.2 * FI.up; h.ov = FI.up > 0.01 ? FI.ov : null; h.ovW = 1;
+      h.eyeShut = li === 2 ? 0.45 : li === 4 ? 0.7 : 1.25;
+    }
     // his own bubble sits over his head, wherever the close-up puts it
     const head = h.nodes?.Head, v = new THREE.Vector3(); if (head) head.getWorldPosition(v); else v.set(pit.x, pit.top + 1.2, 0);
     const q = toScreen(v.x, v.y + 0.34, v.z), off = (CW() - VW()) / 2;
@@ -939,7 +957,7 @@ function roomStep(dt: number) {
   void iris; void lulu;
   banterIdle(dt);
   // the couch hums. Nobody has noticed.
-  fam.hum += ((state === 'jumpin' ? 1 : 0) - fam.hum) * Math.min(1, dt * 5);
+  fam.hum += ((state === 'jumpin' ? (ACT.kind ? 0.25 : 1) : 0) - fam.hum) * Math.min(1, dt * 5);
   room.update(dt, time, fam.hum);
   room.lamp.intensity = 3.3; 
   if (Math.random() < 0.02 + fam.hum * 0.5) particles.emit((Math.random() - 0.5) * 1.9, ROOM_Y + SEAT_Y + 0.05, 0.1, 1, { color: [0x9fffe0, 0xffffff, 0xffe0a0], speed: 0.15, up: 0.5 + fam.hum * 1.2, size: 0.035, life: 1.6, g: -0.1 });
@@ -950,7 +968,7 @@ function roomStep(dt: number) {
 // to face the back, a little spring, over head first, and down into the crack between the seat and the back. Whatever
 // has gone into the crack is hidden by a clip plane at the seat, so the couch swallows them a bit at a time while their
 // legs kick. Each grown-up uses their own end of the crack, so nobody goes through the girls.
-let jump: null | { who: number; daily: boolean; t: number; from: THREE.Vector3; gone: boolean; flail?: boolean; tipped?: boolean } = null;
+let jump: null | { who: number; daily: boolean; t: number; from: THREE.Vector3; gone: boolean; flail?: boolean; tipped?: boolean; fade?: number; first?: boolean } = null;
 const JUMP_UP = 0.42, JUMP_TIP = 0.68, JUMP_IN = 1.22, JUMP_END = 1.5;
 const heroClip: THREE.Plane[] = [];
 /** every player gets a clip plane of their own (set once, so no shader is ever rebuilt mid-dive); clipAt moves it */
@@ -967,6 +985,7 @@ function clipAt(who: number, y: number | null) { const pl = heroClip[who]; if (p
 function crackX(who: number) { return who === 4 ? -0.62 : who === 3 ? 0.62 : who === 0 ? -0.36 : who === 1 ? 0.38 : CRACK.x; }
 function jumpStep(dt: number) {
   const j = jump; if (!j) return;
+  if (SOLO && j.who === 4) { entryStep(dt); return; }   // round 20: Dad goes in a bit at a time, with something to say about it
   j.t += dt;
   const h = kids[j.who] as CastHero, cx = crackX(j.who);
   const ss = (x: number) => { x = THREE.MathUtils.clamp(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -1029,6 +1048,116 @@ function jumpStep(dt: number) {
     setTimeout(() => fadeEl?.classList.remove('on'), 60);
   }
 }
+
+// ---- ROUND 20: DAD'S WAY IN AND OUT, ACTED OUT (Luke: "Dad just quickly and clunkily jumps in and out. I think he should
+// reach his hand in, say something, then his head, say something again, then his legs are only sticking out and he says
+// something else then finally all the way in. The girls say something funny."). entry.ts has the poses and the scripts;
+// this runs one: a list of steps (move to a pose, somebody says a line, a pause), a tap hurries the line that is up.
+// The first time is the long one with every line; after that it is the three second one with one line that changes.
+const ACT = { kind: '' as '' | 'in' | 'out', steps: [] as E.Step[], i: -1, st: 0, dur: 0, hop: 0, from: E.blankPose(), to: E.blankPose(), cur: E.blankPose(), live: {} as Record<string, E.V3>,
+  el: null as HTMLElement | null, t: 0, zoom: 0, over: false, onFx: (_n: string) => {}, freeze: -1 };
+const SIT_B: Record<string, E.V3> = { Hips: [-0.66, 0, 0], Spine: [0.27, 0, 0], Chest: [0.2, 0, 0], Neck: [0.16, 0, 0], Head: [0.06, 0, 0.07],
+  UpperLeg_L: [-0.86, 0, 0.36], LowerLeg_L: [1.42, 0, 0], Foot_L: [0.1, 0.3, 0], UpperLeg_R: [-0.86, 0, -0.36], LowerLeg_R: [1.42, 0, 0], Foot_R: [0.1, -0.3, 0],
+  UpperArm_L: [-0.38, 0, 0.12], LowerArm_L: [-0.85, -0.5, 0], Hand_L: [0, 0, 0], UpperArm_R: [-0.5, 0, -0.2], LowerArm_R: [-0.75, 0, 0], Hand_R: [0, 0, 0] };
+function dadSitPose(): E.Pose { const q = E.blankPose(); q.p = [SPOT.dad.x, SEAT_Y + DAD_SIT - hipH[4], SPOT.dad.z]; q.yaw = 0; q.clip = false; for (const k of E.BONES) q.b[k] = (SIT_B[k] ?? [0, 0, 0]).slice() as E.V3; return q; }
+function actPose(id: string) { return id === 'sit' ? dadSitPose() : E.POSES[id]; }
+function actStart(kind: 'in' | 'out', steps: E.Step[], from: E.Pose, onFx: (n: string) => void) {
+  ACT.kind = kind; ACT.steps = steps; ACT.i = -1; ACT.st = 0; ACT.dur = 0; ACT.t = 0; ACT.over = false; ACT.onFx = onFx;
+  ACT.cur = E.clonePose(from); ACT.cur.clip = from.clip; ACT.from = E.clonePose(from); ACT.to = ACT.cur;
+  R17.can?.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) for (const mt of (Array.isArray(m.material) ? m.material : [m.material])) if (!mt.clippingPlanes?.length) { mt.clippingPlanes = [heroClip[4]]; mt.needsUpdate = true; } });   // his pop goes into the couch with him
+  const h = kids[4] as CastHero; h.seat = ''; h.napping = false; h.soft = false; h.crouchOv = null; h.airVy = null; h.sip = 0; h.spin = 0; h.lean = 0; h.settle(); h.play('idle', 0.15); h.root.scale.setScalar(1);
+  actNext(); actApply(0);
+}
+function actSayOff() { if (ACT.el) { const el = ACT.el; ACT.el = null; el.remove(); if (rowEl === el) { rowEl = null; rowHead = null; if (askEl) askEl.style.visibility = ''; } } }
+function actNext() {
+  actSayOff();
+  for (;;) {
+    ACT.i++; ACT.st = 0; ACT.hop = 0;
+    const s = ACT.steps[ACT.i];
+    if (!s) { ACT.over = true; return; }
+    if ('fx' in s) { ACT.onFx(s.fx); continue; }
+    if ('wait' in s) { ACT.dur = s.wait; return; }
+    if ('to' in s) {
+      ACT.from = E.clonePose(ACT.cur); ACT.to = actPose(s.to); ACT.dur = s.dur;
+      // getting up off the seat and dropping back into it is a little hop, so his shins go over the cushion and not through it
+      if (s.to === 'sit' || (ACT.i === 0 && ACT.kind === 'in')) ACT.hop = 0.2;
+      if (s.to === 'sit') ACT.cur.clip = false; else if (ACT.kind === 'out') ACT.cur.clip = true;
+      if (s.sfx) ACT.onFx('sfx:' + s.sfx);
+      return;
+    }
+    // a line. Dad's bubble rides over his head; once his head is down the back it rides over what is left of him
+    const h = kids[4] as CastHero, wi = WHO_I[s.say] ?? 4, k = kids[wi] as CastHero;
+    ACT.dur = Math.max(s.min ?? 0, THREE.MathUtils.clamp(0.95 + s.text.length * 0.05, 1.5, 2.9));
+    let at: THREE.Object3D | null = k.nodes?.Head ?? null, x = k.root.position.x, z = k.root.position.z;
+    if (wi === 4) {
+      const v = new THREE.Vector3(); h.root.updateWorldMatrix(true, true); h.nodes.Head?.getWorldPosition(v);
+      if (!h.root.visible) { at = null; x = E.DAD.CX - 0.2; z = E.DAD.EZ; ACT.t = -1; }
+      else if (v.y < ROOM_Y + SEAT_Y + 0.12) at = ACT.cur.kick! > 0.5 ? (h.nodes.LowerLeg_L ?? null) : (h.nodes.Hips ?? null);
+    }
+    ACT.el = roomSay(s.text, x, z, ACT.dur * 1000 + 250, ['iris', 'lulu', 'geo', 'mom', 'dad'][wi] + (s.muf ? ' muf' : ''), at, !h.root.visible && wi === 4 ? 0.55 : undefined);
+    audio.blip(wi === 4 ? (s.muf ? 120 : 180) : wi === 3 ? 330 : wi === 0 ? 520 : 620);
+    fam.pickT = Math.max(fam.pickT, ACT.dur * 0.8); fam.pickX = x;
+    return;
+  }
+}
+/** a tap: the line that is up has been read, on with it */
+function actTap() { const s = ACT.steps[ACT.i]; if (ACT.kind && s && 'say' in s && ACT.st > 0.3) ACT.st = ACT.dur; }
+function actApply(dt: number) {
+  const h = kids[4] as CastHero, c = ACT.cur, t = ACT.t, L = ACT.live;
+  for (const k of E.BONES) { const a = c.b[k], o = L[k] ?? (L[k] = [0, 0, 0]); o[0] = a[0]; o[1] = a[1]; o[2] = a[2]; }
+  const g = c.grope ?? 0, kk = c.kick ?? 0;
+  if (g > 0.01) {
+    // feeling about down there: the arm works, the shoulders go with it, and his head comes round to tell them about it
+    L.UpperArm_L[0] += Math.sin(t * 9) * 0.1 * g; L.UpperArm_L[2] += Math.sin(t * 6.3) * 0.09 * g; L.Spine[2] += Math.sin(t * 6.3) * 0.05 * g; L.Hips[0] += Math.sin(t * 9) * 0.03 * g;
+  }
+  if (kk > 0.01) for (const [sd, ph] of [['L', 0], ['R', Math.PI]] as const) {
+    // only his legs left: they pedal at nothing
+    const a = t * 11 + ph; L['UpperLeg_' + sd][0] += (-0.25 + 0.45 * Math.sin(a)) * kk; L['LowerLeg_' + sd][0] += (0.45 + 0.45 * Math.cos(a)) * kk; L['UpperLeg_' + sd][2] += (sd === 'L' ? 1 : -1) * 0.1 * kk;
+  }
+  h.ov = L; h.ovW = 1; h.seat = ''; h.twirl = c.yaw; h.spin = 0; h.lean = 0;
+  const u = ACT.dur > 0 ? Math.min(1, ACT.st / ACT.dur) : 1;
+  h.root.position.set(c.p[0], ROOM_Y + c.p[1] + Math.sin(Math.PI * u) * ACT.hop, c.p[2]);
+  clipAt(4, c.clip ? ROOM_Y + SEAT_Y - 0.004 : null);
+  if ((g > 0.3 || kk > 0.3) && Math.random() < dt * 14) particles.emit(c.p[0] + (Math.random() - 0.5) * 0.3, ROOM_Y + SEAT_Y + 0.03, E.DAD.EZ, 1, { color: [0xd9c3a0, 0xf2e6cf, 0xffffff], speed: 0.5, up: 0.9, size: 0.04, life: 0.6 });
+}
+function actStep(dt: number) {
+  if (!ACT.kind || ACT.over) return;
+  ACT.t += dt; if (ACT.freeze >= 0) { actApply(dt); return; }
+  ACT.st += dt;
+  const s = ACT.steps[ACT.i];
+  if (s && 'to' in s) { E.lerpPose(ACT.from, ACT.to, ACT.st / ACT.dur, ACT.cur); if (ACT.st >= ACT.dur) ACT.cur.clip = ACT.to.clip; }
+  actApply(dt);
+  if (ACT.st >= ACT.dur) actNext();
+}
+function actEnd() { const h = kids[4] as CastHero; actSayOff(); ACT.kind = ''; h.ov = null; h.twirl = 0; clipAt(4, null); }
+function entryCount() { try { return Number(localStorage.getItem('entry.v1')) || 0; } catch { return 0; } }
+function entryStep(dt: number) {
+  const j = jump!, h = kids[4] as CastHero;
+  j.t += dt;
+  if (!ACT.kind) {
+    const n = entryCount(); try { localStorage.setItem('entry.v1', String(n + 1)); } catch { /* storage blocked: the long one plays again */ }
+    const long = n === 0 || params.has('entrylong');
+    j.first = n === 0;
+    actStart('in', long ? E.ENTRY_FULL : E.entryQuick(n - 1), dadSitPose(), (fx) => {
+      if (fx === 'sfx:in') { audio.thwung(0.5); fam.jig = Math.max(fam.jig, 0.5); }
+      else if (fx === 'sfx:slip') { audio.thwung(0.7); fam.jig = Math.max(fam.jig, 0.8); vibrate(15); }
+      else if (fx === 'sfx:gone') audio.whoosh();
+      else if (fx === 'gone') {
+        j.gone = true; h.root.visible = false; audio.magic(); vibrate(30); fam.jig = 1;
+        particles.emit(E.DAD.CX - 0.2, ROOM_Y + SEAT_Y + 0.05, E.DAD.EZ, 26, { color: [0x9fffe0, 0xffffff, 0xffe0a0], speed: 2.2, up: 1.6, size: 0.06, life: 0.8, spread: 1.2 });
+      }
+    });
+  }
+  actStep(dt);
+  if (ACT.over && !j.fade) { j.fade = j.t; fadeEl?.classList.add('on'); }
+  if (j.fade && j.t >= j.fade + 0.3) {
+    const { who, daily, first } = j; jump = null; state = 'title'; actEnd(); h.root.visible = true;
+    firstInside = !!first || params.has('firstin');
+    play(who, daily, true);
+    setTimeout(() => fadeEl?.classList.remove('on'), 60);
+  }
+}
+let firstInside = false;
 
 // Tilt steering. Phones report tilt through deviceorientation; some browsers only send
 // devicemotion, so that is a fallback. Inside an embedded preview the browser may block
@@ -1758,7 +1887,8 @@ function fitRecap() {
 // living room, full size again, and the family is awake for once. Then the recap. Same room, same crack, the jump-in run backwards.
 const END_M = meta.TOP_M;   // round 5 (Luke 2026-12-01): the way out is at the very top, 10,000 m
 const OUT_DARK = 0.45, OUT_POP = 1.25, OUT_END = 4.6;
-let outro: null | { t: number; who: number; lit: boolean; landed: boolean; spit?: boolean } = null;
+let outro: null | { t: number; who: number; lit: boolean; landed: boolean; spit?: boolean; acted?: boolean } = null;
+function exitSkip() { ACT.over = true; }
 /** true only for the real way out at the top (a fall also ends in the living room now, but nobody made it out) */
 function cameOut() { return !!outro && !outro.spit; }
 // round 7: A FALL. The couch does not keep you. It spits you back out of the crack between the cushions, you tumble
@@ -1800,6 +1930,16 @@ function outroStep(dt: number) {
     } else audio.magic();
   }
   if (!o.lit) return;
+  // round 20: Dad comes back out a bit at a time too (entry.ts EXIT): his pop first, then his head, a look round, and he
+  // hauls himself up and drops back into his seat. Then the landing below takes over (the couch jumps, the talk, the ticket).
+  if (SOLO && o.spit && o.who === 4 && !o.acted) {
+    if (!ACT.kind) { h.root.scale.setScalar(1); actStart('out', E.EXIT, E.POSES.under, (fx) => {
+      if (fx === 'sfx:pop') { audio.pop(); fam.jig = Math.max(fam.jig, 0.6); }
+      else if (fx === 'sfx:out') { audio.thwung(0.8); fam.jig = Math.max(fam.jig, 0.8); h.eyeShut = 1.3; }
+    }); }
+    actStep(dt);
+    if (ACT.over) { actEnd(); o.acted = true; o.t = SPIT_POP; } else return;
+  }
   const dn = new THREE.Vector3(CRACK.x, ROOM_Y + CRACK.y, CRACK.z);
   // and lands standing on their own place on the couch, so nobody is in front of anybody
   const own = o.who < 2 ? { x: TITLE_X[o.who], z: TITLE_Z[o.who] } : o.who === 2 ? SPOT.george : o.who === 3 ? SPOT.mom : SPOT.dad;
@@ -1844,7 +1984,7 @@ function outroStep(dt: number) {
         if (o.who !== 2) say('Woof.', SPOT.george.x - 0.1, ROOM_Y + SPOT.george.y + 1.3, SPOT.george.z, 0);
         // round 8: and nobody on the couch sleeps through it
         fam.jolt = 0; fam.joltX = stand.x; fam.said = false; fam.crook = Math.max(-0.26, fam.crook - 0.04);
-        for (let i = 0; i < 2; i++) if (i !== o.who) { const t = hop[i]; if (t) { t.wait = 0; t.y = Math.max(0, t.y); t.vy = t.v0 = 6.4; t.flip = i === 1 && !NOFLIP; } }
+        if (!o.acted) for (let i = 0; i < 2; i++) if (i !== o.who) { const t = hop[i]; if (t) { t.wait = 0; t.y = Math.max(0, t.y); t.vy = t.v0 = 6.4; t.flip = i === 1 && !NOFLIP; } }
       } else {
         h.play(h.actions?.cheer ? 'cheer' : 'idle', 0.1);   // the grown-ups' models have no cheer clip (h as any).landed?.();
         fam.jig = 1; audio.milestone(); vibrate(40);
@@ -1855,7 +1995,7 @@ function outroStep(dt: number) {
     if (o.spit && (o.who === 3 || o.who === 4)) {
       // plonk: the last bit of the drop into the seat, then the cushion gives and gives back
       const seatY = o.who === 4 ? ROOM_Y + SEAT_Y + DAD_SIT - hipH[4] : ROOM_Y + SEAT_Y + MOM_SIT - hipH[3], sz = o.who === 4 ? SPOT.dad.z : SPOT.mom.z;
-      const drop = lt < 0.16 ? 0.34 * (1 - (lt / 0.16) ** 2) : 0;
+      const drop = lt < 0.16 && !o.acted ? 0.34 * (1 - (lt / 0.16) ** 2) : 0;
       h.root.position.set(own.x, seatY + drop - 0.07 * Math.sin(Math.min(1, Math.max(0, lt - 0.16) / 0.5) * Math.PI) * Math.exp(-Math.max(0, lt - 0.16) * 3), sz);
       h.spin = 0;
     } else if (o.spit) {
@@ -2930,15 +3070,16 @@ function banterIdle(dt: number) {
 // screen, and there is only ever one (the last one leaves as the next arrives), so nothing is pushed down over a face.
 const ROW_H = Number(params.get('rowh')) || 1.9;
 let rowEl: HTMLElement | null = null;
-let rowHead: THREE.Object3D | null = null, rowAt = { x: 0, z: 0 };
+let rowHead: THREE.Object3D | null = null, rowAt = { x: 0, z: 0 }, rowUp = 0.3;
 const rowV = new THREE.Vector3();
-function roomSay(text: string, x: number, z: number, ms = 2100, cls = '') {
+function roomSay(text: string, x: number, z: number, ms = 2100, cls = '', at?: THREE.Object3D | null, up?: number) {
   rowEl?.remove();
   // round 18 (Luke: "dad's comments are too high in the living room scene. They should be just above his head"; then "position
   // the dialogue boxes as a child of the character so if the character jumps the dialogue box moves with it"): the bubble belongs
   // to whoever is nearest to where it was asked for, and rowPlace() keeps it over that head every frame
   rowHead = null; rowAt = { x, z };
-  if (!params.get('rowh')) { let bd = 0.45; for (const k of kids as CastHero[]) { const hd = k.nodes?.Head; if (!hd || !k.root.visible) continue; const w = hd.getWorldPosition(rowV); if (Math.abs(w.y - ROOM_Y) > 4) continue; const d = Math.abs(w.x - x); if (d < bd) { bd = d; rowHead = hd; } } }
+  rowUp = up ?? (at ? 0.34 : 0.3);
+  if (at) rowHead = at; else if (at === null && up !== undefined) rowHead = null; else if (!params.get('rowh')) { let bd = 0.45; for (const k of kids as CastHero[]) { const hd = k.nodes?.Head; if (!hd || !k.root.visible) continue; const w = hd.getWorldPosition(rowV); if (Math.abs(w.y - ROOM_Y) > 4) continue; const d = Math.abs(w.x - x); if (d < bd) { bd = d; rowHead = hd; } } }
   const el = popText(ui.pops, text, 0, 0, 'say talk row ' + cls); rowEl = el;
   el.style.setProperty('--d', (ms / 1000).toFixed(2) + 's');
   rowPlace();
@@ -2950,7 +3091,7 @@ function roomSay(text: string, x: number, z: number, ms = 2100, cls = '') {
 function rowPlace() {
   const el = rowEl; if (!el) return;
   let p: { x: number; y: number };
-  if (rowHead) { const w = rowHead.getWorldPosition(rowV); p = toScreen(w.x, w.y + 0.3, w.z); } else p = toScreen(rowAt.x, ROOM_Y + SEAT_Y + ROW_H, rowAt.z);
+  if (rowHead) { const w = rowHead.getWorldPosition(rowV); p = toScreen(w.x, w.y + rowUp, w.z); } else p = toScreen(rowAt.x, ROOM_Y + SEAT_Y + (rowUp > 0.4 ? rowUp : ROW_H), rowAt.z);
   let w = el.offsetWidth, h = el.offsetHeight, lim = w / 2 + 10; const cx = w < VW() - 20 ? THREE.MathUtils.clamp(p.x, lim, VW() - lim) : VW() / 2;
   let bx = cx; const ty = Math.max(h + 34, p.y);
   // the wall calendar draws in front of bubbles: a bubble that would run under it slides left instead (its tail stays on the speaker)
@@ -3420,7 +3561,8 @@ const ptrs = new Map<number, Ptr>();
 window.addEventListener('pointerdown', (e) => {
   if ((e.target as HTMLElement).closest('button, .panel')) return;
   audio.unlock();
-  if (state === 'out' && outro?.spit && outro.lit) { outro.t = Math.max(outro.t, SPIT_END); return; }   // a tap skips the tumble
+  if (state === 'jumpin') { actTap(); return; }
+  if (state === 'out' && outro?.spit && outro.lit) { if (ACT.kind === 'out') exitSkip(); else outro.t = Math.max(outro.t, SPIT_END); return; }   // a tap skips the tumble
   if (state === 'over' && SOLO && ui.over.classList.contains('hidden')) { banterStop(); showTicket(); return; }   // round 11: a tap skips the talk
   if (state === 'title') { titlePoke(e.clientX, e.clientY); return; }
   if (state !== 'play' && state !== 'dive') return;
@@ -4294,7 +4436,7 @@ function step(dt: number) {
       for (let i = 0; i < 2; i++) {
         if (i === busy || (SP.on && i === SP.who)) continue;
         // round 14: in the Catwalk the girls sit down to watch (bouncing, they stood right behind Dad's head)
-        if (SOLO && SP.on) { const k = kids[i] as CastHero; k.seat = 'kid'; k.soft = false; k.airVy = null; k.crouchOv = null; k.spin = 0; if (k.pose !== 'idle') k.play('idle', 0.2); k.root.position.set(SPOT.kids[i].x + 0.08, ROOM_Y + SEAT_Y + 0.07 - hipH[i], SPOT.kids[i].z + 0.12);   /* round 18: a little further from Dad's elbow */ (k as any).sat14 = true; continue; }
+        if (SOLO && (SP.on || ACT.kind)) { const k = kids[i] as CastHero; k.seat = 'kid'; k.soft = false; k.airVy = null; k.crouchOv = null; k.spin = 0; if (k.pose !== 'idle') k.play('idle', 0.2); k.root.position.set(SPOT.kids[i].x + 0.08, ROOM_Y + SEAT_Y + 0.07 - hipH[i], SPOT.kids[i].z + 0.12);   /* round 18: a little further from Dad's elbow */ (k as any).sat14 = true; continue; }
         if ((kids[i] as any).sat14) { (kids[i] as any).sat14 = false; (kids[i] as CastHero).seat = ''; }
         const t = hop[i], k = kids[i] as any, sel = i === heroSel;
         k.soft = true;
@@ -4336,6 +4478,14 @@ function step(dt: number) {
   if (state === 'launch') {
     launchT += dt;
     bob.idle = false;
+    if (SOLO && firstInside) {
+      // round 20: THE FIRST TIME HE IS EVER IN THERE (Luke: "a little scene kind of like what just happened where am I then he
+      // starts jumping"). He drops in out of the dark and lands sat on the big sofa at the bottom. Where am I. It's quiet.
+      // Oh, that's nice. Then a phone rings somewhere up above. Nope. And he is off.
+      const T = 0.75, u = Math.min(1, launchT / T), h = bob as CastHero;
+      h.settle(); h.play('idle', 0.1); h.seat = 'kid'; h.eyeShut = 1.3; h.twirl = 0.38; h.spin = 0; h.root.position.y = run.base - (hipH[4] ?? 0.8) * bob.root.scale.y + 0.04 + 7 * (1 - u) * (1 - u * 0.4); h.root.position.z = B.z + PIT_Z;   // he comes down sat, the way he will land
+      if (u >= 1) { firstInside = false; state = 'play'; B.y = run.base; B.vy = run.launch; h.root.position.y = run.base; shake = 0.25; vibrate(40); pitStart(run.base, undefined, false, true); }
+    } else
     if (launchT < 0.35) { bob.play('crouch', 0.1); bob.thrust = BDAY ? 0 : (launchT / 0.35) * 0.5; bob.twirl *= 0.85; }
     else {
       state = 'play';
@@ -4727,11 +4877,17 @@ function updateCamera(dt: number) {
     // round 11: the Spotlight, with a slow drift between the Looks and the Workshop framing
     if (SP.on) { const sp = new THREE.Vector3(), sl = new THREE.Vector3(); stageCam(sp, sl); SPC.p.lerp(sp, SPC.fresh ? 1 : Math.min(1, dt * 4)); SPC.l.lerp(sl, SPC.fresh ? 1 : Math.min(1, dt * 4)); SPC.fresh = false; camera.position.copy(SPC.p); look.copy(SPC.l); }
     else SPC.fresh = true;
+    // round 20: the camera comes in on Dad's end of the couch while he goes in or comes out, so the acting can be seen on a phone
+    ACT.zoom += ((ACT.kind ? 1 : 0) - ACT.zoom) * Math.min(1, dt * (ACT.kind ? 3 : 2.2));
+    if (ACT.zoom > 0.002 && !SP.on) {
+      const z = ACT.zoom * ACT.zoom * (3 - 2 * ACT.zoom), mx = -0.34, dz = Math.max(1.02 / (th * camera.aspect), 1.2 / th);
+      camera.position.lerp(new THREE.Vector3(mx, ROOM_Y + 1.38, dz), z); look.lerp(new THREE.Vector3(mx, ROOM_Y + 1.12, 0), z);
+    }
   }
   // round 17: the rest stop. No cut: the camera just comes in on him a little, and goes back out when he is off again
   pitZoom += ((pit && pit.out < 0 && state === 'play' ? 1 : 0) - pitZoom) * Math.min(1, dt * (pit ? 3.2 : 4.5));
   if (pitZoom > 0.002 && (state === 'play' || state === 'over') && !inRoom) {
-    const z = pitZoom * pitZoom * (3 - 2 * pitZoom), d = CAM_DIST * (narrow ? 0.5 : 0.46);
+    const z = pitZoom * pitZoom * (3 - 2 * pitZoom), d = CAM_DIST * (pit?.first ? (narrow ? 0.3 : 0.26) : narrow ? 0.5 : 0.46);   // round 20: the first time inside is a closer look
     camera.position.lerp(new THREE.Vector3(pitCam.x * 0.75, pitCam.top + 1.35, d), z); look.lerp(new THREE.Vector3(pitCam.x * 0.75, pitCam.top + 1.05, 0), z);
   } else if (!pit) pitZoom = 0;
   heroSayStep(dt);
@@ -5025,6 +5181,7 @@ function warm() {
   };
   (window as any).__r14 = { get bob() { return bob; }, clash: clashNow, get solid() { return couchSolid && { n: couchSolid.n, full: couchSolid.cells.reduce((a: number, b: number) => a + b, 0) }; }, get pit() { return pit; }, arm(f = 1) { pitDue = true; pitFloor = f; }, pitTap, pitEnd, sneeze, kick, openSheet, banterAfter, get B() { return B; }, get state() { return state; } };
   // round 17 test hooks: put a Brick Man on the seat nearest above, a cheese puff in front of the hero
+  (window as any).__e20 = { ACT, E, kids, actStart, actStep, dadSitPose, get jump() { return jump; }, get outro() { return outro; }, get first() { return firstInside; }, ROOM_Y, hipH, hold(id: string, from = 'kneel') { const h = kids[4] as any; ACT.kind = 'in'; ACT.steps = [{ to: id, dur: 1 }]; ACT.i = 0; ACT.st = 1; ACT.dur = 1; ACT.over = false; ACT.from = actPose(from); ACT.to = actPose(id); E.lerpPose(ACT.from, ACT.to, 1, ACT.cur); ACT.cur.clip = ACT.to.clip; ACT.freeze = 1; h.play('idle', 0); } };
   (window as any).__r17 = { get level() { return level; }, get B() { return B; }, get puffT() { return puffT; }, get cp() { return cp; }, get pit() { return pit; }, get rst() { return rst; }, setMove: setDadMove, dadTap, roomSay, at() { return toScreen(B.x, B.y + 1.0); }, R17, heroSay, rest() { pitDue = true; pitFloor = zoneAt(Math.floor(maxY * METERS)).index; },
     brick(dy = 3) { const p = level.platforms.filter((q) => q.type === 'normal' && !q.look && q.y > B.y + dy - 1.5).sort((a, b) => a.y - b.y)[0]; if (!p) return null; const h = makeBrickMan(p); level.hazards.push(h); level.scene.add(h.m); return { x: p.x, y: p.y }; },
     puff(dx = 1.2, dy = 2.5) { const pw = makePower('puff', B.x + dx, B.y + dy); level.powers.push(pw); level.scene.add(pw.m); return pw; } };
