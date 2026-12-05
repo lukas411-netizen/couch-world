@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { makeFurniture, PLAT_STYLE, faceSeat, FindDef, pickFind, makeFindMesh, FINDS, KEY_M, SPECIAL } from './couch';
 import { makeBrickMan, makeCrumb, makeCrayon, updateLost } from './lost';
-import { pickLife, makeLife, updateLife } from './life';
+import { pickLife, makeLife, updateLife, isRider, type LifeDef } from './life';
 import { freshPuff, makeThing, updateThing, Look, makeComb, makeZipper, Comb, COMB_STEP, makeKeys, Keys, homeThing, HomeKind, HOME_KINDS, makeSockWorm, makeLolly, makeBall, makeTeeth, updateStuff } from './stuff';
 import { coinMesh, CoinValue, pennyAura, pennyShimmer } from './coins';
 
@@ -53,6 +53,8 @@ export interface Hazard {
   big?: number;            // round 19: drawn this many times bigger (Couch World), and its reach grows with it
   lift?: number;           // ...and how far that moves its middle up (creatures that stand on a seat grow from the feet)
   life?: string; sfxT?: number; dv?: number;   // which hassle, when it next makes its noise, how fast it is dropping once stomped           // round 19, the root story: which everyday hassle this is (life.ts)
+  shape?: [number, number, number, number][];   // round 21: where it is solid, slice by slice, about its own middle (life.ts lifeBoxes)
+  home?: [number, number, number];             // round 21: a floating hassle keeps near here (x, y, 0 = drifts sideways / 1 = up and down)
   armed?: boolean;         // round 19: holds a weapon out in front, so it reaches further the way it is going
 }
 // 'rocket' is Jet Set Go's. In Couch World the big boost is 'home': a lost thing that somebody has gone looking for.
@@ -583,6 +585,7 @@ export class Level {
     this.platforms = []; this.bolts = []; this.hazards = []; this.powers = []; this.finds = []; this.combs = []; this.keys = [];
     this.topY = startY; this.sinceStar = 0; this.sinceFind = 8; this.keyOut = false; this.sinceThing = 2; this.sincePenny = 0; this.nextPenny = 6; this.crowdAt = startY + 50 + this.rand() * 30; this.deck = []; this.sinceHome = 0; this.nextHome = 60 + this.rand() * 60; this.sinceKeys = 0; this.nextKeys = 40 + this.rand() * 120; this.sincePuff = 0; this.nextPuff = 14 + this.rand() * 10;
     this.spots = []; this.bands = []; this.longGap = false; this.reachY = startY; this.placedSp.clear();
+    this.rows = 0; this.hzN = 0; this.nextHz = this.quiet ?? 30 + Math.floor(this.rand() * 11); this.recent = [];
   }
 
   /** round 17: back to a rest stop. Everything is cleared and the climb is built again from that one seat up. */
@@ -611,6 +614,10 @@ export class Level {
   // ---- spacing: nothing is ever placed on top of anything else ----
   kind = false;              // round 9: a kinder first 100 m (set by main.ts before reset)
   private longGap = false;
+  // round 21 (Luke: "like doodle jump where there's like 30-40 jumps before you see an enemy then it starts ramping up"): hassles
+  // are counted in rows of seats, not rolled per seat. rows = seats laid this climb, nextHz = the row the next hassle is due on,
+  // hzN = how many so far (they come closer together as it grows), recent = the last two kinds (never the same one close together).
+  rows = 0; hzN = 0; nextHz = 35; recent: string[] = []; quiet: number | null = null;
   private reachY = 0;        // the highest solid piece so far: the next one must be within MAX_STEP of it
   private sinceThing = 0;    // how far since the last lost thing stood in for a seat
   private sincePenny = 0; private nextPenny = 8; private crowdAt = 70; private lastX = 0; private sincePuff = 0; private nextPuff = 20;   // round 11: the standalone's rare pennies
@@ -745,14 +752,18 @@ export class Level {
       // which creature, if any, comes with this piece. Flyers patrol a lane of their own in
       // the gap underneath it, so the gap is opened up to make room.
       let creature: '' | HazardKind = '';
-      if (h > (this.kind ? 40 : 25) && type === 'normal' && !thing && R() < (0.16 + d * 0.16) * (kn?.creature ?? 1)) {
+      this.rows++;
+      let lifeDef: LifeDef | null = null;
+      if (SOLO) {
+        if (this.rows >= this.nextHz && type === 'normal' && !thing) { lifeDef = pickLife(h, this.recent, R()); creature = 'life'; }
+      } else if (h > (this.kind ? 40 : 25) && type === 'normal' && !thing && R() < (0.16 + d * 0.16) * (kn?.creature ?? 1)) {
         if (this.weird) {
           const fav = this.bias?.(h * 2).creature, wt = (c: [HazardKind, number, number]) => (c[0] === fav ? c[1] * 7 : c[1]);
           const ok = CREATURES.filter((c) => h >= c[2]); let k = R() * ok.reduce((s, c) => s + wt(c), 0);
           for (const c of ok) { k -= wt(c); if (k <= 0) { creature = c[0]; break; } }
         } else creature = 'buzzer';
       }
-      const rider = RIDERS.includes(creature as HazardKind);   // lives on the seat itself
+      const rider = lifeDef ? isRider(lifeDef) : RIDERS.includes(creature as HazardKind);   // lives on the seat itself
       if (this.longGap && !rider) creature = '';   // never widen a gap that is already a long one
       if (four && rider) w = Math.max(w, 1.75);
       if (four && type === 'spring') w = Math.max(w, 1.6);   // room to land beside the spring (a plain bounce)   // round 20: room to come down on a hassle, or beside it
@@ -835,11 +846,11 @@ export class Level {
         const fy = y - 1.3;                       // the flyer's lane: clear air between two pieces
         let hz: Hazard | null = null;
         if (rider) {
-          hz = SOLO ? makeLife(pickLife(h, true, R()), p, 0, 0, rr) : creature === 'brick' ? makeBrickMan(p, SOLO && h > ARMED_FROM && R() < 0.5) : creature === 'sock' ? makeSockWorm(p) : creature === 'lolly' ? makeLolly(p) : makeSnapper(p); this.claim(x, y + 0.75, 0.55);
+          hz = lifeDef ? makeLife(lifeDef, p, 0, 0, rr) : creature === 'brick' ? makeBrickMan(p, SOLO && h > ARMED_FROM && R() < 0.5) : creature === 'sock' ? makeSockWorm(p) : creature === 'lolly' ? makeLolly(p) : makeSnapper(p); this.claim(x, y + 0.75, 0.55);
           this.clearBolts((b) => Math.hypot(b.x - x, b.y - y - 0.75) < 1.0);
         }
         else if (!this.platforms.some((q) => q !== p && Math.abs(q.y - fy) < 1.25) && !this.spots.some((sp) => sp.r >= 0.3 && Math.abs(sp.y - fy) < 0.9 + sp.r)) {
-          hz = SOLO ? makeLife(pickLife(h, false, R()), null, rr[R() < 0.5 ? 0 : 1] * 0.8, fy, rr) : creature === 'buzzer' ? makeBuzzer(0, fy, rr)
+          hz = lifeDef ? makeLife(lifeDef, null, THREE.MathUtils.clamp(x + (R() < 0.5 ? -1 : 1) * (1.2 + R() * 1.2), rr[0] + 0.9, rr[1] - 0.9), fy, rr, R()) : creature === 'buzzer' ? makeBuzzer(0, fy, rr)
             : creature === 'lantern' ? makeLantern(0, fy, rr)
             : creature === 'crumb' ? makeCrumb(rr[R() < 0.5 ? 0 : 1] * 0.8, fy, rr, SOLO && h > ARMED_FROM && R() < 0.5)
             : creature === 'crayon' ? makeCrayon(rr[R() < 0.5 ? 0 : 1] * 0.8, fy, rr)
@@ -853,6 +864,12 @@ export class Level {
           this.spots = this.spots.filter((s) => !(s.r < 0.3 && Math.abs(s.y - fy) < 1.0));
         }
         if (hz) { if (SOLO) standOut(hz); this.hazards.push(hz); this.scene.add(hz.m); }
+        if (hz && lifeDef) {
+          // the next one: about 13 seats on at first, down to about 5 once a dozen have come by (the stage knob still squeezes it)
+          this.hzN++; this.recent.push(lifeDef.id); if (this.recent.length > 2) this.recent.shift();
+          const every = Math.max(5, 13 - this.hzN * 0.65) / (kn?.creature ?? 1);
+          this.nextHz = this.rows + Math.max(3, Math.round(every * (0.75 + R() * 0.5)));
+        }
       }
 
       // One thing per seat: a creature, a find, a power-up or a coin, never two.

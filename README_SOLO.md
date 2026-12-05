@@ -287,3 +287,34 @@ Not in the game: dog's ball and RC car (maybes), permission slip (axed), the toy
     to the system temp folder (`tools/solo20/util.cjs`), the strips are made with sharp (no ImageMagick needed). entry.cjs /
     exit.cjs take CROP, COLS, CELL; pose.cjs takes CAM (one close camera) and BUM. The long entry strip: 14 s with the GPU on
     Luke's PC, 80 s with software GL on the same PC.
+
+### Round 21, calm hassles, the pause card try-outs (Luke 2026-12-04)
+- SPAWNING (Luke: "like doodle jump where there's like 30-40 jumps before you see an enemy then it starts ramping up", "dont spawn
+  the same hassle close together"): world.ts counts rows of seats (`rows`, `nextHz`, `hzN`, `recent`). The first hassle is due on
+  row 30 to 40 (about 220 to 265 m), the next about 13 rows on, closing to about 5 rows after a dozen. life.ts pickLife(h, avoid, r)
+  never sends one of the last two kinds. tools/solo21/spawn.cjs prints the list for three seeds.
+- THEY MOVE ONLY A LITTLE: walkers keep within half a metre of the middle of their seat; floaters keep to a home spot (Hazard.home)
+  and drift 0.7 side to side or 0.45 up and down, never across the screen.
+- THE VACUUM sits on a seat now (mode 'sit'): canister, a hose arm (parts.arm) with the floor head on the end, swinging over the top
+  like a wiper. Stomping any part from above still flattens it.
+- COLLIDERS follow the shape: life.ts shapeOf() slices each model into six bands as wide as the meshes really are there (marks drawn
+  around it are left out: buzz arcs, stink lines, flies, dust, halo), lifeBoxes(h) gives them in world units plus squares along the
+  vacuum's arm; main.ts lifeTouch() tests them against Dad's body. `?boxes` draws them, `?god` turns hits off (test pictures).
+  tools/solo21/crops.cjs makes the sheet.
+- FLIGHTS: while B.rush > 0 (kite, paper plane, the hand) hassles are skipped altogether. Springs are not flights.
+- THE HAND: while it has him, steering does nothing (it used to drag the hand about).
+- CHEESE BALL: the upward kick on eating it is gone (Luke: "sometimes i get a bounce off the cheeseball").
+- DIALOGUE: a tap is the next line. After a fall banterSkip() shows the next line at once (ticket after the last); in Dad's way in,
+  actTap ends the line and runs the moves 2.5 times faster until the next line; the story's pauses are cut to 0.3 s after a tap.
+- SIGHTS are never announced or listed (no pop, no ticket row, not in the Scrapbook). Still saved in sights.v1.
+- WIND: audio.gust(), a whoosh as long as the gust (three options on the sound board).
+- THE SOUND BOARD IS IN THE GAME: audio.ts SFX (every sound from the round 19 board with all its options, plus Wind). The game plays
+  through audio.sfx(id), so a pad on the pause card and the sound in the climb are the same code. Picks saved in `sfxpicks.v1`.
+  The silent keep-alive file is now made at the audio rate (it was 8,000 Hz, which can dull all sound on an iPhone).
+- TEN JUMP FEELS on the pause card (main.ts FEELS, save `feel.v1`, `?feel=id`): each is a tilt curve plus steer, grip, tempo and
+  bounce. Tempo runs the up and down faster or slower in time without changing any height, so the climb is never out of reach.
+  "Like now" is round 18's Lulu feel. New tilt curve `doodle`.
+- PHONE VS DESKTOP (Luke: on phone "he looks like he's leaning back"): same code and camera. A held key is full speed, so he leaned
+  17 degrees into his travel; a phone leaned 5 degrees was a sixth of that, so he stood bolt upright. On tilt his body lean now
+  follows the phone's lean (main.ts leanV). tools/solo21/lean.cjs makes the side by side.
+- Tools: tools/solo21 (crops, boxes, spawn, lean, pause, talk). Debug hook window.__r21.
