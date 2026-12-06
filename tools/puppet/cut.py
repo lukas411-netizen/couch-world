@@ -6,7 +6,9 @@ import sys, json, numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage
 SRC, OUT = sys.argv[1], sys.argv[2]
-im = Image.open(SRC).convert('RGB'); a = np.asarray(im).astype(int); H, W = a.shape[:2]
+im = Image.open(SRC).convert('RGB')
+if len(sys.argv) > 3 and sys.argv[3] == 'mirror': im = im.transpose(Image.FLIP_LEFT_RIGHT)   # the back view, turned round so his left arm is where it is in the front view
+a = np.asarray(im).astype(int); H, W = a.shape[:2]
 # ---- the figure (backdrop: light grey joined to the edge)
 edge = np.concatenate([a[0], a[-1], a[:, 0], a[:, -1]]); lo = np.percentile(edge.min(1), 5) - 10; hi = np.percentile(edge.max(1), 99) + 4
 light = (a.min(2) > lo) & (a.max(2) <= hi) & ((a.max(2) - a.min(2)) < 14)

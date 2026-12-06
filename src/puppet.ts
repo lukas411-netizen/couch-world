@@ -5,8 +5,9 @@
 // and everything wobbling a beat behind. Flat to the camera, like the rest of the 2D Dad.
 import * as THREE from 'three';
 import RIG from './dad2d/pup.json';
+import RIGK from './dad2d/pupk.json';   // the back view (art/pipeline/minis/meshy/pupBack-ref.png), for when a flip turns him away
 
-const PICS = (import.meta as any).glob('./dad2d/pup-*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const PICS = (import.meta as any).glob('./dad2d/pup*-*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 type PartName = keyof typeof RIG.parts;
 // back to front: shins behind thighs, thighs behind the shirt, forearms behind the rolled cuffs, head on top
 const ORDER: Record<string, number> = { shin_a: 0, shin_b: 0, thigh_a: 1, thigh_b: 1, torso: 2, farm_a: 3, farm_b: 3, uarm_a: 4, uarm_b: 4, head: 5 };
@@ -30,13 +31,18 @@ export class Puppet {
     const P = RIG.parts as Record<string, { x0: number; y0: number; w: number; h: number; parent: string | null; pivot: number[] }>;
     for (const nm of Object.keys(P)) {
       const p = P[nm], g = new THREE.Group(); g.name = 'pup_' + nm; this.joints[nm] = g;
-      const t = L.load(PICS[`./dad2d/pup-${nm}.webp`]); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-      const m = new THREE.MeshBasicMaterial({ map: t, color: 0xffffff, toneMapped: false, transparent: true, alphaTest: 0.04, depthWrite: false, side: THREE.DoubleSide });
-      this.mats.push(m);
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(p.w * s, p.h * s), m); mesh.renderOrder = 10 + ORDER[nm];
-      // the picture sits so its joint is at the group's origin
-      mesh.position.set((p.x0 + p.w / 2 - p.pivot[0]) * s, -(p.y0 + p.h / 2 - p.pivot[1]) * s, ORDER[nm] * 0.002);
-      g.add(mesh);
+      // front and back: each picture only shows from its own side, so a front or back flip turns his back to us halfway round
+      for (const back of [false, true]) {
+        const q = back ? (RIGK.parts as typeof P)[nm] : p, u = PICS[`./dad2d/${back ? 'pupk' : 'pup'}-${nm}.webp`]; if (!q || !u) continue;
+        const t = L.load(u); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+        const m = new THREE.MeshBasicMaterial({ map: t, color: 0xffffff, toneMapped: false, transparent: true, alphaTest: 0.04, depthWrite: false, side: THREE.FrontSide });
+        this.mats.push(m);
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(q.w * s, q.h * s), m); mesh.renderOrder = 10 + ORDER[nm];
+        // the picture sits so its joint is at the group's origin (the back one was cut turned round, so it lines up the same)
+        mesh.position.set((q.x0 + q.w / 2 - q.pivot[0]) * s, -(q.y0 + q.h / 2 - q.pivot[1]) * s, (back ? -1 : 1) * ORDER[nm] * 0.002);
+        if (back) mesh.rotation.y = Math.PI;
+        g.add(mesh);
+      }
     }
     for (const nm of Object.keys(P)) {
       const p = P[nm], g = this.joints[nm];
@@ -98,12 +104,37 @@ export function pupStand(t: number, out: PupPose): PupPose {
 export function pupKick(u: number, out: PupPose): PupPose {
   const k = Math.sin(Math.PI * cl(u, 0, 1));
   out.uarm_a = -0.9 * k + 0.3; out.uarm_b = 0.6 * k - 0.3; out.farm_a = 0.3; out.farm_b = -0.3;
-  out.thigh_a = 0.05; out.shin_a = 0; out.thigh_b = 1.25 * k; out.shin_b = -0.5 * k + 0.2 * k; out.torso = -0.15 * k; out.head = 0.1 * k;
+  out.thigh_a = 0.1 * k; out.shin_a = -0.1 * k; out.thigh_b = 1.55 * k; out.shin_b = -0.15 * k; out.torso = -0.22 * k; out.head = 0.15 * k;
   return out;
 }
 /** getting hit or flung: everything everywhere */
 export function pupFlail(t: number, out: PupPose): PupPose {
   out.uarm_a = -1.6 + 0.6 * Math.sin(t * 13); out.uarm_b = 1.4 + 0.6 * Math.sin(t * 11 + 1); out.farm_a = 0.6 * Math.sin(t * 17); out.farm_b = 0.6 * Math.sin(t * 15 + 2);
   out.thigh_a = -0.5 + 0.4 * Math.sin(t * 12); out.thigh_b = 0.5 + 0.4 * Math.sin(t * 10 + 1); out.shin_a = 0.6; out.shin_b = -0.6; out.torso = 0.1 * Math.sin(t * 7); out.head = 0.2 * Math.sin(t * 9);
+  return out;
+}
+
+/** hung up by his underpants (the hand): everything hangs down and swings, a feeble kick now and then */
+export function pupDangle(t: number, out: PupPose): PupPose {
+  const sw = Math.sin(t * 3.2), k = Math.max(0, Math.sin(t * 2.1)) ** 3;
+  out.uarm_a = 0.5 + 0.15 * sw; out.uarm_b = -0.5 + 0.15 * sw; out.farm_a = 0.15 + 0.1 * Math.sin(t * 4); out.farm_b = -0.15 + 0.1 * Math.sin(t * 4 + 1);
+  out.thigh_a = 0.15 - 0.8 * k; out.shin_a = 0.4 + 1.0 * k; out.thigh_b = -0.1 + 0.08 * sw; out.shin_b = -0.35; out.torso = 0.06 * sw; out.head = -0.15 + 0.05 * sw;
+  return out;
+}
+/** stomp: knees up high, then both legs shoot down straight onto whatever is under him (u 0..1) */
+export function pupStomp(u: number, out: PupPose): PupPose {
+  const up = Math.sin(Math.PI * Math.min(1, u / 0.45)) * (u < 0.45 ? 1 : 0), dn = u > 0.45 ? 1 : 0;
+  out.uarm_a = -2.0 * up - 1.2 * dn; out.uarm_b = 2.0 * up + 1.2 * dn; out.farm_a = 0.3; out.farm_b = -0.3;
+  out.thigh_a = -1.3 * up + 0.12 * dn; out.thigh_b = 1.3 * up - 0.12 * dn; out.shin_a = 2.0 * up; out.shin_b = -2.0 * up; out.torso = 0; out.head = -0.15 * dn;
+  return out;
+}
+/** a big two-handed swing, overhead and down across him (the cheese spreader goes in his hands) (u 0..1) */
+export function pupSwing(u: number, out: PupPose): PupPose {
+  const w = u < 0.4 ? u / 0.4 : 1, hit = u < 0.4 ? 0 : Math.min(1, (u - 0.4) / 0.15), back = u > 0.75 ? (u - 0.75) / 0.25 : 0;
+  const ss2 = (x: number) => x * x * (3 - 2 * x), W = ss2(w), Hh = ss2(hit), B = ss2(back);
+  out.uarm_a = (-2.6 * W + 2.9 * Hh) * (1 - B) + 0.35 * B; out.uarm_b = (2.2 * W + 0.9 * Hh) * (1 - B) - 0.35 * B;
+  out.farm_a = (-0.5 * W + 0.3 * Hh) * (1 - B); out.farm_b = (0.6 * W - 1.2 * Hh) * (1 - B);
+  out.torso = (0.15 * W - 0.35 * Hh) * (1 - B); out.head = (-0.1 * W + 0.2 * Hh) * (1 - B);
+  out.thigh_a = 0.15 * Hh * (1 - B); out.thigh_b = -0.3 * Hh * (1 - B); out.shin_a = 0; out.shin_b = 0.2 * Hh * (1 - B);
   return out;
 }
