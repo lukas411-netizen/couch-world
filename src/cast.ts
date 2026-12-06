@@ -676,7 +676,7 @@ export class CastHero {
     this.hangLayer(dt);
     this.punchLayer(dt);
     this.twirlLayer(dt);
-    this.flailLayer(dt);
+    if (!this.meshy) this.flailLayer(dt);   // the Meshy Dad: no old flailing or tipping over
     this.dangleLayer(dt);
     this.tuckLayer(dt);
     this.sneezeLayer(dt);
