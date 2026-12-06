@@ -5195,7 +5195,7 @@ let LV = LVL.levelDef(!SOLO ? 1 : params.has('level') ? Number(params.get('level
 if (!LV.ready) LV = LVL.levelDef(1);
 let levelDoneT = 0;
 /** his kick is the prize for the first boss: before that a tap in a climb does nothing */
-function kickOwned() { return !SOLO || LV.n >= 2 || LVL.isBeaten(1, meta.bossDone()) || params.has('kick'); }   // ?bossm=60 puts it at 60 m, for trying the walk up to it
+function kickOwned() { return true; }   // Luke 2026-12-06 (v1 answers): "KICK FROM THE START (tap)". Was: only after the first boss   // ?bossm=60 puts it at 60 m, for trying the walk up to it
 const BOSS_LINK = SOLO && params.has('boss');
 const BOSS_RUN = 6.2, BOSS_JUMP = 12, BOSS_FLOOR = 2.9;   // run speed, jump speed (about 3.1 high), how far the cushion sits above the bottom of the screen
 // Luke 2026-12-05 (later): "the jump feels terrible and floaty ... i wish we just had a physics framework in place that things follow so consistency
@@ -5761,7 +5761,7 @@ function warm() {
           cast[4].nodes.Hand_R?.add(can); R17.can = can; cast[4].can = can;   // round 18: the can stays upright (cast.ts canLayer)
           // 2026-12-06 2D Dad test (Luke): ?dad=2 front cap with smudges (Luke's pick, the default), ?dad=1 backwards cap, ?dad=3d the live 3D model. Remembered.
           { const q = new URLSearchParams(location.search).get('dad'); try { if (q) localStorage.setItem('cw.dad2d', q); } catch { /* private mode */ }
-            let st = q; try { st = st ?? localStorage.getItem('cw.dad2d'); } catch { /* */ } st = st ?? '2';   // Luke 2026-12-06: "i like the smudges and front cap"
+            let st = q; try { st = st ?? localStorage.getItem('cw.dad2d'); } catch { /* */ } st = q ?? '3d';   // Luke 2026-12-06: the picture Dad (3D, sculpted from his picture, old climb moves) is the default; ?dad=1/2 still show the 2D tests
             if (st === '1' || st === '2') { cast[4].sprite2d(st); CastHero.CAM = camera; if (heroClip[4]) cast[4].sprClip(heroClip[4]); const f = CastHero.sprFace(st); if (f) faces[4] = f; } }
         }
       } catch (e) {

@@ -39,6 +39,16 @@ for (let i = 0; i < N; i++) { const q = pos(i), ax = Math.abs(q[0]); let kill = 
   if (s > 1e-4) for (let k = 0; k < 4; k++) wt[i * 4 + k] /= s;
   else { const side = q[0] >= 0 ? 'L' : 'R'; jt[i * 4] = names.indexOf(ax < lim ? (q[1] > 1.2 ? 'Chest' : q[1] > 0.98 ? 'Spine' : 'Hips') : (q[1] > 1.13 ? 'UpperArm_' : q[1] > 0.9 ? 'LowerArm_' : 'Hand_') + side); wt[i * 4] = 1; for (let k = 1; k < 4; k++) wt[i * 4 + k] = 0; } }
 console.log('weights cut', fixed);
+{ // the whole face and beard move as one with the head (a Head/Neck split across the mouth opened a line when he looks round)
+  const hi = +(process.env.HEADY ?? 1.56), lo = hi - 0.05, hI = names.indexOf('Head'), nI = names.indexOf('Neck'); let n2 = 0;
+  for (let i = 0; i < N; i++) { const q = pos(i); if (q[1] < lo || Math.abs(q[0]) > 0.2) continue; const f = Math.min(1, (q[1] - lo) / (hi - lo));
+    let hw = 0; for (let k = 0; k < 4; k++) if (jt[i * 4 + k] === hI) hw += wt[i * 4 + k];
+    const want = Math.max(hw, f); if (want <= hw + 1e-3) continue; n2++;
+    const rest = 1 - hw, keep = rest > 1e-4 ? (1 - want) / rest : 0;
+    let slot = -1; for (let k = 0; k < 4; k++) { if (jt[i * 4 + k] === hI) slot = k; else wt[i * 4 + k] *= keep; }
+    if (slot < 0) { let m = 0; for (let k = 1; k < 4; k++) if (wt[i * 4 + k] < wt[i * 4 + m]) m = k; slot = m; jt[i * 4 + slot] = hI; }
+    wt[i * 4 + slot] = want; let s4 = 0; for (let k = 0; k < 4; k++) s4 += wt[i * 4 + k]; for (let k = 0; k < 4; k++) wt[i * 4 + k] /= s4; }
+  console.log('head verts set', n2); }
 { // small loose pieces (the thinning breaks the cloth into bits): each one follows the arm or the body as a whole, never both
   const ix = prim.getIndices().getArray(), par2 = new Int32Array(N).map((_, i) => i), f = (x) => { while (par2[x] !== x) x = par2[x] = par2[par2[x]]; return x; };
   const U = (u, v) => { const a4 = f(u), b4 = f(v); if (a4 !== b4) par2[a4] = b4; };

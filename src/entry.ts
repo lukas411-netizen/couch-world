@@ -100,8 +100,7 @@ export const ENTRY_FULL: Step[] = [
   { say: 'dad', text: "...It's wet." },
   { to: 'headin', dur: 0.6, sfx: 'in' },
   { say: 'dad', text: "There's a whole thing going on in here.", muf: true },
-  { to: 'over', dur: 0.45, sfx: 'slip' },
-  { to: 'legs', dur: 0.45 },
+  // Luke 2026-12-06 (v1 answers): "hand in, then head, then all the way in", lines as now. No more over-the-cushion and legs beats.
   { say: 'iris', text: "Dad, you're blocking the TV." },
   { say: 'dad', text: 'Tell your mother I tried.', muf: true },
   { to: 'gone', dur: 0.8, sfx: 'gone' },
@@ -130,8 +129,7 @@ export function entryQuick(n: number): Step[] {
     { to: 'kneel', dur: 0.35 },
     { to: 'reach', dur: 0.4, sfx: 'in' },
     ...(muf ? [] : [line]),
-    { to: 'over', dur: 0.4, sfx: 'slip' },
-    { to: 'legs', dur: 0.4 },
+    { to: 'headin', dur: 0.45, sfx: 'in' },   // Luke 2026-12-06: hand, head, all the way in
     ...(muf ? [line] : [{ wait: 0.25 } as Step]),
     { to: 'gone', dur: 0.6, sfx: 'gone' },
     { fx: 'gone' },

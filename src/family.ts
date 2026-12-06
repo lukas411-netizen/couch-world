@@ -76,11 +76,11 @@ function plainBack(g: THREE.Object3D) {
   void gp; void uv; geo.dispose();
 }
 
-/** a can of pop, nobody's brand: orange with a cream band. Sits in Dad's hand. */
+/** a can of pop, nobody's brand: forest green with a silver band (Luke 2026-12-06, was orange and cream). Sits in Dad's hand. */
 export function makeCan() {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.031, 0.115, 18), std(0xe2702a, 0.32, { metalness: 0.55 }));
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0316, 0.0316, 0.034, 18), std(0xf3e9d2, 0.4, { metalness: 0.3 })); band.position.y = 0.006;
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.031, 0.115, 18), std(0x2c5a37, 0.32, { metalness: 0.55 }));
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0316, 0.0316, 0.034, 18), std(0xc9cdd3, 0.3, { metalness: 0.85 })); band.position.y = 0.006;
   const top = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.031, 0.008, 18), std(0xc9cdd3, 0.28, { metalness: 0.9 })); top.position.y = 0.061;
   const bot = top.clone(); bot.position.y = -0.061; bot.rotation.x = Math.PI;
   g.add(body, band, top, bot);
