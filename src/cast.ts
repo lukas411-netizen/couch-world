@@ -663,6 +663,33 @@ export class CastHero {
     for (const e of this.eyes) e.scale.y = Math.min(e.scale.y, w > 0.2 ? 0.1 : 1);
   }
 
+  // ---- 2026-12-06 (Luke: "build him in 2d and use the sprites"): Dad as flat pictures drawn from Luke's own Meshy
+  // pictures, one per pose, always facing the camera. The 3D Dad still runs underneath (hidden), so every bit of game
+  // code that moves him keeps working; this only picks which picture shows.
+  private spr?: THREE.Sprite; private sprTex: Record<string, THREE.Texture> = {}; private sprK = '';
+  sprite2d(style: string) {
+    const L = new THREE.TextureLoader();
+    for (const k of ['stand', 'up', 'down', 'sit', 'kick']) { const t = L.load(`cast/dad2d/${style}-${k}.png`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; this.sprTex[k] = t; }
+    const m = new THREE.SpriteMaterial({ map: this.sprTex.stand, toneMapped: false, transparent: true, alphaTest: 0.04, depthWrite: false });
+    this.spr = new THREE.Sprite(m); this.spr.name = 'Dad_2d'; this.root.add(this.spr);
+    if (this.model) this.model.visible = false;
+    if (this.can) this.can.visible = false;
+  }
+  private sprLayer() {
+    const sp = this.spr!; if (this.can) this.can.visible = false;
+    const H = this.height * CAST_SCALE, air = this.airVy !== null && (this.pose === 'jump' || this.pose === 'fall' || this.pose === 'land');
+    const k = this.seat ? 'sit' : this.moveK === 'kick' ? 'kick' : this.ov || this.dangle > 0.5 || this.flop > 0.5 ? 'down' : air ? (this.airVy! > -1.5 ? 'up' : 'down') : 'stand';
+    if (k !== this.sprK) {
+      this.sprK = k; const t = this.sprTex[k]; (sp.material as THREE.SpriteMaterial).map = t; (sp.material as THREE.SpriteMaterial).needsUpdate = true;
+      // picture height against his standing height, and which point of the picture sits where
+      const [hk, cx, cy, y] = ({ stand: [1, 0.5, 0, 0], kick: [0.98, 0.5, 0, 0], up: [1.28, 0.5, 0.45, 0.55 * H], down: [0.78, 0.5, 0.5, 0.5 * H], sit: [0.76, 0.5, 0.33, 0.5 * H] } as Record<string, number[]>)[k];
+      const img = t.image as HTMLImageElement | undefined, asp = img && img.width ? img.width / img.height : 0.6;
+      sp.scale.set(H * hk * asp, H * hk, 1); sp.center.set(cx, cy); sp.position.set(0, y, k === 'sit' ? 0.62 : 0);   // sat: brought forward so his legs come out over the cushion, not behind it
+      if (!img || !img.width) this.sprK = '';   // not loaded yet: size it again next frame
+    }
+    sp.material.rotation = -(this.dadRoll + this.flailRoll) * 0.5;
+  }
+
   private poseDid: PoseDid = [];
   update(dt: number) {
     this.time += dt;
@@ -735,5 +762,6 @@ export class CastHero {
     this.flameLight.intensity = on ? f * 5 : 0;
     this.thrust = Math.max(0, this.thrust - dt * 2.2);
     this.canLayer();
+    if (this.spr) this.sprLayer();
   }
 }

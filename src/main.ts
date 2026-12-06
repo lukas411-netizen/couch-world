@@ -5758,6 +5758,10 @@ function warm() {
           for (const l of [room.lamp, room.tv]) { const w = l.getWorldPosition(new THREE.Vector3()); scene.add(l); l.position.copy(w); l.layers.enableAll(); }
           const can = makeCan(); can.scale.setScalar(1.45); can.position.set(0.012, -0.095, 0.055); can.rotation.set(1.35, 0, 0.1);   // round 17: a bigger can (Luke: "it looks tiny")
           cast[4].nodes.Hand_R?.add(can); R17.can = can; cast[4].can = can;   // round 18: the can stays upright (cast.ts canLayer)
+          // 2026-12-06 2D Dad test (Luke): ?dad=1 backwards cap, ?dad=2 front cap with smudges, ?dad=3d the live 3D model. Remembered.
+          { const q = new URLSearchParams(location.search).get('dad'); try { if (q) localStorage.setItem('cw.dad2d', q); } catch { /* private mode */ }
+            let st = q; try { st = st ?? localStorage.getItem('cw.dad2d'); } catch { /* */ } st = st ?? '1';
+            if (st === '1' || st === '2') cast[4].sprite2d(st); }
         }
       } catch (e) {
         console.warn('cast models failed, using stand-ins', e);
