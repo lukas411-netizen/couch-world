@@ -162,3 +162,27 @@ import { CastHero } from '../../src/cast';
   const cam = new THREE.OrthographicCamera(-half, half, half, -half, 0.1, 50); cam.position.set(c.x, c.y, c.z + 10); cam.lookAt(c);
   r.render(sc, cam); return r.domElement.toDataURL('image/png');
 };
+
+// ---- a filmed move reel: one CastHero driven frame by frame by a little script, the camera following him like the game.
+// window.reel(file, seconds, fps, script, w, h): script is the body of (h, t, dt, s, THREE) run before every update; s keeps state.
+(window as any).reel = async (file: string, secs: number, fps: number, script: string, w = 420, hgt = 600, bg = 0x1e2a30) => {
+  const buf = new Uint8Array(await (await fetch(file)).arrayBuffer()); let s = ''; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+  const h = await CastHero.load('data:model/gltf-binary;base64,' + btoa(s)); h.showRockets = false; h.idle = false;
+  const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(2); r.setSize(w, hgt);
+  r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 0.95; r.outputColorSpace = THREE.SRGBColorSpace;
+  const sc = new THREE.Scene(); sc.background = new THREE.Color(bg);
+  const { RoomEnvironment } = await import('three/examples/jsm/environments/RoomEnvironment.js');
+  const pm = new THREE.PMREMGenerator(r); sc.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; (sc as any).environmentIntensity = 0.35;
+  const key = new THREE.DirectionalLight(0xfff1e4, 1.0); key.position.set(1.5, 3, 4); sc.add(key, new THREE.HemisphereLight(0xfff2e6, 0x6b5a50, 0.9), h.root);
+  h.root.traverse((o: any) => { if (o.isMesh && o.material) { o.material.roughness = 0.75; o.material.metalness = 0; o.material.roughnessMap = null; } });
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.25, 0.8), new THREE.MeshStandardMaterial({ color: 0xc77a4a, roughness: 0.85 })); seat.position.y = -0.125; sc.add(seat);
+  const half = 1.9, cam = new THREE.OrthographicCamera(-half * w / hgt, half * w / hgt, half, -half, 0.1, 50);
+  const fn = new Function('h', 't', 'dt', 's', 'THREE', 'seat', script); const st: any = {}; const out: string[] = []; const dt = 1 / 60; let camY = 1.3;
+  const steps = Math.round(secs * 60), every = Math.round(60 / fps);
+  for (let k = 0; k < steps; k++) {
+    const t = k * dt; fn(h, t, dt, st, THREE, seat); h.update(dt);
+    camY = st.camY ?? camY + ((h.root.position.y * 0.6 + 1.25) - camY) * Math.min(1, dt * 6);
+    if (k % every === 0) { cam.position.set(0, camY, 10); cam.lookAt(0, camY, 0); r.render(sc, cam); out.push(r.domElement.toDataURL('image/png')); }
+  }
+  return out;
+};
