@@ -75,7 +75,8 @@ function bindOf(sk: THREE.Skeleton): Bind {
   const body = new THREE.SkinnedMesh(geo, mat); body.name = 'Dad_body';
   const dad = new THREE.Group(); dad.name = 'Dad'; dad.add(root, body);
   dad.updateMatrixWorld(true);
-  body.bind(new THREE.Skeleton([root, ...nb], [new THREE.Matrix4(), ...jo.map((p) => new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z))]), new THREE.Matrix4());
+  // skin indices count the Meshy bones in their own order, so Root goes on the END of the list (it was first: every vertex followed the wrong bone)
+  body.bind(new THREE.Skeleton([...nb, root], [...jo.map((p) => new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z)), new THREE.Matrix4()]), new THREE.Matrix4());
   dad.userData = { height_m: +((maxY - minY) * sc).toFixed(3), character: 'dad', source: 'Meshy rig (Luke flatter-ears model)' };
   // ---- moves: world turn of each source bone from its made pose, put onto the straightened bones
   const clips: THREE.AnimationClip[] = [];
@@ -86,7 +87,7 @@ function bindOf(sk: THREE.Skeleton): Bind {
     for (const c of src.animations) {
       const to = want[c.name]; if (!to) continue;
       const a = mixer.clipAction(c); a.play();
-      const fps = /^(idle|fall|stomp|sit|drink|doze|lost|pickup)$/.test(to) ? 15 : FPS, F = Math.max(2, Math.round(c.duration * fps) + 1), times = new Float32Array(F), qv = Array.from({ length: n }, () => new Float32Array(F * 4)), hp = new Float32Array(F * 3);
+      const fps = /^(idle|fall|stomp|sit|sitdrink|drink|doze|lost|pickup)$/.test(to) ? 15 : FPS, F = Math.max(2, Math.round(c.duration * fps) + 1), times = new Float32Array(F), qv = Array.from({ length: n }, () => new Float32Array(F * 4)), hp = new Float32Array(F * 3);
       const W: THREE.Quaternion[] = Array.from({ length: n }, () => new THREE.Quaternion()), wq = new THREE.Quaternion(), lq = new THREE.Quaternion(), hw = V();
       const lockY = /^(jump|fall)$/.test(to);
       for (let fi = 0; fi < F; fi++) {
@@ -133,4 +134,15 @@ import { CastHero } from '../../src/cast';
   const half = Math.max(setups.length * gap / 2 + 0.3, 1.4) ;
   const cam = new THREE.OrthographicCamera(-half, half, half * h / w, -half * h / w, 0.1, 50); cam.position.set(0, 1.05, 10); cam.lookAt(0, 1.05, 0);
   r.render(sc, cam); (window as any).H = hs; return 'ok';
+};
+(window as any).dbg = async (built: string, src: string, clip: string, srcClip: string, t: number) => {
+  const L = new GLTFLoader(); const a = await L.loadAsync(built), b = await L.loadAsync(src);
+  const out: string[] = [];
+  const run = (g: any, c: string) => { const m = new THREE.AnimationMixer(g.scene); m.clipAction(g.animations.find((x: any) => x.name === c)).play(); m.setTime(t); g.scene.updateMatrixWorld(true); };
+  run(a, clip); run(b, srcClip);
+  const pos = (g: any, n: string) => { const o = g.scene.getObjectByName(n); const v = new THREE.Vector3(); o.getWorldPosition(v); return v; };
+  const pairs = [['Hips', 'Hips'], ['Chest', 'Spine'], ['Shoulder_R', 'RightShoulder'], ['UpperArm_R', 'RightArm'], ['LowerArm_R', 'RightForeArm'], ['Hand_R', 'RightHand'], ['UpperLeg_L', 'LeftUpLeg'], ['LowerLeg_L', 'LeftLeg'], ['Foot_L', 'LeftFoot'], ['Head', 'Head']];
+  const h0 = pos(a, 'Hips'), h1 = pos(b, 'Hips');
+  for (const [x, y] of pairs) { const p = pos(a, x).sub(h0), q = pos(b, y).sub(h1).multiplyScalar(0.9013); out.push(`${x}: tgt ${p.toArray().map((v) => v.toFixed(2))} src ${q.toArray().map((v) => v.toFixed(2))}`); }
+  return out.join('\n');
 };
