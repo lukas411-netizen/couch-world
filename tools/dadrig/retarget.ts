@@ -1,0 +1,136 @@
+// Meshy-rigged Dad -> the game's Dad rig. The game poses Dad's bones by name in code (Hips, Spine, Chest, UpperArm_L ...)
+// and assumes every bone sits at rotation zero when he stands straight with his arms hanging down. Meshy's rig has its own
+// names and its bones are turned every which way at rest. This rebuilds him: same mesh and weights, bones renamed, the rest
+// pose straightened (arms down, legs straight) and every bone's rest rotation zero. Meshy's moves are carried across by
+// world-space turn (how far each body part turned from where it was made), so they look the same on the new bones.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
+
+const NAME: Record<string, string> = {
+  Hips: 'Hips', Spine02: 'Spine', Spine01: 'Spine1', Spine: 'Chest', neck: 'Neck', Head: 'Head', head_end: 'HeadTop', headfront: 'HeadFront',
+  LeftShoulder: 'Shoulder_L', LeftArm: 'UpperArm_L', LeftForeArm: 'LowerArm_L', LeftHand: 'Hand_L',
+  RightShoulder: 'Shoulder_R', RightArm: 'UpperArm_R', RightForeArm: 'LowerArm_R', RightHand: 'Hand_R',
+  LeftUpLeg: 'UpperLeg_L', LeftLeg: 'LowerLeg_L', LeftFoot: 'Foot_L', LeftToeBase: 'Toe_L',
+  RightUpLeg: 'UpperLeg_R', RightLeg: 'LowerLeg_R', RightFoot: 'Foot_R', RightToeBase: 'Toe_R',
+};
+const HIP_H = 0.904;   // the old Dad's hip height: keeps every seat, kneel and couch spot where it was
+const FPS = 30;
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+
+type Bind = { bones: THREE.Bone[]; par: number[]; j: THREE.Vector3[]; q: THREE.Quaternion[] };
+function bindOf(sk: THREE.Skeleton): Bind {
+  const j: THREE.Vector3[] = [], q: THREE.Quaternion[] = [];
+  for (const inv of sk.boneInverses) { const m = inv.clone().invert(), p = V(), r = new THREE.Quaternion(), s = V(); m.decompose(p, r, s); j.push(p); q.push(r); }
+  return { bones: sk.bones, par: sk.bones.map((b) => sk.bones.indexOf(b.parent as THREE.Bone)), j, q };
+}
+
+(window as any).build = async (meshFile: string, clipFiles: string[], want: Record<string, string>, opt: any = {}) => {
+  const L = new GLTFLoader(), log: string[] = [];
+  const tg = await L.loadAsync(meshFile); tg.scene.updateMatrixWorld(true);
+  let sm!: THREE.SkinnedMesh; tg.scene.traverse((o) => { if ((o as any).isSkinnedMesh) sm = o as THREE.SkinnedMesh; });
+  const B = bindOf(sm.skeleton), n = B.bones.length, nm = B.bones.map((b) => NAME[b.name] ?? b.name), ix = (s: string) => nm.indexOf(s);
+  // ---- the straightened rest pose: a world turn for each bone, children of an unset bone turn with it
+  const rho: THREE.Quaternion[] = Array.from({ length: n }, () => new THREE.Quaternion());
+  const aim = (b: string, c: string, to: THREE.Vector3) => { const i = ix(b), k = ix(c); const d = B.j[k].clone().sub(B.j[i]).normalize(); rho[i].setFromUnitVectors(d, to.clone().normalize()); log.push(`${b} bind dir ${d.toArray().map((x) => x.toFixed(2))}`); };
+  const set = new Set<number>();
+  const A = opt.arm ?? 0.14;
+  for (const [s, sx] of [['L', 1], ['R', -1]] as const) {
+    aim('UpperArm_' + s, 'LowerArm_' + s, V(sx * A, -1, 0)); aim('LowerArm_' + s, 'Hand_' + s, V(sx * A * 0.6, -1, 0.06));
+    aim('UpperLeg_' + s, 'LowerLeg_' + s, V(sx * 0.03, -1, 0)); aim('LowerLeg_' + s, 'Foot_' + s, V(0, -1, 0));
+    for (const b of ['UpperArm_', 'LowerArm_', 'UpperLeg_', 'LowerLeg_']) set.add(ix(b + s));
+  }
+  if (opt.spine) { aim('Spine', 'Spine1', V(0, 1, 0)); aim('Spine1', 'Chest', V(0, 1, 0)); aim('Chest', 'Neck', V(0, 1, 0)); aim('Neck', 'Head', V(0, 1, 0)); for (const b of ['Spine', 'Spine1', 'Chest', 'Neck']) set.add(ix(b)); }
+  for (let i = 0; i < n; i++) if (!set.has(i) && B.par[i] >= 0) rho[i].copy(rho[B.par[i]]);   // bones are listed parents first
+  // posed joints
+  const jr: THREE.Vector3[] = [];
+  for (let i = 0; i < n; i++) { const p = B.par[i]; jr[i] = p < 0 ? B.j[i].clone() : B.j[i].clone().sub(B.j[p]).applyQuaternion(rho[p]).add(jr[p]); }
+  // ---- skin the mesh into that pose on the CPU
+  const g = sm.geometry, pos = g.attributes.position, nor = g.attributes.normal, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+  const S = rho.map((r, i) => new THREE.Matrix4().makeTranslation(jr[i].x, jr[i].y, jr[i].z).multiply(new THREE.Matrix4().makeRotationFromQuaternion(r)).multiply(new THREE.Matrix4().makeTranslation(-B.j[i].x, -B.j[i].y, -B.j[i].z)));
+  const P = new Float32Array(pos.count * 3), N = new Float32Array(pos.count * 3), v = V(), acc = V(), nn = V(), an = V(), t = V();
+  const nmat = new THREE.Matrix3().getNormalMatrix(sm.bindMatrix);
+  let minY = 1e9, maxY = -1e9;
+  for (let k = 0; k < pos.count; k++) {
+    v.fromBufferAttribute(pos, k).applyMatrix4(sm.bindMatrix); nn.fromBufferAttribute(nor, k).applyMatrix3(nmat).normalize();
+    acc.set(0, 0, 0); an.set(0, 0, 0);
+    for (let c = 0; c < 4; c++) { const w = sw.getComponent(k, c); if (!w) continue; const bi = si.getComponent(k, c); acc.addScaledVector(t.copy(v).applyMatrix4(S[bi]), w); an.addScaledVector(t.copy(nn).applyQuaternion(rho[bi]), w); }
+    P[k * 3] = acc.x; P[k * 3 + 1] = acc.y; P[k * 3 + 2] = acc.z; an.normalize(); N[k * 3] = an.x; N[k * 3 + 1] = an.y; N[k * 3 + 2] = an.z;
+    minY = Math.min(minY, acc.y); maxY = Math.max(maxY, acc.y);
+  }
+  const hi = ix('Hips'), sc = HIP_H / (jr[hi].y - minY), O = V(jr[hi].x, minY, jr[hi].z);
+  for (let k = 0; k < pos.count; k++) { P[k * 3] = (P[k * 3] - O.x) * sc; P[k * 3 + 1] = (P[k * 3 + 1] - O.y) * sc; P[k * 3 + 2] = (P[k * 3 + 2] - O.z) * sc; }
+  const jo = jr.map((p) => p.clone().sub(O).multiplyScalar(sc));
+  log.push(`scale ${sc.toFixed(5)} height ${((maxY - minY) * sc).toFixed(3)} hips ${jo[hi].toArray().map((x) => x.toFixed(3))}`);
+  // ---- the new rig: Root at the floor, every bone at rotation zero
+  const root = new THREE.Bone(); root.name = 'Root';
+  const nb = nm.map((s) => { const b = new THREE.Bone(); b.name = s; return b; });
+  for (let i = 0; i < n; i++) { const p = B.par[i]; (p < 0 ? root : nb[p]).add(nb[i]); nb[i].position.copy(p < 0 ? jo[i] : jo[i].clone().sub(jo[p])); }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  geo.setAttribute('uv', g.attributes.uv); geo.setAttribute('skinIndex', si); geo.setAttribute('skinWeight', sw); geo.setIndex(g.index);
+  const om = sm.material as THREE.MeshStandardMaterial;
+  const mat = new THREE.MeshStandardMaterial({ name: 'Dad_body', map: om.map, roughness: opt.rough ?? 0.85, metalness: 0, side: THREE.DoubleSide });
+  if (mat.map) mat.map.userData.mimeType = 'image/jpeg';
+  const body = new THREE.SkinnedMesh(geo, mat); body.name = 'Dad_body';
+  const dad = new THREE.Group(); dad.name = 'Dad'; dad.add(root, body);
+  dad.updateMatrixWorld(true);
+  body.bind(new THREE.Skeleton([root, ...nb], [new THREE.Matrix4(), ...jo.map((p) => new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z))]), new THREE.Matrix4());
+  dad.userData = { height_m: +((maxY - minY) * sc).toFixed(3), character: 'dad', source: 'Meshy rig (Luke flatter-ears model)' };
+  // ---- moves: world turn of each source bone from its made pose, put onto the straightened bones
+  const clips: THREE.AnimationClip[] = [];
+  for (const f of clipFiles) {
+    const src = await L.loadAsync(f); let ssm!: THREE.SkinnedMesh; src.scene.traverse((o) => { if ((o as any).isSkinnedMesh) ssm = o as THREE.SkinnedMesh; });
+    const SB = bindOf(ssm.skeleton), map = SB.bones.map((b) => nm.indexOf(NAME[b.name] ?? b.name)), mixer = new THREE.AnimationMixer(src.scene);
+    const hipsB = SB.j[SB.bones.findIndex((b) => b.name === 'Hips')];
+    for (const c of src.animations) {
+      const to = want[c.name]; if (!to) continue;
+      const a = mixer.clipAction(c); a.play();
+      const fps = /^(idle|fall|stomp|sit|drink|doze|lost|pickup)$/.test(to) ? 15 : FPS, F = Math.max(2, Math.round(c.duration * fps) + 1), times = new Float32Array(F), qv = Array.from({ length: n }, () => new Float32Array(F * 4)), hp = new Float32Array(F * 3);
+      const W: THREE.Quaternion[] = Array.from({ length: n }, () => new THREE.Quaternion()), wq = new THREE.Quaternion(), lq = new THREE.Quaternion(), hw = V();
+      const lockY = /^(jump|fall)$/.test(to);
+      for (let fi = 0; fi < F; fi++) {
+        const tt = Math.min(c.duration, fi / fps); times[fi] = tt; mixer.setTime(tt); src.scene.updateMatrixWorld(true);
+        for (let si2 = 0; si2 < SB.bones.length; si2++) { const i = map[si2]; if (i < 0) continue; SB.bones[si2].getWorldQuaternion(wq); W[i].copy(wq).multiply(SB.q[si2].clone().invert()).multiply(rho[i].clone().invert()); }
+        for (let i = 0; i < n; i++) {
+          const p = B.par[i]; lq.copy(p < 0 ? W[i] : W[p].clone().invert().multiply(W[i])).normalize();
+          const o = fi * 4, prev = fi ? qv[i].subarray(o - 4, o) : null;
+          if (prev && prev[0] * lq.x + prev[1] * lq.y + prev[2] * lq.z + prev[3] * lq.w < 0) lq.set(-lq.x, -lq.y, -lq.z, -lq.w);
+          qv[i].set([lq.x, lq.y, lq.z, lq.w], o);
+        }
+        SB.bones.find((b) => b.name === 'Hips')!.getWorldPosition(hw);
+        const dy = lockY ? 0 : (hw.y - hipsB.y) * sc;
+        hp.set([jo[hi].x, jo[hi].y + dy, jo[hi].z], fi * 3);
+      }
+      a.stop();
+      const tracks: THREE.KeyframeTrack[] = [new THREE.VectorKeyframeTrack('Hips.position', times, hp)];
+      for (let i = 0; i < n; i++) { if (/^(HeadTop|HeadFront)$/.test(nm[i])) continue; const tr = new THREE.QuaternionKeyframeTrack(nm[i] + '.quaternion', times, qv[i]); tr.optimize(); tracks.push(tr); }
+      clips.push(new THREE.AnimationClip(to, c.duration, tracks));
+      log.push(`clip ${c.name} -> ${to} ${c.duration.toFixed(2)}s`);
+    }
+  }
+  const glb: ArrayBuffer = await new Promise((res, rej) => new GLTFExporter().parse(dad, (r) => res(r as ArrayBuffer), rej, { binary: true, animations: clips }));
+  const u8 = new Uint8Array(glb); let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000));
+  return { log, b64: btoa(s) };
+};
+(window as any).ready = true;
+
+// ---- look at him: several CastHeroes side by side, each set up by a little function, matte light like the game should use
+import { CastHero } from '../../src/cast';
+(window as any).show = async (file: string, setups: string[], w = 1600, h = 700, gap = 1.6) => {
+  const buf = new Uint8Array(await (await fetch(file)).arrayBuffer()); let s = ''; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+  const url = 'data:model/gltf-binary;base64,' + btoa(s);
+  const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(w, h); r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 0.95; document.body.appendChild(r.domElement);
+  const sc = new THREE.Scene(); sc.background = new THREE.Color(0xd9d4cc);
+  const key = new THREE.DirectionalLight(0xfff1e4, 1.0); key.position.set(1.5, 3, 4); sc.add(key, new THREE.HemisphereLight(0xfff2e6, 0x6b5a50, 0.9));
+  const hs: CastHero[] = [];
+  for (let i = 0; i < setups.length; i++) {
+    const hh = await CastHero.load(url); hh.showRockets = false; hh.root.position.x = (i - (setups.length - 1) / 2) * gap;
+    new Function('h', 'THREE', setups[i])(hh, THREE);
+    for (let k = 0; k < 40; k++) hh.update(1 / 60);
+    sc.add(hh.root); hs.push(hh);
+  }
+  const half = Math.max(setups.length * gap / 2 + 0.3, 1.4) ;
+  const cam = new THREE.OrthographicCamera(-half, half, half * h / w, -half * h / w, 0.1, 50); cam.position.set(0, 1.05, 10); cam.lookAt(0, 1.05, 0);
+  r.render(sc, cam); (window as any).H = hs; return 'ok';
+};

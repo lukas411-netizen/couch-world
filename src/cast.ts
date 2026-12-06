@@ -22,6 +22,8 @@ const CAN_TIP = -1.15;
 const SIP = [-0.651, 0.368, -0.392, -1.061, 0.114, 0.8, 0, 0, 0];   // round 18: fitted so the can meets his lips (tools/solo18/view.ts fit())
 /** round 18: Dad no longer tips over onto his back mid-climb (it made him hard to follow); flip to bring it back */
 const BACKFLOP = false;
+/** 2026-12-06 Meshy Dad sat on a cushion: hips pushed back into the seat and down into it a little (model metres) */
+const SEAT_BACK = -0.16, SEAT_SINK = -0.04;
 export const DAD_WOBBLE = 0.2;   // round 13 (Luke: "a bit too extreme"): was 1, then 0.62. Round 18 (Luke: "make dad's movement more like lulus"): 0.2, a trace of jiggle on Lulu's own jump
 export const FLAIL = { dur: 0.95, speed: 17, roll: 0.45 };
 const ONCE = ['crouch', 'jump', 'land', 'flip', 'cartwheel', 'wave'];
@@ -37,6 +39,9 @@ export class CastHero {
   flameLight = new THREE.PointLight(0xff9a3c, 0, 4, 2);
   name = '';
   height = 1;
+  /** 2026-12-06: the Meshy-rigged Dad (Luke's own model). Same bone names as before, plus Meshy's moves as clips:
+   *  idle jump fall kick stomp hit sit drink doze kneel lost swing dodge pickup shrug. Sitting uses the sit clip. */
+  meshy = false;
   pose: Pose = 'idle';
   private clip = 'idle';     // the clip actually playing (idle may become splits or nap)
 
@@ -94,7 +99,9 @@ export class CastHero {
       this.actions[c.name] = a;
     }
     this.actions.idle?.play();
-    if (this.name === 'Dad') this.slimUnderSleeves();
+    this.meshy = !!this.nodes.Spine1; if (this.nodes.Hips) this.hipY0 = this.nodes.Hips.position.y;
+    if (this.meshy && this.actions.sit) this.actions.sit.timeScale = 0;   // the first frame of Meshy's chair sit, held (the clip leans right over later on)
+    if (this.name === 'Dad' && !this.meshy) this.slimUnderSleeves();
   }
 
   /** round 18 (Luke: "Dad's shirt has holes in the armpits when he lifts it"). The holes were his bare upper arms coming
@@ -398,6 +405,15 @@ export class CastHero {
   private seatLayer() {
     const k = this.seat; if (!k) return;
     const br = Math.sin(this.time * 1.4) * 0.5 + 0.5, w = 1;
+    if (this.meshy) {
+      // Meshy's sit clip does the body; hips stay at standing height (the game puts them on the cushion), the head
+      // looks where it is told and the right hand brings the can up for a swig
+      const hips = this.nodes.Hips; if (hips && this.hipY0 !== null) { hips.position.y = this.hipY0 + SEAT_SINK; hips.position.z = SEAT_BACK; this.hipWrote = hips.position.y; }
+      const s = this.sip;
+      this.bend('Head', 0.06 + s * -0.3, this.lookAt, 0.02, 0.6);
+      if (k === 'dad') { const S = (window as any).__sip ?? SIP; this.bend('UpperArm_R', -0.5 + S[0] * s, S[1] * s, -0.2 + S[2] * s, w); this.bend('LowerArm_R', -0.75 + S[3] * s, S[4] * s, S[5] * s, w); this.bend('Hand_R', S[6] * s, S[7] * s, S[8] * s, w); }
+      return;
+    }
     if (k === 'dad') {
       const s = this.sip;
       this.bend('Hips', -0.66, 0, 0, w);                    // slid right down and lying back into the cushion
@@ -614,6 +630,7 @@ export class CastHero {
   }
 
   private idleClip() {
+    if (this.meshy && this.seat && this.actions.sit) return 'sit';
     if (this.splits && this.actions.splits) return 'splits';
     if (this.napping && this.actions.nap) return 'nap';
     return 'idle';
