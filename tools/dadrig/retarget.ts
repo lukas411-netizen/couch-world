@@ -146,3 +146,19 @@ import { CastHero } from '../../src/cast';
   for (const [x, y] of pairs) { const p = pos(a, x).sub(h0), q = pos(b, y).sub(h1).multiplyScalar(0.9013); out.push(`${x}: tgt ${p.toArray().map((v) => v.toFixed(2))} src ${q.toArray().map((v) => v.toFixed(2))}`); }
   return out.join('\n');
 };
+// one posed Dad on a see-through background, soft matte light, framed tight: a sprite test
+(window as any).sprite = async (file: string, setup: string, px = 900, ry = 0.25) => {
+  const buf = new Uint8Array(await (await fetch(file)).arrayBuffer()); let s = ''; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+  const h = await CastHero.load('data:model/gltf-binary;base64,' + btoa(s)); h.showRockets = false; new Function('h', 'THREE', setup)(h, THREE); for (let k = 0; k < 2; k++) h.update(1 / 60);
+  h.root.rotation.y += ry; h.root.updateMatrixWorld(true);
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setPixelRatio(1); r.setSize(px, px); r.setClearColor(0, 0);
+  r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.0; r.outputColorSpace = THREE.SRGBColorSpace;
+  const sc = new THREE.Scene(); const { RoomEnvironment } = await import('three/examples/jsm/environments/RoomEnvironment.js');
+  const pm = new THREE.PMREMGenerator(r); sc.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; (sc as any).environmentIntensity = 0.35;
+  const key = new THREE.DirectionalLight(0xfff1e4, 1.1); key.position.set(1.5, 3, 4); const rim = new THREE.DirectionalLight(0xffe6cc, 0.6); rim.position.set(-3, 2, -2);
+  sc.add(key, rim, new THREE.HemisphereLight(0xfff2e6, 0x6b5a50, 0.9), h.root);
+  h.root.traverse((o: any) => { if (o.isMesh) { o.material.roughness = 0.8; o.material.metalness = 0; o.material.roughnessMap = null; } });
+  const box = new THREE.Box3().setFromObject(h.root, true), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3()), half = Math.max(sz.x, sz.y) / 2 * 1.05;
+  const cam = new THREE.OrthographicCamera(-half, half, half, -half, 0.1, 50); cam.position.set(c.x, c.y, c.z + 10); cam.lookAt(c);
+  r.render(sc, cam); return r.domElement.toDataURL('image/png');
+};
