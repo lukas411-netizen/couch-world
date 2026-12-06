@@ -121,7 +121,7 @@ export const LOOKS = {
   // (not rolled), grey socks with the red band, smudges
   dadWork: {
     skin: '#e6b998', blush: '#dd9a86', hair: '#3a2a20', hairHi: '#5a4232',
-    shirt: '#86302a', shirtTrim: '#86302a', plaid: '#4a1918', shirtHem: 0.64, hem: 0.115, shorts: '#7896b8', belly: 0.65, fit: 1, jeans: 1, smudge: 1,
+    shirt: '#86302a', shirtTrim: '#86302a', plaid: '#4a1918', shirtHem: 0.64, hem: 0.115, shorts: '#5f86b5', belly: 0.15, fit: 1, jeans: 1, smudge: 0, wide: 0.93, thick: 0.95, legW: 0.84, tall: 1.14, headSize: 1.02,   // Luke 2026-12-06: slim, proportions from his Meshy lumberjack picture, no smudges in the climb
     trucker: '#27405e', truckerFront: '#efe7d3', truckerPatch: '#d9892b', beard: 1,
     socks: '#9a9da1', sockToe: '#efe9dc', sockBand: '#b3352b',
     shoe: '#9a9da1', shoeSole: '#9a9da1', shoeStripe: '#9a9da1', jet: '#ff9a3c',
@@ -282,10 +282,10 @@ function girlParts(who, look, F) {
     hadd(cone(S([s * 0.145, 0.995, -0.005]), S([s * 0.172, 0.80, -0.012]), 0.037 * rb, 0.028 * rb), 'UpperArm_' + L, 0.0);
     hadd(cone(S([s * 0.172, 0.80, -0.012]), S([s * 0.186, 0.638, 0.0]), 0.028 * rb, 0.022 * rb), 'LowerArm_' + L, 0.012);
     hadd(ell(S([s * 0.177, 0.745, -0.006]), [0.029 * rb, 0.05 * rb, 0.028 * rb]), 'LowerArm_' + L, 0.02);
-    if (look.r16) hadd(ell(S([s * 0.179, 0.718, -0.005]), [0.034 * rb, 0.06 * rb, 0.032 * rb]), 'LowerArm_' + L, 0.03);   // round 16: a working man's forearms
+    if (look.r16 || look.rolled) hadd(ell(S([s * 0.179, 0.718, -0.005]), [0.034 * rb, 0.06 * rb, 0.032 * rb]), 'LowerArm_' + L, 0.03);   // round 16: a working man's forearms
     // hand: wrist stub, palm, four soft fingers curled a little, and a thumb
     const Hb = 'Hand_' + L;
-    { const rb0 = rb; rb = rb0 * (look.r16 ? 1.12 : 1);
+    { const rb0 = rb; rb = rb0 * (look.r16 ? 1.12 : (look.handK ?? 1));
     hadd(ell(S([s * 0.189, 0.598, 0.004]), [0.0135 * rb, 0.03 * rb, 0.027 * rb], [0, 0, s * 4]), Hb, 0.022);
     for (let f = 0; f < 4; f++) {
       const z = 0.024 - f * 0.0135, len = [0.03, 0.036, 0.033, 0.025][f], r = [0.0068, 0.0072, 0.0068, 0.006][f];
@@ -648,7 +648,7 @@ function girlParts(who, look, F) {
   if (F.grown && !look.dress) for (const [s, L] of [[1, 'L'], [-1, 'R']]) {
     sh(cone(S([s * 0.17, 0.872, -0.01]), S([s * 0.172, 0.80, -0.012]), 0.047 * rb * am, 0.04 * rb * am), 'UpperArm_' + L, 0.02);
     // round 16: sleeves rolled to the middle of the forearm (a working man's sleeves)
-    if (r16) sh(cone(S([s * 0.172, 0.80, -0.012]), S([s * 0.1765, 0.762, -0.009]), 0.042 * rb, 0.04 * rb), 'LowerArm_' + L, 0.02);
+    if (r16 || look.rolled) sh(cone(S([s * 0.172, 0.80, -0.012]), S([s * 0.1765, 0.762, -0.009]), 0.042 * rb, 0.04 * rb), 'LowerArm_' + L, 0.02);
     else sh(cone(S([s * 0.172, 0.80, -0.012]), S([s * 0.1845, 0.662, -0.001]), 0.04 * rb, 0.031 * rb), 'LowerArm_' + L, 0.02);
   }
   if (look.belly && r16) {
@@ -656,6 +656,7 @@ function girlParts(who, look, F) {
     sh(ell(S([0, 0.80, 0.01]), [0.12 * rb, 0.13 * rb, 0.1 * rb]), 'Spine', 0.06);
     sh(ell(S([0, 0.772, 0.03]), [0.108, 0.15, 0.13]), 'Spine', 0.06);
   } else if (look.belly) sh(look.fit ? ell(S([0, 0.79, 0.03]), [0.2 * look.belly, 0.25 * look.belly, 0.235 * look.belly]) : ell(S([0, 0.79, 0.016]), [0.27 * look.belly, 0.25 * look.belly, 0.235 * look.belly]), 'Spine', look.fit ? 0.045 : 0.06); // a big round middle (round 13 'fit': forward, not out into the sleeves)
+  if (look.untuck) sh(ell(S([0, 0.64, 0.004]), [0.145 * rb * look.untuck, 0.2 * rb, 0.1 * rb * look.untuck]), 'Hips', 0.05);   // 2026-12-06: the untucked shirt hangs straight past the belt, not round the crotch
   shirtOps.push({ and: half([0, -1, 0], -S([0, look.shirtHem ?? 0.70, 0])[1]), k: 0.012 });
   { const nk = look.dress ? 1.22 : 1; shirtOps.push({ sub: ell(S([0, 1.05, 0.016]), [0.058 * rb * nk, 0.05 * rb * nk, 0.062 * rb * nk]), k: 0.012 }); }
   const trimC = C(look.shirtTrim), shirtC = C(look.shirt);
@@ -684,7 +685,7 @@ function girlParts(who, look, F) {
       const pl = hex(look.plaid), pl2 = pl.map((v) => v * 0.62);
       look._plaidPaint = (p) => { const a = band(p[1]) < 0, b = band(p[0] + per * 0.5) < 0; return a && b ? pl2 : a || b ? pl : hex(look.shirt); };
       // the check is woven into the shirt itself now (painted on a finer shirt), so it can never stand up off the cloth
-      if (look.r16) {
+      if (look.r16 || look.softPlaid) {
         // round 16: a proper woven flannel. Wide dark bands with soft edges, darker where they cross, and a thin dark line
         // through the middle of every red square (a tartan sett, not a tablecloth)
         const P = 0.056 * rb, lineC = hex(look.plaidLine ?? look.plaid), base = hex(look.shirt), aa = 0.0016;
@@ -764,7 +765,7 @@ function girlParts(who, look, F) {
     for (const y of [0.975, 0.91, 0.845, 0.78, 0.725]) { const hit = project(shirtPart, S([0, y, 0.6]), [0, 0, -1]); if (hit) bOps.push({ add: ell([hit.p[0], hit.p[1], hit.p[2] + 0.0035], [0.0072, 0.0072, 0.0032]), bone: y > 0.88 ? 'Chest' : y > 0.76 ? 'Spine' : 'Hips' }); }
     for (const sx of [1, -1]) { const hit = project(shirtPart, S([sx * (px0 + px1) / 2 / S([1, 0, 0])[0], 0.918, 0.6]), [0, 0, -1]); if (hit) bOps.push({ add: ell([hit.p[0], hit.p[1] - 0.004, hit.p[2] + 0.0045], [0.006, 0.006, 0.003]), bone: 'Chest' }); }
     if (bOps.length) parts.push({ name: 'buttons', h: 0.0018, ops: bOps, colorHex: '#e9e0cc', mat: { name: 'buttons', rough: 0.3, coat: 0.6, coatRough: 0.3 } });
-    if (look.r16) {
+    if (look.r16 || look.rolled) {   // 2026-12-06 'rolled': just the rolled sleeves, no tee (Luke's lumberjack picture)
       // round 16: the rolled-up sleeve ends (two folds of the check), and a grey tee under the open collar
       const rOps = [];
       for (const [sx, L] of [[1, 'L'], [-1, 'R']]) {
@@ -772,15 +773,17 @@ function girlParts(who, look, F) {
       }
       parts.push({ name: 'rolls', h: 0.0026 / q, ne: 0.0016, ops: rOps, color: (p) => mix(paintP([p[0] * 2.2, p[1] * 1.4, p[2]]), hex(look.shirt), 0.35),
         mat: { name: 'rolls', rough: 0.9, sheen: 0.3, sheenRough: 0.6, sheenColor: tint(look.shirt) } });
+      if (look.r16) {
       const tOps = [{ add: torus(S([0, 1.028, 0.018]), 0.05 * rb, 0.0075, [18, 0, 0]), bone: 'Chest' },
         { add: ell(S([0, 1.0, 0.05]), [0.032 * rb, 0.03, 0.012]), bone: 'Chest', k: 0.01 }];
       const teeC = hex(look.tee ?? '#d9d4cb');
       parts.push({ name: 'tee', h: 0.0024 / q, ne: 0.0016, ops: tOps, color: (p) => teeC.map((v) => v * (0.97 + 0.03 * Math.sin(p[0] * 900))), mat: { name: 'tee', rough: 0.92, sheen: 0.25, sheenRough: 0.6, sheenColor: '#ffffff' } });
+      }
     }
   }
 
   // ---- shorts ----
-  const jw = look.r16 ? 1.08 : 1;   // round 16: sturdier legs for Dad
+  const jw = (look.r16 ? 1.08 : 1) * (look.jeanW ?? 1);   // round 16: sturdier legs for Dad (jeanW 2026-12-06: slimmer jeans, a gap between the legs)
   const shortsOps = [
     { add: ell(S([0, 0.735, 0]), [0.122 * rb * jw, 0.09 * rb, 0.085 * rb * jw]), bone: 'Hips' },
     { add: cone(S([0.068, 0.69, 0]), S([0.072, 0.50, 0.004]), 0.07 * rb * jw, 0.064 * rb * jw), bone: 'UpperLeg_L', k: 0.04 },
@@ -969,7 +972,7 @@ function girlParts(who, look, F) {
     const b = 'Foot_' + L;
     if (look.socks) {
       // work socks: a soft foot and a tube up the shin
-      shoeOps.push({ add: ell([x, 0.034, 0.03], [0.043 * rb, 0.034, 0.088 * rb]), bone: b });
+      { const fk = look.footK ?? 1; shoeOps.push({ add: ell([x, 0.034 * fk, 0.03 * fk], [0.043 * rb * fk, 0.034 * fk, 0.088 * rb * fk]), bone: b }); }
       shoeOps.push({ add: cone([x, 0.04, -0.008], [x, S([0, 0.17, 0])[1], 0.002], 0.036 * rb, 0.035 * rb), bone: b, k: 0.03 });
     } else if (look.flats) {
       shoeOps.push({ add: ell([x, 0.024, 0.034], [0.04 * rb, 0.03, 0.098 * rb]), bone: b });
@@ -992,7 +995,7 @@ function girlParts(who, look, F) {
   const shoeC = C(look.shoe), soleC = C(look.shoeSole), stripeC = C(look.shoeStripe);
   const white = hex('#f3efe6'), footX = S([0.058, 0, 0])[0];
   parts.push({ name: 'shoes', h: (HT ? 0.0042 : 0.0055) / q, ne: 0.0022, ops: shoeOps,
-    mat: { name: 'shoes', rough: 0.42, coat: 0.5, coatRough: 0.3 },
+    mat: look.socks ? { name: 'shoes', rough: 0.95, sheen: 0.3, sheenRough: 0.7, sheenColor: '#ffffff' } : { name: 'shoes', rough: 0.42, coat: 0.5, coatRough: 0.3 },   // socks are wool, not shiny
     color: (p) => {
       if (look.socks) { const toe = hex(look.sockToe); return p[2] > 0.082 * rb || (p[2] < -0.03 * rb && p[1] < 0.06) ? toe : shoeC; }
       if (look.flats) return shoeC;
@@ -1024,6 +1027,25 @@ function girlParts(who, look, F) {
   }
   if (!F.grown) parts.push({ name: 'nozzles', h: 0.003, ops: nozzleOps, colorHex: '#c9c3b8', mat: { name: 'nozzles', rough: 0.25, metal: 1 } });
   if (!F.grown) parts.push({ name: 'jets', h: 0.003, ops: jetOps, colorHex: look.jet, mat: { name: 'jets', rough: 0.4, emissive: look.jet, ei: 2.2 } });
+  // 2026-12-06 (Luke: "superimpose the 2d onto your 3d ... so we have a proper collar and matching plaid layout"): paint his
+  // front picture straight onto the front of Dad's clothes. look.proj = { h: Dad's height in metres }; the picture is fitted
+  // top of cap to floor and centred, the way the overlay lines them up. Faces turned away keep their own paint.
+  if (look.proj && globalThis.PROJ) {
+    const P = globalThis.PROJ, k = (P.y1 - P.y0) / look.proj.h, cx = (P.x0 + P.x1) / 2 + (look.proj.dx ?? 0), lift = look.proj.lift ?? 1;
+    const px = (x, y, c) => { const v = P.d[(y * P.w + x) * 4 + c] / 255; return c === 3 ? v : v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };   // the picture is sRGB, vertex colours are linear
+    const look1 = (p) => { const x = Math.max(0, Math.min(P.w - 2, cx + p[0] * k)), y = Math.max(0, Math.min(P.h - 2, P.y1 - p[1] * k)), x0 = Math.floor(x), y0 = Math.floor(y), u = x - x0, v = y - y0;
+      const o = [0, 0, 0, 0]; for (let c = 0; c < 4; c++) o[c] = (px(x0, y0, c) * (1 - u) + px(x0 + 1, y0, c) * u) * (1 - v) + (px(x0, y0 + 1, c) * (1 - u) + px(x0 + 1, y0 + 1, c) * u) * v; return o; };
+    // the back: a soft flannel check in the picture's own colours and size (wide soft dark bands, darker where they cross)
+    const tp = look.proj.plaid, tartan = tp && ((p) => { const per = tp.per, w = (v) => { const f = ((((v / per) % 1) + 1) % 1), d = Math.abs(f - 0.5) * per; return 1 - smooth(tp.band * per - 0.004, tp.band * per + 0.004, d); };
+      const a = w(p[1] + (tp.oy ?? 0)), b2 = w(p[0] + (tp.ox ?? 0)); let c = mix(hex(tp.base), hex(tp.dark), Math.max(a, b2) * 0.8); return mix(c, hex(tp.cross), a * b2); });
+    const names = look.proj.parts ?? ['shirt', 'shorts', 'placket', 'pockets', 'flaps', 'collar', 'buttons', 'rolls', 'cuffs', 'shoes', 'sockband'];
+    for (const pt of parts) if (names.includes(pt.name)) {
+      let f = pt.color ?? ((c) => () => c)(hex(pt.colorHex));
+      if (tartan && ['shirt', 'placket', 'pockets', 'flaps', 'collar', 'rolls'].includes(pt.name)) f = tartan;
+      const n0 = look.proj.n0 ?? 0.05, n1 = look.proj.n1 ?? 0.4;
+      pt.color = (p, n) => { const base = f(p, n), q2 = look1(p), w = smooth(n0, n1, n ? n[2] : 1) * q2[3]; return mix(base, [q2[0], q2[1], q2[2]].map((v) => Math.min(1, v * lift)), w); };
+    }
+  }
   return parts;
 }
 
