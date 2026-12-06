@@ -43,6 +43,8 @@ export class CastHero {
   /** 2026-12-06: the Meshy-rigged Dad (Luke's own model). Same bone names as before, plus Meshy's moves as clips:
    *  idle jump fall kick stomp hit sit drink doze kneel lost swing dodge pickup shrug. Sitting uses the sit clip. */
   meshy = false;
+  /** 2026-12-06 (Luke: the picture Dad "is leaning back too much" in the air): tip the climb Dad forward this far (radians) while he flies */
+  static AIR_FWD = 0.16;
   pose: Pose = 'idle';
   private clip = 'idle';     // the clip actually playing (idle may become splits or nap)
 
@@ -854,7 +856,7 @@ export class CastHero {
     } else {
       if (this.punched && this.model) { this.model.position.x = 0; this.model.position.z = 0; this.model.position.y = this.baseY; this.punched = false; }
       this.root.rotation.order = 'XYZ';
-      this.root.rotation.set(this.spin + this.dadPitch, this.twirl + this.kickYaw + this.twirlYaw + this.moveYaw, -this.lean * 0.3 + this.flailRoll + this.dadRoll);
+      this.root.rotation.set(this.spin + this.dadPitch + (this.name === 'Dad' && !this.meshy ? CastHero.AIR_FWD * this.airW : 0), this.twirl + this.kickYaw + this.twirlYaw + this.moveYaw, -this.lean * 0.3 + this.flailRoll + this.dadRoll);
     }
 
     // blink every few seconds (George, napping, keeps them shut)
