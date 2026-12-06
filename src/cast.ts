@@ -10,6 +10,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { unpackModel } from './unpack';
 import { TUNE, poseDadOn, poseDadOff, type PoseDid } from './tuning';
 import type { Pose } from './bob';
+import { Puppet, PUP_HIP, pupZero, pupAir, pupStand, pupKick, pupFlail } from './puppet';
 
 // One shared scale for the whole cast, so Mila stays shorter than Keira and George
 // stays pug-sized: Keira (1.314 m) becomes 1.6 game units, like the stand-ins.
@@ -672,10 +673,16 @@ export class CastHero {
   /** round 2D-2: the step of the couch entry/exit Dad is on (main.ts actApply), so the right picture shows while he goes in */
   sprHint = ''; sprSeatY = NaN;
   private sprFade = 0; private sprFadeDur = 0.1; private sprS = 0; private sprSV = 0; private sprVy = 0; private sprLand = 0;
+  // the old 3D Dad's life in the air: a flip every few bounces (and off every spring), a jelly wobble after each landing,
+  // and every other bounce mirrored so no two jumps look the same
+  private sprN = 0; private sprFlip = -1; private sprFlipDur = 0.6; private sprFlipDir = 1; private sprWob = 9; private sprWobDir = 1;
   private sprX = NaN; private sprLean = 0; private sprHipY = NaN; private sprHipV = 0; private sprAir = '';
   private sprV = new THREE.Vector3();
   /** his face for the picker card and the ticket (the 3D snapshot would show the old Dad) */
   static sprFace(style: string): string | undefined { return CastHero.PICS[`./dad2d/${style}-face.webp`] ?? CastHero.PICS[`./dad2d/${style}-face.png`]; }
+  /** the camera, so the puppet can turn to face it (main.ts sets it) */
+  static CAM: THREE.Camera | null = null;
+  private pup?: Puppet; private pupHold?: THREE.Group; private pupQ = pupZero(); private pupQi = new THREE.Quaternion();
   sprite2d(style: string) {
     const L = new THREE.TextureLoader();
     for (const k of ['stand', 'up', 'top', 'down', 'land', 'sit', 'sitrest', 'kick', 'hit', 'dive']) { const u = CastHero.PICS[`./dad2d/${style}-${k}.webp`] ?? CastHero.PICS[`./dad2d/${style}-${k}.png`]; if (!u) continue; const t = L.load(u); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; this.sprTex[k] = t; }
@@ -686,9 +693,34 @@ export class CastHero {
     this.sprOld = new THREE.Sprite(mk()); this.sprOld.name = 'Dad_2d_old'; this.sprOld.renderOrder = 1; this.sprOld.visible = false; this.root.add(this.sprOld);
     if (this.model) this.model.visible = false;
     if (this.can) this.can.visible = false;
+    if (style === '2') { const H = this.height * CAST_SCALE; this.pup = new Puppet(H); this.pupHold = new THREE.Group(); this.pupHold.name = 'Dad_puppet'; this.pupHold.add(this.pup.root); this.pupHold.visible = false; this.root.add(this.pupHold); }
+  }
+  private pupLayer(dt: number, k: string, air: boolean, vy: number, target: number) {
+    const P = this.pup!, hold = this.pupHold!, q = this.pupQ, t = this.time, H = this.height * CAST_SCALE;
+    if (!hold.visible) { hold.visible = true; }
+    // face the camera whichever way the 3D Dad underneath is turned
+    if (CastHero.CAM) { this.root.getWorldQuaternion(this.pupQi).invert(); hold.quaternion.copy(this.pupQi).multiply(CastHero.CAM.quaternion); }
+    const land = this.sprLand > 0 ? 1 : THREE.MathUtils.clamp(this.crouch, 0, 1);
+    if (k === 'kick') pupKick(0.5, q);
+    else if (k === 'hit') pupFlail(t, q);
+    else if (air || k === 'land') {
+      pupAir(k === 'down' && !air ? -10 : vy, land, t, q);
+      if (this.sprFlip >= 0) { q.thigh_a -= 0.4; q.thigh_b += 0.4; q.shin_a += 0.6; q.shin_b -= 0.6; q.uarm_a = -0.6; q.uarm_b = 0.6; q.farm_a = 1.2; q.farm_b = -1.2; }   // tucked up tight for the flip
+    } else pupStand(t, q);
+    P.drive(q, dt);
+    // squash and stretch, the jelly after a landing, mirrored every other bounce, a lean into the way he is going, the flip
+    this.sprSV += (-330 * (this.sprS - target) - 11 * this.sprSV) * dt; this.sprS += this.sprSV * dt;
+    const wb = air ? Math.exp(-this.sprWob * 3.2) : 0, s = THREE.MathUtils.clamp(this.sprS, -0.3, 0.3);
+    P.root.scale.set((1 - 0.55 * s) * (1 + 0.07 * wb * Math.sin(this.sprWob * 23)) * (air && this.sprN % 2 ? -1 : 1), 1 + s, 1);
+    const wx = this.root.getWorldPosition(this.sprV).x, vx = isNaN(this.sprX) ? 0 : (wx - this.sprX) / Math.max(dt, 1e-3); this.sprX = wx;
+    this.sprLean += ((air ? THREE.MathUtils.clamp(-vx * 0.03, -0.26, 0.26) : 0) - this.sprLean) * Math.min(1, dt * 9);
+    let spin = 0;
+    if (this.sprFlip >= 0) { const u = THREE.MathUtils.clamp((this.sprFlip - 0.075) / this.sprFlipDur, 0, 1); spin = this.sprFlipDir * Math.PI * 2 * u * u * (3 - 2 * u); }
+    P.root.rotation.z = this.sprLean - (this.dadRoll + this.flailRoll) * 0.5 + spin + wb * this.sprWobDir * 0.16 * Math.sin(this.sprWob * 15) + (air ? 0.05 * Math.sin(t * 6.5) : 0);
+    P.root.position.set(0, PUP_HIP * H * (1 + s) - (land > 0 && !air ? 0.12 * H * land : 0), 0);
   }
   /** the couch's clip plane (main.ts), so the pictures are swallowed by the seat a bit at a time like the 3D Dad */
-  sprClip(pl: THREE.Plane) { for (const s of [this.spr, this.sprOld]) if (s) (s.material as THREE.SpriteMaterial).clippingPlanes = [pl]; }
+  sprClip(pl: THREE.Plane) { for (const s of [this.spr, this.sprOld]) if (s) (s.material as THREE.SpriteMaterial).clippingPlanes = [pl]; if (this.pup) this.pup.clip = [pl]; }
   // [height against his standing height, point of the picture that sits on the anchor (0 feet .. 1 top), anchor height / H]
   private static SPR: Record<string, number[]> = { stand: [1, 0, 0], kick: [0.98, 0, 0], land: [0.84, 0, 0], up: [1.24, 0.45, 0.55], top: [0.98, 0.5, 0.55],
     down: [0.8, 0.5, 0.52], hit: [1.05, 0.5, 0.52], dive: [1.2, 0.5, 0.55], sit: [0.76, 0.33, 0.5], sitrest: [0.76, 0.33, 0.5] };
@@ -701,7 +733,11 @@ export class CastHero {
     // ---- which picture
     let k: string, hipAnchor = false, extraRot = 0, target = 0;
     // a bounce: Dad's speed flips from coming down to going up. A split second squashed on the seat, then he springs up stretched.
-    if (air && vy - this.sprVy > 7 && vy > 3) { this.sprLand = 0.075; this.sprSV = -6.5; }
+    if (air && vy - this.sprVy > 7 && vy > 3) {
+      this.sprLand = 0.075; this.sprSV = -6.5; this.sprN++; this.sprWob = 0; this.sprWobDir = -this.sprWobDir;
+      if (vy > 17 || this.sprN % 4 === 0) { this.sprFlip = 0; this.sprFlipDur = THREE.MathUtils.clamp(vy / 27, 0.45, 0.8); this.sprFlipDir = Math.random() < 0.5 ? -1 : 1; }
+    }
+    this.sprWob += dt; if (this.sprFlip >= 0) { this.sprFlip += dt; if (this.sprFlip > this.sprFlipDur + 0.075 || !air) this.sprFlip = -1; }
     this.sprVy = vy; this.sprLand -= dt;
     if (act) {
       const h = this.sprHint; hipAnchor = true;
@@ -719,9 +755,13 @@ export class CastHero {
       this.sprHipY = NaN;
       k = this.seat ? (this.sip > 0.3 ? 'sit' : 'sitrest') : this.moveK === 'kick' ? 'kick' : this.ov ? 'dive'
         : this.dangle > 0.5 || this.flailT < this.flailDur ? 'hit' : this.flop > 0.5 ? 'down'
-        : this.sprLand > 0 || this.crouch > 0.4 ? 'land' : air ? this.sprAirK(vy) : 'stand';
+        : this.sprLand > 0 || this.crouch > 0.4 ? 'land' : air && this.sprFlip >= 0 ? 'down' : air ? this.sprAirK(vy) : 'stand';
       if (air && k !== 'land') target = THREE.MathUtils.clamp(Math.abs(vy) / 45, 0, 0.13);   // fast = stretched out
     }
+    // the puppet does the climb (Luke 2026-12-06 "Cut-out puppet Dad"); the drawn pictures keep the couch and the dive
+    if (this.pup && !act && !this.seat && k !== 'dive') { sp.visible = false; this.sprOld!.visible = false; this.sprFade = 0; this.sprK = ''; this.pupLayer(dt, k, air, vy, target); return; }
+    if (this.pup) this.pupHold!.visible = false;
+    sp.visible = true;
     if (!this.sprTex[k]) k = ({ top: 'up', land: 'stand', sitrest: 'sit', hit: 'down', dive: 'down' } as Record<string, string>)[k] ?? 'stand';
     const tex = this.sprTex[k], img = tex.image as HTMLImageElement | undefined;
     if (!img || !img.width) return;   // not loaded yet
@@ -729,14 +769,15 @@ export class CastHero {
       // the old picture stays where it was and fades out on top
       const o = this.sprOld!;
       if (this.sprK) { const om = o.material as THREE.SpriteMaterial; om.map = mat.map; om.rotation = mat.rotation; om.opacity = 1; om.needsUpdate = true; o.scale.copy(sp.scale); o.center.copy(sp.center); o.position.copy(sp.position); o.visible = true;
-        this.sprFade = 1; const sat = (x: string) => x === 'sit' || x === 'sitrest'; this.sprFadeDur = sat(k) && sat(this.sprK) ? 0.14 : act ? 0.07 : 0.045; }
+        this.sprFade = 1; const sat = (x: string) => x === 'sit' || x === 'sitrest'; this.sprFadeDur = sat(k) && sat(this.sprK) ? 0.14 : act ? 0.07 : 0.08; }
       this.sprK = k; mat.map = tex; mat.needsUpdate = true;
     }
     if (this.sprFade > 0) { this.sprFade -= dt / this.sprFadeDur; const om = this.sprOld!.material as THREE.SpriteMaterial; om.opacity = Math.max(0, this.sprFade); if (this.sprFade <= 0) this.sprOld!.visible = false; }
     // ---- squash and stretch: a springy wobble that overshoots (the bouncy part), on top of a stretch with speed
     if (this.seat) target = 0.012 * Math.sin(t * 1.7);   // sat: just breathing
     this.sprSV += (-330 * (this.sprS - target) - 11 * this.sprSV) * dt; this.sprS += this.sprSV * dt;
-    const s = THREE.MathUtils.clamp(this.sprS, -0.3, 0.3), sy = 1 + s, sx = 1 - 0.55 * s;
+    const wb = air && !act ? Math.exp(-this.sprWob * 3.2) : 0;   // jelly: he keeps wobbling a moment after each landing
+    const s = THREE.MathUtils.clamp(this.sprS, -0.3, 0.3), sy = 1 + s, sx = (1 - 0.55 * s) * (1 + 0.07 * wb * Math.sin(this.sprWob * 23)) * (air && !act && this.sprN % 2 ? -1 : 1);
     // ---- lean into the way he is going
     const wx = this.root.getWorldPosition(this.sprV).x;
     const vx = isNaN(this.sprX) ? 0 : (wx - this.sprX) / Math.max(dt, 1e-3); this.sprX = wx;
@@ -751,7 +792,10 @@ export class CastHero {
     } else {
       sp.center.set(0.5, cy); sp.position.set(0, ay * H, k === 'sit' || k === 'sitrest' ? 0.62 : 0);   // sat: brought forward so his legs come out over the cushion, not behind it
     }
-    mat.rotation = this.sprLean - (this.dadRoll + this.flailRoll) * 0.5 + extraRot;
+    let spin = 0;
+    if (this.sprFlip >= 0) { const u = THREE.MathUtils.clamp((this.sprFlip - 0.075) / this.sprFlipDur, 0, 1); spin = this.sprFlipDir * Math.PI * 2 * u * u * (3 - 2 * u); }
+    const wobble = wb * this.sprWobDir * 0.16 * Math.sin(this.sprWob * 15) + (air && !act ? 0.05 * Math.sin(t * 6.5) : 0);
+    mat.rotation = this.sprLean - (this.dadRoll + this.flailRoll) * 0.5 + extraRot + spin + wobble;
   }
   /** up / top / down in the air, with a little give so he does not flicker between two pictures at the change-over */
   private sprAirK(vy: number) {
