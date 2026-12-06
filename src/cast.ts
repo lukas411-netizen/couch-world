@@ -666,10 +666,12 @@ export class CastHero {
   // ---- 2026-12-06 (Luke: "build him in 2d and use the sprites"): Dad as flat pictures drawn from Luke's own Meshy
   // pictures, one per pose, always facing the camera. The 3D Dad still runs underneath (hidden), so every bit of game
   // code that moves him keeps working; this only picks which picture shows.
+  // the pictures go through the build (assets/), so the test link carries them
+  private static PICS = (import.meta as any).glob('./dad2d/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
   private spr?: THREE.Sprite; private sprTex: Record<string, THREE.Texture> = {}; private sprK = '';
   sprite2d(style: string) {
     const L = new THREE.TextureLoader();
-    for (const k of ['stand', 'up', 'down', 'sit', 'kick']) { const t = L.load(`cast/dad2d/${style}-${k}.png`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; this.sprTex[k] = t; }
+    for (const k of ['stand', 'up', 'down', 'sit', 'kick']) { const t = L.load(CastHero.PICS[`./dad2d/${style}-${k}.png`]); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; this.sprTex[k] = t; }
     const m = new THREE.SpriteMaterial({ map: this.sprTex.stand, toneMapped: false, transparent: true, alphaTest: 0.04, depthWrite: false });
     this.spr = new THREE.Sprite(m); this.spr.name = 'Dad_2d'; this.root.add(this.spr);
     if (this.model) this.model.visible = false;
