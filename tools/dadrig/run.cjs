@@ -1,7 +1,7 @@
 // node tools/dadrig/run.cjs <out.glb> : builds the game Dad from the Meshy files (needs vite on 5174)
 const { chromium } = require('playwright'); const fs = require('fs');
 const M = '/art/pipeline/minis/meshy/';
-const WANT = { Idle: 'idle', Regular_Jump: 'jump', Fall1: 'fall', Simple_Kick: 'kick', Angry_Stomp: 'stomp', Hit_Reaction: 'hit',
+const WANT = { Idle: 'idle', Regular_Jump: 'jump', Jump_with_Arms_Open: 'jumpopen', Fall1: 'fall', Simple_Kick: 'kick', Angry_Stomp: 'stomp', Hit_Reaction: 'hit',
   Chair_Sit_Idle_M: 'sit', Sit_and_Drink: 'sitdrink', Stand_and_Drink: 'drink', Sit_and_Doze_Off: 'doze', Kneel_on_One_Knee_and_Stand: 'kneel', Look_Around_Dumbfounded: 'lost',
   Heavy_Hammer_Swing: 'swing', Stand_Dodge: 'dodge', Male_Bend_Over_Pick_Up: 'pickup', Shrug: 'shrug' };
 (async () => {

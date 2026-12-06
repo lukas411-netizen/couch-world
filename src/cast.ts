@@ -100,7 +100,7 @@ export class CastHero {
     }
     this.actions.idle?.play();
     this.meshy = !!this.nodes.Spine1; if (this.nodes.Hips) this.hipY0 = this.nodes.Hips.position.y;
-    if (this.meshy && this.actions.jump) { this.actions.skydive = this.actions.fall; this.actions.fall = this.actions.jump; }   // Meshy's Fall1 is a face-down skydive: in the air he uses the jump clip, held
+    if (this.meshy && this.actions.jumpopen) { this.actions.skydive = this.actions.fall; this.actions.hop = this.actions.jump; this.actions.jump = this.actions.fall = this.actions.jumpopen; }   // Meshy's Fall1 is a face-down skydive: in the air he uses the jump clip, held
     if (this.name === 'Dad' && !this.meshy) this.slimUnderSleeves();
   }
 
@@ -224,13 +224,13 @@ export class CastHero {
     b.quaternion.slerp(this.q.setFromEuler(this.e.set(x, y, z)), w);
   }
 
-  /** Meshy Dad in the air: Meshy's Regular Jump held on its airborne part. Going up = knees tucked, arms out (0.85 s);
-   *  coming down = legs reaching for the seat (1.1 s). Nothing layered on top. */
+  /** Meshy Dad in the air: Meshy's Jump with Arms Open held on its airborne part, face up to the camera. Going up = arms
+   *  high, legs hanging (1.47 s); coming down = arms out, knees up (1.7 s). Nothing layered on top. */
   private meshyAir() {
-    const on = this.airVy !== null && (this.pose === 'jump' || this.pose === 'fall' || this.pose === 'land'), a = this.actions.jump; if (!a) return;
+    const on = this.airVy !== null && (this.pose === 'jump' || this.pose === 'fall' || this.pose === 'land'), a = this.actions.jump; if (!a) return;   // jump/fall both point at the held clip (setup)
     if (!on) { if (a.timeScale === 0) a.timeScale = 1; return; }
     if (this.clip !== 'jump' && this.clip !== 'fall') this.crossTo('jump', 0.1);
-    a.timeScale = 0; a.time = THREE.MathUtils.mapLinear(THREE.MathUtils.clamp(this.airVy!, -9, 6), 6, -9, 0.85, 1.12);
+    a.timeScale = 0; a.time = THREE.MathUtils.mapLinear(THREE.MathUtils.clamp(this.airVy!, -9, 6), 6, -9, 1.47, 1.7);
   }
   private airLayer(dt: number) {
     this.landT += dt;
