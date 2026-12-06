@@ -116,6 +116,18 @@ export const LOOKS = {
     eye: '#24160f', brow: '#33241b', lip: '#9a5a52', quality: 1, browThick: 1.5,
     faceW: 1.05, jawW: 1.05, faceLen: 1.0, chin: 1.05, eyeSize: 0.92, eyeGap: 1.02, eyeY: 0, browY: 0.1, browTilt: -0.2, nose: 1.25, mouthW: 0.95, smile: 0.55, blush: 0.9, soft: 1,
   },
+  // 2026-12-06: the in-game Dad goes back to the old model (Luke: "i loved the way he moved in game when you drew him 3d"),
+  // dressed like Luke's Meshy pictures: front cap with the orange patch, muted red flannel untucked, light worn jeans
+  // (not rolled), grey socks with the red band, smudges
+  dadWork: {
+    skin: '#e6b998', blush: '#dd9a86', hair: '#3a2a20', hairHi: '#5a4232',
+    shirt: '#86302a', shirtTrim: '#86302a', plaid: '#4a1918', shirtHem: 0.64, hem: 0.115, shorts: '#7896b8', belly: 0.65, fit: 1, jeans: 1, smudge: 1,
+    trucker: '#27405e', truckerFront: '#efe7d3', truckerPatch: '#d9892b', beard: 1,
+    socks: '#9a9da1', sockToe: '#efe9dc', sockBand: '#b3352b',
+    shoe: '#9a9da1', shoeSole: '#9a9da1', shoeStripe: '#9a9da1', jet: '#ff9a3c',
+    eye: '#24160f', brow: '#33241b', lip: '#9a5a52', quality: 1, browThick: 1.5,
+    faceW: 1.05, jawW: 1.05, faceLen: 1.0, chin: 1.05, eyeSize: 0.92, eyeGap: 1.02, eyeY: 0, browY: 0.1, browTilt: -0.2, nose: 1.25, mouthW: 0.95, smile: 0.55, blush: 0.9, soft: 1,
+  },
   // Mom: brunette, long soft waves, a fitted knee-length dress with a flared skirt, flats.
   mom: {
     skin: '#f1c6a8', blush: '#ea9a8e', hair: '#4b2c1d', hairHi: '#8a5a3c',
@@ -139,7 +151,7 @@ const tint = (c, t = 0.35) => '#' + new THREE.Color(c).lerp(new THREE.Color('#ff
 // Base proportions are Keira's (about 1.31 m). Mila is the same build scaled
 // to a 6-year-old (shorter body, relatively bigger head).
 function girlFrame(who, look = {}) {
-  const EXTRA = { thimble: [[0.98, 0.94, 0.98], 1.02, 1.0], quill: [[0.96, 1.34, 0.96], 1.04, 1.0], brine: [[1.2, 1.1, 1.15], 1.1, 1.18], dad: [[1.3, 1.33, 1.18], 1.07, 1.2], dadClassic: [[1.3, 1.33, 1.18], 1.07, 1.2], mom: [[0.95, 1.27, 0.96], 1.02, 0.93] };
+  const EXTRA = { thimble: [[0.98, 0.94, 0.98], 1.02, 1.0], quill: [[0.96, 1.34, 0.96], 1.04, 1.0], brine: [[1.2, 1.1, 1.15], 1.1, 1.18], dad: [[1.3, 1.33, 1.18], 1.07, 1.2], dadClassic: [[1.3, 1.33, 1.18], 1.07, 1.2], dadWork: [[1.3, 1.33, 1.18], 1.07, 1.2], mom: [[0.95, 1.27, 0.96], 1.02, 0.93] };
   if (EXTRA[who]) {
     let [sb, sh, rb] = EXTRA[who];
     // the Couch World Studio's body dials (2026-12-05): taller, wider, a bigger head, chunkier arms and legs
@@ -812,6 +824,18 @@ function girlParts(who, look, F) {
       return out;
     } });
 
+  // 2026-12-06 (Luke: the in-game Dad goes back to this model, dressed like his Meshy pictures): a working dad's smudges,
+  // soft dark grease blotches on the shirt and the jeans. look.smudge = how many and how strong (0..1)
+  if (look.smudge) {
+    const blobs = [], rnd = ((seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647)(7);
+    const box = [[-0.2, 0.2], [0.12, 0.98], [-0.17, 0.17]];
+    for (let i = 0; i < 80; i++) blobs.push({ c: S([box[0][0] + rnd() * (box[0][1] - box[0][0]), box[1][0] + rnd() * (box[1][1] - box[1][0]), box[2][0] + rnd() * (box[2][1] - box[2][0])]), r: (0.022 + 0.034 * rnd()) * rb, k: 0.6 + 0.35 * rnd() });
+    const dirt = hex('#2e2b1e'), W = (p) => { let w = 0; for (const b of blobs) { const d = Math.hypot(p[0] - b.c[0], p[1] - b.c[1], (p[2] - b.c[2]) * 0.35) / b.r; if (d < 1.6) w = Math.max(w, b.k * (1 - smooth(0.35, 1.0 + 0.35 * Math.sin(p[0] * 190 + p[1] * 230), d))); } return w * look.smudge; };
+    for (const pt of parts) if (['shirt', 'shorts', 'placket', 'pockets', 'flaps'].includes(pt.name)) {
+      const f = pt.color ?? ((c) => () => c)(hex(pt.colorHex));
+      const kk = pt.name === 'shorts' ? 0.7 : 1; pt.color = (p) => mix(f(p), dirt, W(p) * kk);
+    }
+  }
   if (look.jeans && F.grown) {
     // round 14: the jeans rolled up once at the ankle, the paler inside of the denim showing
     const cuC = hex(look.shorts).map((v) => Math.min(1, v * 1.35 + 0.05)), cOps = [];
