@@ -667,33 +667,97 @@ export class CastHero {
   // pictures, one per pose, always facing the camera. The 3D Dad still runs underneath (hidden), so every bit of game
   // code that moves him keeps working; this only picks which picture shows.
   // the pictures go through the build (assets/), so the test link carries them
-  private static PICS = (import.meta as any).glob('./dad2d/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-  private spr?: THREE.Sprite; private sprTex: Record<string, THREE.Texture> = {}; private sprK = '';
+  private static PICS = (import.meta as any).glob('./dad2d/*.{png,webp}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+  private spr?: THREE.Sprite; private sprOld?: THREE.Sprite; private sprTex: Record<string, THREE.Texture> = {}; private sprK = '';
+  /** round 2D-2: the step of the couch entry/exit Dad is on (main.ts actApply), so the right picture shows while he goes in */
+  sprHint = ''; sprSeatY = NaN;
+  private sprFade = 0; private sprFadeDur = 0.1; private sprS = 0; private sprSV = 0; private sprVy = 0; private sprLand = 0;
+  private sprX = NaN; private sprLean = 0; private sprHipY = NaN; private sprHipV = 0; private sprAir = '';
+  private sprV = new THREE.Vector3();
+  /** his face for the picker card and the ticket (the 3D snapshot would show the old Dad) */
+  static sprFace(style: string): string | undefined { return CastHero.PICS[`./dad2d/${style}-face.webp`] ?? CastHero.PICS[`./dad2d/${style}-face.png`]; }
   sprite2d(style: string) {
     const L = new THREE.TextureLoader();
-    for (const k of ['stand', 'up', 'top', 'down', 'land', 'sit', 'sitrest', 'kick', 'hit', 'dive']) { const u = CastHero.PICS[`./dad2d/${style}-${k}.png`]; if (!u) continue; const t = L.load(u); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; this.sprTex[k] = t; }
-    const m = new THREE.SpriteMaterial({ map: this.sprTex.stand, toneMapped: false, transparent: true, alphaTest: 0.04, depthWrite: false });
-    this.spr = new THREE.Sprite(m); this.spr.name = 'Dad_2d'; this.root.add(this.spr);
+    for (const k of ['stand', 'up', 'top', 'down', 'land', 'sit', 'sitrest', 'kick', 'hit', 'dive']) { const u = CastHero.PICS[`./dad2d/${style}-${k}.webp`] ?? CastHero.PICS[`./dad2d/${style}-${k}.png`]; if (!u) continue; const t = L.load(u); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; this.sprTex[k] = t; }
+    // a touch warmer and darker than the raw picture, so he sits in the room's light with the rest of the family
+    const mk = () => new THREE.SpriteMaterial({ map: this.sprTex.stand, color: 0xfaf3ea, toneMapped: false, transparent: true, alphaTest: 0.04, depthWrite: false });
+    this.spr = new THREE.Sprite(mk()); this.spr.name = 'Dad_2d'; this.root.add(this.spr);
+    // the picture he was just in fades out over the new one, so a change of pose is a quick blend, not a snap
+    this.sprOld = new THREE.Sprite(mk()); this.sprOld.name = 'Dad_2d_old'; this.sprOld.renderOrder = 1; this.sprOld.visible = false; this.root.add(this.sprOld);
     if (this.model) this.model.visible = false;
     if (this.can) this.can.visible = false;
   }
-  private sprLayer() {
-    const sp = this.spr!; if (this.can) this.can.visible = false;
+  /** the couch's clip plane (main.ts), so the pictures are swallowed by the seat a bit at a time like the 3D Dad */
+  sprClip(pl: THREE.Plane) { for (const s of [this.spr, this.sprOld]) if (s) (s.material as THREE.SpriteMaterial).clippingPlanes = [pl]; }
+  // [height against his standing height, point of the picture that sits on the anchor (0 feet .. 1 top), anchor height / H]
+  private static SPR: Record<string, number[]> = { stand: [1, 0, 0], kick: [0.98, 0, 0], land: [0.84, 0, 0], up: [1.24, 0.45, 0.55], top: [0.98, 0.5, 0.55],
+    down: [0.8, 0.5, 0.52], hit: [1.05, 0.5, 0.52], dive: [1.2, 0.5, 0.55], sit: [0.76, 0.33, 0.5], sitrest: [0.76, 0.33, 0.5] };
+  // the same table for the couch entry, anchored on his hips: the point of the picture where his belt is
+  private static SPR_HIP: Record<string, number> = { stand: 0.5, land: 0.42, dive: 0.57, up: 0.45, top: 0.5, down: 0.5 };
+  private sprLayer(dt: number) {
+    const sp = this.spr!, mat = sp.material as THREE.SpriteMaterial; if (this.can) this.can.visible = false;
     const H = this.height * CAST_SCALE, air = this.airVy !== null && (this.pose === 'jump' || this.pose === 'fall' || this.pose === 'land');
-    const vy = this.airVy ?? 0;
-    let k = this.seat ? (this.sip > 0.3 ? 'sit' : 'sitrest') : this.moveK === 'kick' ? 'kick' : this.ov ? 'dive'
-      : this.dangle > 0.5 || this.flailT < this.flailDur ? 'hit' : this.flop > 0.5 ? 'down'
-      : this.crouch > 0.4 ? 'land' : air ? (vy > 4 ? 'up' : vy > -3 ? 'top' : 'down') : 'stand';
-    if (!this.sprTex[k]) k = ({ top: 'up', land: 'stand', sitrest: 'sit', hit: 'down', dive: 'down' } as Record<string, string>)[k] ?? 'stand';
-    if (k !== this.sprK) {
-      this.sprK = k; const t = this.sprTex[k]; (sp.material as THREE.SpriteMaterial).map = t; (sp.material as THREE.SpriteMaterial).needsUpdate = true;
-      // picture height against his standing height, and which point of the picture sits where
-      const [hk, cx, cy, y] = ({ stand: [1, 0.5, 0, 0], kick: [0.98, 0.5, 0, 0], up: [1.28, 0.5, 0.45, 0.55 * H], down: [0.78, 0.5, 0.5, 0.5 * H], sit: [0.76, 0.5, 0.33, 0.5 * H], sitrest: [0.76, 0.5, 0.33, 0.5 * H], top: [0.95, 0.5, 0.5, 0.55 * H], land: [0.82, 0.5, 0, 0], hit: [1.05, 0.5, 0.5, 0.5 * H], dive: [1.25, 0.5, 0.5, 0.6 * H] } as Record<string, number[]>)[k];
-      const img = t.image as HTMLImageElement | undefined, asp = img && img.width ? img.width / img.height : 0.6;
-      sp.scale.set(H * hk * asp, H * hk, 1); sp.center.set(cx, cy); sp.position.set(0, y, k === 'sit' || k === 'sitrest' ? 0.62 : 0);   // sat: brought forward so his legs come out over the cushion, not behind it
-      if (!img || !img.width) this.sprK = '';   // not loaded yet: size it again next frame
+    const vy = this.airVy ?? 0, t = this.time, act = !!this.ov && !!this.sprHint;
+    // ---- which picture
+    let k: string, hipAnchor = false, extraRot = 0, target = 0;
+    // a bounce: Dad's speed flips from coming down to going up. A split second squashed on the seat, then he springs up stretched.
+    if (air && vy - this.sprVy > 7 && vy > 3) { this.sprLand = 0.075; this.sprSV = -6.5; }
+    this.sprVy = vy; this.sprLand -= dt;
+    if (act) {
+      const h = this.sprHint; hipAnchor = true;
+      const hips = this.nodes.Hips; if (hips) { hips.getWorldPosition(this.sprV); }
+      const hy = this.sprV.y; if (isNaN(this.sprHipY)) this.sprHipY = hy;
+      this.sprHipV += ((hy - this.sprHipY) / Math.max(dt, 1e-3) - this.sprHipV) * Math.min(1, dt * 12); this.sprHipY = hy;
+      if (h === 'turn' || h === 'kneel') k = 'land';
+      else if (h === 'reach') { k = 'land'; extraRot = 0.12 + Math.sin(t * 9) * 0.05; }              // leaning over the back, feeling about
+      else if (h === 'headin' || h === 'over' || h === 'legs' || h === 'gone') { k = 'dive'; extraRot = Math.sin(t * 11) * (h === 'gone' ? 0.05 : 0.11); }   // legs kicking at nothing
+      else if (h === 'leap') { const v = this.sprHipV; k = v > 2.5 ? 'up' : v > -2 ? 'top' : 'down'; target = THREE.MathUtils.clamp(Math.abs(v) / 40, 0, 0.12); }
+      else if (h === 'sit') k = 'sitrest';
+      else k = 'stand';   // under, peek, headup, stand: coming up out of the slot
+      if (k === 'sitrest') hipAnchor = false;
+    } else {
+      this.sprHipY = NaN;
+      k = this.seat ? (this.sip > 0.3 ? 'sit' : 'sitrest') : this.moveK === 'kick' ? 'kick' : this.ov ? 'dive'
+        : this.dangle > 0.5 || this.flailT < this.flailDur ? 'hit' : this.flop > 0.5 ? 'down'
+        : this.sprLand > 0 || this.crouch > 0.4 ? 'land' : air ? this.sprAirK(vy) : 'stand';
+      if (air && k !== 'land') target = THREE.MathUtils.clamp(Math.abs(vy) / 45, 0, 0.13);   // fast = stretched out
     }
-    sp.material.rotation = -(this.dadRoll + this.flailRoll) * 0.5;
+    if (!this.sprTex[k]) k = ({ top: 'up', land: 'stand', sitrest: 'sit', hit: 'down', dive: 'down' } as Record<string, string>)[k] ?? 'stand';
+    const tex = this.sprTex[k], img = tex.image as HTMLImageElement | undefined;
+    if (!img || !img.width) return;   // not loaded yet
+    if (k !== this.sprK) {
+      // the old picture stays where it was and fades out on top
+      const o = this.sprOld!;
+      if (this.sprK) { const om = o.material as THREE.SpriteMaterial; om.map = mat.map; om.rotation = mat.rotation; om.opacity = 1; om.needsUpdate = true; o.scale.copy(sp.scale); o.center.copy(sp.center); o.position.copy(sp.position); o.visible = true;
+        this.sprFade = 1; const sat = (x: string) => x === 'sit' || x === 'sitrest'; this.sprFadeDur = sat(k) && sat(this.sprK) ? 0.14 : act ? 0.07 : 0.045; }
+      this.sprK = k; mat.map = tex; mat.needsUpdate = true;
+    }
+    if (this.sprFade > 0) { this.sprFade -= dt / this.sprFadeDur; const om = this.sprOld!.material as THREE.SpriteMaterial; om.opacity = Math.max(0, this.sprFade); if (this.sprFade <= 0) this.sprOld!.visible = false; }
+    // ---- squash and stretch: a springy wobble that overshoots (the bouncy part), on top of a stretch with speed
+    if (this.seat) target = 0.012 * Math.sin(t * 1.7);   // sat: just breathing
+    this.sprSV += (-330 * (this.sprS - target) - 11 * this.sprSV) * dt; this.sprS += this.sprSV * dt;
+    const s = THREE.MathUtils.clamp(this.sprS, -0.3, 0.3), sy = 1 + s, sx = 1 - 0.55 * s;
+    // ---- lean into the way he is going
+    const wx = this.root.getWorldPosition(this.sprV).x;
+    const vx = isNaN(this.sprX) ? 0 : (wx - this.sprX) / Math.max(dt, 1e-3); this.sprX = wx;
+    const lean = air && !act ? THREE.MathUtils.clamp(-vx * 0.03, -0.26, 0.26) : 0;
+    this.sprLean += (lean - this.sprLean) * Math.min(1, dt * 9);
+    // ---- size and place
+    const [hk, cy, ay] = CastHero.SPR[k], asp = img.width / img.height;
+    sp.scale.set(H * hk * asp * sx, H * hk * sy, 1);
+    if (hipAnchor) {
+      sp.center.set(0.5, CastHero.SPR_HIP[k] ?? 0.5);
+      const hips = this.nodes.Hips; if (hips) { hips.getWorldPosition(this.sprV); if (this.sprHint === 'headin' && !isNaN(this.sprSeatY)) this.sprV.y = this.sprSeatY + 0.08 * H;   /* head down the slot, bum and legs up over the cushion */ this.root.worldToLocal(this.sprV); sp.position.copy(this.sprV); }
+    } else {
+      sp.center.set(0.5, cy); sp.position.set(0, ay * H, k === 'sit' || k === 'sitrest' ? 0.62 : 0);   // sat: brought forward so his legs come out over the cushion, not behind it
+    }
+    mat.rotation = this.sprLean - (this.dadRoll + this.flailRoll) * 0.5 + extraRot;
+  }
+  /** up / top / down in the air, with a little give so he does not flicker between two pictures at the change-over */
+  private sprAirK(vy: number) {
+    const c = this.sprAir;
+    const k = vy > (c === 'top' ? 5 : 3.5) ? 'up' : vy > (c === 'down' ? -2 : -3.5) ? 'top' : 'down';
+    this.sprAir = k; return k;
   }
 
   private poseDid: PoseDid = [];
@@ -769,6 +833,6 @@ export class CastHero {
     this.flameLight.intensity = on ? f * 5 : 0;
     this.thrust = Math.max(0, this.thrust - dt * 2.2);
     this.canLayer();
-    if (this.spr) this.sprLayer();
+    if (this.spr) this.sprLayer(dt);
   }
 }
