@@ -16,6 +16,8 @@ hz=lo[2]+(hi[2]-lo[2])*0.5; sl=v[np.abs(v[:,2]-hz)<0.02*(hi[2]-lo[2])]
 cx=(sl[:,0].min()+sl[:,0].max())/2; cy=(sl[:,1].min()+sl[:,1].max())/2
 for x in o.data.vertices: x.co=((x.co[0]-cx)*s,(x.co[1]-cy)*s,(x.co[2]-lo[2])*s)
 o.data.update()
+import bmesh
+bm=bmesh.new(); bm.from_mesh(o.data); r=bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=0.0005); bm.to_mesh(o.data); bm.free(); print('welded, verts now',len(o.data.vertices))
 n=sum(len(p.vertices)-2 for p in o.data.polygons); m=o.modifiers.new('d','DECIMATE'); m.ratio=min(1,T/n)
 bpy.context.view_layer.objects.active=o; bpy.ops.object.modifier_apply(modifier='d')
 print('tris now',sum(len(p.vertices)-2 for p in o.data.polygons))

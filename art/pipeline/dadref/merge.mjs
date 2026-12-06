@@ -15,7 +15,7 @@ const pNode = P.getRoot().listNodes().find((n) => n.getName() === 'DadPic'), nNo
 const pSkinJ = pNode.getSkin().listJoints().map((n) => n.getName());
 const remap = pSkinJ.map((n) => names.indexOf(n));
 const prim = nNode.getMesh().listPrimitives()[0];
-const Ja = prim.getAttribute('JOINTS_0'), Wa = prim.getAttribute('WEIGHTS_0'), Pa = prim.getAttribute('POSITION');
+const Na = prim.getAttribute('NORMAL'), nv = [0, 0, 0]; const Ja = prim.getAttribute('JOINTS_0'), Wa = prim.getAttribute('WEIGHTS_0'), Pa = prim.getAttribute('POSITION');
 const N = Pa.getCount(), j = [], w = [], p = [];
 const jt = new Uint16Array(N * 4), wt = new Float32Array(N * 4); const good = [], bad = [];
 for (let i = 0; i < N; i++) { Ja.getElement(i, j); Wa.getElement(i, w); Pa.getElement(i, p); let s = 0;
@@ -30,14 +30,18 @@ const armIdx = new Set(names.map((n, i) => /Arm|Hand/.test(n) ? i : -1).filter((
 const lim = +(process.env.TORSO ?? 0.195), out0 = +(process.env.ARMX ?? 0.235);
 let fixed = 0;
 for (let i = 0; i < N; i++) { const q = pos(i), ax = Math.abs(q[0]); let kill = null;
+  const pit = +(process.env.PIT ?? 0); let armF = ax >= lim;
   if (ax < 0.12) kill = (k) => armIdx.has(k);   // the middle of him (neck, back of the hair, collar) never follows an arm
+  else if (pit && q[1] > +(process.env.PITLO ?? 1.05) && q[1] < pit && ax >= +(process.env.PITX ?? 0.16)) { // below the armpit, arms hanging close: the inside of the sleeve faces the body
+    Na.getElement(i, nv); const inward = nv[0] * Math.sign(q[0]) < -0.3; armF = inward || ax >= +(process.env.PITE ?? 0.185);
+    kill = armF ? (k) => !armIdx.has(k) : (k) => armIdx.has(k); }
   else if (ax < lim && q[1] > 0.6 && q[1] < +(process.env.TTOP ?? 1.42)) kill = (k) => armIdx.has(k);
   else if (ax > out0 && q[1] < 1.3 && q[1] > 0.6) kill = (k) => !armIdx.has(k);
   else if (ax > +(process.env.ARM2 ?? 9) && q[1] >= 1.3 && q[1] < 1.47) kill = (k) => !armIdx.has(k);
   if (!kill) continue; let s = 0;
   for (let k = 0; k < 4; k++) { if (kill(jt[i * 4 + k])) { if (wt[i * 4 + k] > 0) fixed++; wt[i * 4 + k] = 0; } s += wt[i * 4 + k]; }
   if (s > 1e-4) for (let k = 0; k < 4; k++) wt[i * 4 + k] /= s;
-  else { const side = q[0] >= 0 ? 'L' : 'R'; jt[i * 4] = names.indexOf(ax < lim ? (q[1] > 1.2 ? 'Chest' : q[1] > 0.98 ? 'Spine' : 'Hips') : (q[1] > 1.13 ? 'UpperArm_' : q[1] > 0.9 ? 'LowerArm_' : 'Hand_') + side); wt[i * 4] = 1; for (let k = 1; k < 4; k++) wt[i * 4 + k] = 0; } }
+  else { const side = q[0] >= 0 ? 'L' : 'R'; jt[i * 4] = names.indexOf(!armF ? (q[1] > 1.2 ? 'Chest' : q[1] > 0.98 ? 'Spine' : 'Hips') : (q[1] > 1.13 ? 'UpperArm_' : q[1] > 0.9 ? 'LowerArm_' : 'Hand_') + side); wt[i * 4] = 1; for (let k = 1; k < 4; k++) wt[i * 4 + k] = 0; } }
 console.log('weights cut', fixed);
 { // the whole face and beard move as one with the head (a Head/Neck split across the mouth opened a line when he looks round)
   const hi = +(process.env.HEADY ?? 1.56), lo = hi - 0.05, hI = names.indexOf('Head'), nI = names.indexOf('Neck'); let n2 = 0;
@@ -65,7 +69,7 @@ console.log('weights cut', fixed);
   const nb = Array.from({ length: N }, () => new Set()), ix = prim.getIndices().getArray();
   for (let t = 0; t < ix.length; t += 3) for (const [u, v] of [[ix[t], ix[t + 1]], [ix[t + 1], ix[t + 2]], [ix[t + 2], ix[t]]]) { nb[u].add(v); nb[v].add(u); }
   const NJ = names.length; let W = new Float32Array(N * NJ); for (let i = 0; i < N; i++) for (let k = 0; k < 4; k++) W[i * NJ + jt[i * 4 + k]] += wt[i * 4 + k];
-  const zone = (q) => q[1] > 1.1 && q[1] < 1.55 && Math.abs(q[0]) > 0.1 && Math.abs(q[0]) < 0.32;
+  const zone = (q) => q[1] > Math.max(1.1, +(process.env.PIT ?? 0) - 0.03) && q[1] < 1.55 && Math.abs(q[0]) > 0.1 && Math.abs(q[0]) < 0.32;
   const Z = []; for (let i = 0; i < N; i++) if (zone(pos(i))) Z.push(i);
   for (let it = 0; it < +(process.env.SMOOTH ?? 6); it++) { const W2 = W.slice(); for (const i of Z) { const n = [...nb[i]]; if (!n.length) continue; for (let j2 = 0; j2 < NJ; j2++) { let a2 = W[i * NJ + j2]; for (const m of n) a2 += W[m * NJ + j2]; W2[i * NJ + j2] = a2 / (n.length + 1); } } W = W2; }
   for (const i of Z) { const row = [...W.subarray(i * NJ, i * NJ + NJ)].map((v, j2) => [v, j2]).sort((a2, b2) => b2[0] - a2[0]).slice(0, 4); const s2 = row.reduce((a2, r) => a2 + r[0], 0); row.forEach(([v, j2], k) => { jt[i * 4 + k] = j2; wt[i * 4 + k] = v / s2; }); }
