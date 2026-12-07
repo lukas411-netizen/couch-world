@@ -1,12 +1,14 @@
 import type { Knobs } from './meta';
+import { noHassles } from './meta';
 import { SOLO } from './solo';
 // Platforms, pennies, hazards, power-ups and the level generator.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { makeFurniture, FindDef, pickFind, makeFindMesh, FINDS, KEY_M, SPECIAL } from './couch';
+import { makeFurniture, PLAT_STYLE, faceSeat, FindDef, pickFind, makeFindMesh, FINDS, KEY_M, SPECIAL } from './couch';
 import { makeBrickMan, makeCrumb, makeCrayon, updateLost } from './lost';
-import { makeThing, updateThing, Look, makeComb, makeZipper, Comb, COMB_STEP, makeKeys, Keys, homeThing, HomeKind, HOME_KINDS, makeSockWorm, makeLolly, makeBall, makeTeeth, updateStuff } from './stuff';
-import { coinMesh, CoinValue } from './coins';
+import { pickLife, makeLife, updateLife, isRider, type LifeDef } from './life';
+import { freshPuff, makeThing, updateThing, Look, makeComb, makeZipper, Comb, COMB_STEP, makeKeys, Keys, homeThing, HomeKind, HOME_KINDS, makeSockWorm, makeLolly, makeBall, makeTeeth, updateStuff } from './stuff';
+import { coinMesh, CoinValue, pennyAura, pennyShimmer } from './coins';
 
 export type PType = 'normal' | 'moving' | 'crumble' | 'spring' | 'star' | 'boostgap' | 'popcorn' | 'fork' | 'spoon' | 'bunny';
 
@@ -36,7 +38,7 @@ export interface Platform {
 // "bolt" is the old name for the coin; it is a penny now.
 export interface Bolt { x: number; y: number; m: THREE.Object3D; alive: boolean; t: number; vx?: number; vy?: number; v: CoinValue }
 
-export type HazardKind = 'buzzer' | 'peeper' | 'moth' | 'snapper' | 'lantern' | 'brick' | 'crumb' | 'crayon' | 'sock' | 'lolly' | 'ball' | 'teeth';
+export type HazardKind = 'buzzer' | 'peeper' | 'moth' | 'snapper' | 'lantern' | 'brick' | 'crumb' | 'crayon' | 'sock' | 'lolly' | 'ball' | 'teeth' | 'life';
 export interface Hazard {
   kind: HazardKind; x: number; y: number; vx: number; m: THREE.Group; alive: boolean; t: number; range: [number, number];
   open?: boolean;          // snapper: jaws open = it bites, closed = safe to stomp
@@ -49,9 +51,15 @@ export interface Hazard {
   lure?: boolean;          // lanternfish: its lure still has pennies to give
   seen?: boolean;          // logged in the Book of Weird Things
   fly?: number;            // kicked: sideways speed as it sails off
+  big?: number;            // round 19: drawn this many times bigger (Couch World), and its reach grows with it
+  lift?: number;           // ...and how far that moves its middle up (creatures that stand on a seat grow from the feet)
+  life?: string; sfxT?: number; dv?: number;   // which hassle, when it next makes its noise, how fast it is dropping once stomped           // round 19, the root story: which everyday hassle this is (life.ts)
+  shape?: [number, number, number, number][];   // round 21: where it is solid, slice by slice, about its own middle (life.ts lifeBoxes)
+  home?: [number, number, number];             // round 21: a floating hassle keeps near here (x, y, 0 = drifts sideways / 1 = up and down)
+  armed?: boolean;         // round 19: holds a weapon out in front, so it reaches further the way it is going
 }
 // 'rocket' is Jet Set Go's. In Couch World the big boost is 'home': a lost thing that somebody has gone looking for.
-export type PowerKind = 'magnet' | 'rocket' | 'home';
+export type PowerKind = 'magnet' | 'rocket' | 'home' | 'puff';
 export interface Power { kind: PowerKind; x: number; y: number; m: THREE.Group; alive: boolean; t: number; home?: HomeKind }
 // something lost down the couch, to bring back to the house
 export interface Find { def: FindDef; x: number; y: number; m: THREE.Group; alive: boolean; t: number }
@@ -196,6 +204,7 @@ export function makePenny(x: number, y: number, v: CoinValue = 1): Bolt {
   const g = coinMesh(v);
   g.position.set(x, y, 0);
   if (SOLO && v === 1) g.scale.setScalar(1.3);   // round 11: a penny is rare now, so it is bigger and easy to spot
+  if (SOLO) pennyAura(g);
   return { x, y, m: g, alive: true, t: Math.random() * 6, v };
 }
 
@@ -234,8 +243,38 @@ const FLUFF = (() => {
   g.computeVertexNormals();
   return g;
 })();
+// Round 19 (Luke: "keep them simple", "lose the eyeball"): in Couch World the dust bunny is just that. A ball of grey fluff,
+// two floppy ears, two small black eyes and a pink nose. It floats from side to side and does not come after anybody.
+function makeDustBunny(x: number, y: number, range: [number, number], golden: boolean): Hazard {
+  const m = new THREE.Group();
+  const fur = golden
+    ? new THREE.MeshPhysicalMaterial({ color: 0xd8b050, roughness: 0.9, sheen: 1, sheenColor: new THREE.Color(0xffe8a0), emissive: 0x3a2400, emissiveIntensity: 0.5 })
+    : new THREE.MeshPhysicalMaterial({ color: 0x8d8794, roughness: 1, sheen: 0.8, sheenColor: new THREE.Color(0xd8d0e0), emissive: 0x2a2630, emissiveIntensity: 0.5 });
+  m.add(new THREE.Mesh(FLUFF, fur));
+  for (let i = 0; i < 7; i++) {   // stray hairs and threads sticking out
+    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.22, 3), glow(golden ? 0xffe8a0 : 0xd8d0e0));
+    const a = i / 7 * Math.PI * 2 + 0.4; h.position.set(Math.cos(a) * 0.36, Math.sin(a) * 0.36, -0.05); h.rotation.z = a - Math.PI / 2 + 0.3; m.add(h);
+  }
+  const face = new THREE.Group(); m.add(face);
+  const black = new THREE.MeshBasicMaterial({ color: 0x15121a }), white = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  for (const s of [-1, 1]) {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), black); e.position.set(s * 0.12, 0.05, 0.31); e.scale.z = 0.6; e.name = s < 0 ? 'eL' : 'eR'; face.add(e);
+    const g = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), white); g.position.set(s * 0.12 + 0.018, 0.07, 0.345); face.add(g);
+    const br = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.028, 0.02), black); br.position.set(s * 0.115, 0.125, 0.325); br.rotation.z = -s * 0.45; face.add(br);   // a cross little frown, so nobody mistakes it for a friend
+  }
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), new THREE.MeshBasicMaterial({ color: golden ? 0xff8a5a : 0xf2a0b4 })); nose.position.set(0, -0.035, 0.345); nose.scale.set(1.2, 0.8, 0.6); face.add(nose);
+  const earM = new THREE.MeshPhysicalMaterial({ color: golden ? 0xc89a40 : 0x7d7784, roughness: 1, sheen: 0.8, sheenColor: new THREE.Color(0xd8d0e0), emissive: 0x2a2630, emissiveIntensity: 0.5 });
+  for (const s of [-1, 1]) {
+    const w = new THREE.Group(); w.name = s < 0 ? 'wL' : 'wR';
+    const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.32, 4, 8), earM); ear.position.y = 0.2; ear.scale.z = 0.5; w.add(ear);
+    w.position.set(s * 0.14, 0.26, -0.05); w.rotation.z = -s * 0.35; m.add(w);
+  }
+  m.position.set(x, y, 0);
+  return { kind: 'peeper', rare: golden ? 'golden' : undefined, x, y, vx: 0.8 * (Math.random() < 0.5 ? -1 : 1), m, alive: true, t: Math.random() * 5, range, parts: { face, wL: m.getObjectByName('wL')!, wR: m.getObjectByName('wR')! } };
+}
 // The Peeper (now a dust bunny): a clump of fluff with one heavy-lidded eye. It drifts after you and never stops staring.
 export function makePeeper(x: number, y: number, range: [number, number], golden = false): Hazard {
+  if (SOLO) return makeDustBunny(x, y, range, golden);
   const m = new THREE.Group();
   // a dust bunny: a clump of fluff and lint with one big staring eye
   const ball = new THREE.Mesh(FLUFF, golden
@@ -406,6 +445,13 @@ export function makePower(kind: PowerKind, x: number, y: number, home?: HomeKind
     m.position.set(x, y, 0);
     return { kind, x, y, m, alive: true, t: 0 };
   }
+  if (kind === 'puff') {
+    // round 17: a fresh cheese puff, turning slowly in the air
+    const wob = new THREE.Group(); wob.name = 'wob'; wob.add(freshPuff()); m.add(wob);
+    m.add(new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.022, 6, 32), glowRing));
+    m.position.set(x, y, 0);
+    return { kind, x, y, m, alive: true, t: 0 };
+  }
   if (kind === 'home') {
     // a lost thing on its way home: it glows, it hums, and it will not wait
     const it = homeThing(home ?? 'kite'); it.scale.setScalar(0.62); it.position.y = -((it.userData.cy as number) ?? 1) * 0.62; it.name = 'item';
@@ -452,6 +498,10 @@ export const SNAP_CYCLE = 3.0, SNAP_OPEN = 1.6;
 // ---------- level generator ----------
 /** the most one piece may sit above the last solid one: a normal bounce tops out at 3.75 */
 export const MAX_STEP = 3.25;
+const SPRING_CLEAR = 8;    // no spring within this far below or above a hassle (16 m), so it has to be steered round or stomped
+const HASSLE_CLEAR = 3.6;   // clear air kept over a hassle (a plain bounce tops out 3.9 above a seat, so Dad can always come down on it)
+const ALL_KINDS = typeof location !== 'undefined' && new URLSearchParams(location.search).get('kinds') === 'all';   // ?kinds=all: every old kind of seat again, to compare
+const RIDER_STEP = 2.6;   // the most a hassle's seat sits above the one below it (round 20)
 /** No near misses (Luke): a jump that tops out up to CATCH short of a seat it is under still makes it (main.ts reachG).
  *  Above that, a seat straight overhead would still look nearly reachable until it clears her head and hands by a good way,
  *  so the generator keeps any seat in that band off to the side of the seats below it. */
@@ -461,7 +511,39 @@ const THINGS: [string, number][] = [['fork', 5], ['remote', 9], ['spoon', 14], [
   // round 4 (Luke 2026-12-01), the standalone only: heights here are world units (metres / 2)
   ...(SOLO ? [['wrap', 8], ['band', 12], ['footrest', 25], ['slipper', 35], ['battery', 45], ['quarter', 60], ['zipper', 75]] as [string, number][] : [])];
 // creatures: [kind, how common, first height]
-const CREATURES: [HazardKind, number, number][] = [['peeper', 0.12, 0], ['moth', 0.11, 0], ['crumb', 0.11, 0], ['crayon', 0.11, 0], ['brick', 0.1, 0], ['snapper', 0.11, 0], ['sock', 0.1, 0], ['lolly', 0.09, 0], ['ball', 0.09, 30], ['teeth', 0.08, 40], ['lantern', 0.08, 90]].filter(([k]) => !(SOLO && k === 'teeth')) as [HazardKind, number, number][];   // Grandpa is not in the standalone
+const CREATURES: [HazardKind, number, number][] = [['peeper', 0.12, 0], ['moth', 0.11, 0], ['crumb', 0.11, 0], ['crayon', 0.11, 0], ['brick', 0.1, 0], ['snapper', 0.11, 0], ['sock', 0.1, 0], ['lolly', 0.09, 0], ['ball', 0.09, 30], ['teeth', 0.08, 40], ['lantern', 0.08, 90]].filter(([k]) => !(SOLO && (k === 'teeth' || k === 'lantern'))) as [HazardKind, number, number][];   // round 19 (Luke: "keep them simple"): the lint angler and its lure are out of Couch World too   // Grandpa is not in the standalone
+// ---- round 19 (Luke: "They need to be bigger and stand out. You don't see them, they kind of blend in because there's so
+// much other stuff in the scene"): every creature in Couch World is drawn bigger (growing from its feet if it stands on a
+// seat), sits in a soft red glow that nothing else in the couch has, and draws with the players, in front of the scenery.
+// [times bigger, where its feet are below its middle, glow size]
+const BIG: Partial<Record<HazardKind, [number, number, number]>> = { peeper: [1.5, 0, 2.3], moth: [1.2, 0, 2.6], crumb: [1.45, 0, 2.3], crayon: [1.4, 0, 2.3], ball: [1.2, 0, 2.3], sock: [1.6, -0.13, 2.0], snapper: [1.3, 0, 2.4], brick: [1, 0, 3.0], life: [1, 0, 2.7] };
+const GLOW_ON = new URLSearchParams(location.search).has('glow');   // the old red glow, kept only for comparing
+let dangerTex: THREE.CanvasTexture | null = null;
+function dangerGlow(size: number) {
+  if (!dangerTex) {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!;
+    const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,70,50,0.95)'); r.addColorStop(0.45, 'rgba(255,50,40,0.5)'); r.addColorStop(1, 'rgba(255,40,30,0)');
+    g.fillStyle = r; g.fillRect(0, 0, 128, 128); dangerTex = new THREE.CanvasTexture(c); dangerTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: dangerTex, transparent: true, depthWrite: false, opacity: 0.8 }));
+  sp.scale.setScalar(size); sp.position.z = -0.6; sp.name = 'danger'; return sp;
+}
+export function standOut(h: Hazard) {
+  const b = BIG[h.kind]; if (!b || h.big) return h;
+  const [k, feet, glow] = b, inner = new THREE.Group(); inner.name = 'big';
+  for (const c of [...h.m.children]) inner.add(c);
+  inner.scale.setScalar(k); inner.position.y = feet * (1 - k); h.m.add(inner);
+  h.big = k; h.lift = (h.lift ?? 0) + feet * (1 - k);
+  // round 33 (Luke: "remove the red glow from the enemy guys... whatever you've done with the vacuum copy that"): no glow.
+  // The vacuum reads because it is glossy, strongly coloured plastic with dark trim. Every hassle gets that finish.
+  if (GLOW_ON) { const sp = dangerGlow(glow); sp.position.y = h.lift + (h.kind === 'snapper' ? 0.3 : 0); h.m.add(sp); }
+  else h.m.traverse((o) => { const mt = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial | undefined; if (!mt || !mt.isMeshPhysicalMaterial || mt.transparent || mt.userData.pop) return; mt.userData.pop = 1;
+    const c = { h: 0, s: 0, l: 0 }; mt.color.getHSL(c); if (c.s > 0.12) mt.color.setHSL(c.h, Math.min(1, c.s * 1.25), c.l);
+    mt.roughness = Math.min(mt.roughness, 0.2); mt.clearcoat = 1; mt.clearcoatRoughness = Math.min(mt.clearcoatRoughness, 0.1); mt.emissive.copy(mt.color); mt.emissiveIntensity = Math.max(mt.emissiveIntensity, 0.2); });
+  h.m.traverse((o) => o.layers.set(1));   // main.ts HERO_LAYER
+  return h;
+}
+const ARMED_FROM = 75;   // world units (150 m): below this nobody carries anything
 const RIDERS: HazardKind[] = ['snapper', 'brick', 'sock', 'lolly'];
 export class Level {
   platforms: Platform[] = [];
@@ -492,6 +574,8 @@ export class Level {
   silverRate = 1;        // quarters, times
   magnetRate = 1;        // penny magnets, times
   private lastFade = false;
+  /** where the camera is (main.ts sets it each frame): round 20, every seat seen from the same side */
+  view = { x: 0, y: 0, d: 14 };
   topY = 0;
   sinceStar = 0;
   colorI = 0;
@@ -509,11 +593,21 @@ export class Level {
     for (const c of this.combs) this.scene.remove(c.m);
     for (const k of this.keys) this.scene.remove(k.m);
     this.platforms = []; this.bolts = []; this.hazards = []; this.powers = []; this.finds = []; this.combs = []; this.keys = [];
-    this.topY = startY; this.sinceStar = 0; this.sinceFind = 8; this.keyOut = false; this.sinceThing = 2; this.sincePenny = 0; this.nextPenny = 6; this.crowdAt = startY + 50 + this.rand() * 30; this.deck = []; this.sinceHome = 0; this.nextHome = 60 + this.rand() * 60; this.sinceKeys = 0; this.nextKeys = 40 + this.rand() * 120;
+    this.topY = startY; this.sinceStar = 0; this.sinceFind = 8; this.keyOut = false; this.sinceThing = 2; this.sincePenny = 0; this.nextPenny = 6; this.crowdAt = startY + 50 + this.rand() * 30; this.deck = []; this.sinceHome = 0; this.nextHome = 60 + this.rand() * 60; this.sinceKeys = 0; this.nextKeys = 40 + this.rand() * 120; this.sincePuff = 0; this.nextPuff = 30 + this.rand() * 190;   /* Luke 2026-12-07: ONE cheese puff a climb, somewhere in the first 500 m (60-440 m up) */
     this.spots = []; this.bands = []; this.longGap = false; this.reachY = startY; this.placedSp.clear();
+    this.rows = 0; this.hzN = 0; this.nextHz = this.quiet ?? 30 + Math.floor(this.rand() * 11); this.recent = [];
+  }
+
+  /** round 17: back to a rest stop. Everything is cleared and the climb is built again from that one seat up. */
+  restartAt(x: number, y: number, w: number) {
+    this.reset(y);
+    const p = this.add('normal', x, y, w);
+    this.topY = y; this.reachY = y; this.lastX = x; this.claim(x, y + 0.75, 0.9);
+    return p;
   }
 
   add(type: PType, x: number, y: number, w: number, look?: Look, side = 1) {
+    if (PLAT_STYLE === 'b' && this.weird && type === 'normal' && !look) look = (['remote', 'book', 'tray'] as Look[])[this.colorI % 3];   // round 20 picture option: Dad's stuff
     const p = look ? makeThing(look, type, x, y, w, this.colorI++, side) : this.weird ? makeFurniture(type, x, y, w, this.colorI++) : makePlatform(type, x, y, w, this.colorI++);
     if (type === 'moving') p.vx = (this.rand() < 0.5 ? -1 : 1) * (1.2 + Math.min(2, y / 300));
     this.platforms.push(p);
@@ -522,7 +616,7 @@ export class Level {
   }
 
   addBolt(x: number, y: number, v: CoinValue = 1) {
-    const b = makePenny(x, y, v);
+    const b = makePenny(x, y, SOLO ? 1 : v);
     this.bolts.push(b);
     this.scene.add(b.m);
   }
@@ -530,9 +624,13 @@ export class Level {
   // ---- spacing: nothing is ever placed on top of anything else ----
   kind = false;              // round 9: a kinder first 100 m (set by main.ts before reset)
   private longGap = false;
+  // round 21 (Luke: "like doodle jump where there's like 30-40 jumps before you see an enemy then it starts ramping up"): hassles
+  // are counted in rows of seats, not rolled per seat. rows = seats laid this climb, nextHz = the row the next hassle is due on,
+  // hzN = how many so far (they come closer together as it grows), recent = the last two kinds (never the same one close together).
+  rows = 0; hzN = 0; nextHz = 35; recent: string[] = []; quiet: number | null = null;
   private reachY = 0;        // the highest solid piece so far: the next one must be within MAX_STEP of it
   private sinceThing = 0;    // how far since the last lost thing stood in for a seat
-  private sincePenny = 0; private nextPenny = 8; private crowdAt = 70; private lastX = 0;   // round 11: the standalone's rare pennies
+  private sincePenny = 0; private nextPenny = 8; private crowdAt = 70; private lastX = 0; private sincePuff = 0; private nextPuff = 20;   // round 11: the standalone's rare pennies
   private sinceKeys = 0; private nextKeys = 0;    // Grandpa's car keys: every 650 to 1000 m
   private sinceHome = 0; private nextHome = 60;   // how far since the last lost thing going home, and when the next is due
   private deck: string[] = [];   // the lost things, shuffled: each turns up once before any comes round again
@@ -553,8 +651,19 @@ export class Level {
   }
   private claim(x: number, y: number, r: number) { this.spots.push({ x, y, r }); }
   /** would a seat here hang just out of reach straight above a seat below it? */
+  /** round 27 (Luke: "we can't have a platform spawn right above a hassles head for x amount of vertical space. then you can't
+   *  stomp him"): would a seat here sit over a hassle, inside the clear air kept above its head? */
+  overHassle(x: number, y: number, w: number): Hazard | null {
+    if (!SOLO) return null;
+    for (let i = this.hazards.length - 1, n = 0; i >= 0 && n < 6; i--, n++) {
+      const h = this.hazards[i]; if (!h.life || !h.alive) continue;
+      const dy = y - h.y;
+      if (dy > 0.2 && dy < HASSLE_CLEAR && Math.abs(x - h.x) < w / 2 + 0.65) return h;
+    }
+    return null;
+  }
   nearMiss(x: number, y: number, w: number) {
-    const lo = APEX + CATCH, hi = lo + MISS_BAND;
+    const lo = SOLO ? APEX - 0.15 : APEX + CATCH, hi = APEX + CATCH + MISS_BAND;   // round 22: no help up any more, so 'just out of reach' starts at the top of a plain bounce
     for (let i = this.platforms.length - 1, n = 0; i >= 0 && n < 12; i--, n++) {
       const p = this.platforms[i];
       if (p.broken || p.type === 'moving') continue;
@@ -568,12 +677,13 @@ export class Level {
     if (!this.weird) return 1;
     const r = this.rand();
     const sv = this.bias?.(y * 2).silver ?? 0;
+    if (SOLO) return 1;   // buttons: every one is worth one (Luke 2026-12-05)
     if (SOLO) return y > 8 && r < (0.04 + sv * 0.6) * this.silverRate ? 25 : 1;   // round 11: few coins, so a bigger share of them silver   // the standalone has no dimes (Luke 2026-12-01): silver is a quarter
     return y > 20 && r < 0.014 + sv * 0.25 ? 25 : y > 8 && r < 0.062 + sv ? 10 : 1;
   }
   // a coin, only if its spot is free (returns whether it was placed)
   tryBolt(x: number, y: number, v?: CoinValue) {
-    const val = v ?? this.coinValue(y), r = val === 25 ? 0.38 : 0.26;
+    const val: CoinValue = SOLO ? 1 : v ?? this.coinValue(y), r = val === 25 ? 0.38 : 0.26;   // Luke 2026-12-07: one kind of button only, the red one (no silver coins)
     if (!this.free(x, y, r)) return false;
     this.addBolt(x, y, val); this.claim(x, y, r);
     return true;
@@ -601,12 +711,17 @@ export class Level {
       const kn = this.knobs?.(h * 2) ?? null;
       // round 11 (Luke: "slow the overall pace down... time to think"): in the standalone the seats sit further apart, so a
       // bounce lands where you meant it to, with a short crowded stretch now and then (every 120 to 200 m, about 20 m long)
-      const crowd = !SOLO || warm || (h >= this.crowdAt && h < this.crowdAt + 10);
+      const crowd = !SOLO || (h >= this.crowdAt && h < this.crowdAt + 10);
       if (SOLO && h >= this.crowdAt + 10) this.crowdAt = h + 60 + R() * 40;
-      let gap = crowd ? 1.6 + d * 1.0 + R() * 0.5 + (kn?.gapAdd ?? 0)   // 3.25 at most: a normal bounce (3.75 high) always makes it
-        : 2.0 + d * 0.75 + R() * 0.35 + (kn?.gapAdd ?? 0);   // never more than the old widest (3.1)
+      // round 17 (Luke: "sometimes at least in the beginning theres like 10 platforms stacked. they should be spread out a
+      // bit more"): the busy stretches and the first 100 m start wider apart, and the calm stretches are as roomy at 0 m
+      // as at 500 m. Never past 3.2, so a normal bounce (3.75 high) always makes it.
+      let gap = !SOLO ? 1.6 + d * 1.0 + R() * 0.5 + (kn?.gapAdd ?? 0)
+        : crowd ? 2.05 + d * 0.8 + R() * 0.35 + (kn?.gapAdd ?? 0)
+        : 2.6 + d * 0.25 + R() * 0.35 + (kn?.gapAdd ?? 0);
+      gap = Math.min(gap, 3.2);
       let w = (THREE.MathUtils.lerp(1.6, 1.1, d) + R() * 0.25) * (kn?.narrow ?? 1) * (warm ? 1.18 : 1);
-      if (warm) gap = Math.min(gap, 1.95);
+      if (warm) gap = SOLO ? 2.3 + R() * 0.3 : Math.min(gap, 1.95);   // round 17: the kinder start is roomy too, just a bit closer
       if (!crowd) w *= 1.1;   // round 11: further apart, so a little wider: the same climb, just calmer   // slim enough that three sit side by side with air between
       let type: PType = 'normal';
       let look: Look | undefined, side = R() < 0.5 ? -1 : 1;
@@ -614,14 +729,16 @@ export class Level {
       const r = R();
       this.sinceStar += gap; this.sinceThing += gap;
       // Jet Set Go's star seat comes round often. In Couch World it is the warm breath from below: rare, and giant.
-      if (h > 60 && this.sinceStar > (this.weird ? 250 + R() * 100 : 130 + R() * 60)) { type = 'star'; this.sinceStar = 0; }
+      // round 20 (Luke: "too many at 18. i like safe sliding breaking and spring. we can add to it later"): cushions only come in those four
+      const four = SOLO && this.weird && !ALL_KINDS;   // whichever look the seats have (the original couches again since 2026-12-05)
+      if (!four && h > 60 && this.sinceStar > (this.weird ? 250 + R() * 100 : 130 + R() * 60)) { type = 'star'; this.sinceStar = 0; }
       else if (r < 0.07 + (h > 50 ? 0.05 : 0) + (this.bias?.(h * 2).spring ?? 0)) type = 'spring';
       else if (h > 30 && r < 0.13 + 0.16 * d + (kn?.moving ?? 0)) type = 'moving';
       else if (h > 60 && r < 0.2 + 0.31 * d + (kn?.moving ?? 0) + (kn?.crumble ?? 0)) type = 'crumble';
 
       // Now and then a lost thing stands in for the seat: a fork, a spoon, the old remote...
       let thing = '';
-      if (this.weird && type === 'normal' && h > 5 && this.sinceThing > (this.bias?.(h * 2).thing ? 4 : 8) + R() * 6) { thing = this.nextThing(h); this.sinceThing = 0; }
+      if (!four && this.weird && type === 'normal' && h > 5 && this.sinceThing > (this.bias?.(h * 2).thing ? 4 : 8) + R() * 6) { thing = this.nextThing(h); this.sinceThing = 0; }
       if (thing === 'comb' || thing === 'zipper') {
         // The comb is a ladder: touch it anywhere and she runs up the teeth. Its foot is within a normal bounce.
         const ch = 4.3, cx = THREE.MathUtils.clamp((R() * 2 - 1) * (hw - 1.1), -hw + 1.1, hw - 1.1), cy = Math.min(this.topY + gap, this.reachY + 2.9);
@@ -648,24 +765,32 @@ export class Level {
       else if (thing === 'quarter') { look = 'quarter'; w = 1.5; }
       else if (thing === 'battery') { type = 'moving'; look = 'battery'; w = 1.5; }
       else if (thing === 'slipper') { look = 'slipper'; w = 1.4; }
-      else if (this.weird && type === 'moving' && R() < 0.5) { look = 'card'; w = Math.max(w, 1.45); }
-      else if (this.weird && type === 'crumble' && R() < 0.5) look = 'puff';
+      else if (!four && this.weird && type === 'moving' && R() < 0.5) { look = 'card'; w = Math.max(w, 1.45); }
+      else if (!SOLO && !four && this.weird && type === 'crumble' && R() < 0.5) look = 'puff';   // Luke 2026-12-07: the only cheese puff is the one you pick up
       else if (this.weird && type === 'star') { look = 'breath'; w = Math.max(w, 1.7); }
       // a spring, a spoon or a dust bunny sometimes has a long empty stretch above it: only the bounce gets you there
+      // round 30 (Luke: "when a monster appears lets not have any springs spawning nearby. you should have to maneuve around it")
+      if (SOLO && type === 'spring' && this.hazards.some((z) => z.life && z.alive && z.y > this.topY - SPRING_CLEAR)) type = 'normal';
       const leap = (type === 'spring' && h > 50 && R() < 0.6) || (type === 'spoon' && R() < 0.6) || type === 'bunny' || (look === 'footrest' && R() < 0.7);
 
       // which creature, if any, comes with this piece. Flyers patrol a lane of their own in
       // the gap underneath it, so the gap is opened up to make room.
       let creature: '' | HazardKind = '';
-      if (h > (this.kind ? 40 : 25) && type === 'normal' && !thing && R() < (0.16 + d * 0.16) * (kn?.creature ?? 1)) {
+      this.rows++;
+      let lifeDef: LifeDef | null = null;
+      if (SOLO) {
+        if (this.rows >= this.nextHz && !noHassles(h * 2) && type === 'normal' && !thing && !this.platforms.slice(-10).some((q) => q.type === 'spring' && q.y > this.topY - SPRING_CLEAR)) { /* never just above a spring: it waits a row or two */ lifeDef = pickLife(h, this.recent, R()); creature = 'life'; }
+      } else if (h > (this.kind ? 40 : 25) && type === 'normal' && !thing && R() < (0.16 + d * 0.16) * (kn?.creature ?? 1)) {
         if (this.weird) {
           const fav = this.bias?.(h * 2).creature, wt = (c: [HazardKind, number, number]) => (c[0] === fav ? c[1] * 7 : c[1]);
           const ok = CREATURES.filter((c) => h >= c[2]); let k = R() * ok.reduce((s, c) => s + wt(c), 0);
           for (const c of ok) { k -= wt(c); if (k <= 0) { creature = c[0]; break; } }
         } else creature = 'buzzer';
       }
-      const rider = RIDERS.includes(creature as HazardKind);   // lives on the seat itself
+      const rider = lifeDef ? isRider(lifeDef) : RIDERS.includes(creature as HazardKind);   // lives on the seat itself
       if (this.longGap && !rider) creature = '';   // never widen a gap that is already a long one
+      if (four && rider) w = Math.max(w, 1.75);
+      if (four && type === 'spring') w = Math.max(w, 1.6);   // room to land beside the spring (a plain bounce)   // round 20: room to come down on a hassle, or beside it
       const flyer = creature !== '' && !rider;
       if (flyer) gap = Math.max(gap, 3.0);
       const gap0 = 1.6 + d * 1.0;
@@ -682,18 +807,24 @@ export class Level {
       // nudge it up, but never past what a normal bounce from the last solid piece can reach
       // (a worn cushion's solid neighbour sits 0.6 higher, and it is the one that has to be in reach)
       if (type === 'crumble') y = Math.min(y, this.reachY + MAX_STEP - 0.7);
-      const cap = type === 'crumble' ? y : Math.max(y, this.reachY + MAX_STEP);
-      const bad = () => this.boxHits(x, y, w, type === 'moving') || (type !== 'moving' && this.nearMiss(x, y, w));
+      // round 20: a seat with a hassle on it is never a full stretch up, so there is always air to come down on top of it
+      if (four && rider) y = Math.min(y, this.reachY + RIDER_STEP);
+      const cap = type === 'crumble' ? y : four && rider ? Math.max(y, this.reachY + RIDER_STEP) : Math.max(y, this.reachY + MAX_STEP);
+      const bad = () => this.boxHits(x, y, w, type === 'moving') || (type !== 'moving' && this.nearMiss(x, y, w)) || !!this.overHassle(x, y, w + (type === 'moving' ? 1.6 : 0));
       for (let i = 0; i < 14 && bad(); i++) {
         if (i % 2 === 0) { if (type === 'fork') side = -side; x = pickX(); }
         else y = Math.min(cap, y + 0.3);
       }
+      // still over a hassle after all that: put it just clear of it, on whichever side has the room
+      { const oh = this.overHassle(x, y, w + (type === 'moving' ? 1.6 : 0)); if (oh && type !== 'fork') { const d = w / 2 + 0.7 + (type === 'moving' ? 0.8 : 0), lim = hw - w / 2, a = oh.x - d, b = oh.x + d; x = a >= -lim && (b > lim || Math.abs(a - this.lastX) <= Math.abs(b - this.lastX)) ? a : Math.min(b, lim); } }
       if (type === 'crumble') {
         // a worn cushion only ever comes with a solid seat beside it, so falling back never strands you
         let x2 = THREE.MathUtils.clamp(-x + (R() - 0.5), -hw + 0.6, hw - 0.6);
         if (Math.abs(x2 - x) < w) x2 = x > 0 ? x - w - 0.8 : x + w + 0.8;
         x2 = THREE.MathUtils.clamp(x2, -hw + 0.6, hw - 0.6);
-        if (Math.abs(x2 - x) > w * 0.9 + 0.3 && !this.boxHits(x2, y + 0.6, w * 0.8) && !this.nearMiss(x2, y + 0.6, w * 0.8)) crumbleX2 = x2; else { type = 'normal'; look = undefined; }
+        // round 27: the solid neighbour keeps out of the clear air over a hassle too (it was the one seat in 33 that still got there)
+        { const oh = this.overHassle(x2, y + 0.6, w * 0.8); if (oh) { const d = w * 0.4 + 0.7; const c = [oh.x - d, oh.x + d].filter((v) => Math.abs(v) <= hw - 0.6 && Math.abs(v - x) > w * 0.9 + 0.3); if (c.length) x2 = c[0]; } }
+        if (Math.abs(x2 - x) > w * 0.9 + 0.3 && !this.boxHits(x2, y + 0.6, w * 0.8) && !this.nearMiss(x2, y + 0.6, w * 0.8) && !this.overHassle(x2, y + 0.6, w * 0.8)) crumbleX2 = x2; else { type = 'normal'; look = undefined; }
       }
       // the fork is stuck in at one side; the spoon's handle points whichever way has room
       if (type === 'spoon') side = x > 0 ? -1 : 1;
@@ -701,7 +832,7 @@ export class Level {
       if (kn && type === 'moving') p.vx *= kn.movingFast;
       // round 5 twists: a plain seat that drifts from side to side, or one that fades in and out (never two fading in a row)
       let twisted = false;
-      if (kn && type === 'normal' && !look && !creature) {
+      if (kn && !four && type === 'normal' && !look && !creature) {
         if (kn.fade > 0 && !this.lastFade && R() < kn.fade) { p.fade = R() * 4; twisted = true; }
         else if (kn.drift > 0 && R() < kn.drift) { p.drift = { x0: x, amp: Math.min(0.55, hw - w / 2 - Math.abs(x)) , ph: R() * 6 }; if (p.drift.amp < 0.15) p.drift = undefined; else twisted = true; }
       }
@@ -715,11 +846,11 @@ export class Level {
       }
       // popcorn: a kernel off to one side of a plain seat. One bounce, a good one, and it is popcorn.
       let kernelAt: number | null = null;
-      if (this.weird && type === 'normal' && !thing && !creature && h > 5 && R() < 0.1) {
+      if (!four && this.weird && type === 'normal' && !thing && !creature && h > 5 && R() < 0.1) {
         let x2 = THREE.MathUtils.clamp(-x + (R() - 0.5) * 1.5, -hw + 0.5, hw - 0.5);
         if (Math.abs(x2 - x) < w / 2 + 1.1) x2 = THREE.MathUtils.clamp(x > 0 ? x - w / 2 - 1.3 : x + w / 2 + 1.3, -hw + 0.5, hw - 0.5);
         const y2 = y + 0.3 + R() * 0.4;
-        if (Math.abs(x2 - x) >= w / 2 + 1.0 && !this.boxHits(x2, y2, 0.85) && !this.nearMiss(x2, y2, 0.85)) {
+        if (Math.abs(x2 - x) >= w / 2 + 1.0 && !this.boxHits(x2, y2, 0.85) && !this.nearMiss(x2, y2, 0.85) && !this.overHassle(x2, y2, 0.85)) {
           this.add('popcorn', x2, y2, 0.85, 'kernel'); kernelAt = x2;   // (no lift: the next row must stay within a plain bounce of the seat)
           this.clearBolts((b) => Math.abs(b.x - x2) < 0.98 && b.y > y2 - 0.75 && b.y < y2 + 0.98);
           if (!SOLO) { this.tryBolt(x2, y2 + 1.3); this.tryBolt(x2, y2 + 2.1); } this.tryBolt(x2, y2 + 2.9);
@@ -727,19 +858,29 @@ export class Level {
       }
       void kernelAt;
 
+      // round 20 (Luke: "having to stomp on the hassle to progress isn't such a bad thing. maybe that's not every configuration
+      // though, sometimes there's one beside it"): half the hassle seats get a plain seat across from them, a way round
+      if (four && rider && crumbleX2 === null && R() < 0.5) {
+        const w2 = 1.35; let x2 = THREE.MathUtils.clamp(-x + (R() - 0.5), -hw + w2 / 2, hw - w2 / 2);
+        if (Math.abs(x2 - x) < w / 2 + w2 / 2 + 0.9) x2 = THREE.MathUtils.clamp(x > 0 ? x - w / 2 - w2 / 2 - 1.1 : x + w / 2 + w2 / 2 + 1.1, -hw + w2 / 2, hw - w2 / 2);
+        if (Math.abs(x2 - x) >= w / 2 + w2 / 2 + 0.8 && !this.boxHits(x2, y - 0.2, w2) && !this.nearMiss(x2, y - 0.2, w2) && !this.overHassle(x2, y - 0.2, w2)) {
+          this.add('normal', x2, y - 0.2, w2);
+          this.clearBolts((b) => Math.abs(b.x - x2) < w2 / 2 + 0.55 && b.y > y - 0.95 && b.y < y + 0.78);
+        }
+      }
       // the creature
       if (creature) {
         const rr: [number, number] = [-hw + 0.4, hw - 0.4];
         const fy = y - 1.3;                       // the flyer's lane: clear air between two pieces
         let hz: Hazard | null = null;
         if (rider) {
-          hz = creature === 'brick' ? makeBrickMan(p) : creature === 'sock' ? makeSockWorm(p) : creature === 'lolly' ? makeLolly(p) : makeSnapper(p); this.claim(x, y + 0.75, 0.55);
+          hz = lifeDef ? makeLife(lifeDef, p, 0, 0, rr) : creature === 'brick' ? makeBrickMan(p, SOLO && h > ARMED_FROM && R() < 0.5) : creature === 'sock' ? makeSockWorm(p) : creature === 'lolly' ? makeLolly(p) : makeSnapper(p); this.claim(x, y + 0.75, 0.55);
           this.clearBolts((b) => Math.hypot(b.x - x, b.y - y - 0.75) < 1.0);
         }
         else if (!this.platforms.some((q) => q !== p && Math.abs(q.y - fy) < 1.25) && !this.spots.some((sp) => sp.r >= 0.3 && Math.abs(sp.y - fy) < 0.9 + sp.r)) {
-          hz = creature === 'buzzer' ? makeBuzzer(0, fy, rr)
+          hz = lifeDef ? makeLife(lifeDef, null, (() => { const off = w / 2 + 0.75 + R() * 0.8, s = R() < 0.5 ? -1 : 1, lo = rr[0] + 0.9, hi = rr[1] - 0.9; const a = x + s * off, b = x - s * off; return a >= lo && a <= hi ? a : b >= lo && b <= hi ? b : THREE.MathUtils.clamp(Math.abs(a - x) > Math.abs(THREE.MathUtils.clamp(b, lo, hi) - x) ? a : b, lo, hi); })(), fy, rr, R()) : creature === 'buzzer' ? makeBuzzer(0, fy, rr)
             : creature === 'lantern' ? makeLantern(0, fy, rr)
-            : creature === 'crumb' ? makeCrumb(rr[R() < 0.5 ? 0 : 1] * 0.8, fy, rr)
+            : creature === 'crumb' ? makeCrumb(rr[R() < 0.5 ? 0 : 1] * 0.8, fy, rr, SOLO && h > ARMED_FROM && R() < 0.5)
             : creature === 'crayon' ? makeCrayon(rr[R() < 0.5 ? 0 : 1] * 0.8, fy, rr)
             : creature === 'ball' ? makeBall(rr[R() < 0.5 ? 0 : 1] * 0.8, fy, rr)
             : creature === 'teeth' ? makeTeeth(rr[R() < 0.5 ? 0 : 1] * 0.8, fy, rr)
@@ -750,7 +891,13 @@ export class Level {
           this.clearBolts((b) => Math.abs(b.y - fy) < 1.0);
           this.spots = this.spots.filter((s) => !(s.r < 0.3 && Math.abs(s.y - fy) < 1.0));
         }
-        if (hz) { this.hazards.push(hz); this.scene.add(hz.m); }
+        if (hz) { if (SOLO) standOut(hz); this.hazards.push(hz); this.scene.add(hz.m); }
+        if (hz && lifeDef) {
+          // the next one: about 13 seats on at first, down to about 5 once a dozen have come by (the stage knob still squeezes it)
+          this.hzN++; this.recent.push(lifeDef.id); if (this.recent.length > 2) this.recent.shift();
+          const every = Math.max(5, 13 - (this.hzN + 5) * 0.65) / (kn?.creature ?? 1);   // +5: they start later now (250 m, Luke 2026-12-05), so they start a little closer together
+          this.nextHz = this.rows + Math.max(3, Math.round(every * (0.75 + R() * 0.5)));
+        }
       }
 
       // One thing per seat: a creature, a find, a power-up or a coin, never two.
@@ -799,6 +946,17 @@ export class Level {
           if (this.tryBolt(px, y + 1.9 + R() * 0.9)) { this.sincePenny = 0; this.nextPenny = 14 + R() * 10; }
         }
       }
+      // round 17: a fresh cheese puff every 70 to 110 m (the first one by about 30 to 50 m), out over the air beside a seat
+      if (SOLO && this.weird) {
+        this.sincePuff += gap;
+        if (this.sincePuff > this.nextPuff) {
+          const sx = x + (R() < 0.5 ? -1 : 1) * (w / 2 + 0.8 + R() * 0.6), px = THREE.MathUtils.clamp(Math.abs(sx) > hw - 0.6 ? x - (sx - x) : sx, -hw + 0.6, hw - 0.6), py = y + 1.5 + R() * 0.6;
+          if (this.free(px, py, 0.5)) {
+            const pw = makePower('puff', px, py); this.powers.push(pw); this.scene.add(pw.m); this.claim(px, py, 0.5);
+            this.sincePuff = 0; this.nextPuff = Infinity;   // the only one this climb
+          }
+        }
+      }
       // an arc of coins off to one side
       if (!SOLO && R() < 0.1) {
         const cx = THREE.MathUtils.clamp(x + (R() - 0.5) * 2, -hw + 0.5, hw - 0.5);
@@ -839,6 +997,7 @@ export class Level {
     const hw = this.halfW();
     for (const p of this.platforms) {
       p.t += dt;
+      if (this.weird && !p.look) faceSeat(p.group, p.x, p.y, this.view.x, this.view.y, this.view.d);
       if (p.drift && !p.broken) p.x = p.drift.x0 + Math.sin(time * 0.95 + p.drift.ph) * p.drift.amp;
       if (p.fade !== undefined) {
         // 2.8 s solid, then it flickers for half a second and is gone for 0.7 s, then flickers back
@@ -879,7 +1038,10 @@ export class Level {
     }
     for (const b of this.bolts) {
       b.t += dt;
-      b.m.rotation.y = b.v === 1 ? b.t * 3.5 : Math.sin(b.t * 2.6) * 1.1;   // silver turns slowly from side to side, so the number is always readable
+      // silver turns slowly from side to side, so the number is always readable; round 17: so does the penny (spinning, it
+      // spent half its time edge-on and brown)
+      b.m.rotation.y = b.v === 1 && !SOLO ? b.t * 3.5 : Math.sin(b.t * 2.6) * (b.v === 1 ? 0.95 : 1.1);
+      if (SOLO) pennyShimmer(b.m, b.t);
       if (b.vx !== undefined) { b.m.position.x = b.x; b.m.position.y = b.y; }
       else b.m.position.y = b.y + Math.sin(b.t * 3) * 0.06;
     }
@@ -895,6 +1057,18 @@ export class Level {
     for (const h of this.hazards) {
       const dt = hdt;
       h.t += dt;
+      if (!h.alive && h.life && !h.fly) {   // Luke: "when they are stomped they fall downward, not poofed or exploded"
+        h.dv = (h.dv ?? 1.5) + dt * 26; h.y -= h.dv * dt; h.m.rotation.z += dt * 1.6 * (h.vx < 0 ? -1 : 1); h.m.position.set(h.x, h.y, 0.15);
+        const gl = h.m.getObjectByName('danger'); if (gl) gl.visible = false; continue; }
+      // round 30 (Luke: "if i kick a hassle it just spins endlessly in the game. it should fall in the direction of the kick and
+      // down with gravity, then when its out of the scene terminate it"). It used to drift UP as it spun, so it never left by the
+      // bottom and was never cleared. Now: knocked the way of the kick with a small hop, then gravity; gone once it is off a side.
+      if (!h.alive && h.life && h.fly) {
+        h.dv = (h.dv ?? -4.5) + dt * 26; h.y -= h.dv * dt; h.x += h.fly * 0.55 * dt; h.fly *= Math.exp(-dt * 0.6);
+        h.m.rotation.z -= dt * 7 * Math.sign(h.fly); h.m.position.set(h.x, h.y, 0.15);
+        const gl = h.m.getObjectByName('danger'); if (gl) gl.visible = false;
+        if (Math.abs(h.x) > 7) h.y = -1e6;   // off the side: the sweep below takes it away
+        continue; }
       if (!h.alive) { h.y -= dt * 8; if (h.fly) { h.x += h.fly * dt; h.y += dt * 11; h.fly *= Math.exp(-dt * 1.5); } h.m.rotation.z += dt * 10; h.m.position.set(h.x, h.y, 0); continue; }
       if ((h.frozen ?? 0) > 0) {
         h.frozen! -= dt;
@@ -905,8 +1079,20 @@ export class Level {
         continue;
       }
       const P = h.parts;
+      if (updateLife(h, dt)) continue;
       if (updateLost(h, dt)) continue;
       if (updateStuff(h, dt)) continue;
+      if (h.kind === 'peeper' && P && P.face) {
+        // Couch World's dust bunny: floats from one side to the other, looking where it is going
+        h.x += h.vx * dt;
+        if (h.x > h.range[1]) { h.x = h.range[1]; h.vx = -Math.abs(h.vx); }
+        if (h.x < h.range[0]) { h.x = h.range[0]; h.vx = Math.abs(h.vx); }
+        h.m.position.set(h.x, h.y + Math.sin(h.t * 1.7) * 0.18, 0);
+        P.face.rotation.y += ((h.vx > 0 ? 0.45 : -0.45) - P.face.rotation.y) * Math.min(1, dt * 5);
+        const blink = (h.t % 4.3) < 0.14; for (const n of ['eL', 'eR']) { const e = P.face.getObjectByName(n); if (e) e.scale.y = blink ? 0.15 : 1; }
+        P.wL.rotation.x = Math.sin(h.t * 3) * 0.3; P.wR.rotation.x = Math.sin(h.t * 3 + 1.3) * 0.3;
+        continue;
+      }
       if (h.kind === 'peeper' && P) {
         // drift toward you, slowly, and stare
         const dx = tg.x - h.x, dy = tg.y + 0.7 - h.y;
