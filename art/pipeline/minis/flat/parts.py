@@ -26,6 +26,27 @@ SPEC = {
    legs=[(300, 576, 432, 722, 350), (436, 576, 570, 722, 488)], legTop=578,
    extra=[('lid', 'poly', [(0, 120), (100, 92), (222, 96), (222, 262), (250, 262), (250, 350), (222, 350), (222, 500), (110, 505), (0, 470)], (120, 300)),
           ('banana', 'peel', (596, 0, 727, 215), (640, 70))]),
+ # level 2 (2026-12-07): the locked Meshy olive, pepperoni nib and pickle, redrawn flat by Meshy picture-to-picture on blue
+ # (level2/*H.png) and cut by key.py
+ 'olive': dict(
+   eyes=[(368, 271, 42, 30, 380, 275, 22), (535, 262, 46, 38, 520, 265, 26)],
+   brows=[(300, 180, 450, 262), (452, 168, 592, 238)], mouth=(405, 340, 525, 372),
+   legs=[(290, 595, 430, 740, 370), (480, 595, 620, 740, 530)], legTop=595,
+   extra=[('armL', 'poly', [(0, 325), (150, 325), (298, 350), (298, 420), (150, 430), (0, 440)], (292, 385)),
+          ('armR', 'poly', [(605, 345), (800, 330), (815, 0), (885, 0), (885, 738), (815, 738), (800, 440), (605, 420)], (612, 385)),
+          ('pimento', 'poly', [(360, 70), (560, 70), (560, 124), (360, 124)], (460, 124))]),
+ 'nib': dict(
+   eyes=[(286, 140, 34, 32, 287, 145, 15), (390, 143, 38, 30, 385, 142, 15)],
+   brows=[], mouth=(255, 200, 418, 278), mouthKind='light',
+   legs=[(130, 420, 300, 656, 235), (380, 420, 550, 656, 445)], legTop=420,
+   extra=[('armL', 'poly', [(0, 40), (140, 40), (140, 240), (188, 260), (192, 348), (100, 352), (40, 322), (0, 250)], (182, 300)),
+          ('armR', 'poly', [(540, 70), (674, 70), (674, 260), (610, 300), (560, 348), (490, 348), (486, 265), (540, 240)], (492, 300))]),
+ 'pickle': dict(
+   eyes=[(341, 216, 30, 22, 347, 220, 11), (423, 217, 28, 19, 412, 220, 11)],
+   brows=[(302, 150, 392, 194), (387, 153, 467, 192)], mouth=(320, 270, 465, 310), mouthKind='all',
+   legs=[(245, 835, 348, 902, 300), (405, 835, 510, 902, 455)], legTop=835,
+   extra=[('armL', 'poly', [(0, 415), (278, 428), (278, 472), (0, 495)], (272, 450)),
+          ('armR', 'poly', [(482, 428), (760, 418), (760, 495), (482, 472)], (488, 450))]),
  'rack': dict(
    eyes=[(477, 457, 55, 59, 507, 455, 23), (592, 455, 52, 59, 590, 453, 23)],
    brows=[(437, 374, 543, 442), (537, 371, 643, 438)], mouth=(462, 526, 613, 592),
@@ -41,7 +62,7 @@ def run(name):
     for i in range(8):
         y0b = top + (bot - top) * i // 8; y1b = top + (bot - top) * (i + 1) // 8; cols = np.where(A0[y0b:y1b].any(0))[0]
         if len(cols): c0, c1 = int(cols.min()), int(cols.max()) + 1; cm, hw = (c0 + c1) / 2, (c1 - c0) / 2 * 0.85; bands.append([cm - hw, y0b, cm + hw, y1b])
-    out = os.path.join(OUT, name); os.makedirs(out, exist_ok=True); parts = []; hole = np.zeros((H, W), bool)
+    out = os.path.join(OUT, name); os.makedirs(out, exist_ok=True); parts = []; hole = np.zeros((H, W), bool); a0 = a.copy(); L2 = name in ('olive', 'nib', 'pickle')
     def save(pname, mask, piv, rgbx=None, z=0.0, ax=None):
         aa = a if ax is None else ax; m = mask & (aa > 10); ys, xs = np.where(m)
         if not len(xs): print('EMPTY', name, pname); return
@@ -76,7 +97,7 @@ def run(name):
             rx = rgb.copy(); cx, cy = 112, 300; E = ell(W, H, cx, cy, 112, 204); hand = ell(W, H, 205, 302, 60, 60)
             fill = E & (hand | ~m | (a < 200)); ys, xs = np.where(fill); xs2 = np.clip(2 * cx - xs, 0, W - 1); ys2 = np.clip(2 * cy - ys, 0, H - 1); rx[ys, xs] = rgb[ys2, xs2]
             save('lidFly', E, piv, rx, z=0.004, ax=np.where(E, 255, 0).astype(np.uint8)); rx = rgb
-        save(pname, m, piv, rx, z=0.004 if pname != 'lid' or name != 'hamper' else -0.001)
+        save(pname, m, piv, rx, z=0.004 if pname != 'lid' or name != 'hamper' else -0.001, ax=a0 if L2 else None)
         hole |= m
     for i, (cx, cy, rx_, ry_, px, py, pr) in enumerate(S['eyes']):
         em = ell(W, H, cx, cy, rx_ + 3, ry_ + 3); pm = ell(W, H, px, py, pr + 3, pr + 3) & em
@@ -87,7 +108,8 @@ def run(name):
     for i, (x0, y0, x1, y1) in enumerate(S['brows']):
         m = rect(W, H, x0, y0, x1, y1) & (lum < 95); m = cv2.dilate(m.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool) & rect(W, H, x0, y0, x1, y1)
         save('brow' + 'LR'[i], m, ((x0 + x1) / 2, (y0 + y1) / 2), z=0.01); hole |= m
-    x0, y0, x1, y1 = S['mouth']; m = rect(W, H, x0, y0, x1, y1) & (lum < 95); m = cv2.dilate(m.astype(np.uint8), np.ones((7, 7), np.uint8)).astype(bool) & rect(W, H, x0, y0, x1, y1)
+    x0, y0, x1, y1 = S['mouth']; mk = S.get('mouthKind', 'dark')
+    m = rect(W, H, x0, y0, x1, y1) & ((lum < 95) if mk == 'dark' else (lum > 150) if mk == 'light' else (a > 10)); m = cv2.dilate(m.astype(np.uint8), np.ones((7, 7), np.uint8)).astype(bool) & rect(W, H, x0, y0, x1, y1)
     save('mouth', m, ((x0 + x1) / 2, (y0 + y1) / 2), z=0.006); hole |= m
     # the body with every moving part painted out
     h8 = cv2.dilate(hole.astype(np.uint8) * 255, np.ones((7, 7), np.uint8))
@@ -96,7 +118,13 @@ def run(name):
     if name == 'can': a[poly(W, H, SPEC['can']['extra'][0][2]) & (np.arange(W)[None, :] < 218)] = 0   # the lid was all there was out there
     if name == 'hamper': a[poly(W, H, SPEC['hamper']['extra'][0][2]) & (np.arange(W)[None, :] > 505)] = 0   # the socks in his hand stick out past the basket
     if name == 'can': a[poly(W, H, [(596, 0), (727, 0), (727, 215), (642, 215), (642, 60), (596, 40)]) & hole] = 0   # the peel hangs out past the rim
+    if name == 'olive': a[(poly(W, H, SPEC['olive']['extra'][0][2]) & (np.arange(W)[None, :] < 285)) | (poly(W, H, SPEC['olive']['extra'][1][2]) & (np.arange(W)[None, :] > 625)) | (rect(W, H, 0, 0, W, 112) & poly(W, H, SPEC['olive']['extra'][2][2]))] = 0
+    if name == 'nib': a[(poly(W, H, SPEC['nib']['extra'][0][2]) & (np.arange(W)[None, :] < 182)) | (poly(W, H, SPEC['nib']['extra'][1][2]) & (np.arange(W)[None, :] > 500))] = 0
+    if name == 'pickle': a[(poly(W, H, SPEC['pickle']['extra'][0][2]) & (np.arange(W)[None, :] < 262)) | (poly(W, H, SPEC['pickle']['extra'][1][2]) & (np.arange(W)[None, :] > 500))] = 0
     if name == 'rack': sp = rect(W, H, 555, 0, W, 150) & hole; a[sp] = 0   # air above the rack once the sponge lifts
+    if L2:   # bits left out past the cut lines: keep only the one big body
+        from scipy import ndimage
+        lab, k = ndimage.label(a > 10); sz = ndimage.sum(a > 10, lab, range(1, k + 1)); a[lab != 1 + int(np.argmax(sz))] = 0
     bm = np.ones((H, W), bool); save('body', bm, (W / 2, H), body, z=0)
     json.dump(dict(w=W, h=H, scale=SCALE, legTop=S['legTop'], bands=bands, parts=parts), open(os.path.join(out, 'parts.json'), 'w'), indent=0)
     print(name, [p['id'] for p in parts])

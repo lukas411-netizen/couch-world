@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { FLOORS } from './solo';
 
-export type Pat = 'plainA' | 'plainB' | 'plainC' | 'plainF' | 'tuft' | 'weave' | 'cord' | 'knit' | 'quilt' | 'paisley' | 'lines' | 'wood' | 'tick' | 'stuff' | 'tacks' | 'plaid' | 'chevron' | 'felt' | 'seam' | 'button' | 'dawn';
+export type Pat = 'plainA' | 'plainB' | 'plainC' | 'plainF' | 'pine' | 'tuft' | 'weave' | 'cord' | 'knit' | 'quilt' | 'paisley' | 'lines' | 'wood' | 'tick' | 'stuff' | 'tacks' | 'plaid' | 'chevron' | 'felt' | 'seam' | 'button' | 'dawn';
 export type Mote = 'dust' | 'crumb' | 'lint' | 'fluff' | 'glint' | 'draft' | 'warm' | 'thread' | 'static' | 'storm';
 export interface Look { pat: Pat; mote: Mote; mix: Record<string, number>; tint: number; gain: number; every?: number }
 
@@ -86,7 +86,7 @@ function tuft(g: G, n: number, btn: number) {
   }
   speckle(g, 400, 0.05);
 }
-const DRAW: Record<Pat, (g: G) => void> = {
+const DRAW: Record<Exclude<Pat, 'pine'>, (g: G) => void> = {
   tuft: (g) => tuft(g, 4, 9),
   button: (g) => tuft(g, 2, 22),
   dawn: (g) => { tuft(g, 4, 9); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(0, 0, S, S); },
@@ -203,6 +203,8 @@ const DRAW: Record<Pat, (g: G) => void> = {
     for (let x = 0; x < S; x += 16) { const gr = g.createLinearGradient(x, 0, x + 16, 0); gr.addColorStop(0, 'rgba(40,16,0,.28)'); gr.addColorStop(0.5, 'rgba(255,214,170,.10)'); gr.addColorStop(1, 'rgba(40,16,0,.28)'); g.fillStyle = gr; g.fillRect(x, 0, 16, S); }
     speckle(g, 500, 0.04);
   },
+  // LEVEL 2: the couch lining at the Christmas party: pine green diamond quilting, a string of lights left behind from the
+  // party swagged across it (Luke 2026-12-05 picture, "looking good"). Dark, so the pale crackers stand out.
   // mattress ticking: the fold-out bed
   tick: (g) => {
     fill(g, '#9a9a9a');
@@ -284,15 +286,37 @@ const DRAW: Record<Pat, (g: G) => void> = {
     speckle(g, 600, 0.05);
   },
 };
+function drawPine(g: G, Z: number) {
+    g.fillStyle = '#15301f'; g.fillRect(0, 0, Z, Z); const T = 256;
+    g.strokeStyle = '#0b1b12'; g.lineWidth = 5;
+    for (let i = -Z; i <= 2 * Z; i += T) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + Z, Z); g.stroke(); g.beginPath(); g.moveTo(i, 0); g.lineTo(i - Z, Z); g.stroke(); }
+    g.strokeStyle = 'rgba(110,170,130,.16)'; g.lineWidth = 2; g.setLineDash([8, 7]);
+    for (let i = -Z; i <= 2 * Z; i += T) { g.beginPath(); g.moveTo(i + 7, 0); g.lineTo(i + 7 + Z, Z); g.stroke(); g.beginPath(); g.moveTo(i - 7, 0); g.lineTo(i - 7 - Z, Z); g.stroke(); }
+    g.setLineDash([]);
+    g.fillStyle = '#081510'; for (let y = 0; y <= Z; y += T / 2) for (let x = (Math.round(y / (T / 2)) % 2) * (T / 2); x <= Z; x += T) { g.beginPath(); g.arc(x, y, 9, 0, 6.283); g.fill(); }
+    for (let i = 0; i < 4000; i++) { g.fillStyle = Math.random() < 0.5 ? `rgba(255,245,235,${Math.random() * 0.04})` : `rgba(0,0,0,${Math.random() * 0.04})`; g.fillRect(Math.random() * Z, Math.random() * Z, 2, 2); }
+    // one swag of lights a tile, wrapping round so the tiles meet
+    const cols = ['#ff4a3d', '#ffd23f', '#3ddc6a', '#4aa8ff', '#ff7ad1'], y0 = Z * 0.4, sag = 70;
+    const yAt = (x: number) => y0 + Math.sin((x / Z) * Math.PI * 2) * sag;
+    for (const off of [-Z, 0, Z]) { g.strokeStyle = '#050c08'; g.lineWidth = 5; g.beginPath(); for (let x = -10; x <= Z + 10; x += 8) { const y = yAt(x); x < 0 ? g.moveTo(x + off, y) : g.lineTo(x + off, y); } g.stroke(); }
+    for (let k = 0; k < 10; k++) for (const off of [-Z, 0, Z]) {
+      const x = k * (Z / 10) + Z / 20 + off, y = yAt(x - off) + 20, col = cols[k % 5];
+      const gr = g.createRadialGradient(x, y, 0, x, y, 90); gr.addColorStop(0, col + '70'); gr.addColorStop(1, col + '00'); g.fillStyle = gr; g.fillRect(x - 90, y - 90, 180, 180);
+      g.fillStyle = col; g.beginPath(); g.ellipse(x, y, 14, 21, 0, 0, 6.283); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(x - 4, y - 6, 3.5, 6, 0, 0, 6.283); g.fill();
+      g.fillStyle = '#050c08'; g.fillRect(x - 7, y - 25, 14, 9);
+    }
+}
 const texes = new Map<Pat, THREE.CanvasTexture>();
 export const WALL_W = 140, WALL_TILE = 9;
 export function wallTex(p: Pat) {
   let t = texes.get(p);
   if (!t) {
-    const c = document.createElement('canvas'); c.width = c.height = S;
-    DRAW[p](c.getContext('2d')!);
+    const big = p === 'pine' ? 3 : 1;   // the pine lining is drawn three tiles big, so its lights come round once a screen or so
+    const c = document.createElement('canvas'); c.width = c.height = S * big;
+    if (p === 'pine') drawPine(c.getContext('2d')!, S * big); else DRAW[p as Exclude<Pat, 'pine'>](c.getContext('2d')!);
     t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    t.repeat.set(WALL_W / WALL_TILE, WALL_W / WALL_TILE);
+    t.repeat.set(WALL_W / WALL_TILE / big, WALL_W / WALL_TILE / big);
     texes.set(p, t);
   }
   return t;

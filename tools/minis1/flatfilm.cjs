@@ -10,7 +10,7 @@ const { chromium } = require('playwright'); const fs = require('fs'), path = req
     if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: '' });
     route.fulfill({ body: fs.readFileSync(f), contentType: f.endsWith('.js') ? 'text/javascript' : f.endsWith('.json') ? 'application/json' : 'image/png' });
   });
-  await p.goto('http://m1.local/flat.html'); await p.waitForFunction(() => window.ready, null, { timeout: 60000 });
+  await p.goto('http://m1.local/flat.html' + (process.env.LV ? '?lv=' + process.env.LV : '')); await p.waitForFunction(() => window.ready, null, { timeout: 60000 });
   const out = process.argv[2], N = Number(process.argv[3] || 250); fs.mkdirSync(out, { recursive: true });
   for (let i = 0; i < N; i++) { await p.evaluate(() => window.go(1 / 25)); await p.screenshot({ path: `${out}/f${String(i).padStart(4, '0')}.png` }); }
   console.log(await p.evaluate(() => JSON.stringify(globalThis.__mlog)));

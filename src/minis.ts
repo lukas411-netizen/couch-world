@@ -9,14 +9,21 @@
 // Dad goes down. Two hits and it is done: knocked off its seat, two buttons. Climb past it and it is simply left behind.
 import * as THREE from 'three';
 
-export type MiniId = 'hamper' | 'can' | 'rack';
+export type MiniId = 'hamper' | 'can' | 'rack' | 'olive' | 'nib' | 'pickle';
 export const MINI_ORDER: MiniId[] = ['hamper', 'can', 'rack'];
+/** level 2, Cheese and Crackers: the locked Meshy olive, pepperoni nib and pickle, redrawn flat (Luke's questionnaire: "olive
+ *  spits pimento, nib punches in bunches, pickle squirts brine; beat with stomp or weapon") */
+export const MINI_ORDER2: MiniId[] = ['olive', 'nib', 'pickle'];
+export const miniOrder = (level: number): MiniId[] | null => (level === 1 ? MINI_ORDER : level === 2 ? MINI_ORDER2 : null);
 const INFO: Record<MiniId, { name: string; word: string; shot: string; taunt: string[]; hello: string; hit: string; ko: string; bye: string }> = {
   hamper: { name: 'THE DIRTY LAUNDRY', word: 'LAUNDRY DAY!', shot: 'SOCKED!', taunt: ['SORT ME!', 'SMELL THAT?', 'WASH ME!'], hello: "That's not my laundry. That's... mostly my laundry.", hit: 'Hey, those were clean-ish.', ko: 'LAUNDRY: DONE!', bye: 'Folded. Ish.' },
   can: { name: 'THE GARBAGE CAN', word: 'GARBAGE NIGHT!', shot: 'LIDDED!', taunt: ['TAKE ME OUT!', "IT'S TUESDAY!", 'CURB! NOW!'], hello: 'I took you out last week.', hit: 'Smells like victory. Mostly smells.', ko: 'TAKEN OUT!', bye: 'Mark it on the calendar.' },
+  olive: { name: 'THE OLIVE', word: 'PITTED!', shot: "PIMENTO'D!", taunt: ['I AM STUFFED!', 'NO PITS, NO MERCY!', 'FANCY, HUH?'], hello: 'An olive. With a toothpick. Somebody was being fancy.', hit: 'He spat at me. At Christmas.', ko: 'OLIVE: PICKED OFF!', bye: 'Back in the jar, pal.' },
+  nib: { name: 'THE PEPPERONI', word: 'SPICY!', shot: 'PUNCHED!', taunt: ['PUT EM UP!', 'ONE-TWO!', 'SPICY!'], hello: "Pepperoni. Fists up. It's that kind of party.", hit: 'That is a lot of grease for one punch.', ko: 'PEPPERONI: SLICED!', bye: 'Back on the tray, champ.' },
+  pickle: { name: 'THE PICKLE', word: 'BRINED!', shot: 'SQUIRTED!', taunt: ['BIG DILL!', 'SOUR!', 'I AM KIND OF A BIG DILL.'], hello: "A pickle at a Christmas party. Can't say he's wrong to be mad.", hit: 'Dill with it.', ko: 'PICKLE: DONE!', bye: 'Big dill. Small dill now.' },
   rack: { name: 'THE DIRTY DISHES', word: 'YOUR TURN!', shot: 'CHIPPED!', taunt: ['YOUR TURN!', 'SCRUB ME!', 'NOT IN THE SINK!'], hello: 'Those were soaking. I was letting them soak.', hit: 'Air dry. Air dry!', ko: 'DISHES: DONE!', bye: 'Put away. In the couch. Same thing.' },
 };
-export const MINI_WORD: Record<string, string> = Object.fromEntries(MINI_ORDER.flatMap((id) => [[id, INFO[id].word], [id + 'Shot', INFO[id].shot]]));
+export const MINI_WORD: Record<string, string> = Object.fromEntries([...MINI_ORDER, ...MINI_ORDER2].flatMap((id) => [[id, INFO[id].word], [id + 'Shot', INFO[id].shot]]));
 
 export interface MiniEnv {
   scene: THREE.Object3D;
@@ -34,12 +41,13 @@ export interface MiniEnv {
   pop(text: string, cls: string, x: number, y: number): void;
   banner(text: string, sub: string): void;
   say(text: string, secs?: number, delay?: number): void;
-  sfx(kind: 'arrive' | 'throw' | 'windup' | 'hit' | 'stomp' | 'ko' | 'bonk' | 'smash' | 'lid'): void;
+  sfx(kind: 'arrive' | 'throw' | 'windup' | 'hit' | 'stomp' | 'ko' | 'bonk' | 'smash' | 'lid' | 'spit' | 'punch' | 'squirt'): void;
   shake(k: number): void; hitStop(s: number): void; vibrate(ms: number): void;
   emit(x: number, y: number, z: number, n: number, opt: { color: number | number[]; speed?: number; up?: number; size?: number; life?: number; grow?: number; g?: number; spread?: number; vx?: number }): void;
   reward(n: number, x: number, y: number): void;
 }
 
+const HIT_COLS: Record<MiniId, number[]> = { hamper: [0xe05a6a, 0x5a8fd0, 0xf0b43c, 0xffffff], can: [0xd7dade, 0x9aa0a8, 0xffffff, 0x8ab04a], rack: [0x7fc28a, 0xffffff, 0xf3e3c3, 0xffe66b], olive: [0x8aa83a, 0xd8231f, 0xffffff, 0xe8d9a0], nib: [0x8e1a1e, 0xffd9c8, 0xffffff, 0xffb02e], pickle: [0x4d8a2e, 0xc9df5a, 0xffffff, 0xeaf5b0] };
 const mlog = (...a: unknown[]) => { const g = globalThis as any; const l = (g.__mlog ??= []); l.push(a.join(' ')); if (l.length > 60) l.shift(); };
 // ---- the pictures ------------------------------------------------------------------------------------------------------
 interface PartDef { id: string; x: number; y: number; w: number; h: number; px: number; py: number; z: number }
@@ -84,11 +92,29 @@ function plates() {
     g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.ellipse(44, 36, 14, 6, -0.6, 0, Math.PI * 2); g.fill();
   })));
 }
+let pimT: THREE.Texture | null = null, fistT: THREE.Texture | null = null, brineT: THREE.Texture | null = null;
+const pimento = () => (pimT ??= canvasTex(96, 96, (g) => {   // a spat-out pimento: a shiny red curl
+  g.fillStyle = '#d8231f'; g.beginPath(); g.ellipse(48, 50, 34, 24, -0.3, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#9e1210'; g.beginPath(); g.ellipse(52, 56, 16, 9, -0.3, 0, Math.PI * 2); g.fill();
+  g.lineWidth = 4; g.strokeStyle = 'rgba(60,10,10,.6)'; g.beginPath(); g.ellipse(48, 50, 34, 24, -0.3, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(34, 38, 10, 5, -0.5, 0, Math.PI * 2); g.fill();
+}));
+const fist = () => (fistT ??= canvasTex(128, 128, (g) => {   // a little pepperoni punch, with speed lines behind it
+  g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 5; g.lineCap = 'round'; for (const y of [42, 64, 86]) { g.beginPath(); g.moveTo(6, y); g.lineTo(40, y); g.stroke(); }
+  g.fillStyle = '#7d1418'; g.beginPath(); g.arc(78, 64, 36, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#a8242a'; for (const y of [42, 60, 78]) { g.beginPath(); g.ellipse(104, y + 4, 10, 8, 0, 0, Math.PI * 2); g.fill(); }
+  g.fillStyle = 'rgba(255,230,220,.8)'; for (let i = 0; i < 7; i++) { g.beginPath(); g.arc(60 + (i * 37) % 40, 40 + (i * 23) % 50, 3, 0, Math.PI * 2); g.fill(); }
+  g.fillStyle = '#ffffff'; g.fillRect(40, 52, 14, 26); g.lineWidth = 3; g.strokeStyle = 'rgba(40,10,10,.6)'; g.beginPath(); g.arc(78, 64, 36, 0, Math.PI * 2); g.stroke();
+}));
+const brine = () => (brineT ??= canvasTex(64, 64, (g) => {   // a drop of pickle brine
+  const r = g.createRadialGradient(26, 26, 2, 32, 34, 28); r.addColorStop(0, '#fbffd8'); r.addColorStop(0.45, '#c9df5a'); r.addColorStop(1, 'rgba(140,170,40,.9)');
+  g.fillStyle = r; g.beginPath(); g.moveTo(32, 4); g.quadraticCurveTo(56, 34, 54, 42); g.arc(32, 42, 22, 0, Math.PI); g.quadraticCurveTo(8, 34, 32, 4); g.fill();
+}));
 const mat = (t: THREE.Texture) => new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.04, depthWrite: false, color: 0xffffff, fog: false, toneMapped: false });
 const plane = (t: THREE.Texture, w: number, h: number) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat(t));
 
 // ---- one mini -----------------------------------------------------------------------------------------------------------
-interface Shot { kind: 'sock' | 'lid' | 'plate'; m: THREE.Mesh; x: number; y: number; vx: number; vy: number; t: number; r: number; spin: number; out?: boolean; home?: [number, number, number, number]; back?: boolean; dead?: boolean }
+interface Shot { kind: 'sock' | 'lid' | 'plate' | 'pimento' | 'fist' | 'brine'; life?: number; m: THREE.Mesh; x: number; y: number; vx: number; vy: number; t: number; r: number; spin: number; out?: boolean; home?: [number, number, number, number]; back?: boolean; dead?: boolean }
 type Phase = 'idle' | 'windup' | 'throw' | 'hurt' | 'ko' | 'gone';
 class Mini {
   root = new THREE.Group(); face = new THREE.Group(); upper = new THREE.Group();
@@ -136,17 +162,20 @@ class Mini {
     const k = this.faceK;
     if (this.id === 'hamper') return [this.x + k * this.W * 0.38, this.y + this.H * 0.4];
     if (this.id === 'can') return [this.x - k * this.W * 0.3, this.y + this.H * 0.55];
+    if (this.id === 'olive') return [this.x + k * this.W * 0.03, this.y + this.H * 0.5];
+    if (this.id === 'nib') return [this.x + k * this.W * 0.42, this.y + this.H * 0.8];
+    if (this.id === 'pickle') return [this.x + k * this.W * 0.05, this.y + this.H * 0.64];
     return [this.x - k * this.W * 0.3, this.y + this.H * 0.45];
   }
 }
 
 export class Minis {
-  list: Mini[] = []; want: number[] = []; on = false; ready: Partial<Record<MiniId, { sheet: Sheet; tex: Record<string, THREE.Texture> }>> = {};
+  list: Mini[] = []; want: number[] = []; on = false; order: MiniId[] = MINI_ORDER; ready: Partial<Record<MiniId, { sheet: Sheet; tex: Record<string, THREE.Texture> }>> = {};
   constructor(private scene: THREE.Object3D, private marks: number[], private metres: number) {}
   /** a new climb: the minis still above where it starts come back */
-  reset(startM: number, on: boolean) {
-    this.clear(); this.on = on; this.want = on ? this.marks.map((m, i) => (m > startM + 8 ? i : -1)).filter((i) => i >= 0) : [];
-    if (on) MINI_ORDER.forEach((id) => load(id).then((r) => { this.ready[id] = r; }).catch(() => { delete sheets[id]; }));
+  reset(startM: number, on: boolean, order: MiniId[] | null = MINI_ORDER) {
+    this.clear(); this.on = on && !!order; this.order = order ?? MINI_ORDER; on = this.on; this.want = on ? this.marks.map((m, i) => (m > startM + 8 ? i : -1)).filter((i) => i >= 0) : [];
+    if (on) this.order.forEach((id) => load(id).then((r) => { this.ready[id] = r; }).catch(() => { delete sheets[id]; }));
   }
   clear() { for (const m of this.list) { this.scene.remove(m.root); m.shots.forEach((s) => this.scene.remove(s.m)); } this.list = []; }
   /** is a mini fight on the screen right now (the world keeps other hassles away from it) */
@@ -156,7 +185,7 @@ export class Minis {
     const camTop = E.camY() + E.halfH();
     // put the next one on a seat just above the top of the screen
     if (this.want.length) {
-      const i = this.want[0], id = MINI_ORDER[i], targ = this.marks[i] / this.metres;
+      const i = this.want[0], id = this.order[i], targ = this.marks[i] / this.metres;
       if (camTop > targ - 3 && this.ready[id]) {
         let seats = E.seats().filter((p) => !this.list.some((q) => q.seat === p) && p.alive && !p.broken && (p.type === 'normal') && p.y > camTop - 1.2 && p.y > targ - 2 && p.y < targ + 8);
         if (seats.some((p) => Math.abs(p.x) < E.halfW() - 0.5)) seats = seats.filter((p) => Math.abs(p.x) < E.halfW() - 0.5);
@@ -233,7 +262,7 @@ export class Minis {
     m.hp--; m.cool = 0.9; m.flash = 0.22; m.squash = how === 'stomp' ? -0.42 : 0; m.squashV = how === 'stomp' ? 0 : 7;
     E.hitStop(0.08); E.shake(0.4); E.vibrate(45); E.sfx(how === 'stomp' ? 'stomp' : 'hit');
     const top = m.top();
-    E.emit(m.x, top - 0.3, 0.3, 26, { color: m.id === 'hamper' ? [0xe05a6a, 0x5a8fd0, 0xf0b43c, 0xffffff] : m.id === 'can' ? [0xd7dade, 0x9aa0a8, 0xffffff, 0x8ab04a] : [0x7fc28a, 0xffffff, 0xf3e3c3, 0xffe66b], speed: 7, size: 0.14, life: 0.6 });
+    E.emit(m.x, top - 0.3, 0.3, 26, { color: HIT_COLS[m.id], speed: 7, size: 0.14, life: 0.6 });
     if (m.hp > 0) {
       m.phase = 'hurt'; m.pt = 0; E.pop(how === 'stomp' ? 'STOMP! ONE MORE!' : 'KICKED! ONE MORE!', 'boing', m.x, top + 0.5); E.say(INFO[m.id].hit, 2.4);
       m.walkV = Math.sign(m.walkV || 1) * 0.55;
@@ -251,7 +280,7 @@ export class Minis {
   // ---- what each one throws
   private fire(m: Mini, E: MiniEnv, D: { x: number; y: number }) {
     mlog('fire', m.id);
-    const [hx, hy] = m.hand(); E.sfx(m.id === 'can' ? 'lid' : 'throw'); m.squashV = -5;
+    const [hx, hy] = m.hand(); E.sfx(m.id === 'can' ? 'lid' : m.id === 'pickle' ? 'squirt' : m.id === 'olive' ? 'spit' : m.id === 'nib' ? 'punch' : 'throw'); m.squashV = -5;
     if (m.id === 'hamper') {
       // a handful of socks lobbed at where Dad is, the middle one right at him
       const n = m.hp < 2 ? 4 : 3, tx = THREE.MathUtils.clamp(D.x, -E.halfW() + 0.5, E.halfW() - 0.5), ty = Math.max(D.y + 0.5, m.y - 6);
@@ -265,6 +294,19 @@ export class Minis {
       m.lidOut = true; if (m.P.lid) m.P.lid.visible = false;
       const reach = Math.min(E.halfW() * 1.6, Math.max(3.2, Math.abs(D.x - hx) + 1.4)), ty = THREE.MathUtils.clamp(D.y + 0.6, m.y - 1.2, m.y + 2.2);
       const s = this.shot(m, 'lid', hx, hy, 0, 0, 0.42, 0.7); s.home = [hx, hy, m.dir * reach, ty - hy];
+    } else if (m.id === 'olive') {
+      // spits his pimento straight at Dad (two when he's cross), and grows another
+      const n = m.hp < 2 ? 2 : 1;
+      for (let i = 0; i < n; i++) { const tx = D.x + (i ? 0.7 * m.dir : 0), ty = D.y + 0.7, dx = tx - hx, dy = ty - hy, T = Math.max(0.7, Math.hypot(dx, dy) / 6.5); const s = this.shot(m, 'pimento', hx, hy, dx / T, (dy + 0.5 * 4 * T * T) / T, 0.22, 0.48); s.t = -i * 0.22; }
+      if (m.P.pimento) m.P.pimento.scale.setScalar(0.01);
+    } else if (m.id === 'nib') {
+      // punches in bunches: a flurry of little punches flying out flat at Dad's height
+      const n = m.hp < 2 ? 4 : 3, ty = THREE.MathUtils.clamp(D.y + 0.7, m.y + 0.3, m.y + m.H * 0.9);
+      for (let i = 0; i < n; i++) { const yy = hy + (ty - hy) * 0.6 + (i % 2 ? 0.25 : -0.15); const s = this.shot(m, 'fist', hx, yy, m.dir * 7.5, 0, 0.24, 0.62); s.t = -i * 0.17; s.life = 0.95; s.spin = 0; s.m.scale.x = m.dir; }
+    } else if (m.id === 'pickle') {
+      // a squirt of brine: a spray of drops arcing over at Dad
+      const n = m.hp < 2 ? 9 : 7, tx = D.x, ty = D.y + 0.6, g = 9, T = 0.95;
+      for (let i = 0; i < n; i++) { const aim = tx + (i - n / 2) * 0.22; const s = this.shot(m, 'brine', hx, hy, (aim - hx) / T, (ty - hy + 0.5 * g * T * T) / T + (Math.random() - 0.5) * 0.8, 0.13, 0.26); s.t = -i * 0.045; s.spin = 0; }
     } else {
       // plates slide off the rack and come skimming down and across towards Dad
       const n = m.hp < 2 ? 3 : 2;
@@ -275,6 +317,7 @@ export class Minis {
     let t: THREE.Texture, w = size, h = size;
     if (kind === 'sock') { t = socks()[m.sockN++ % SOCK_COLS.length]; }
     else if (kind === 'plate') t = plates()[Math.floor(Math.random() * 3)];
+    else if (kind === 'pimento') t = pimento(); else if (kind === 'fist') t = fist(); else if (kind === 'brine') t = brine();
     else { const [lt, lw, lh] = m.lidTex!; t = lt; w = lw; h = lh; }
     const me = plane(t, w * (kind === 'lid' ? 1 : 1.25), h * (kind === 'lid' ? 1 : 1.25)); me.renderOrder = 60; me.position.set(x, y, 0.35); me.visible = false;
     (me.material as THREE.MeshBasicMaterial).color.set(0xffffff);
@@ -297,7 +340,8 @@ export class Minis {
         }
         s.m.rotation.z += s.spin * dt; s.m.scale.y = 0.55 + 0.12 * Math.sin(s.t * 9);   // seen edge-on-ish, like a frisbee
       } else {
-        s.vy -= (s.kind === 'plate' ? 11 : 9) * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.m.rotation.z += s.spin * dt;
+        if (s.life !== undefined && !s.out && (s.life -= dt) <= 0) { s.dead = true; s.m.visible = false; E.emit(s.x, s.y, 0.3, 6, { color: [0xffffff, 0xffd9c8], speed: 2, size: 0.07, life: 0.3 }); continue; }
+        s.vy -= (s.kind === 'plate' ? 11 : s.kind === 'fist' ? 0 : s.kind === 'pimento' ? 4 : 9) * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.m.rotation.z += s.spin * dt;
         if (s.kind === 'plate' && !s.out && m.seat && s.y < m.seat.y - 0.1 && s.y > m.seat.y - 0.5 && Math.abs(s.x - m.seat.x) < m.seat.w / 2 && s.vy < 0) { /* skims off the seat edge */ }
       }
       s.m.position.set(s.x, s.y, 0.35);
@@ -368,6 +412,17 @@ export class Minis {
     if (P.arm) P.arm.rotation.z = Math.sin(t * 2.4) * 0.06 + wind * 0.35 - thr * 0.5 + (ph === 'hurt' ? -0.3 : 0);
     if (P.lid && m.id === 'hamper') P.lid.rotation.z = -(Math.max(0, Math.sin(t * 1.9)) ** 6 * 0.28 + wind * 0.2 + thr * 0.45 + (ph === 'hurt' ? 0.35 : 0));
     if (P.lid && m.id === 'can') P.lid.rotation.z = Math.sin(t * 2.1) * 0.05 + wind * 0.5;
+    // level 2: arms out to the sides swing about; the pepperoni throws punches; the olive grows his pimento back
+    const k2 = m.dir * m.faceK >= 0 ? 1 : -1;
+    for (const [n, sgn] of [['armL', 1], ['armR', -1]] as [string, number][]) {
+      const a = P[n]; if (!a) continue; const front = (n === 'armR') === (k2 > 0);
+      if (m.id === 'nib') {
+        const jab = ph === 'throw' ? Math.max(0, Math.sin(m.pt * 34 + (front ? 0 : Math.PI))) : 0, guard = Math.sin(t * 6 + (front ? 0 : 1.6)) * 0.03;
+        a.position.x = B[n][0] - sgn * jab * 0.45; a.position.y = B[n][1] + guard - wind * 0.08; a.rotation.z = sgn * (wind * 0.25 - jab * 0.35) + Math.sin(t * 5 + sgn) * 0.05;
+      } else if (m.id === 'olive' && n === 'armR') a.rotation.z = Math.sin(t * 2.2) * 0.06 + wind * 0.25 - thr * 0.3 + (ph === 'hurt' ? Math.sin(t * 30) * 0.2 : 0);
+      else a.rotation.z = sgn * (Math.sin(t * (angry ? 5 : 3.3) + sgn) * 0.18 + wind * 0.45 - thr * 0.3) + (ph === 'hurt' ? sgn * 0.5 * Math.sin(m.pt * 25) : 0);
+    }
+    if (P.pimento) { const ps = P.pimento.scale.x; const g2 = Math.min(1, ps + dt * 1.4); P.pimento.scale.set(g2, g2 * (1 + wind * 0.3), 1); P.pimento.position.y = B.pimento[1] + wind * 0.06; }
     if (P.banana) P.banana.rotation.z = Math.sin(t * 4.3) * 0.16 + (ph === 'hurt' ? Math.sin(t * 30) * 0.4 : 0) + thr * 0.3;
     if (P.sponge) { P.sponge.rotation.z = Math.sin(t * 2.7) * 0.06 + wind * 0.1 + (ph === 'hurt' ? Math.sin(t * 28) * 0.25 : 0); P.sponge.scale.set(1 + Math.sin(t * 5.4) * 0.03, 1 - Math.sin(t * 5.4) * 0.04 + thr * 0.12, 1); }
     // a hit flashes it white, and it blinks in and out while it is catching its breath

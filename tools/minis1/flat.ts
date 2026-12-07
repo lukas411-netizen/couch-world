@@ -1,7 +1,7 @@
 // The three flat mini bosses on their own, acting out a fight with a stand-in Dad (red bar), frame by frame for a film.
 // window.go(dt) steps everything, window.ready once loaded. Run by /home/user/t/flatfilm.cjs-style scripts (page.route serves the repo).
 import * as THREE from 'three';
-import { Minis, preloadMinis, type MiniEnv } from '../../src/minis';
+import { Minis, preloadMinis, miniOrder, type MiniEnv } from '../../src/minis';
 const W = 780, H = 600;
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); document.body.style.margin = '0'; document.body.appendChild(r.domElement);
 r.outputColorSpace = THREE.SRGBColorSpace;
@@ -17,7 +17,7 @@ const env: MiniEnv = {
   stompBounce: () => { D.vy = 9; }, kickBack: () => {}, kill: () => {}, pop: () => {}, banner: () => {}, say: () => {}, sfx: () => {},
   shake: () => {}, hitStop: () => {}, vibrate: () => {}, emit: () => {}, reward: () => {},
 };
-const minis = new Minis(sc, [0.1, 0.1, 0.1], 1); preloadMinis(); minis.reset(-10, true);
+const minis = new Minis(sc, [0.1, 0.1, 0.1], 1); preloadMinis(); minis.reset(-10, true, miniOrder(Number(new URLSearchParams(location.search).get('lv')) || 1));
 let T = 0;
 (window as any).go = (dt: number) => {
   T += dt;

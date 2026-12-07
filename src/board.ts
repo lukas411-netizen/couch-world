@@ -127,7 +127,9 @@ export function pickle(): Life {
 // --------------------------------------------------------------------------------------------------------------------
 // THE CRACKERS: what Dad climbs on in level 2 (level 1 keeps the little couches).
 export type CrackerKind = 'saltine' | 'round' | 'wheat' | 'jelly';
+const topCache = new Map<CrackerKind, THREE.CanvasTexture>();
 function crackerTop(kind: CrackerKind) {
+  const had = topCache.get(kind); if (had) return had;
   const c = document.createElement('canvas'); c.width = 512; c.height = 512; const x = c.getContext('2d')!;
   const base = kind === 'wheat' ? '#b9803f' : kind === 'round' ? '#eeb85c' : '#f1d9a0', edge = kind === 'wheat' ? '#8a5a26' : kind === 'round' ? '#c98428' : '#d9a85a';
   const gr = x.createRadialGradient(256, 256, 120, 256, 256, 330); gr.addColorStop(0, base); gr.addColorStop(1, edge); x.fillStyle = gr; x.fillRect(0, 0, 512, 512);
@@ -137,7 +139,7 @@ function crackerTop(kind: CrackerKind) {
     if (n) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { x.beginPath(); x.arc(110 + i * 146, 110 + j * 146, 15, 0, 6.283); x.fill(); }
     else for (let i = 0; i < 7; i++) { const a = (i / 6) * 6.283, d = i === 6 ? 0 : 120; x.beginPath(); x.arc(256 + Math.cos(a) * d, 256 + Math.sin(a) * d, 14, 0, 6.283); x.fill(); } }
   x.fillStyle = '#ffffff'; for (let i = 0; i < (kind === 'wheat' ? 30 : 70); i++) { x.globalAlpha = 0.75; x.fillRect(rnd() * 512, rnd() * 512, 7, 7); } x.globalAlpha = 1;
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; topCache.set(kind, t); return t;
 }
 /** a cracker seat, w wide. Tipped toward the camera so its top reads. */
 export function cracker(kind: CrackerKind, w = 1.7): THREE.Group {

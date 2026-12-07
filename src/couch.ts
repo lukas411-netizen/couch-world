@@ -5,6 +5,9 @@ import { SOLO, FLOORS, REMOTE_M } from './solo';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Platform, PType } from './world';
+import { cracker, type CrackerKind } from './board';
+/** which seats the level climbs on: '' the little couches (level 1), 'cracker' level 2's crackers. main.ts sets it before each climb. */
+export const SEATS = { theme: '' as '' | 'cracker' };
 
 // ---------- fabric ----------
 function canvasTex(size: number, draw: (g: CanvasRenderingContext2D, s: number) => void, repeat = 1) {
@@ -321,7 +324,25 @@ function strap(w: number) {
   for (const sx of [-1, 1]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, D * 0.62, 12), steel); t.rotation.x = Math.PI / 2; t.position.set(sx * (w / 2 + 0.03), TOP - 0.1, 0); g.add(t); }
   return { g, props };
 }
+// LEVEL 2 (Luke 2026-12-05, "looking good" on the picture): crackers off the party tray. Saltine, round and wheat to stand on,
+// a wheat cracker that slides, a saltine that snaps in three when you land, and a round one with a dollop of red pepper jelly
+// for the spring. Sat a little low so the cracker's top is where Dad lands.
+function crackerSeat(type: PType, w: number, group: THREE.Group, p: Platform) {
+  const put = (m: THREE.Object3D, x = 0) => { m.position.set(x, TOP - 0.12, 0); group.add(m); return m; };
+  if (type === 'crumble') {
+    const n = 3, pw = w / n;
+    p.pieces = [0, 1, 2].map((i) => { const h = new THREE.Group(); h.add(cracker('saltine', pw - 0.03)); put(h, -w / 2 + pw * (i + 0.5)); h.rotation.z = (i - 1) * 0.05; return { m: h, vx: 0, vy: 0, vr: 0 }; });
+  } else if (type === 'spring') {
+    const m = put(cracker('jelly', Math.max(w, 1.3))); p.body = m;
+  } else {
+    const kinds: CrackerKind[] = type === 'moving' ? ['wheat'] : w > 1.85 ? ['saltine', 'wheat'] : ['saltine', 'round', 'wheat'];
+    const k = kinds[Math.abs(Math.floor(p.y * 1.7 + p.x * 3)) % kinds.length];
+    const m = put(cracker(k, w)); p.body = m;
+  }
+  return true;
+}
 function styled(type: PType, w: number, group: THREE.Group, p: Platform): boolean {
+  if (SEATS.theme === 'cracker' && type !== 'star') return crackerSeat(type, w, group, p);
   const a = PLAT_STYLE === 'a', c = PLAT_STYLE === 'c';
   if (!a && !c) return false;
   if (type === 'crumble') {

@@ -24,7 +24,7 @@ const BDAY = document.body.dataset.edition === 'bday';
 import { Audio, SFX } from './audio';
 import { Particles, makeSky, makeStars, makeCloud, popText, WEIRD_STAGES, cloudMat } from './fx';
 import { WeirdScenery } from './weird';
-import { makeCouchWall, makeFurniture, FINDS, zoneAt, ZONES, SPECIAL, PLAT_STYLE, SPRING_HALF } from './couch';
+import { makeCouchWall, makeFurniture, FINDS, zoneAt, ZONES, SPECIAL, PLAT_STYLE, SPRING_HALF, SEATS } from './couch';
 const FIND_NAMES: Record<string, string> = Object.fromEntries(FINDS.map((f) => [f.id, f.name]));
 import { Gaze } from './eye';
 import { Book, ENTRIES as BOOK_ENTRIES, bookId } from './book';
@@ -56,7 +56,7 @@ import { fontsReady } from './fonts';
 import { BossFight, makeArena, bossCss } from './boss';
 import { CheeseFight } from './boss2';
 import * as LVL from './levels';
-import { Minis, MINI_WORD, preloadMinis } from './minis';
+import { Minis, MINI_WORD, preloadMinis, miniOrder } from './minis';
 import { makeLevelsUi, type LevelsUi } from './levelsui';
 import { makeTruck } from './truck';
 import { makeCheese } from './cheese';
@@ -1438,7 +1438,7 @@ function play(who?: number, daily?: boolean, now = false) {
   // platforms spring into existence, bottom to top. The daily tower is built from the date.
   level.rand = BDAY && dailyRun ? seeded(daySeed()) : Math.random;
   if (BDAY && dailyRun) { const c = checkIn(); if (c.grew && c.streak > 1) setTimeout(() => toast(`${c.streak} days in a row!`, "Today's couch"), 1400); }
-  keySync(); level.reset(run.base + 1.2); tapeMarks(); bossArm(); minis.reset(run.startM, SOLO && LV.n === 1 && !BOSS_LINK && !params.has('nominis'));
+  keySync(); SEATS.theme = SOLO && LV.n === 2 ? 'cracker' : ''; level.reset(run.base + 1.2); tapeMarks(); bossArm(); minis.reset(run.startM, SOLO && !BOSS_LINK && !params.has('nominis'), miniOrder(LV.n));
   level.fill(camY + 30); bossClear();
   level.platforms.forEach((p, i) => { p.group.scale.setScalar(0.001); (p as any).born = -0.04 * i; });
   level.bolts.forEach((b) => b.m.scale.setScalar(0.001));
@@ -4406,7 +4406,7 @@ const miniEnv: import('./minis').MiniEnv = {
   pop: (text, cls, x, y) => pop(text, cls, toScreen(x, y)),
   banner: (text, sub) => PK.banner(text, sub),
   say: (text, secs, delay) => heroSay(text, secs ?? 3, delay ?? 0),
-  sfx: (k) => { if (k === 'arrive') audio.sfx('arrive'); else if (k === 'throw' || k === 'lid') audio.swish(); else if (k === 'windup') audio.tone('square', 140, 260, 0.22, 0.12); else if (k === 'hit') audio.sfx('kickHit'); else if (k === 'stomp') audio.stomp(); else if (k === 'ko') { audio.thwack(); setTimeout(() => audio.milestone(), 180); } else if (k === 'bonk') audio.thwack(); else if (k === 'smash') audio.crumble(); },
+  sfx: (k) => { if (k === 'arrive') audio.sfx('arrive'); else if (k === 'throw' || k === 'lid') audio.swish(); else if (k === 'windup') audio.tone('square', 140, 260, 0.22, 0.12); else if (k === 'hit') audio.sfx('kickHit'); else if (k === 'stomp') audio.stomp(); else if (k === 'ko') { audio.thwack(); setTimeout(() => audio.milestone(), 180); } else if (k === 'bonk') audio.thwack(); else if (k === 'smash') audio.crumble(); else if (k === 'spit') { audio.tone('sine', 300, 900, 0.07, 0.3); audio.tone('square', 900, 200, 0.09, 0.08, 0.06); } else if (k === 'punch') { for (let i = 0; i < 3; i++) audio.tone('triangle', 220, 90, 0.08, 0.3, i * 0.17); audio.swish(); } else if (k === 'squirt') { audio.swish(); audio.tone('sine', 700, 1300, 0.12, 0.12); } },
   shake: (k) => { shake = Math.max(shake, k); }, hitStop: (s) => { hitStop = Math.max(hitStop, s); }, vibrate,
   emit: (x, y, z, n, o) => particles.emit(x, y, z, n, o),
   reward: (n, x, y) => { if (state === 'play') buttonGot(n, x, y); },
@@ -4677,7 +4677,12 @@ const OPEN = { t: 0, n: 0 };
 // game is opened, a card names the level and its boss, and Dad's first line is that level's own
 const LEVEL_LINES: Record<number, string[]> = {
   1: ['Five minutes. Nobody will notice.', 'Five more minutes. Then the list.', "I'm not hiding. I'm resting somewhere else."],
-  2: ["Is that... a cheese plate? Somebody's party is down here.", 'Christmas party. I was never invited to this part.'],
+  2: ["Is that... a cheese plate? Somebody's party is down here.", 'Christmas party. I was never invited to this part.', 'So that is where the crackers went.'],
+};
+// one line of story on the level card, under the name (Luke's questionnaire: an intro card for each level)
+const LEVEL_STORY: Record<number, string> = {
+  1: 'Dad needs five minutes. The house has other plans.',
+  2: 'A party tray fell down the couch at Christmas, 1998. It never came back up.',
 };
 const lvCard = { want: false, seen: new Set<number>(), t: 0, el: null as HTMLElement | null, said: false };
 function lvCardStep(dt: number) {
@@ -4685,8 +4690,8 @@ function lvCardStep(dt: number) {
   if (!lvCard.want || state !== 'play' || pit || rst || inRoom) return;
   lvCard.want = false; lvCard.seen.add(LV.n); lvCard.said = false;
   if (!lvCard.el) { lvCard.el = document.createElement('div'); lvCard.el.id = 'lvCard'; document.body.appendChild(lvCard.el); }
-  lvCard.el.innerHTML = `<i>LEVEL ${LV.n}</i><b>${LV.name}</b><small>Boss at the top: <u>${LV.bossName}</u></small>`;
-  void lvCard.el.offsetWidth; lvCard.el.classList.add('on'); lvCard.t = 3; audio.click();
+  lvCard.el.innerHTML = `<i>LEVEL ${LV.n}</i><b>${LV.name}</b>${LEVEL_STORY[LV.n] ? `<em>${LEVEL_STORY[LV.n]}</em>` : ''}<small>Boss at the top: <u>${LV.bossName}</u></small>`;
+  void lvCard.el.offsetWidth; lvCard.el.classList.add('on'); lvCard.t = LEVEL_STORY[LV.n] ? 4 : 3; audio.click();
   const L = LEVEL_LINES[LV.n]; if (L && meId() === 'dad') { lvCard.said = true; OPEN.n = Math.max(OPEN.n, 1); OPEN.t = 0; heroSay(L[Math.floor(Math.random() * L.length)], 3.4, 1.2); }
 }
 function openStep(dt: number) {
@@ -5816,9 +5821,11 @@ function lmStep(alt: number, i: number) {
 let moteAcc = 0, lookIdx = -1;
 // climb background options for Luke to pick from (?bg=a, b or c): one plain fabric the whole climb, nothing drifting behind
 // d: the original floor-by-floor walls, just without the clutter; e: the couch's own buttoned back, in the family couch's tan; f: the family's rust corduroy
-const BG = (({ a: ['plainA', 1], b: ['plainB', 1], c: ['plainC', 1], d: [null, 0], e: ['tuft', 0xb5713a], f: ['plainF', 1] } as Record<string, [Pat | null, number]>)[(params.get('bg') ?? (SOLO ? 'd' : '')).toLowerCase()]) ?? null;   // Luke 2026-12-07 picked D: the old walls, no clutter. ?bg=old brings the clutter back
+const BG0 = (({ a: ['plainA', 1], b: ['plainB', 1], c: ['plainC', 1], d: [null, 0], e: ['tuft', 0xb5713a], f: ['plainF', 1] } as Record<string, [Pat | null, number]>)[(params.get('bg') ?? (SOLO ? 'd' : '')).toLowerCase()]) ?? null;   // Luke 2026-12-07 picked D: the old walls, no clutter. ?bg=old brings the clutter back
+const PINE_BG: [Pat, number] = ['pine', 1];   // level 2: pine quilting with the party's Christmas lights
 function lookStep(dt: number, alt: number, i: number) {
   if (!couchWall || !wall2) return;
+  const BG = SOLO && LV.n === 2 && !params.has('bg') ? PINE_BG : BG0;
   if (BG && !inRoom) for (const p of (scenery as WeirdScenery).pieces) p.obj.visible = false;
   if (BG && !inRoom && BG[0]) {
     const m = couchWall.mat, tA = wallTex(BG[0]); if (m.map !== tA) { m.map = tA; m.needsUpdate = true; }
