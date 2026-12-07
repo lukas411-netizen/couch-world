@@ -477,6 +477,7 @@ if (SOLO) {
     // Dad's remote is the one thing the whole family is after: it waits up in The Lining (world.ts `sure`)
     if (f.id === 'remote') { f.name = "Dad's TV Remote"; f.minM = REMOTE_M; f.weight = 0; f.text = 'Dad lost it down the couch weeks ago. He has been watching the same channel ever since.'; }
     if (f.id === 'sock') { f.name = 'The Odd Sock'; }
+    if (f.id === 'button') f.weight = 0;   // Luke 2026-12-07: one button only, the red money button (the maroon find looked like a second one)
     if (f.id === 'earring') f.text = 'Mom has been looking for this one. The other is still in her jewellery box, waiting.';
     if (f.id === 'bone') f.text = 'George hid this. He knows you found it. He is not happy.';
   }
@@ -694,7 +695,7 @@ export function popcorn() {
 }
 export function bigButton() {
   const g = new THREE.Group();
-  const m = [LM.red, LM.blue, LM.cream, LM.green][Math.floor(Math.random() * 4)];
+  const m = [LM.blue, LM.cream, LM.green][Math.floor(Math.random() * 3)];   // never red: the red button is the money (Luke 2026-12-07)
   const d = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.28, 32), m); d.rotation.x = Math.PI / 2;
   const rim = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.16, 8, 32), m); rim.position.z = 0.12;
   g.add(d, rim);

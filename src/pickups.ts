@@ -26,7 +26,7 @@ export function ring(layer: HTMLElement, x: number, y: number, kind: 'btn' | 'go
 export function sparks(layer: HTMLElement, x: number, y: number, n: number, kind: 'btn' | 'gold' | 'puff' = 'btn', reach = 70) {
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + Math.random() * 0.5, d = reach * (0.7 + Math.random() * 0.5);
-    const el = at(layer, 'pk-spark ' + kind, x, y, 750);
+    const el = at(layer, 'pk-spark ' + kind + (kind === 'btn' && i % 2 ? ' red' : ''), x, y, 750);
     el.style.setProperty('--dx', (Math.cos(a) * d).toFixed(0) + 'px'); el.style.setProperty('--dy', (Math.sin(a) * d * 0.85).toFixed(0) + 'px');
     el.style.setProperty('--s', (0.6 + Math.random() * 0.7).toFixed(2)); el.style.animationDelay = (Math.random() * 60).toFixed(0) + 'ms';
   }
@@ -34,19 +34,27 @@ export function sparks(layer: HTMLElement, x: number, y: number, n: number, kind
 
 let flying = 0;
 /** the button itself pops up big where it was grabbed, holds a beat, then flies into the counter; land() when it gets there */
-export function flyTo(layer: HTMLElement, from: { x: number; y: number }, target: HTMLElement | null, land: () => void) {
+export function flyTo(layer: HTMLElement, from: { x: number; y: number }, target: HTMLElement | null, land: () => void, cls = 'pk-fly nut') {
   const r = target?.getBoundingClientRect();
   if (!r || !r.width || flying >= 6) { land(); return; }
-  const el = at(layer, 'pk-fly nut', from.x, from.y, 1200); flying++;
-  const tx = r.left + 16 - from.x, ty = r.top + r.height / 2 - from.y;
-  const a = el.animate([
+  const el = at(layer, cls, from.x, from.y, 1600); flying++;
+  const tx = (cls === 'pk-fly nut' ? r.left + 16 : r.left + r.width / 2) - from.x, ty = r.top + r.height / 2 - from.y;
+  // a button (Luke 2026-12-07: "spins around ... then shoots to the button tally"): up big, spins on the spot like a tossed coin,
+  // then shoots into the tally. Anything else just arcs over.
+  const btn = cls === 'pk-fly nut';
+  const a = el.animate(btn ? [
+    { transform: 'translate(-50%,-50%) perspective(240px) scale(.4) rotateY(0deg)', offset: 0, easing: 'cubic-bezier(.2,1.4,.5,1)' },
+    { transform: 'translate(-50%,-50%) translateY(-46px) perspective(240px) scale(2.3) rotateY(180deg)', offset: 0.22 },
+    { transform: 'translate(-50%,-50%) translateY(-50px) perspective(240px) scale(2.2) rotateY(720deg)', offset: 0.6, easing: 'cubic-bezier(.6,0,.9,.6)' },
+    { transform: `translate(-50%,-50%) translate(${tx}px, ${ty}px) perspective(240px) scale(.9) rotateY(1080deg)`, offset: 1 },
+  ] : [
     { transform: 'translate(-50%,-50%) scale(.4) rotate(0deg)', offset: 0 },
     { transform: 'translate(-50%,-50%) translateY(-26px) scale(1.5) rotate(200deg)', offset: 0.3 },
     { transform: 'translate(-50%,-50%) translateY(-22px) scale(1.4) rotate(260deg)', offset: 0.45 },
     { transform: `translate(-50%,-50%) translate(${tx}px, ${ty}px) scale(.8) rotate(540deg)`, offset: 1 },
-  ], { duration: 640, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
+  ], { duration: btn ? 1050 : 640, easing: btn ? 'linear' : 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
   let done = false; const fin = () => { if (done) return; done = true; flying--; el.remove(); land(); };
-  a.onfinish = fin; setTimeout(fin, 900);   // in case the page is hidden and the animation never ends
+  a.onfinish = fin; setTimeout(fin, 1400);   // in case the page is hidden and the animation never ends
 }
 
 let toastEl: HTMLElement | null = null, toastT = 0;
@@ -92,4 +100,11 @@ export function puffTimer(hud: HTMLElement, chip: HTMLElement | null, left: numb
   timerEl.classList.add('on'); document.body.classList.add('pk-cheesy');
   timerEl.style.setProperty('--f', Math.max(0, Math.min(1, left / max)).toFixed(3));
   timerEl.classList.toggle('low', left < 2.2);
+}
+
+/** a word stamped on the spot where something was picked up (BUTTON COLLECTED!), kept on the screen */
+export function callout(layer: HTMLElement, x: number, y: number, text: string, cls = '') {
+  const el = document.createElement('div'); el.className = 'pk-call ' + cls; el.textContent = text; layer.appendChild(el);
+  const w = el.offsetWidth, vw = window.innerWidth; el.style.left = Math.min(vw - w / 2 - 8, Math.max(w / 2 + 8, x)) + 'px'; el.style.top = y + 'px';
+  setTimeout(() => el.remove(), 1300);
 }
