@@ -594,7 +594,7 @@ export class Level {
     for (const c of this.combs) this.scene.remove(c.m);
     for (const k of this.keys) this.scene.remove(k.m);
     this.platforms = []; this.bolts = []; this.hazards = []; this.powers = []; this.finds = []; this.combs = []; this.keys = [];
-    this.topY = startY; this.sinceStar = 0; this.sinceFind = 8; this.keyOut = false; this.sinceThing = 2; this.sincePenny = 0; this.nextPenny = 6; this.crowdAt = startY + 50 + this.rand() * 30; this.deck = []; this.sinceHome = 0; this.nextHome = 60 + this.rand() * 60; this.sinceKeys = 0; this.nextKeys = 40 + this.rand() * 120; this.sincePuff = 0; this.nextPuff = 30 + this.rand() * 190;   /* Luke 2026-12-07: ONE cheese puff a climb, somewhere in the first 500 m (60-440 m up) */
+    this.topY = startY; this.sinceStar = 0; this.sinceFind = 8; this.keyOut = false; this.sinceThing = 2; this.sincePenny = 0; this.nextPenny = SOLO ? 14 : 6; this.crowdAt = startY + 50 + this.rand() * 30; this.deck = []; this.sinceHome = 0; this.nextHome = 60 + this.rand() * 60; this.sinceKeys = 0; this.nextKeys = 40 + this.rand() * 120; this.sincePuff = 0; this.nextPuff = 30 + this.rand() * 190;   /* Luke 2026-12-07: ONE cheese puff a climb, somewhere in the first 500 m (60-440 m up) */
     this.spots = []; this.bands = []; this.longGap = false; this.reachY = startY; this.placedSp.clear();
     this.rows = 0; this.hzN = 0; this.nextHz = this.quiet ?? 30 + Math.floor(this.rand() * 11); this.recent = [];
   }
@@ -944,7 +944,7 @@ export class Level {
         this.sincePenny += gap;
         if (this.sincePenny > this.nextPenny) {
           const sx = x + (R() < 0.5 ? -1 : 1) * (w / 2 + 0.9 + R() * 0.8), px = THREE.MathUtils.clamp(Math.abs(sx) > hw - 0.5 ? x - (sx - x) : sx, -hw + 0.5, hw - 0.5);
-          if (this.tryBolt(px, y + 1.9 + R() * 0.9)) { this.sincePenny = 0; this.nextPenny = 14 + R() * 10; }
+          if (this.tryBolt(px, y + 1.9 + R() * 0.9)) { this.sincePenny = 0; this.nextPenny = SOLO ? 45 + R() * 20 : 14 + R() * 10; }   // v1 answers: "~10 buttons a climb, one per screen max" (about 8 out in the open, up to 6 more from the minis)
         }
       }
       // round 17: a fresh cheese puff every 70 to 110 m (the first one by about 30 to 50 m), out over the air beside a seat

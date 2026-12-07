@@ -586,6 +586,11 @@ export const SFX: SfxGroup[] = [
     ['Bwoop down', (a) => a.t2('triangle', 520, 110, 0.5, 0.25, 0, { vib: 9, vibAmt: 14 })],
     ['Uh oh', (a) => { a.t2('triangle', 392, 392, 0.16, 0.25, 0, { hold: true }); a.t2('triangle', 294, 277, 0.3, 0.25, 0.2); }],
     ['Record scratch', (a) => { a.n2(0.22, 0.3, 'bandpass', 3000, 400, 0, 4); a.t2('sawtooth', 600, 90, 0.22, 0.1, 0, { lp: 1500 }); }]] },
+  // Luke 2026-12-06 v1 answers: "Death by hassle = annoyed Dad sound, tired sigh"
+  { id: 'deathSigh', name: 'Dad goes down', def: 0, opts: [
+    ['Hmph, then a tired sigh', (a) => { a.t2('sawtooth', 150, 112, 0.16, 0.16, 0, { lp: 650 }); a.n2(0.12, 0.12, 'bandpass', 700, 420, 0, 3); a.n2(1.05, 0.3, 'bandpass', 1500, 420, 0.5, 1.1); a.t2('sine', 220, 138, 0.95, 0.07, 0.5); }],
+    ['Just the sigh', (a) => { a.n2(1.05, 0.32, 'bandpass', 1500, 420, 0.05, 1.1); a.t2('sine', 220, 138, 0.95, 0.07, 0.05); }],
+    ['Old bwoop', (a) => a.t2('triangle', 520, 110, 0.5, 0.25, 0, { vib: 9, vibAmt: 14 })]] },
   { id: 'penny', name: 'Button picked up',   /* the id stays 'penny' so saved picks keep working; buttons are the money now */ def: 3, opts: [
     ['Ting', (a, p) => a.bell(1976 * p, 0, 0.18, 0.3)],
     ['Two ting', (a, p) => { a.bell(1568 * p, 0, 0.16, 0.2); a.bell(2093 * p, 0.07, 0.18, 0.35); }],

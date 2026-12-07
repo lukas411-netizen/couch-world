@@ -4400,7 +4400,7 @@ const miniEnv: import('./minis').MiniEnv = {
   dead: () => dead > 0 || state !== 'play', camY: () => camY, halfH: () => halfH, halfW: () => playHalfW,
   seats: () => level.platforms as any,
   clearAround: (y0, y1) => { for (const h of level.hazards) if (h.alive && h.y > y0 && h.y < y1) { h.alive = false; h.y = -1e6; h.m.visible = false; } },
-  stompBounce: () => { B.vy = BOUNCE + 4; refill(); setTeamUi(); bob.kick(9); bob.play('flip', 0.05); },
+  stompBounce: () => { B.vy = BOUNCE + 4; refill(); setTeamUi(); bob.kick(9); bob.play('jump', 0.05); },
   kickBack: (dir) => { B.vx = dir * 4; if (B.vy < 6) B.vy = 6; },
   kill: (id, x, y) => killedBy({ kind: 'life', life: id, x, y, vx: 0, m: new THREE.Group(), alive: true, t: 0, range: [0, 0] } as Hazard),
   pop: (text, cls, x, y) => pop(text, cls, toScreen(x, y)),
@@ -4432,7 +4432,7 @@ function hitHazard(h: Hazard, stomp?: boolean) {
     if (pound) { goal('kick'); pop('FLATTENED! +5', 'boing'); collect(5, true); addCombo(toScreen(h.x, hazY(h) + 1.4), 'SMASH'); particles.emit(h.x, h.y, 0, 20, { color: [0xff2d55, 0x3a0b63, 0xffe14a], speed: 6, size: 0.12, life: 0.6 }); shake = 0.3; return; }
     B.vy = BOUNCE + 3; refill(); setTeamUi();
     if (++R9.heads >= 3) secret('heads');
-    bob.kick(9); bob.play('flip', 0.05);
+    bob.kick(9); bob.play(SOLO ? 'jump' : 'flip', 0.05);   // v1 answers: "flips on springs only"
     if (SOLO) audio.stomp(); else audio.spring(); vibrate(40); hitStop = SOLO ? 0.1 : 0.05;
     shake = SOLO ? 0.38 : 0.25;
     if (SOLO && h.life) {   // Luke 2026-12-07 "some pizazz": a puff of dust out both sides, little stars, a big word
@@ -4514,7 +4514,7 @@ function killedBy(h: Hazard) {
   R18.dashT = 0; R18.upT = 0; puffT = 0; hatOff();
   if (combo > 0) pop('COMBO LOST', 'zzz', toScreen(B.x, B.y + 2.4)); combo = 0; comboT = 0; setTeamUi();
   if (kickEl) show(kickEl, false);
-  audio.caught(); shake = 0.55; vibrate(120); hitStop = 0.14;
+  if (DEATH) audio.sfx('deathSigh'); else audio.caught(); shake = 0.55; vibrate(120); hitStop = 0.14;
   pop((h.life ? LIFE_WORD[h.life] : h.armed ? 'POKED!' : HIT_WORD[h.kind]) ?? 'OOF!', 'boing', toScreen(B.x, B.y + 2.2));
   if (DEATH) {
     DX.t = 0; DX.dir = Math.sign(B.x - h.x) || 1; hitStop = 0.2;
