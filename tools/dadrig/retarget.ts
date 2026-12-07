@@ -182,7 +182,7 @@ import { CastHero } from '../../src/cast';
   for (let k = 0; k < steps; k++) {
     const t = k * dt; fn(h, t, dt, st, THREE, seat); h.update(dt);
     camY = st.camY ?? camY + ((h.root.position.y * 0.6 + 1.25) - camY) * Math.min(1, dt * 6);
-    if (k % every === 0) { cam.position.set(0, camY, 10); cam.lookAt(0, camY, 0); r.render(sc, cam); out.push(r.domElement.toDataURL('image/png')); }
+    if (k % every === 0) { cam.zoom = st.zoom ?? 1; cam.updateProjectionMatrix(); cam.position.set(st.camX ?? 0, camY, 10); cam.lookAt(0, camY, 0); r.render(sc, cam); out.push(r.domElement.toDataURL('image/png')); }
   }
   return out;
 };

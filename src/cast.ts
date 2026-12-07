@@ -20,7 +20,8 @@ export const CAST_SCALE = 1.6 / 1.314;
 // round 17 (Luke: "it looks like he's throwing it over his shoulder. lets get it into his mouth"): the hand comes across to his mouth
 /** how far the can tips at the top of a swig (radians; the top goes back toward his mouth) */
 const CAN_TIP = -1.15;
-const SIP = [-0.651, 0.368, -0.392, -1.061, 0.114, 0.8, 0, 0, 0];   // round 18: fitted so the can meets his lips (tools/solo18/view.ts fit())
+const SIP = [-0.651, 0.368, -0.392, -1.061, 0.114, 0.8, 0, 0, 0];
+const SIP_PIC = [-0.775, 0.886, 0.95, -1.242, -0.623, -0.1, 0, 0, 0];   // 2026-12-06: the same fit for the picture Dad (Luke's Meshy model), mouth at Head (0, 0.002, 0.147)   // round 18: fitted so the can meets his lips (tools/solo18/view.ts fit())
 /** round 18: Dad no longer tips over onto his back mid-climb (it made him hard to follow); flip to bring it back */
 const BACKFLOP = false;
 /** 2026-12-06 Meshy Dad sat on a cushion: hips pushed back into the seat and down into it a little (model metres) */
@@ -105,7 +106,25 @@ export class CastHero {
     this.meshy = !!this.nodes.Spine1; if (this.nodes.Hips) this.hipY0 = this.nodes.Hips.position.y;
     if (this.meshy && this.actions.jumpopen) { this.actions.skydive = this.actions.fall; this.actions.hop = this.actions.jump; this.actions.jump = this.actions.fall = this.actions.jumpopen; }   // Meshy's Fall1 is a face-down skydive: in the air he uses the jump clip, held
     if (this.name === 'Dad' && !this.meshy) this.slimUnderSleeves();
+    if (this.nodes.Dad && this.nodes.Dad_pic) this.addEyeShine();
   }
+
+  /** Luke 2026-12-06: "put the same white pupil in his eyes that the others have". The picture Dad's eyes are painted on, so a
+   *  small white dot rides each Eye bone (blinks with it), up and to the viewer's left of the painted pupil like the family's. */
+  private addEyeShine() {
+    const dad = this.nodes.Dad; if (!dad) return;
+    this.model?.updateMatrixWorld(true);
+    const kw = dad.getWorldScale(new THREE.Vector3()).x, mat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+    const geo = new THREE.SphereGeometry(1, 10, 8);
+    for (const e of this.eyes) {
+      const w = e.getWorldPosition(new THREE.Vector3()), ew = e.getWorldScale(new THREE.Vector3()).x;
+      // sculpt units (1.956 m tall model): pupil centre is ~0.018 above the Eye joint, its face 0.006 in front
+      const S = CastHero.SHINE, t = w.clone().add(new THREE.Vector3(w.x < 0 ? S[0] : S[4], S[1], S[2]).multiplyScalar(kw));
+      const m = new THREE.Mesh(geo, mat); m.name = 'eyeshine'; m.frustumCulled = false;
+      e.add(m); m.position.copy(e.worldToLocal(t)); m.scale.setScalar(S[3] * kw / ew);
+    }
+  }
+  static SHINE = [-0.002, 0.014, 0.012, 0.0045, -0.009];   // x (viewer's left eye), up, out, radius, x (right eye)
 
   /** round 18 (Luke: "Dad's shirt has holes in the armpits when he lifts it"). The holes were his bare upper arms coming
    *  through the sleeves when the shoulder turns right over. The part of the arm that is always inside a sleeve is drawn
@@ -433,7 +452,7 @@ export class CastHero {
       this.bend('UpperLeg_R', -0.86, 0, -0.36, w); this.bend('LowerLeg_R', 1.42, 0, 0, w); this.bend('Foot_R', 0.1, -0.3, 0, w);
       // his left arm lies along the arm of the couch; his right hand holds the can on his knee, and comes up for a sip
       this.bend('UpperArm_L', -0.38, 0, 0.12, w); this.bend('LowerArm_L', -0.85, -0.5, 0, w); this.bend('Hand_L', 0, 0, 0, w);
-      const S = (window as any).__sip ?? SIP;
+      const S = (window as any).__sip ?? (this.nodes.Dad_pic ? SIP_PIC : SIP);
       this.bend('UpperArm_R', -0.5 + S[0] * s, S[1] * s, -0.2 + S[2] * s, w); this.bend('LowerArm_R', -0.75 + S[3] * s, S[4] * s, S[5] * s, w); this.bend('Hand_R', S[6] * s, S[7] * s, S[8] * s, w);
     } else if (k === 'mom') {
       this.bend('Hips', -0.06, 0, 0, w);

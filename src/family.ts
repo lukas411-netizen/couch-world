@@ -24,7 +24,8 @@ export const CRACK = new THREE.Vector3(0, SEAT_Y + 0.02, 0.06);
 export const SPOT = {
   // round 14: moved by the clash check (tools/solo14/clash.cjs): Dad's side went 7 cm into the arm and his feet 10 cm
   // under the floor; the hem of Mom's dress went into the arm at her end
-  dad: new THREE.Vector3(-0.73, 0, 0.4), mom: new THREE.Vector3(0.76, 0, 0.27),
+  // 2026-12-06 (Luke: "sitting a little too forward ... you can see his red shirt under his bum"): Dad back from 0.4 to 0.22
+  dad: new THREE.Vector3(-0.73, 0, 0.22), mom: new THREE.Vector3(0.76, 0, 0.27),
   kids: [new THREE.Vector3(-0.25, SEAT_Y, 0.15), new THREE.Vector3(0.15, SEAT_Y, 0.38)],
   george: new THREE.Vector3(ARM_X + 0.02, ARM_Y, 0.2),
 };
