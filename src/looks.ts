@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { FLOORS } from './solo';
 
-export type Pat = 'plainA' | 'plainB' | 'plainC' | 'tuft' | 'weave' | 'cord' | 'knit' | 'quilt' | 'paisley' | 'lines' | 'wood' | 'tick' | 'stuff' | 'tacks' | 'plaid' | 'chevron' | 'felt' | 'seam' | 'button' | 'dawn';
+export type Pat = 'plainA' | 'plainB' | 'plainC' | 'plainF' | 'tuft' | 'weave' | 'cord' | 'knit' | 'quilt' | 'paisley' | 'lines' | 'wood' | 'tick' | 'stuff' | 'tacks' | 'plaid' | 'chevron' | 'felt' | 'seam' | 'button' | 'dawn';
 export type Mote = 'dust' | 'crumb' | 'lint' | 'fluff' | 'glint' | 'draft' | 'warm' | 'thread' | 'static' | 'storm';
 export interface Look { pat: Pat; mote: Mote; mix: Record<string, number>; tint: number; gain: number; every?: number }
 
@@ -195,6 +195,12 @@ const DRAW: Record<Pat, (g: G) => void> = {
   plainC: (g) => {
     fill(g, '#4a362a');
     for (let x = 0; x < S; x += 16) { const gr = g.createLinearGradient(x, 0, x + 16, 0); gr.addColorStop(0, 'rgba(0,0,0,.22)'); gr.addColorStop(0.5, 'rgba(255,230,200,.07)'); gr.addColorStop(1, 'rgba(0,0,0,.22)'); g.fillStyle = gr; g.fillRect(x, 0, 16, S); }
+    speckle(g, 500, 0.04);
+  },
+  // F: the family's own rust corduroy (the living room couch, 0xb5713a), as if you are inside that very couch
+  plainF: (g) => {
+    fill(g, '#8a5530');
+    for (let x = 0; x < S; x += 16) { const gr = g.createLinearGradient(x, 0, x + 16, 0); gr.addColorStop(0, 'rgba(40,16,0,.28)'); gr.addColorStop(0.5, 'rgba(255,214,170,.10)'); gr.addColorStop(1, 'rgba(40,16,0,.28)'); g.fillStyle = gr; g.fillRect(x, 0, 16, S); }
     speckle(g, 500, 0.04);
   },
   // mattress ticking: the fold-out bed

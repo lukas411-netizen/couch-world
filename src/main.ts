@@ -5724,12 +5724,14 @@ function lmStep(alt: number, i: number) {
 }
 let moteAcc = 0, lookIdx = -1;
 // climb background options for Luke to pick from (?bg=a, b or c): one plain fabric the whole climb, nothing drifting behind
-const BG = (({ a: ['plainA', 1], b: ['plainB', 1], c: ['plainC', 1] } as Record<string, [Pat, number]>)[(params.get('bg') ?? '').toLowerCase()]) ?? null;
+// d: the original floor-by-floor walls, just without the clutter; e: the couch's own buttoned back, in the family couch's tan; f: the family's rust corduroy
+const BG = (({ a: ['plainA', 1], b: ['plainB', 1], c: ['plainC', 1], d: [null, 0], e: ['tuft', 0xb5713a], f: ['plainF', 1] } as Record<string, [Pat | null, number]>)[(params.get('bg') ?? '').toLowerCase()]) ?? null;
 function lookStep(dt: number, alt: number, i: number) {
   if (!couchWall || !wall2) return;
-  if (BG && !inRoom) {
+  if (BG && !inRoom) for (const p of (scenery as WeirdScenery).pieces) p.obj.visible = false;
+  if (BG && !inRoom && BG[0]) {
     const m = couchWall.mat, tA = wallTex(BG[0]); if (m.map !== tA) { m.map = tA; m.needsUpdate = true; }
-    m.color.setScalar(BG[1]); tA.offset.y = (camY * 0.12) / WALL_TILE; wall2.visible = false;
+    if (BG[1] > 1) m.color.set(BG[1]).multiplyScalar(1.25); else m.color.setScalar(BG[1]); tA.offset.y = (camY * 0.12) / WALL_TILE; wall2.visible = false;
     for (const w2 of sideWalls) (w2.material as THREE.MeshStandardMaterial).color.setScalar(0.9);
     for (const p of (scenery as WeirdScenery).pieces) p.obj.visible = false;
     for (const l of LM.on) l.obj.visible = false; LM.k = 0;
@@ -5753,6 +5755,7 @@ function lookStep(dt: number, alt: number, i: number) {
   // the light leans toward the floor's colour (the living room keeps its own light)
   hemi.color.lerp(inRoom ? HEMI0 : tintC.set(L.tint).lerp(HEMI0, 0.35), Math.min(1, dt * 2));
   audio.lift = state === 'play' || state === 'dive' ? Math.min(1, alt / END_M) : 0;
+  if (BG) { for (const l of LM.on) l.obj.visible = false; LM.k = 0; return; }   // ?bg=d: the old walls, nothing in front of them
   lmStep(alt, i);
   // what drifts far back, and how much of it
   if (i !== lookIdx) { lookIdx = i; (scenery as WeirdScenery).mix = L.mix; (scenery as WeirdScenery).every = L.every ?? 1; }
