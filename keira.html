@@ -664,6 +664,10 @@
   .hsay.on { opacity:1; transform:translate(-50%,0); transition:opacity .15s, transform .15s; }
   .hsay img { width:34px; height:34px; border-radius:50%; flex:none; background:#e9dcc2; object-fit:cover; }
   .hsay span { padding:2px 0; }
+  /* Luke 2026-12-06: "make them span the screen of the phone ... and a bit bigger. its hard to see the text" */
+  .hsay { left:calc(env(safe-area-inset-left, 0px) + 8px); right:calc(env(safe-area-inset-right, 0px) + 8px); width:auto; max-width:none; transform:translateY(8px); font:700 clamp(19px, 5vw, 26px)/1.2 var(--type); padding:8px 18px 8px 8px; border-radius:20px; gap:12px; box-shadow:0 4px 0 rgba(0,0,0,.3), 0 0 0 2px rgba(0,0,0,.12); }
+  .hsay.on { transform:translateY(0); }
+  .hsay img { width:clamp(46px, 12vw, 60px); height:clamp(46px, 12vw, 60px); }
   /* the one restart held from a rest stop: a little pillow under the pause button */
   #cpChip { position:fixed; left:calc(50% - min(50vw, var(--colw, 50vw)) + 14px); top:calc(env(safe-area-inset-top) + 118px); width:44px; height:34px; z-index:7; opacity:0; transform:scale(.4) rotate(-8deg); transition:opacity .2s, transform .3s cubic-bezier(.3,1.6,.5,1); pointer-events:none; filter:drop-shadow(0 2px 0 rgba(0,0,0,.35)); }
   #cpChip.on { opacity:1; transform:rotate(-8deg); }

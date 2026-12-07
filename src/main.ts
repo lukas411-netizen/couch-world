@@ -1399,7 +1399,7 @@ function play(who?: number, daily?: boolean, now = false) {
   audio.setIntensity(1);
   audio.click();
   if (state === 'over') toTitle();
-  outro = null; levelWon = null; levelDoneT = 0;
+  outro = null; levelWon = null; levelDoneT = 0; OPEN.t = 0; OPEN.n = 0;
   if (SOLO) {
     // out of the living room and onto the big sofa at the bottom of the couch (or, by the elevator, at a 500 m mark)
     setupRun(dailyRun ? 0 : halfStart || (BOSS_LINK ? BOSS_MARKS[0] - 6 : Number(params.get('from')) || liftNow())); halfStart = 0;   // ?boss: just under the boss. A boss beaten since the game was opened: from its cushion
@@ -3162,6 +3162,7 @@ function lastStep(dt: number) {
 // ================================================================ round 6
 // ---- the hand: somebody up there is feeling around for the remote (hand.ts)
 const hand = SOLO ? makeHand() : null;
+if (hand) void (async () => { try { const { MOMHAND_GLB } = await import('./cast_glb'); const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js'); hand.setSculpt((await new GLTFLoader().loadAsync(MOMHAND_GLB)).scene); } catch (e) { console.warn('mom hand', e); } })();
 const H = { st: 'off' as 'off' | 'down' | 'grope' | 'haul' | 'up', t: 0, x: 0, hx: 0, y: 0, y0: 0, hover: 0, curl: 0, nextM: 130, who: 'dad' as 'dad' | 'mom', n: 0, to: null as Platform | null, hold: 0, came: false, pk: 0, dir: 1 };
 const HAUL_TIME = 2.3;   // round 19: long enough for her line and his answer (was 1.55)
 const HAND_SAYS = { dad: ['Hm. Sticky.', 'Not my keys.', 'Is that a raisin?', 'Nope.'], mom: ["Oh. It's you.", 'Not my earring.', 'There you are.'] };
@@ -4547,6 +4548,19 @@ function fluffPoof(p: Platform) {
   particles.emit(p.x, p.y, 0.2, 10, { color: [0xb5713a, 0x8a5a30], speed: 2.4, up: 1.2, size: 0.09, life: 0.7, spread: p.w * 0.4 });
   heroSayOnce('fluff', ['A puff of fluff!', 'Huh. Fluff.', 'That one was mended.'], 0.15, 0.12);
 }
+// Luke 2026-12-06: "in the beginning of the jump session he should have some funny observations about where he is. it's not
+// every day you just open a portal into the back of your couch." Two a climb, early on, going round the list (saved, so a
+// new climb starts where the last one left off). Luke kept these nine of twelve drafts.
+const OPEN_LINES = ['So this is where the remote goes.', "There's weather in here.", 'Smells like 1987.', 'Nobody vacuums down here. I respect that.',
+  'Eleven years in this house. Never seen this room.', "Buttons. So that's where they all went.", "If I'm not back by supper, I live here now.",
+  'Every couch I ever sat on. They\'re all in here.', "Huh. Gravity's optional."];
+const OPEN = { t: 0, n: 0 };
+function openStep(dt: number) {
+  OPEN.t += dt; if (OPEN.n >= 2 || HS.t > 0) return;
+  if (OPEN.t < (OPEN.n === 0 ? 2.5 : 11)) return;
+  let k = 0; try { k = Number(localStorage.getItem('cw.open.v1')) || 0; localStorage.setItem('cw.open.v1', String(k + 1)); } catch { /* storage blocked */ }
+  OPEN.n++; heroSay(OPEN_LINES[k % OPEN_LINES.length], 3.6);
+}
 function heroSayStep(dt: number) {
   if (!HS.el || HS.t <= 0) return;
   HS.t -= dt; if (HS.t <= 0 || state !== 'play') { HS.t = 0; HS.el.classList.remove('on'); }
@@ -5393,6 +5407,11 @@ function bossStep(dt: number) {
         BF.runT += dt * (5 + Math.abs(B.vx) * 1.6); const p = BF.runT, L = BF.legs;
         L.UpperLeg_L[0] = -0.2 - Math.sin(p) * 0.85; L.UpperLeg_R[0] = -0.2 + Math.sin(p) * 0.85;
         L.LowerLeg_L[0] = 0.3 + Math.max(0, Math.cos(p)) * 1.0; L.LowerLeg_R[0] = 0.3 + Math.max(0, -Math.cos(p)) * 1.0;
+        // Luke 2026-12-06: arms like a real runner. The pop hand (right) keeps its elbow bent and the can level, with a small
+        // pump; the free (left) arm swings against the right leg
+        const A = (window as any).__runArm ?? RUN_ARM;
+        L.UpperArm_R = [A[0] + Math.sin(p) * A[1], 0, A[2]]; L.LowerArm_R = [A[3], 0, 0]; L.Hand_R = [A[4], 0, 0];
+        L.UpperArm_L = [A[5] - Math.sin(p) * A[6], 0, A[7]]; L.LowerArm_L = [A[8] - Math.max(0, -Math.sin(p)) * A[9], 0, 0];
         h.ov = L; h.ovW = 1;
         if (Math.floor(p / Math.PI) !== Math.floor((p - dt * 12) / Math.PI) && Math.random() < 0.5) particles.emit(B.x - cartDir * 0.2, F + 0.04, 0.3, 1, { color: [0xd9c3a0, 0xf2e6cf], speed: 0.6, up: 0.5, size: 0.07, life: 0.3 });
       } else { h.ov = BF.stand; h.ovW = 1; }   // Luke 2026-12-05 ("he looks like he's sitting on the couch"): stood still in a boss fight his legs are straight under him, not the easy slouch
@@ -5433,12 +5452,14 @@ function bossWon() {
 // by the underpants)". The list is beaten: Dad says so, sits down on the cushion and is asleep in seconds. Mom, from up
 // there: the list has a back page. Her hand comes down, finger and thumb on his waistband, and up and out he goes.
 // (the fight's own end lines already have Mom on "page three", so up here she only has to find him)
-const NAP_SAY = { mom1: 'Honey? Page three.', mom2: 'I can see your socks.', dad: 'I was resting my eyes.' };
+const NAP_SAY = { mom1: 'Honey? Page three.', mom2: 'I can see your socks.', dad: 'I was resting my eyes.', yank: 'I can taste the elastic.' };
 /** Dad sat on the floor cushion, slumped back, legs out, hands on his belly, head lolled (joint limits keep it human) */
 const NAP_POSE: Record<string, [number, number, number]> = { UpperLeg_L: [-0.9, 0, 0.15], UpperLeg_R: [-0.9, 0, -0.15], LowerLeg_L: [0.1, 0, 0], LowerLeg_R: [0.1, 0, 0], Foot_L: [0.3, 0, 0], Foot_R: [0.3, 0, 0] };
 let WNAP: null | { t: number; F: number; st: 0 | 1 | 2 | 3; said: number; zN: number; lift: number } = null;
 /** how far his hips drop from standing to sat on the floor (measured by eye on the picture Dad; tuned with tools/solo18 view nap()) */
 const NAP_DROP = 0.72;
+// boss run arms: right [upper pitch, pump, out, elbow, wrist], left [upper pitch, swing, out, elbow, extra bend]
+const RUN_ARM = [-0.15, 0.15, -0.12, -1.35, 0.35, -0.1, 0.55, 0.1, -0.6, 0.5];
 const WIN_NAP = params.has('winnap');
 function napStart(F: number) {
   WNAP = { t: 0, F, st: 0, said: 0, zN: 0, lift: 0 };
@@ -5466,7 +5487,7 @@ function napStep(dt: number) {
         pinchHold(0); H.pk = 0; hand.pinch(0, time); (h as any).dangle = 0; if (undies) undies.visible = false;
         hand.g.position.y += (1 - d) * 6;
       }
-      if (t > 1.0 || !hand) { n.st = 2; n.t = 0; H.t = 0; h.ov = null; h.eyeShut = 1.3; hitStop = 0.09; shake = Math.max(shake, 0.3); vibrate(40); audio.twang(0.8); audio.clunk(); ev('pinch'); }
+      if (t > 1.0 || !hand) { n.st = 2; n.t = 0; H.t = 0; h.ov = null; h.eyeShut = 1.3; hitStop = 0.09; shake = Math.max(shake, 0.3); vibrate(40); audio.twang(0.8); audio.clunk(); ev('pinch'); heroSay(NAP_SAY.yank, 2.2, 0.3, 4); }   // Luke 2026-12-06: "he should say he can taste the elastic"
     } else {
     const u = ss(t / 0.6);
     h.seat = 'dad'; h.ov = NAP_POSE; h.ovW = 1; h.eyeShut = t < 0.8 ? 0.5 : 0.1; h.lookAt = 0;
@@ -5494,7 +5515,7 @@ function napStep(dt: number) {
     // up and out, hanging by his underpants
     H.t += dt; pinchHold(dt);
     n.lift += dt * (1.5 + t * 6); B.y = F - (WIN_NAP ? NAP_DROP * Math.max(0, 1 - t * 3) : 0) + n.lift;
-    if (t > (WIN_NAP ? 2.9 : 1.8)) { n.st = 3; levelWon = LV; WNAP = null; pinchOff(); if (hand) hand.g.visible = false; startOutro(); return; }
+    if (t > (WIN_NAP ? 2.9 : 2.4)) { n.st = 3; levelWon = LV; WNAP = null; pinchOff(); if (hand) hand.g.visible = false; startOutro(); return; }
   }
   camTargetY = F + halfH - BOSS_FLOOR + Math.max(0, n.lift - 1.5) * 0.6;
   level.target.x = B.x; level.target.y = B.y; level.view.x = camera.position.x; level.view.y = camera.position.y; level.view.d = camera.position.z;
@@ -5662,6 +5683,7 @@ function updateCamera(dt: number) {
     camera.position.lerp(new THREE.Vector3(pitCam.x * 0.75, pitCam.top + 1.35, d), z); look.lerp(new THREE.Vector3(pitCam.x * 0.75, pitCam.top + 1.05, 0), z);
   } else if (!pit) pitZoom = 0;
   heroSayStep(dt);
+  if (SOLO && state === 'play' && !inRoom && !BOSS) openStep(dt);
   if (DBG_BOX) boxDraw();
   if (SOLO && room && inRoom) famLayers(true);
   shake *= Math.exp(-dt * 9);
@@ -5955,7 +5977,7 @@ function warm() {
   (window as any).__knife = (o: any = {}) => { const k = new THREE.Group(), kk = makeKnife(); kk.position.y = o.grip ?? 0; k.add(kk); k.scale.setScalar(o.s ?? 1); if (o.hand) { const hd = (kids[4] as any)?.nodes?.[o.hand]; if (!hd) return null; hd.add(k); } else { scene.add(k); } k.position.set(o.x ?? 0, o.y ?? 0, o.z ?? 0); k.rotation.set(o.rx ?? 0, o.ry ?? 0, o.rz ?? 0); return k; };
   (window as any).__cheese = (x = 2.2, sc = 1) => { if (!arena) return null; const c = makeCheese(); c.g.position.set(x, arena.y, -0.3); c.g.scale.setScalar(sc); scene.add(c.g); return c; };
   (window as any).__truck = (x = 1.6, open = 0) => { if (!arena) return null; const t = makeTruck(); t.g.position.set(x, arena.y, -0.2); t.hood.rotation.z = -open; t.engine.visible = open > 0; scene.add(t.g); return t; };
-  (window as any).__contact = { CONTACT, dad: () => kids[4], room: () => ROOM_Y + SEAT_Y, B, get state() { return state; } };
+  (window as any).__contact = { say: (t: string) => heroSay(t, 30), CONTACT, dad: () => kids[4], room: () => ROOM_Y + SEAT_Y, B, get state() { return state; } };
   // test hooks (pickups): a button or a cheese puff just ahead of Dad, the wallet set to n
   (window as any).__pk = { btn(dx = 0, dy = 2.2) { level.addBolt(B.x + dx, B.y + dy); }, puff(dx = 0, dy = 2.2) { const pw = makePower('puff', B.x + dx, B.y + dy); level.powers.push(pw); level.scene.add(pw.m); return pw; },
     wallet(n: number) { const have = meta.pennies(); if (n > have) meta.buttonsAdd(n - have); else meta.penniesSpend(have - n); wallet = meta.pennies(); ui.hudBolts.textContent = String(wallet); PK.meter(chipEl, wallet); }, get B() { return B; }, get state() { return state; } };

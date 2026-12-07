@@ -142,3 +142,14 @@ import { MOM_GLB } from '../../src/cast_glb';
   }
   r.render(sc, cam); return out.join(' | ');
 };
+// ---- Mom's sculpted hand (Luke 2026-12-06: "make it look like a real hand and feminine ... nail polish and a wedding ring")
+import { MOMHAND_GLB } from '../../src/cast_glb';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+(window as any).momhand = async (rys: number[]) => {
+  const out: string[] = [];
+  for (const [i, ry] of rys.entries()) {
+    const g = (await new GLTFLoader().loadAsync(MOMHAND_GLB)).scene; g.rotation.y = ry; g.position.x = (i - (rys.length - 1) / 2) * 1.4; sc.add(g);
+    const b = new THREE.Box3().setFromObject(g); out.push(b.min.toArray().map((v) => v.toFixed(2)) + ' / ' + b.max.toArray().map((v) => v.toFixed(2)));
+  }
+  r.render(sc, cam); return out.join(' | ');
+};
