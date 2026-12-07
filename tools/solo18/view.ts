@@ -36,8 +36,10 @@ import { makeCan } from '../../src/family';
 (window as any).zoom = (cx: number, cy: number, half: number, ry = 0) => { cam.left = -half * W / H; cam.right = half * W / H; cam.top = half; cam.bottom = -half; cam.updateProjectionMatrix(); cam.position.set(cx + Math.sin(ry) * 10, cy, Math.cos(ry) * 10); cam.lookAt(cx, cy, 0); r.render(sc, cam); };
 const withCan = (h: CastHero) => { const can = makeCan(); can.scale.setScalar(1.45); can.position.set(0.012, -0.095, 0.055); can.rotation.set(1.35, 0, 0.1); h.nodes.Hand_R?.add(can); h.can = can; return h; };
 /** Dad in a row: each entry is [what, value, turn]. what: 'air' (value = vy), 'sit' (value = sip 0..1) */
-(window as any).row = async (items: [string, number, number][], gap = 1.6) => {
-  for (const [i, [what, v, ry]] of items.entries()) {
+(window as any).row = async (items: [string, number, number, number[]?][], gap = 1.6) => {
+  const S0 = (window as any).__sip;
+  for (const [i, [what, v, ry, S]] of items.entries()) {
+    (window as any).__sip = S ?? S0;
     const h = withCan(await mk(DAD_GLB, (i - (items.length - 1) / 2) * gap));
     if (what === 'air') { h.play(v > 0 ? 'jump' : 'fall', 0); h.airVy = v; }
     else { h.seat = 'dad'; h.sip = v; }
@@ -84,3 +86,31 @@ import { loadCouch } from '../../src/family';
 };
 import { KEIRA_GLB } from '../../src/cast_glb';
 (window as any).kidsit = async () => { let i = 0; for (const [glb, ry] of [[KEIRA_GLB, 0], [MILA_GLB, 0], [KEIRA_GLB, -1.3], [KEIRA_GLB, 1.3]] as const) { const h = await mk(glb, (i++ - 1.5) * 1.5); h.seat = 'kid'; h.twirl = ry; for (let k = 0; k < 60; k++) h.update(1 / 60); } r.render(sc, cam); };
+/** 2026-12-06 refit for the picture Dad (Luke: hand over his face, elbow in front of his chest, can bottom showing).
+ *  Fits the swig so the can's TOP rim meets his lips, the hand stays out beside and under his mouth, the elbow out to his
+ *  side and below the shoulder. Starts from S0; returns the S to paste into SIP_PIC. */
+(window as any).fit2 = async (S0: number[], iters = 300, W2 = { side: 0.09, under: 0.03, elbowOut: 0.2 }) => {
+  const h = withCan(await mk(DAD_GLB, 0));
+  // his lips, found on the standing model (Dad node units = the sculpt's), then carried in the Head bone's own frame
+  h.update(0); h.root.updateWorldMatrix(true, true);
+  const lipLocal = h.nodes.Head.worldToLocal(h.nodes.Dad.localToWorld(new THREE.Vector3(0, 1.640, 0.145)));
+  h.seat = 'dad'; h.sip = 1;
+  const S = S0.slice(); (window as any).__sip = S;
+  const lip = new THREE.Vector3(), top = new THREE.Vector3(), hd = new THREE.Vector3(), el = new THREE.Vector3(), ch = new THREE.Vector3(), sh = new THREE.Vector3();
+  const err = () => {
+    h.update(0); h.update(0); h.root.updateWorldMatrix(true, true);
+    lip.copy(lipLocal); h.nodes.Head.localToWorld(lip);
+    top.set(0, 0.061, 0); h.can!.localToWorld(top);
+    h.nodes.Hand_R.getWorldPosition(hd); h.nodes.LowerArm_R.getWorldPosition(el); h.nodes.Chest.getWorldPosition(ch); h.nodes.UpperArm_R.getWorldPosition(sh);
+    const side = Math.sign(sh.x - ch.x);   // which way is his right, in the world
+    const handIn = Math.max(0, W2.side - (hd.x - lip.x) * side), handUp = Math.max(0, hd.y - (lip.y - W2.under));
+    const elbowIn = Math.max(0, W2.elbowOut - (el.x - ch.x) * side), elbowUp = Math.max(0, el.y - sh.y), elbowLow = Math.max(0, (sh.y - 0.45) - el.y);
+    const tip = h.nodes.Hand_R.localToWorld(new THREE.Vector3(0, -0.16, 0.02));   // his fingertips stay off his face
+    const tipUp = Math.max(0, tip.y - (lip.y + 0.02)), tipIn = Math.max(0, 0.06 - (tip.x - lip.x) * side) + Math.max(0, 0.1 - (tip.z - hd.z)) * 2;   // fingers point at the camera, wrapped round the can
+    return top.distanceTo(lip) * 2 + handIn + handUp + elbowIn + elbowUp + elbowLow + tipUp + tipIn;
+  };
+  let best = err(), step = 0.25;
+  for (let it = 0; it < iters; it++) { let moved = false; for (let k = 0; k < 9; k++) for (const sg of [1, -1]) { S[k] += sg * step; const e2 = err(); if (e2 < best - 1e-5) { best = e2; moved = true; } else S[k] -= sg * step; } if (!moved) step *= 0.6; if (step < 0.002) break; }
+  err(); if ((window as any).dots) { const m2 = new THREE.Mesh(new THREE.SphereGeometry(0.012), new THREE.MeshBasicMaterial({ color: 0x00ff00, depthTest: false })); m2.position.copy(lip); m2.renderOrder = 9; sc.add(m2); for (const [v, c] of [[[0, -0.16, 0.02], 0xff0000], [[0, -0.08, 0], 0xffff00], [[0.08, 0, 0], 0x00ffff], [[0, 0, 0.08], 0xff00ff]] as const) { const d2 = new THREE.Mesh(new THREE.SphereGeometry(0.01), new THREE.MeshBasicMaterial({ color: c, depthTest: false })); d2.position.copy(h.nodes.Hand_R.localToWorld(new THREE.Vector3(...v))); d2.renderOrder = 9; sc.add(d2); } } r.render(sc, cam);
+  return JSON.stringify({ S: S.map((x) => +x.toFixed(3)), best: +best.toFixed(4), hand: hd.toArray().map((x) => +x.toFixed(3)), lip: lip.toArray().map((x) => +x.toFixed(3)), top: top.toArray().map((x) => +x.toFixed(3)) });
+};

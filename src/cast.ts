@@ -20,8 +20,9 @@ export const CAST_SCALE = 1.6 / 1.314;
 // round 17 (Luke: "it looks like he's throwing it over his shoulder. lets get it into his mouth"): the hand comes across to his mouth
 /** how far the can tips at the top of a swig (radians; the top goes back toward his mouth) */
 const CAN_TIP = -1.15;
+const CAN_TIP_PIC = [-0.35, -1.75];   // 2026-12-06: the picture Dad tips it sideways past level (bottom up and out to his right) so it reads from the front and he is really drinking
 const SIP = [-0.651, 0.368, -0.392, -1.061, 0.114, 0.8, 0, 0, 0];
-const SIP_PIC = [-0.775, 0.886, 0.95, -1.242, -0.623, -0.1, 0, 0, 0];   // 2026-12-06: the same fit for the picture Dad (Luke's Meshy model), mouth at Head (0, 0.002, 0.147)   // round 18: fitted so the can meets his lips (tools/solo18/view.ts fit())
+const SIP_PIC = [-0.868, 0.397, 0.055, -1.741, 0.642, 0.003, 1.719, 0.559, 0.374];   // 2026-12-06 refit (tools/solo18 view fit2): can top at his lips, hand wrapped round it, fingers off his face, elbow out
 /** round 18: Dad no longer tips over onto his back mid-climb (it made him hard to follow); flip to bring it back */
 const BACKFLOP = false;
 /** 2026-12-06 Meshy Dad sat on a cushion: hips pushed back into the seat and down into it a little (model metres) */
@@ -427,7 +428,7 @@ export class CastHero {
     const f = this.v3.set(0, 0, 1).applyQuaternion(this.root.getWorldQuaternion(this.q2)), yaw = Math.atan2(f.x, f.z);
     let tip = this.sip * (this.seat === 'dad' ? 1 : 0);
     if (this.meshy) { const hd = this.nodes.Head, hn = this.nodes.Hand_R; tip = 0; if (hd && hn) { const a = hd.getWorldPosition(this.v3).y, b = hn.getWorldPosition(new THREE.Vector3()).y; tip = THREE.MathUtils.smoothstep((b - a) / (this.height * CAST_SCALE), -0.2, -0.06); } }
-    const want = this.q2.setFromEuler(this.e.set(CAN_TIP * tip, yaw, 0, 'YXZ'));
+    const want = this.q2.setFromEuler(this.nodes.Dad_pic ? this.e.set(CAN_TIP_PIC[0] * tip, yaw, CAN_TIP_PIC[1] * tip, 'YXZ') : this.e.set(CAN_TIP * tip, yaw, 0, 'YXZ'));
     can.quaternion.copy(par.getWorldQuaternion(this.q)).invert().multiply(want);
   }
   private v3 = new THREE.Vector3(); private q2 = new THREE.Quaternion();
