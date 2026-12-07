@@ -7,8 +7,8 @@ if not os.path.exists(name+'r.task'):
     body={'image_url':'data:image/png;base64,'+base64.b64encode(open(pic,'rb').read()).decode(),'ai_model':'meshy-6','should_texture':True,'enable_pbr':False,'should_remesh':True,'target_polycount':12000,'topology':'triangle'}
     if tp: body['texture_prompt']=tp
     body.update(json.loads(os.environ.get('EXTRA','{}')))   # e.g. EXTRA='{"pose_mode":"a-pose","target_polycount":20000}'
-    open('/tmp/img3d.json','w').write(json.dumps(body))
-    d=json.loads(curl('-X','POST',API,'-H','Content-Type: application/json','-H','Authorization: Bearer dummy','-d','@/tmp/img3d.json')); print('sent',str(d)[:200],flush=True)
+    open('/tmp/img3d-'+name+'.json','w').write(json.dumps(body))
+    d=json.loads(curl('-X','POST',API,'-H','Content-Type: application/json','-H','Authorization: Bearer dummy','-d','@/tmp/img3d-'+name+'.json')); print('sent',str(d)[:200],flush=True)
     open(name+'r.task','w').write(d['result'])
 t=open(name+'r.task').read().strip()
 while True:
