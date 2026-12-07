@@ -4454,6 +4454,7 @@ function hazardsAndPowers(dt: number) {
   for (const h of level.hazards) {
     if (!h.alive) continue;
     if (SOLO && !garbSaid && h.life === 'garbage' && meId() === 'dad' && Math.abs(h.y - camY) < halfH - 1.2 && HS.t <= 0) { garbSaid = true; heroSay('Who forgot to take the garbage out?', 2.4); const [w, t] = GARB_BACK[garbN++ % GARB_BACK.length]; heroSay(t, 2.4, 2.6, w); }
+    if (SOLO && h.life === 'phone' && !(h as any).workSaid && meId() === 'dad' && Math.abs(h.y - camY) < halfH - 1.2 && HS.t <= 0 && time - workAt > WORK_GAP) { (h as any).workSaid = true; workAt = time; heroSay(WORK_LINES[workN++ % WORK_LINES.length], 2.8); }
     if (BDAY && !h.seen && Math.abs(h.y - camY) < halfH - 0.5) { h.seen = true; book.see(bookId(h)); }
     if (h.kind === 'lantern' && h.lure && h.parts) {
       // the lanternfish's lure: harmless, and good for a few pennies
@@ -4641,6 +4642,11 @@ const GARB_BACK: [number, string][] = [[0, 'What garbage?'], [1, 'What garbage?'
 const KICK_SAY = ['Hi-ya!', 'Karate chop!', 'Hoo-wah!', 'Take that!', 'Black belt!', 'Ka-pow!', 'Judo chop!', 'Wa-taaa!', 'Dad kick!', 'Not today!', 'Off my couch!', 'Go to your room!', 'Because I said so!', 'Out you go!', 'I pay the bills here!', 'Still got it!', 'Ow, my hip!', 'Shoo!'];
 let kickSayN = -1, kickSaid = false;
 let garbSaid = false, garbN = 0;
+// Luke 2026-12-07: when the work phone shows up Dad says something about work (his picks, "7 is hilarious"). One per phone, a new
+// line each time round the list, never two in a row too close (WORK_GAP seconds)
+const WORK_LINES = ["They want me in Saturday. I'm in a couch on Saturday.", "Is it urgent? It's never urgent. It's Gary.",
+  'No service down here. ...Three bars. Unbelievable.', 'They found me in a couch. I have to respect that.'];
+const WORK_GAP = 15; let workN = Math.floor(Math.random() * WORK_LINES.length), workAt = -99;
 const FLOP_LINES = ['I meant to do that.', 'Nailed it.', 'My everything.', "That's going to bruise.", 'Ten out of ten.'];
 const HAT_LINES = ['Good hat.', 'Still got it.', "That's my good hat.", 'Fetch.'];
 const UPPER_LINES = ['Saw that on TV.', 'Yellow belt. Nineteen eighty-six.', 'I pulled something.', "Don't tell your mother I can do that.", 'My shoulder.'];
