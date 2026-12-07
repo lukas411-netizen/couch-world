@@ -2148,7 +2148,8 @@ function outroStep(dt: number) {
     if (o.spit) {
       // ptoo: a cough of lint out of the crack, and out she comes
       audio.pop(); audio.thwung(0.9); vibrate(30);
-      particles.emit(CRACK.x, ROOM_Y + CRACK.y + 0.05, CRACK.z + 0.1, 26, { color: [0xd9c3a0, 0xf2e6cf, 0xb99f7c, 0xffffff], speed: 1.6, up: 2.6, size: 0.06, life: 0.9, grow: 0.8, spread: 1.4 });
+      { const dS = SOLO && o.who === 4 && !params.has('oldexit');   // Dad's cough of lint comes out of his slot behind the cushion, not the middle of the couch
+      particles.emit(dS ? E.DAD.CX : CRACK.x, ROOM_Y + CRACK.y + 0.05, dS ? E.DAD.EZ + 0.05 : CRACK.z + 0.1, 26, { color: [0xd9c3a0, 0xf2e6cf, 0xb99f7c, 0xffffff], speed: 1.6, up: 2.6, size: 0.06, life: 0.9, grow: 0.8, spread: 1.4 }); }
     } else audio.magic();
   }
   if (!o.lit) return;
@@ -2174,20 +2175,21 @@ function outroStep(dt: number) {
     // round 13: OUT OF THE CRACK. First the cushions bulge and cough, then she shoots straight up out of the gap at full
     // size (the couch hides what is still inside, the clip plane at the seat), and then the arc over onto her place.
     // A fall turns one tumble on the way, a way out is a proud straight jump. No more growing out of a speck in mid-air.
-    const cx = crackX(o.who), seatTop = ROOM_Y + SEAT_Y, L = h.height * CAST_SCALE, hc = L * 0.52, U1 = 0.34;
+    const cx = dadSits ? E.DAD.CX : crackX(o.who), cz = dadSits ? E.DAD.EZ : CRACK.z, seatTop = ROOM_Y + SEAT_Y, L = h.height * CAST_SCALE, hc = L * 0.52, U1 = 0.34;
+    if (dadSits) gapSet(u < U1 ? 1 : Math.max(GAP.k, 0));   // Luke's rule: in and out through the slot between the seat cushion and the backrest (the back cushion tips back to open it)
     h.root.scale.setScalar(1); h.twirl = 0;
     if (u < U1) {
       const a = ss(u / U1), out = seatTop - L - 0.05 + (L + 0.05 + 0.32) * (1 - (1 - a) * (1 - a));
       h.play('jump', 0.08); h.airVy = 11; h.spin = 0;
       if (dadSits) { h.seat = 'dad'; h.sip = 0; h.seatW = 0.4; h.airVy = 4; }   // he comes up already folding into his seat, not flinging his arms up
-      h.root.position.set(cx, out, CRACK.z);
+      h.root.position.set(cx, out, cz);
       clipAt(o.who, seatTop - 0.005);
-      if (Math.random() < 0.7) particles.emit(cx + (Math.random() - 0.5) * 0.35, seatTop + 0.04, CRACK.z + 0.1, 1, { color: o.spit ? [0xd9c3a0, 0xf2e6cf, 0xb99f7c] : [0x9fffe0, 0xffffff, 0xffe0a0], speed: 1, up: 1.8, size: 0.05, life: 0.7 });
+      if (Math.random() < 0.7) particles.emit(cx + (Math.random() - 0.5) * 0.35, seatTop + 0.04, cz + 0.08, 1, { color: o.spit ? [0xd9c3a0, 0xf2e6cf, 0xb99f7c] : [0x9fffe0, 0xffffff, 0xffe0a0], speed: 1, up: 1.8, size: 0.05, life: 0.7 });
     } else {
       clipAt(o.who, null);
       const v = (u - U1) / (1 - U1), e = ss(v);
       const sitY = ROOM_Y + SEAT_Y + DAD_SIT - hipH[4];
-      const P0 = new THREE.Vector3(cx, seatTop + 0.32 + hc, CRACK.z), P1 = dadSits ? new THREE.Vector3(own.x, sitY + hc, SPOT.dad.z) : new THREE.Vector3(stand.x, stand.y + hc, stand.z);
+      const P0 = new THREE.Vector3(cx, seatTop + 0.32 + hc, cz), P1 = dadSits ? new THREE.Vector3(own.x, sitY + hc, SPOT.dad.z) : new THREE.Vector3(stand.x, stand.y + hc, stand.z);
       const P = new THREE.Vector3().lerpVectors(P0, P1, e); P.y += Math.sin(Math.PI * v) * (dadSits ? 0.55 : o.spit ? 0.9 : 0.7);
       if (dadSits) { h.seat = 'dad'; h.sip = 0; h.seatW = 0.4 + 0.6 * ss(v / 0.7); h.twirl = 0; }
       // one tumble for a fall, turning about the middle of the body (not the feet), upright again for the landing
