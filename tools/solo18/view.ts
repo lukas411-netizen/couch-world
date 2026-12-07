@@ -114,3 +114,13 @@ import { KEIRA_GLB } from '../../src/cast_glb';
   err(); if ((window as any).dots) { const m2 = new THREE.Mesh(new THREE.SphereGeometry(0.012), new THREE.MeshBasicMaterial({ color: 0x00ff00, depthTest: false })); m2.position.copy(lip); m2.renderOrder = 9; sc.add(m2); for (const [v, c] of [[[0, -0.16, 0.02], 0xff0000], [[0, -0.08, 0], 0xffff00], [[0.08, 0, 0], 0x00ffff], [[0, 0, 0.08], 0xff00ff]] as const) { const d2 = new THREE.Mesh(new THREE.SphereGeometry(0.01), new THREE.MeshBasicMaterial({ color: c, depthTest: false })); d2.position.copy(h.nodes.Hand_R.localToWorld(new THREE.Vector3(...v))); d2.renderOrder = 9; sc.add(d2); } } r.render(sc, cam);
   return JSON.stringify({ S: S.map((x) => +x.toFixed(3)), best: +best.toFixed(4), hand: hd.toArray().map((x) => +x.toFixed(3)), lip: lip.toArray().map((x) => +x.toFixed(3)), top: top.toArray().map((x) => +x.toFixed(3)) });
 };
+/** the boss-win nap: Dad sat on the floor cushion, slumped, legs out. items: [ov pose, twirl, seat] */
+(window as any).nap = async (items: [Record<string, [number, number, number]>, number, string][], gap = 1.6) => {
+  for (const [i, [ov, ry, seat]] of items.entries()) {
+    const h = await mk(DAD_GLB, (i - (items.length - 1) / 2) * gap);
+    h.seat = seat; h.eyeShut = 0.1; h.ov = ov; h.ovW = 1; h.twirl = ry;
+    for (let k = 0; k < 60; k++) h.update(1 / 60);
+  }
+  const fl = new THREE.Mesh(new THREE.BoxGeometry(12, 0.05, 2), new THREE.MeshStandardMaterial({ color: 0xc77a4a })); fl.position.y = -0.025; sc.add(fl);
+  r.render(sc, cam);
+};

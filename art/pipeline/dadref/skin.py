@@ -29,10 +29,12 @@ bpy.ops.object.parent_set(type='ARMATURE_AUTO')
 vg=[g.name for g in me.vertex_groups]; empty=sum(1 for v in me.data.vertices if len(v.groups)==0)
 print('groups',vg,'unweighted verts',empty,'of',len(me.data.vertices))
 import os
-if os.environ.get('POS'):   # weights were solved on the plain shape; now move the vertices (tuck.py's output) without re-solving
+if os.environ.get('POS'):   # weights were solved on the plain shape; tuck.py's moved shape goes in as a shape key (morph target) named 'tuck'
     import numpy as np; Q = np.load(os.environ['POS']); assert len(Q) == len(me.data.vertices)
-    for v, q in zip(me.data.vertices, Q): v.co = q
-    me.data.update(); print('moved to', os.environ['POS'])
+    if not me.data.shape_keys: me.shape_key_add(name='Basis', from_mix=False)
+    k = me.shape_key_add(name='tuck', from_mix=False)
+    for d, q in zip(k.data, Q): d.co = q
+    print('shape key tuck from', os.environ['POS'])
 bpy.ops.wm.save_as_mainfile(filepath=out+'.blend')
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.export_scene.gltf(filepath=out+'.glb',export_format='GLB',export_animations=False,export_image_format='JPEG',export_jpeg_quality=88)

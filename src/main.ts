@@ -3303,6 +3303,7 @@ function handStep(dt: number) {
   if (!hand) return;
   const m = maxY * METERS;
   if (H.st === 'off') {
+    if (SOLO && !params.has('climbhand')) return;   // Luke's v1 answers 2026-12-06: "Mom's hand only after the boss win"
     if (H.came || dead > 0 || m < H.nextM || B.rush > 0 || hold || B.hurt > 0 || m > END_M - 200 || state !== 'play') return;
     H.st = 'down'; H.t = 0; H.came = true; H.who = meId() === 'dad' ? 'mom' : 'dad'; hand.setWho(H.who);
     H.x = THREE.MathUtils.clamp(B.x + (Math.random() * 2 - 1) * 1.5, -(playHalfW - 1.6), playHalfW - 1.6); H.hx = H.x;
@@ -4831,7 +4832,8 @@ function step(dt: number) {
   time += dt;
   if (rst) { if (state === 'play') { rstStep(dt); return; } rst = null; fadeEl?.classList.remove('on'); }
   if (pit) { if (state === 'play') { pitStep(dt); return; } pit = null; }   // round 14: the climb holds still while he gets his breath back
-  if (BOSS) { if (state === 'play') { bossStep(dt); return; } bossOff(); }   // the boss fight: no bounce, he runs and jumps on the one long cushion
+  if (BOSS) { if (state === 'play') { bossStep(dt); return; } bossOff(); }
+  if (WNAP) { if (state === 'play') { napStep(dt); return; } WNAP = null; pinchOff(); if (hand) hand.g.visible = false; }   // Luke's v1: after the boss, Dad naps and Mom hauls him out   // the boss fight: no bounce, he runs and jumps on the one long cushion
   if (state === 'jumpin') jumpStep(dt);
   if (outro) outroStep(dt);
   if (state === 'title' || state === 'skins' || state === 'jumpin' || roomish()) {
@@ -5355,12 +5357,73 @@ function bossWon() {
   bossBeat.add(a.m); bossCp = Math.max(bossCp, a.m); if (!params.has('bossm')) { meta.bossSet(LV.n * LVL.LEVEL_M); LVL.setBeaten(LV.n); const nx = LVL.levelDef(LV.n + 1); if (!LEVEL_LINK && nx.n > LV.n && nx.ready) levelPickStore(nx.n); } liftSel = -1; BF.end = ''; a.done = true; levelDoneT = 0.8;   // the level is beaten: up he goes, and out into the living room
   BOSS!.dispose(); BOSS = null; document.body.classList.remove('bossing');
   h.ov = null; h.tip = 0; bob.twirl = 0; bob.root.visible = true;
+  if (SOLO && !params.has('oldwin')) { napStart(a.y); handReset(a.m); tiltRecenter(); return; }
   level.fill(a.y + 40);
   const above = level.platforms.filter((p) => p.y > a.y + 13.9).sort((p, q) => p.y - q.y)[0], top = (above?.y ?? a.y + 16) - 1.7;
   for (let y = a.y + 2.9, i = 0; y < top; y += 2.8, i++) { const p = level.add('normal', (i % 2 ? 1 : -1) * Math.min(1.5, playHalfW - 1.4), y, 2.1); p.group.scale.setScalar(0.001); (p as any).born = -0.08 * i; }
   B.y = a.y; B.vy = 21; BF.ground = false; bob.play('jump', 0.05); bob.kick(-9); audio.spring(); launchFx(1); shake = Math.max(shake, 0.3); refill(); vibrate(40);
   particles.emit(B.x, a.y, 0.2, 20, { color: [0xf3d9d2, 0xffffff, 0xe8c8a0], speed: 3.5, up: 1, size: 0.12, life: 0.5, grow: 1, spread: 1.6 });
   handReset(a.m); tiltRecenter(); tilt.calib = 0;
+}
+// ---- Luke's v1 answers (2026-12-06): "Mom's hand only after the boss win (Dad naps, Mom yells about the list page, yanks him
+// by the underpants)". The list is beaten: Dad says so, sits down on the cushion and is asleep in seconds. Mom, from up
+// there: the list has a back page. Her hand comes down, finger and thumb on his waistband, and up and out he goes.
+// (the fight's own end lines already have Mom on "page three", so up here she only has to find him)
+const NAP_SAY = { mom1: 'Honey? Page three.', mom2: 'I can see your socks.', dad: 'I was resting my eyes.' };
+/** Dad sat on the floor cushion, slumped back, legs out, hands on his belly, head lolled (joint limits keep it human) */
+const NAP_POSE: Record<string, [number, number, number]> = { UpperLeg_L: [-0.9, 0, 0.15], UpperLeg_R: [-0.9, 0, -0.15], LowerLeg_L: [0.1, 0, 0], LowerLeg_R: [0.1, 0, 0], Foot_L: [0.3, 0, 0], Foot_R: [0.3, 0, 0] };
+let WNAP: null | { t: number; F: number; st: 0 | 1 | 2 | 3; said: number; zN: number; lift: number } = null;
+/** how far his hips drop from standing to sat on the floor (measured by eye on the picture Dad; tuned with tools/solo18 view nap()) */
+const NAP_DROP = 0.72;
+function napStart(F: number) {
+  WNAP = { t: 0, F, st: 0, said: 0, zN: 0, lift: 0 };
+  B.vx = 0; B.vy = 0; B.y = F; hold = null; kickT = 0; FB.length = 0;
+  show(ui.hint, false); if (kickEl) show(kickEl, false);
+}
+function napStep(dt: number) {
+  const n = WNAP!, h = bob as CastHero, F = n.F; n.t += dt; const t = n.t;
+  const ss = (x: number) => { x = THREE.MathUtils.clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  B.vx = 0;
+  if (n.st === 0) {
+    // stood, a breath, then down he goes
+    h.ov = BF.stand; h.ovW = 1; h.play('idle', 0.2); h.airVy = null; bob.twirl += (0 - bob.twirl) * Math.min(1, dt * 6);
+    n.said = 1;
+    if (t > 0.8) { n.st = 1; n.t = 0; audio.flump(); bob.kick(4); }
+  } else if (n.st === 1) {
+    // sat down on the cushion; out like a light
+    const u = ss(t / 0.6);
+    h.seat = 'dad'; h.ov = NAP_POSE; h.ovW = 1; h.eyeShut = t < 0.8 ? 0.5 : 0.1; h.lookAt = 0;
+    bob.twirl += (0.55 - bob.twirl) * Math.min(1, dt * 5);
+    B.y = F - NAP_DROP * u;
+    const z = Math.floor((t - 1.0) / 0.8);
+    if (t > 1.0 && z >= n.zN) { n.zN = z + 1; pop(z % 3 === 2 ? 'Z' : 'z', 'zzz', toScreen(B.x + 0.35 + (z % 3) * 0.1, F + 0.9 + (z % 3) * 0.12, 0.4)); if (z % 2 === 0) audio.snoreZ(); }
+    if (n.said === 1 && t > 2.2) { n.said = 2; heroSay(NAP_SAY.mom1, 2.0, 0, 3); }
+    if (n.said === 2 && t > 4.4) { n.said = 3; heroSay(NAP_SAY.mom2, 2.4, 0, 3); }
+    if (t > 5.0 && hand) {
+      // her hand: down from the top of the screen to the back of his waistband
+      if (!hand.g.visible) { hand.setWho('mom'); hand.g.visible = true; audio.whoosh(); H.dir = 1; H.pk = 0; H.t = 0; H.hx = B.x; H.y = camY + halfH; }
+      const d = ss((t - 5.0) / 1.3);
+      pinchHold(0); H.pk = 0; hand.pinch(0, time); (h as any).dangle = 0; if (undies) undies.visible = false;
+      hand.g.position.y += (1 - d) * 6;
+      if (t > 6.3) {
+        n.st = 2; n.t = 0; H.t = 0;
+        h.seat = ''; h.ov = null; h.eyeShut = 1.3; h.napping = false;
+        hitStop = 0.09; shake = Math.max(shake, 0.3); vibrate(40); audio.twang(0.8); audio.clunk(); ev('pinch');
+        heroSay(NAP_SAY.dad, 2.6, 0.5, 4);
+      }
+    }
+  } else if (n.st === 2) {
+    // up and out, hanging by his underpants
+    H.t += dt; pinchHold(dt);
+    n.lift += dt * (1.5 + t * 6); B.y = F - NAP_DROP * Math.max(0, 1 - t * 3) + n.lift;
+    if (t > 2.9) { n.st = 3; levelWon = LV; WNAP = null; pinchOff(); if (hand) hand.g.visible = false; startOutro(); return; }
+  }
+  camTargetY = F + halfH - BOSS_FLOOR + Math.max(0, n.lift - 1.5) * 0.6;
+  level.target.x = B.x; level.target.y = B.y; level.view.x = camera.position.x; level.view.y = camera.position.y; level.view.d = camera.position.z;
+  level.update(dt, time);
+  bob.update(dt);
+  bob.root.position.set(B.x, B.y, B.z); backlight(B.y);
+  particles.update(dt);
 }
 /** out of health: he is knocked off the cushion and the climb is over, the same as any fall */
 function bossLost() { bossOff(); BF.end = ''; bob.root.visible = true; gameOver(); }

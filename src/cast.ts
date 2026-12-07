@@ -112,6 +112,9 @@ export class CastHero {
     if (this.nodes.Dad && this.nodes.Dad_pic) this.addEyeShine();
     // Luke 2026-12-06: "rig this guy up so he can't do things that humans can't do": human joint limits, applied last every frame
     if (this.nodes.Dad) this.limiter = makeLimiter(this.nodes, this.model!);
+    // Luke 2026-12-06: the back of his shirt as it was, but its tail must not show under him on the couch: the model carries a
+    // 'tuck' morph (the back of the tail lifted) that is on only while he sits
+    scene.traverse((o: any) => { if (o.isMesh && o.morphTargetDictionary?.tuck !== undefined) this.tuckMesh = o; });
   }
 
   /** Luke 2026-12-06: "put the same white pupil in his eyes that the others have". The picture Dad's eyes are painted on, so a
@@ -130,6 +133,7 @@ export class CastHero {
     }
   }
   limiter: ReturnType<typeof makeLimiter> | null = null;
+  tuckMesh: THREE.Mesh | null = null;
   static SHINE = [-0.002, 0.014, 0.012, 0.0045, -0.009];   // x (viewer's left eye), up, out, radius, x (right eye)
 
   /** round 18 (Luke: "Dad's shirt has holes in the armpits when he lifts it"). The holes were his bare upper arms coming
@@ -854,6 +858,7 @@ export class CastHero {
     this.ovLayer();
     if (this.name === 'Dad' && TUNE.dad.pose) poseDadOn((b) => this.nodes[b], TUNE.dad.pose, this.poseDid);
     if (this.limiter && !(window as any).__nolimits) this.limiter.apply();
+    if (this.tuckMesh) { const inf = this.tuckMesh.morphTargetInfluences!, i = this.tuckMesh.morphTargetDictionary!.tuck; inf[i] = (window as any).__tuck ?? (this.seat ? 1 : 0); }
     this.build();
 
     const k = 260, damp = 14;
