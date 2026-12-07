@@ -695,6 +695,16 @@
   #goalChip .gi img { filter:drop-shadow(0 0 .6px #3a2206) drop-shadow(0 0 .6px #3a2206) saturate(1.5) brightness(.82) contrast(1.25); }   /* the pale pictures (bunny, remote) read on the yellow chip */
 
   /* round 8: the first climb is taught with a picture, not a sentence: a finger slides (steer), then taps (your move) */
+  #firstCard { position:fixed; left:50%; bottom:calc(var(--safe-bot) + 110px); z-index:6; pointer-events:none; translate:-50% 0; rotate:-1.5deg; background:var(--tapec); color:var(--ink); padding:12px 22px 10px 16px; box-shadow:0 3px 8px rgba(0,0,0,.5); transition:opacity .45s, transform .45s cubic-bezier(.3,1.5,.5,1); }
+  #firstCard.hidden { display:block !important; opacity:0; transform:scale(.8); }
+  #firstCard::before { content:''; position:absolute; left:50%; top:-10px; width:70px; height:20px; margin-left:-35px; background:rgba(255,248,224,.75); rotate:3deg; box-shadow:0 1px 2px rgba(0,0,0,.2); }
+  #firstCard p { display:flex; align-items:center; gap:14px; margin:4px 0; height:52px; }
+  #firstCard b { font:400 24px/1 var(--slab); letter-spacing:.02em; white-space:nowrap; }
+  #firstCard .fc-ph { flex:none; width:44px; display:flex; justify-content:center; } #firstCard .fc-ph::before { content:''; width:26px; height:44px; box-sizing:border-box; border-radius:6px; background:#231a1a; border:3px solid #fff8e8; outline:2px solid #231a1a; transform-origin:50% 100%; animation:teachPh 1.5s infinite ease-in-out; }
+  #firstCard .fc-tap { flex:none; position:relative; width:44px; height:44px; } #firstCard .fc-tap::before { content:''; position:absolute; left:8px; top:8px; width:28px; height:28px; border-radius:50%; background:#fff8e8; border:3px solid #231a1a; box-sizing:border-box; animation:fcTap 1.2s infinite; }
+  #firstCard .fc-tap u { position:absolute; left:2px; top:2px; width:40px; height:40px; border-radius:50%; border:3px solid var(--red); box-sizing:border-box; opacity:0; animation:fcRing 1.2s infinite ease-out; }
+  @keyframes fcTap { 0%, 60%, 100% { transform:scale(1); } 30% { transform:scale(.78); } }
+  @keyframes fcRing { 0%, 25% { opacity:0; transform:scale(.6); } 35% { opacity:1; } 80%, 100% { opacity:0; transform:scale(1.35); } }
   #teach { position:fixed; left:50%; bottom:calc(var(--safe-bot) + 92px); width:210px; height:64px; translate:-50% 0; z-index:6; pointer-events:none; opacity:.92; transition:opacity .5s; }
   #teach.hidden { display:block !important; opacity:0; }
   /* round 18: where tilt works, the first climb shows a phone rocking side to side instead of the finger */
@@ -935,6 +945,12 @@
   #hud .chip.pk-full::after { background:#f2c14e; box-shadow:0 0 10px #f2c14e; }
   #hud .chip.bump { animation:pkChip .55s cubic-bezier(.3,1.8,.5,1); } @keyframes pkChip { 30% { scale:1.6; } }
   #hud .chip.big { animation:pkChipBig .8s cubic-bezier(.3,1.8,.5,1); } @keyframes pkChipBig { 25% { scale:1.7; rotate:-6deg; } 55% { scale:1.25; rotate:4deg; } }
+  /* ship plan C: the lightning sign, at the top of the strip the bolt is coming down */
+  #boltSign { position:fixed; top:calc(var(--safe-top, 0px) + 132px); z-index:5; pointer-events:none; width:46px; margin-left:-23px; opacity:0; transform:scale(.4); transition:opacity .12s, transform .18s cubic-bezier(.3,1.7,.5,1); text-align:center; }
+  #boltSign.on { opacity:1; transform:scale(1); animation:boltBob .32s ease-in-out infinite alternate; }
+  #boltSign svg { width:46px; height:46px; fill:#ffe24a; stroke:#3a2200; stroke-width:1.4; stroke-linejoin:round; filter:drop-shadow(0 0 8px rgba(255,226,74,.9)); }
+  #boltSign i { display:block; width:0; height:0; margin:2px auto 0; border:11px solid transparent; border-top:14px solid #ffe24a; border-bottom:0; filter:drop-shadow(0 0 6px rgba(255,226,74,.9)); }
+  @keyframes boltBob { to { transform:translateY(7px); } }
   #pkToast { position:fixed; z-index:7; pointer-events:none; transform:translate(-50%, -6px) rotate(-2deg) scale(.6); opacity:0; background:var(--tapec); color:var(--ink); padding:5px 12px 4px; box-shadow:0 2px 5px rgba(0,0,0,.45); text-align:center; white-space:nowrap; transition:opacity .25s, transform .25s cubic-bezier(.3,1.6,.5,1); }
   #pkToast.on { opacity:1; transform:translate(-50%, 0) rotate(-2deg) scale(1); }
   #pkToast b { display:block; font:400 24px/1 var(--slab); } #pkToast b i { font-style:normal; font-size:15px; opacity:.6; }
@@ -1006,7 +1022,7 @@
   </div>
   <p id="famLine" class="hidden"></p>
   <button id="liftBtn" class="hidden" aria-label="Where the climb starts"></button>
-  <button id="play" class="gobtn">JUMP IN</button>
+  <button id="play" class="gobtn">PLAY</button>
   <i id="homeLadder" class="hidden"></i><i id="bookBar" class="hidden"></i>
   <button id="dailyBtn" class="hidden"></button><span id="dailyStreak" class="hidden"></span>
   <button id="playKeira" class="hidden"></button><button id="playMila" class="hidden"></button><button id="skinsBtn" class="hidden"></button>
@@ -1033,6 +1049,8 @@
 <div id="curse" class="hidden"></div>
 <div id="combo" class="hidden"><b>x2</b><span></span></div>
 <div id="hint" class="hidden">Drag to steer · Tap to kick</div>
+<!-- ship plan (Luke 2026-12-06 v1 answers): "first-game card: tilt to steer, tap to kick", like Doodle Jump's first screen -->
+<div id="firstCard" class="hidden" aria-hidden="true"><p><i class="fc-ph"></i><b class="fc-steer">Tilt to steer</b></p><p><i class="fc-tap"><u></u></i><b class="fc-kick">Tap to kick</b></p></div>
 <div id="teach" class="hidden" aria-hidden="true"><i class="trk"></i><i class="fing"></i><i class="ring"></i><i class="ph"></i></div>
 
 <div id="pops" class="layer"></div>

@@ -1442,7 +1442,18 @@ function play(who?: number, daily?: boolean, now = false) {
   // round 8: the standalone teaches with a moving picture, no sentence. Round 18 (Luke: "lose the tilt graphic. You can show
   // a quick phone tilting the first time you play"): the very first climb only, for a few seconds: a phone rocking side to
   // side where tilt works, the sliding finger where it does not. Never again after that.
-  if (SOLO && teachEl) {
+  // ship plan: the first climb ever gets one card, "Tilt to steer / Tap to kick" (keys on a computer), for a few seconds. It
+  // takes the place of the moving finger and the line of words. ?teach shows it again, ?nohint never
+  const fc = document.getElementById('firstCard'), fq = new URLSearchParams(location.search);
+  if (SOLO && fc) {
+    const on = (runs < 1 || fq.has('teach')) && !fq.has('nohint') && !BOSS_LINK;
+    const steer = fc.querySelector('.fc-steer'), kk = fc.querySelector('.fc-kick');
+    if (steer) steer.textContent = touchy || tilt.active ? (tilt.active || 'DeviceOrientationEvent' in window ? 'Tilt to steer' : 'Drag to steer') : 'Arrows to steer';
+    if (kk) kk.textContent = touchy || tilt.active ? 'Tap to kick' : 'Space to kick';
+    fc.querySelector('.fc-ph')?.toggleAttribute('hidden', false);
+    show(fc, false); clearTimeout(fcTimer); fcWant = on; if (on) show(ui.hint, false);   // it goes up once he is climbing (fcStep)
+  }
+  if (SOLO && teachEl && !fc) {
     const q = new URLSearchParams(location.search), on = (runs < 1 && touchy || q.has('teach')) && !q.has('nohint');
     teachEl.classList.toggle('tip', tilt.active || 'DeviceOrientationEvent' in window || q.get('teach') === 'tilt');
     show(teachEl, on); clearTimeout(teachTimer);
@@ -1920,7 +1931,13 @@ function countUp(el: HTMLElement, to: number, fmt: (n: number) => string, delay:
 // round 8: A PICTURE TO SEND. One tap on "share" makes a ticket with who, how far and which floor (and today's date when it
 // was today's couch, the same couch for everybody that day), and hands it to the phone's own share sheet. Nothing is
 // uploaded by the game and there is no account: where there is no share sheet the picture is simply saved.
-const teachEl = document.getElementById('teach'); let teachTimer = 0;
+const teachEl = document.getElementById('teach'); let teachTimer = 0, fcTimer = 0, fcWant = false;
+/** the first-play card goes up the moment the climb is his to steer (after the dive and the first-time scene), for 5 s */
+function fcStep() {
+  if (!fcWant || state !== 'play' || pit || rst) return; fcWant = false;
+  const fc = document.getElementById('firstCard'); if (!fc) return;
+  show(fc, true); clearTimeout(fcTimer); fcTimer = window.setTimeout(() => show(fc, false), 5200);
+}
 let lastRun: null | { m: number; floor: string; idx: number; who: string; face: string; daily: boolean; out: boolean; best: boolean } = null;
 async function shareCard(): Promise<HTMLCanvasElement> {
   const r = lastRun!, W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -3232,7 +3249,7 @@ function pinchHold(dt: number) {
 // ================================================================ round 11: the family talks (banter.ts)
 // After a climb the family has something to say about it, a few lines in turn; now and then on the start screen too.
 // The ticket waits for them (a tap skips straight to it).
-const BT = { q: [] as number[], until: 0, idleT: 16, els: [] as HTMLElement[], lines: [] as { i: number; text: string; ms: number }[], k: 0, ok: (() => false) as () => boolean };
+const BT = { q: [] as number[], until: 0, idleT: 2.5, eyesT: 7, els: [] as HTMLElement[], lines: [] as { i: number; text: string; ms: number }[], k: 0, ok: (() => false) as () => boolean };
 const WHO_I: Record<string, number> = { iris: 0, lulu: 1, geo: 2, mom: 3, dad: 4 };
 function banterStop() { for (const t of BT.q) clearTimeout(t); BT.q = []; BT.until = 0; for (const e of BT.els) e.remove(); BT.els = []; BT.lines = []; BT.k = 0; }
 /** the next line of the scene goes up, and books the one after */
@@ -3257,7 +3274,7 @@ function talk(i: number, text: string, ms: number) {
   const el = roomSay(text, v.x, v.z, ms, ['iris', 'lulu', 'geo', 'mom', 'dad'][i]);
   BT.els.push(el);
   setTimeout(() => { BT.els = BT.els.filter((e) => e !== el); }, ms);
-  if (i === 2) audio.woof(); else audio.blip(i === 4 ? 180 : i === 3 ? 330 : i === 0 ? 520 : 620);
+  // ship plan B (Luke 2026-12-06 v1 answers): "family text only, no voice sounds"
   // whoever is talking gets looked at
   fam.pickT = Math.max(fam.pickT, ms / 1000 * 0.8); fam.pickX = v.x;
 }
@@ -3276,6 +3293,7 @@ function playScene(sc: banter.Scene, c: banter.Ctx, meI: number, ok: () => boole
   }
   BT.k = 0; BT.ok = ok; BT.q = [window.setTimeout(banterLine, 0)];
   BT.until = performance.now() + t + 300;
+  if (sc.eyes) momEyes(t / 1000 + 0.6);
   return t;
 }
 function banterCtx(m: number, best: boolean): banter.Ctx {
@@ -3308,12 +3326,19 @@ function banterAfter(m: number, best: boolean, last = 0, prevBest = 0, opened: n
   lastWasNew = sc === op || sc === hNow || sc === cb;
   return playScene(sc, c, Math.max(0, kids.indexOf(bob as Buddy)), () => (state === 'over' || state === 'out') && !ui.over.classList.contains('shown'));
 }
+/** ship plan B: Mom shuts her eyes for a while (a scene with eyes: true, or now and then between scenes) */
+let momEyesT = 0;
+function momEyes(sec: number) { const m = kids[3] as CastHero | undefined; if (!m || !(m as any).eyes) return; m.eyeShut = 0.1; momEyesT = sec; }
 /** the start screen: when nobody has touched anything for a while, they talk among themselves */
 function banterIdle(dt: number) {
-  if (!SOLO || state !== 'title' || !inRoom || SP.on || sheetUp || jump || outro) { BT.idleT = Math.max(BT.idleT, 9); return; }
+  if (momEyesT > 0) { momEyesT -= dt; if (momEyesT <= 0) { const m = kids[3] as CastHero | undefined; if (m) m.eyeShut = null; } }
+  if (!SOLO || state !== 'title' || !inRoom || SP.on || sheetUp || jump || outro) { BT.idleT = Math.max(BT.idleT, 4); return; }
   if (performance.now() < BT.until) return;
+  // between scenes Mom sometimes just closes her eyes for a few seconds
+  BT.eyesT -= dt; if (BT.eyesT <= 0) { BT.eyesT = 14 + Math.random() * 14; if (momEyesT <= 0 && BT.idleT > 4.5) momEyes(2.6 + Math.random() * 1.6); }
   BT.idleT -= dt; if (BT.idleT > 0) return;
-  BT.idleT = 20 + Math.random() * 12;
+  // ship plan B (Luke 2026-12-06 v1 answers): "talk on load then every 10-12 s" (was every 20 to 32 s)
+  BT.idleT = 10 + Math.random() * 2;
   const c = banterCtx(save.best, false), sc = banter.pick(banter.IDLE, c);
   if (sc) playScene(sc, c, 0, () => state === 'title' && inRoom && !SP.on && !sheetUp && !jump, 'idle-' + sc.id);
 }
@@ -3562,7 +3587,7 @@ const WIND_LEAD = 0.5;
 const LINT_THROUGH = 13;   // rising faster than this, lint is burst, not bumped into (a plain bounce starts at 15.5 and is under 13 after 0.08 s)
 const WIND_POW = [0, 2.3, 3.3, 4.3], GUST = 2.4;
 const streaks = new THREE.Group(); scene.add(streaks);
-const streakM = new THREE.MeshBasicMaterial({ color: 0xf6ecd8, transparent: true, opacity: 0, depthWrite: false, fog: false });
+const streakM = new THREE.MeshBasicMaterial({ color: 0xffc895, transparent: true, opacity: 0, depthWrite: false, fog: false });
 for (let i = 0; i < 18; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.9 + Math.random() * 1.1, 0.03), streakM); m.position.set((Math.random() * 2 - 1) * 5, Math.random() * 12 - 6, 0.6 + Math.random()); streaks.add(m); }
 streaks.visible = false;
 interface Lint { x: number; y: number; t: number; m: THREE.Group; alive: boolean }
@@ -3580,9 +3605,12 @@ function makeLint() {
 // rain slants with the wind, thunder rolls, and every few seconds a strike is called on where he is: a bright strip crackles for
 // a second (STORM_WARN) and then the bolt comes down it. Still in the strip then: zapped, and that is the climb
 const STORM_WARN = 1.15, STORM_HALF = 0.62;
-const STORM = { k: 0, next: 3.5, warn: 0, x: 0, bolt: 0, far: 5, rainT: 0, flash: 0 };
+const STORM = { k: 0, next: 3.5, warn: 0, x: 0, bolt: 0, far: 5, rainT: 0, flash: 0, popSaid: 0 };
+// Dad's two lines in the storm: when the furnace kicks on, then when the pop starts coming down
+const STORM_LINES = [['Furnace kicked on. There goes forty bucks.', 'Who touched the thermostat?'],
+  ['Is that my pop?', 'That was a full pop.', 'Somebody knocked my pop over. I know who.']];
 const rainG = new THREE.Group(); scene.add(rainG); rainG.visible = false;
-const rainM = new THREE.MeshBasicMaterial({ color: 0xb9d2f2, transparent: true, opacity: 0, depthWrite: false, fog: false });
+const rainM = new THREE.MeshBasicMaterial({ color: 0xf0c45a, transparent: true, opacity: 0, depthWrite: false, fog: false });
 for (let i = 0; i < 70; i++) { const d = new THREE.Mesh(new THREE.PlaneGeometry(0.028, 0.5 + Math.random() * 0.4), rainM); d.position.set((Math.random() * 2 - 1) * 6, Math.random() * 16 - 8, 0.4 + Math.random() * 1.2); rainG.add(d); }
 const warnM = new THREE.MeshBasicMaterial({ color: 0xfff2a0, transparent: true, opacity: 0, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
 const warnStrip = new THREE.Mesh(new THREE.PlaneGeometry(STORM_HALF * 2, 60), warnM); warnStrip.visible = false; scene.add(warnStrip);
@@ -3599,14 +3627,16 @@ function boltDraw(x: number) {
   }
   boltG.visible = true;
 }
-let stormEl: HTMLElement | null = null, flashEl: HTMLElement | null = null;
+let stormEl: HTMLElement | null = null, flashEl: HTMLElement | null = null, boltSign: HTMLElement | null = null;
 function stormDom() {
   if (stormEl) return;
-  stormEl = document.createElement('div'); stormEl.style.cssText = 'position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;background:linear-gradient(#0a1030cc,#1a2248aa 60%,#0a103088)';
+  stormEl = document.createElement('div'); stormEl.style.cssText = 'position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;background:linear-gradient(#1c1008cc,#2a1a0caa 60%,#1c100888)';
+  // where the bolt will come down: a yellow sign at the top of the strip, pointing down (ship plan C: "lightning warns and shows where it hits")
+  boltSign = document.createElement('div'); boltSign.id = 'boltSign'; boltSign.innerHTML = '<svg viewBox="0 0 24 24"><path d="M13.5 1 4 13.5h6.5L8.5 23 20 9.5h-6.5z"/></svg><i></i>'; document.body.appendChild(boltSign);
   flashEl = document.createElement('div'); flashEl.style.cssText = 'position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;background:#f4f8ff';
   document.body.appendChild(stormEl); document.body.appendChild(flashEl);
 }
-function stormOff() { STORM.k = 0; STORM.next = 3.5; STORM.warn = 0; STORM.bolt = 0; STORM.far = 5; STORM.flash = 0; rainG.visible = false; rainM.opacity = 0; warnStrip.visible = false; boltG.visible = false; if (stormEl) stormEl.style.opacity = '0'; if (flashEl) flashEl.style.opacity = '0'; }
+function stormOff() { STORM.k = 0; STORM.next = 3.5; STORM.warn = 0; STORM.bolt = 0; STORM.far = 5; STORM.flash = 0; STORM.popSaid = 0; boltSign?.classList.remove('on'); rainG.visible = false; rainM.opacity = 0; warnStrip.visible = false; boltG.visible = false; if (stormEl) stormEl.style.opacity = '0'; if (flashEl) flashEl.style.opacity = '0'; }
 function zapped(x: number) {
   killedBy({ kind: 'lightning', x: x + (B.x >= x ? -0.01 : 0.01) } as unknown as Hazard);
   audio.sfx('stormZap'); B.vy = 3; shake = 0.8; vibrate(200);
@@ -3632,8 +3662,9 @@ function stormStep(dt: number, on: boolean) {
   if (STORM.warn > 0) {
     STORM.warn -= dt; const u = 1 - STORM.warn / STORM_WARN;
     warnStrip.visible = true; warnStrip.position.set(STORM.x, camY, 0.3); warnM.opacity = (0.4 + 0.6 * u) * (0.65 + 0.35 * Math.sin(time * (18 + u * 30)));
+    if (boltSign) { const q = toScreen(STORM.x, camY); boltSign.style.left = q.x + 'px'; boltSign.classList.add('on'); }
     if (STORM.warn <= 0) {
-      warnStrip.visible = false; boltDraw(STORM.x); STORM.bolt = 0.34; STORM.flash = 1; audio.sfx('stormThunder'); shake = Math.max(shake, 0.4); vibrate(60);
+      warnStrip.visible = false; boltSign?.classList.remove('on'); boltDraw(STORM.x); STORM.bolt = 0.34; STORM.flash = 1; audio.sfx('stormThunder'); shake = Math.max(shake, 0.4); vibrate(60);
       let dx = B.x - STORM.x; if (wrapW) dx -= Math.round(dx / (wrapW * 2)) * wrapW * 2;
       if (Math.abs(dx) < STORM_HALF && state === 'play' && dead <= 0 && B.rush <= 0 && !hold) zapped(STORM.x);
     }
@@ -3642,7 +3673,7 @@ function stormStep(dt: number, on: boolean) {
     if (STORM.next <= 0 && dead <= 0) { STORM.next = 4.2 + Math.random() * 3; STORM.warn = STORM_WARN; STORM.x = THREE.MathUtils.clamp(B.x + (Math.random() * 2 - 1) * 0.35, -playHalfW + 0.5, playHalfW - 0.5); audio.sfx('stormWarn'); }
   }
   STORM.flash = Math.max(0, STORM.flash - dt * 3.2);
-  stormEl!.style.opacity = String(0.6 * k); flashEl!.style.opacity = String(STORM.flash * 0.3);
+  stormEl!.style.opacity = String(0.5 * k); flashEl!.style.opacity = String(STORM.flash * 0.3);
 }
 let flick = { next: 8, on: 0 };
 const dimEl = document.getElementById('dim');
@@ -3655,7 +3686,10 @@ function twistReset() {
 function twistStep(dt: number, m: number) {
   const k = meta.knobs(m);
   level.hzSpeed = k.hzSpeed;
-  if (k.storm && !stormSaid) { stormSaid = true; pop('STORM!', 'zone twist', { x: VW() / 2, y: window.innerHeight * 0.38 }); }
+  // ship plan C: the storm is the house getting in. The furnace kicks on (the wind), Dad's pop comes through the cushions (the rain)
+  if (k.storm && !stormSaid) { stormSaid = true; STORM.popSaid = 5.5; pop('THE FURNACE KICKED ON', 'zone twist', { x: VW() / 2, y: window.innerHeight * 0.38 });
+    if (meId() === 'dad') heroSay(STORM_LINES[0][Math.floor(Math.random() * STORM_LINES[0].length)], 3); }
+  if (STORM.popSaid > 0 && state === 'play') { STORM.popSaid -= dt; if (STORM.popSaid <= 0 && k.storm && meId() === 'dad' && HS.t <= 0) heroSay(STORM_LINES[1][Math.floor(Math.random() * STORM_LINES[1].length)], 3); }
   stormStep(dt, k.storm);
   // a new stage: one short banner naming what it adds
   const st = meta.stageAt(m);
@@ -3747,7 +3781,7 @@ function dailyPay(streak: number) {
 function gameOver() {
   state = 'over'; dead = 0;
   if (SOLO) { PK.puffTimer(ui.hud, chipEl, 0, 1); PK.toastOff(); PK.bannerOff(); puffReset(); }
-  if (teachEl) show(teachEl, false);
+  if (teachEl) show(teachEl, false); { fcWant = false; const fc = document.getElementById('firstCard'); if (fc) show(fc, false); }
   overT = 0; hold = null; endRide(); for (const k of kids) (k as any).hang = 0;
   show(ui.hint, false);
   if (teamEl) show(teamEl, false); if (comboEl) show(comboEl, false); if (curseEl) show(curseEl, false); if (kickEl) show(kickEl, false);
@@ -4024,7 +4058,12 @@ function buildPicker() {
   const who = document.getElementById('who'); if (!who) return;
   who.className = 'fams'; who.innerHTML = ''; if (famLine) show(famLine, true);
   const can = canList();
+  // ship plan B (Luke 2026-12-06 v1 answers: "Home: PLAY, Levels, gear, button count"): with Dad the only player there is
+  // nobody to pick, so no snapshots, no Shop and no move line; just the Levels photo above the PLAY ticket
+  const clean = SOLO && DAD_ONLY && !params.has('all');
+  if (famLine) show(famLine, !clean);
   FAMILY.forEach((f, i) => {
+    if (clean) return;
     if (DAD_ONLY && !can[i]) return;   // Dad only for now: no locked snapshots to wonder about
     if (f.id === 'george') return;   // Luke 2026-12-01: George is not a player any more, he is the family's pug on the couch
     const b = document.createElement('button'); b.className = 'fam' + (can[i] ? '' : ' locked') + (i === heroSel ? ' sel' : '') + (justOpened.includes(i) ? ' new' : ''); b.dataset.i = String(i);
@@ -4035,8 +4074,9 @@ function buildPicker() {
     who.appendChild(b);
   });
   // round 11: the fifth snapshot is the Spotlight (outfits and the workshop)
-  if (SOLO) { const sb = document.createElement('button'); sb.className = 'fam spotfam'; sb.style.setProperty('--r', '4deg'); sb.setAttribute('aria-label', 'The Shop: plaid shirts');
-    sb.innerHTML = '<i></i><b>Shop</b><span id="spotDot" class="dot hidden"></span>'; sb.onclick = () => openSpot('looks'); who.appendChild(sb);
+  if (SOLO && !clean) { const sb = document.createElement('button'); sb.className = 'fam spotfam'; sb.style.setProperty('--r', '4deg'); sb.setAttribute('aria-label', 'The Shop: plaid shirts');
+    sb.innerHTML = '<i></i><b>Shop</b><span id="spotDot" class="dot hidden"></span>'; sb.onclick = () => openSpot('looks'); who.appendChild(sb); }
+  if (SOLO) {
     // the Levels photo and its page (levelsui.ts). A tap on a level picks it and Dad jumps straight in
     if (!levelsUi) levelsUi = makeLevelsUi({ oldBoss: () => meta.bossDone(), minisDone: () => 0,
       pick: (d) => { LV = d; levelPickStore(d.n); setHome(); audio.click(); play(BDAY ? heroSel : undefined, BDAY ? false : undefined); },
@@ -4291,7 +4331,8 @@ if (SOLO) {
   { const g = document.getElementById('gearBtn'); if (g) { show(g, true); g.onclick = () => openSheet('settings'); } }
   { const sb = document.getElementById('scrapBtn'); if (sb) { show(sb, false); sb.onclick = () => openSheet(scrapLast); } }
   document.getElementById('bookBtn')?.style.setProperty('display', 'none');
-  { const b = document.getElementById('shopBtn'); if (b) { show(b, true); b.onclick = () => openSpot('looks'); } }   // round 11: the pennies open the Workshop in the Spotlight   // round 5: the Book is a row in the Jars sheet
+  // ship plan (v1 has no Shop): the button count only says what the buttons are for
+  { const b = document.getElementById('shopBtn'); if (b) { show(b, true); b.setAttribute('aria-label', 'Your buttons'); b.onclick = () => { audio.click(); const [big, small, cls] = PK.buttonLine(meta.pennies()); PK.toast(document.body, b, big, small, cls); }; } }   // round 11: the pennies open the Workshop in the Spotlight   // round 5: the Book is a row in the Jars sheet
   const lb = document.getElementById('liftBtn'); if (lb) lb.onclick = () => { const st = startStops(); liftSel = st[(st.indexOf(liftNow()) + 1) % st.length]; audio.click(); setLiftUi(); };
   const back = document.getElementById('sheetBack'); if (back) back.onclick = () => { audio.click(); if (sheetUp === 'grown') openSheet('settings'); else closeSheet(); };
   ui.soundBtn.style.display = 'none';
@@ -5062,6 +5103,7 @@ function step(dt: number) {
     }
   }
 
+  fcStep();
   if ((state === 'play' || state === 'over') && !roomish()) {
     // steering
     if (state === 'play') {
@@ -6030,7 +6072,7 @@ function warm() {
   // ?level=2 (Luke: "polish each level without having to load the whole game"): one tap and Dad is at the bottom of that level,
   // no living room first. &from=700 starts part way up. Falling and pressing AGAIN comes back to the same level.
   else if (LEVEL_LINK) {
-    const go = document.createElement('button'); go.id = 'bossGo'; go.innerHTML = `<i>LEVEL ${LV.n}</i><b>${LV.name.toUpperCase().replace(/ (AND|LITTLE) /, ' $1<br>')}</b><u>TAP TO PLAY</u>`;
+    const go = document.createElement('button'); go.id = 'bossGo'; go.innerHTML = `<i>LEVEL ${LV.n}</i><b>${LV.name.toUpperCase().replace(/ (AND|LITTLE|MORE) /, ' $1<br>')}</b><u>TAP TO PLAY</u>`;
     go.onclick = () => { go.remove(); tiltAsked = true; enableTilt(); audio.unlock(); play(4, false, true); };
     bossCss(); document.body.appendChild(go);
   }

@@ -60,7 +60,8 @@ export function flyTo(layer: HTMLElement, from: { x: number; y: number }, target
 let toastEl: HTMLElement | null = null, toastT = 0;
 /** the reminder under the counter. big = the count, small = what it is for */
 export function toast(hud: HTMLElement, chip: HTMLElement | null, big: string, small: string, cls = '') {
-  if (!toastEl) { toastEl = document.createElement('div'); toastEl.id = 'pkToast'; hud.appendChild(toastEl); }
+  if (!toastEl) { toastEl = document.createElement('div'); toastEl.id = 'pkToast'; }
+  if (toastEl.parentElement !== hud) hud.appendChild(toastEl);   // the climb's hud, or the start screen (document.body)
   toastEl.className = cls; toastEl.innerHTML = `<b>${big}</b><small>${small}</small>`;
   const r = chip?.getBoundingClientRect(); if (r && r.width) {   // under the counter, kept on the screen
     const w = toastEl.offsetWidth, vw = window.innerWidth; toastEl.style.left = Math.min(vw - w / 2 - 8, Math.max(w / 2 + 8, r.left + r.width / 2)) + 'px'; toastEl.style.top = (r.bottom + 8) + 'px'; }

@@ -137,6 +137,9 @@ export const TOP_M = 10000;
 // the road to the first boss (Luke 2026-12-05): 0 to 250 m nothing after you, 250 to 500 hassles, 500 to 750 hassles and wind,
 // 750 to 1000 wind, rain and thunder (lightning ends the climb), then the boss at 1000. Nothing is saved before that boss is beaten
 export const CALM_TO = 250, STORM_FROM = 750, BOSS_AT = 1000;
+// ship plan C (Luke 2026-12-06 v1 answers): "Wind+rain+thunder come ONCE per level, together. Wind = furnace, rain = Dad's spilled
+// pop". So no drafts on their own before it: one storm, STORM_ON to STORM_OFF, then a calm last stretch up to the boss
+export const STORM_ON = 765, STORM_OFF = 930;
 /** is this height free of hassles? (the calm start, and the storm) */
 export function noHassles(m: number) { return m < CALM_TO || (m >= STORM_FROM - 6 && m < BOSS_AT); }
 /** the highest boss beaten, kept for good: the only thing that lets a climb start higher up */
@@ -147,10 +150,10 @@ export function levelPick(): number { return Number(read('level.v1', 0)) || 0; }
 export function levelPickSet(n: number) { write('level.v1', n); }
 export function stageAt(m: number) { return Math.max(0, Math.min(STAGES.length - 1, Math.floor(m / 500))); }
 export function knobs(m: number): Knobs {
-  const s = stageAt(m), storm = m >= STORM_FROM && m < BOSS_AT;
+  const s = stageAt(m), storm = m >= STORM_ON && m < STORM_OFF;
   return {
     storm,
-    wind: storm ? 2 : s >= 17 ? 3 : s >= 8 ? 2 : s >= 1 ? 1 : 0,
+    wind: storm ? 2 : m < BOSS_AT ? 0 : s >= 17 ? 3 : s >= 8 ? 2 : s >= 1 ? 1 : 0,
     lint: s >= 19 ? 3 : s >= 10 ? 2 : s >= 4 ? 1 : 0,
     snap: s >= 3,
     narrow: s >= 15 ? 0.8 : s >= 5 ? 0.9 : 1,

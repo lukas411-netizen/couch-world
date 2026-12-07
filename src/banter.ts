@@ -11,7 +11,7 @@ const NOPUG_OK = () => typeof location !== 'undefined' && new URLSearchParams(lo
 
 export type Who = 'dad' | 'mom' | 'iris' | 'lulu' | 'geo' | 'me';
 export type Line = [Who, string];
-export interface Scene { id: string; when: (c: Ctx) => boolean; lines: Line[] }
+export interface Scene { id: string; when: (c: Ctx) => boolean; lines: Line[]; /** Mom shuts her eyes for the scene */ eyes?: boolean }
 export interface Ctx {
   me: 'dad' | 'mom' | 'iris' | 'lulu'; m: number; best: boolean; find: string; remote: boolean; daily: boolean;
   /** round 14: the climb before this one (0 = none), where this one and the last one ended, the best before this climb */
@@ -104,6 +104,20 @@ export const IDLE: Scene[] = [
   { id: 'handstand', when: () => true, lines: [['lulu', 'Dad, watch me do a handstand!'], ['dad', 'Mm-hm.'], ['lulu', 'You are not watching.'], ['dad', 'I am watching with my heart.']] },
   { id: 'tea', when: () => true, lines: [['mom', 'Would anybody like a cup of tea?'], ['dad', 'Is there pop?'], ['mom', 'There is tea, dear.']] },
   { id: 'free', when: () => true, lines: [['iris', 'Why was the couch free?'], ['dad', 'People are generous.'], ['mom', 'People are suspicious, dear.']] },
+  // ship plan B (Luke 2026-12-06): Mom takes it in stride, trying to stay sane, and now and then the front cracks; she shuts
+  // her eyes sometimes. Dad stares, dazed. Written to the bar: deadpan, flat little answer
+  { id: 'm-car', when: () => true, lines: [['mom', 'I sat in the car in the driveway for twenty minutes today.'], ['iris', 'Why?'], ['mom', 'It was quiet. A bird landed.']] },
+  { id: 'm-eyes', eyes: true, when: () => true, lines: [['iris', 'Mom, are you asleep?'], ['mom', 'No.'], ['iris', 'Your eyes are closed.'], ['mom', 'They have seen enough.']] },
+  { id: 'm-store', when: () => true, lines: [['mom', 'I am going to the grocery store.'], ['dad', 'Can I come?'], ['mom', 'No. It is my vacation.']] },
+  { id: 'm-fine', when: () => true, lines: [['lulu', 'Mom, are you okay?'], ['mom', 'I am fine. I am counting to a thousand.'], ['lulu', 'What number are you on?'], ['mom', 'Four.']] },
+  { id: 'm-cereal', when: () => true, lines: [['lulu', 'What’s for supper?'], ['mom', 'Cereal.'], ['iris', 'We had cereal for lunch.'], ['mom', 'Then it is a tradition.']] },
+  { id: 'm-hear', eyes: true, when: () => true, lines: [['mom', 'I can hear you all.'], ['lulu', 'Nobody said anything.'], ['mom', 'I can hear you thinking about it.']] },
+  { id: 'm-towel', when: () => true, lines: [['mom', 'I folded the same towel four times today.'], ['dad', 'Same towel?'], ['lulu', 'It’s my cape.']] },
+  { id: 'm-hobby', when: () => true, lines: [['iris', 'Mom, what was your hobby before us?'], ['mom', 'Sleeping.'], ['iris', 'Like, all night?'], ['mom', 'All night.']] },
+  { id: 'm-bath', eyes: true, when: () => true, lines: [['mom', 'I am going to lock myself in the bathroom for five minutes.'], ['dad', 'Five more minutes.'], ['mom', 'That is YOUR line.']] },
+  { id: 'm-heat', when: () => true, lines: [['mom', 'The heating bill came.'], ['dad', 'How bad?'], ['mom', 'We are a sweater family now.']] },
+  { id: 'd-wall', when: () => true, lines: [['iris', 'Dad, what are you looking at?'], ['dad', 'The wall.'], ['iris', 'Why?'], ['dad', 'It’s not asking me for anything.']] },
+  { id: 'd-work', when: () => true, lines: [['iris', 'How was work, Dad?'], ['dad', 'I was there.'], ['iris', 'And?'], ['dad', 'Then I came here.']] },
 ];
 
 // ---------------------------------------------------------------- round 14 (Luke: "the part that's addictive is seeing
