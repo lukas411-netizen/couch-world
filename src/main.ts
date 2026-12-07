@@ -1148,7 +1148,7 @@ function gapSet(k: number) {
   }
   GAP.k = k; const e = k * k * (3 - 2 * k);
   GAP.back.position.z = GAP.z0 - 0.25 * e; GAP.back.rotation.x = -0.1 * e;
-  if (GAP.slot) GAP.slot.visible = k > 0.02;
+  if (GAP.slot) GAP.slot.visible = false;   // Luke 2026-12-07: the dark slot plane read as a black line across the couch; the open gap is enough
 }
 // his pop: left standing on the arm of the couch while he is at it, back in his hand when he is in the climb or sat down again
 const CANP = { parent: null as THREE.Object3D | null, pos: new THREE.Vector3(), rot: new THREE.Euler(), scl: new THREE.Vector3(), rest: null as THREE.Vector3 | null };
