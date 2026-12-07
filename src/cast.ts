@@ -6,6 +6,7 @@
 // (rest 1, ~0.001 off); Eye_L / Eye_R blink by scale-y; clips idle crouch jump boost fall
 // land wave flip cheer, plus splits + cartwheel (Mila) and nap (George).
 import * as THREE from 'three';
+import { makeLimiter } from './limits';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { unpackModel } from './unpack';
 import { TUNE, poseDadOn, poseDadOff, type PoseDid } from './tuning';
@@ -20,9 +21,10 @@ export const CAST_SCALE = 1.6 / 1.314;
 // round 17 (Luke: "it looks like he's throwing it over his shoulder. lets get it into his mouth"): the hand comes across to his mouth
 /** how far the can tips at the top of a swig (radians; the top goes back toward his mouth) */
 const CAN_TIP = -1.15;
-const CAN_TIP_PIC = [-0.35, -1.75];   // 2026-12-06: the picture Dad tips it sideways past level (bottom up and out to his right) so it reads from the front and he is really drinking
+const SIP_TURN = -0.45;   // he turns his head a little toward the can as he drinks (and the can turns with it), so it reads from the front
+const CAN_TIP_PIC = [-1.75, 0];   // 2026-12-06 (Luke: "nobody drinks pop out of a can sideways"): tipped straight forward toward his mouth, bottom up, the way people drink
 const SIP = [-0.651, 0.368, -0.392, -1.061, 0.114, 0.8, 0, 0, 0];
-const SIP_PIC = [-0.868, 0.397, 0.055, -1.741, 0.642, 0.003, 1.719, 0.559, 0.374];   // 2026-12-06 refit (tools/solo18 view fit2): can top at his lips, hand wrapped round it, fingers off his face, elbow out
+const SIP_PIC = [-0.861, 0.254, 0.032, -2.073, 0.393, 0.25, 1.42, -0.881, 0.332];   // 2026-12-06 refit with human joint limits on (limits.ts) and the can tipped forward: top at his lips, bottom up
 /** round 18: Dad no longer tips over onto his back mid-climb (it made him hard to follow); flip to bring it back */
 const BACKFLOP = false;
 /** 2026-12-06 Meshy Dad sat on a cushion: hips pushed back into the seat and down into it a little (model metres) */
@@ -108,6 +110,8 @@ export class CastHero {
     if (this.meshy && this.actions.jumpopen) { this.actions.skydive = this.actions.fall; this.actions.hop = this.actions.jump; this.actions.jump = this.actions.fall = this.actions.jumpopen; }   // Meshy's Fall1 is a face-down skydive: in the air he uses the jump clip, held
     if (this.name === 'Dad' && !this.meshy) this.slimUnderSleeves();
     if (this.nodes.Dad && this.nodes.Dad_pic) this.addEyeShine();
+    // Luke 2026-12-06: "rig this guy up so he can't do things that humans can't do": human joint limits, applied last every frame
+    if (this.nodes.Dad) this.limiter = makeLimiter(this.nodes, this.model!);
   }
 
   /** Luke 2026-12-06: "put the same white pupil in his eyes that the others have". The picture Dad's eyes are painted on, so a
@@ -125,6 +129,7 @@ export class CastHero {
       e.add(m); m.position.copy(e.worldToLocal(t)); m.scale.setScalar(S[3] * kw / ew);
     }
   }
+  limiter: ReturnType<typeof makeLimiter> | null = null;
   static SHINE = [-0.002, 0.014, 0.012, 0.0045, -0.009];   // x (viewer's left eye), up, out, radius, x (right eye)
 
   /** round 18 (Luke: "Dad's shirt has holes in the armpits when he lifts it"). The holes were his bare upper arms coming
@@ -428,7 +433,7 @@ export class CastHero {
     const f = this.v3.set(0, 0, 1).applyQuaternion(this.root.getWorldQuaternion(this.q2)), yaw = Math.atan2(f.x, f.z);
     let tip = this.sip * (this.seat === 'dad' ? 1 : 0);
     if (this.meshy) { const hd = this.nodes.Head, hn = this.nodes.Hand_R; tip = 0; if (hd && hn) { const a = hd.getWorldPosition(this.v3).y, b = hn.getWorldPosition(new THREE.Vector3()).y; tip = THREE.MathUtils.smoothstep((b - a) / (this.height * CAST_SCALE), -0.2, -0.06); } }
-    const want = this.q2.setFromEuler(this.nodes.Dad_pic ? this.e.set(CAN_TIP_PIC[0] * tip, yaw, CAN_TIP_PIC[1] * tip, 'YXZ') : this.e.set(CAN_TIP * tip, yaw, 0, 'YXZ'));
+    const want = this.q2.setFromEuler(this.nodes.Dad_pic ? this.e.set(CAN_TIP_PIC[0] * tip, yaw + SIP_TURN * tip, CAN_TIP_PIC[1] * tip, 'YXZ') : this.e.set(CAN_TIP * tip, yaw, 0, 'YXZ'));
     can.quaternion.copy(par.getWorldQuaternion(this.q)).invert().multiply(want);
   }
   private v3 = new THREE.Vector3(); private q2 = new THREE.Quaternion();
@@ -448,7 +453,7 @@ export class CastHero {
       const s = this.sip;
       this.bend('Hips', -0.66, 0, 0, w);                    // slid right down and lying back into the cushion
       this.bend('Spine', 0.26 + br * 0.012, 0, 0, w); this.bend('Chest', 0.2, 0, 0, w);
-      this.bend('Neck', 0.16, 0, 0, w); this.bend('Head', 0.06 + s * -0.3, this.lookAt, 0.07, w);
+      this.bend('Neck', 0.16, 0, 0, w); this.bend('Head', 0.06 + s * -0.3, this.lookAt + (this.nodes.Dad_pic ? SIP_TURN * s : 0), 0.07, w);
       this.bend('UpperLeg_L', -0.86, 0, 0.36, w); this.bend('LowerLeg_L', 1.42, 0, 0, w); this.bend('Foot_L', 0.1, 0.3, 0, w);
       this.bend('UpperLeg_R', -0.86, 0, -0.36, w); this.bend('LowerLeg_R', 1.42, 0, 0, w); this.bend('Foot_R', 0.1, -0.3, 0, w);
       // his left arm lies along the arm of the couch; his right hand holds the can on his knee, and comes up for a sip
@@ -848,6 +853,7 @@ export class CastHero {
     this.seatLayer();
     this.ovLayer();
     if (this.name === 'Dad' && TUNE.dad.pose) poseDadOn((b) => this.nodes[b], TUNE.dad.pose, this.poseDid);
+    if (this.limiter && !(window as any).__nolimits) this.limiter.apply();
     this.build();
 
     const k = 260, damp = 14;
