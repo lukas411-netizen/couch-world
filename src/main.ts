@@ -567,7 +567,7 @@ const FLAT: Record<string, { spring?: number; creature?: any; thing?: string; si
 const level = new Level(scene, () => playHalfW);
 // Level 1's three mini bosses (Luke 2026-12-07, flat pictures that move: minis.ts). Only on level 1 for now; ?nominis turns them off.
 Object.assign(LIFE_WORD, MINI_WORD);
-const minis = new Minis(scene, LVL.MINI_M, METERS); (window as any).__minis = minis;
+const minis = new Minis(scene, LVL.MINI_M, METERS); (window as any).__minis = minis; (window as any).__world = level; (window as any).__cam = () => camY;
 if (SOLO) preloadMinis();
 level.weird = BDAY;
 if (SOLO) level.bias = (m) => FLAT[FLOORS[floorAt(m)].kind] ?? FLAT.none;
@@ -4432,10 +4432,15 @@ function hitHazard(h: Hazard, stomp?: boolean) {
     B.vy = BOUNCE + 3; refill(); setTeamUi();
     if (++R9.heads >= 3) secret('heads');
     bob.kick(9); bob.play('flip', 0.05);
-    if (SOLO) audio.stomp(); else audio.spring(); vibrate(30); hitStop = 0.05;
-    shake = 0.25;
+    if (SOLO) audio.stomp(); else audio.spring(); vibrate(40); hitStop = SOLO ? 0.1 : 0.05;
+    shake = SOLO ? 0.38 : 0.25;
+    if (SOLO && h.life) {   // Luke 2026-12-07 "some pizazz": a puff of dust out both sides, little stars, a big word
+      const fy = h.y - 0.35;
+      for (const s of [-1, 1]) particles.emit(h.x + s * 0.3, fy, 0.3, 10, { color: [0xfff4df, 0xe9dcc4, 0xffffff], speed: 3.2, up: 0.6, size: 0.14, life: 0.5, grow: 1.2, vx: s * 4, g: -1 });
+      particles.emit(h.x, h.y + 0.3, 0.35, 12, { color: [0xffe14a, 0xffffff, 0xff9d2e], speed: 6, size: 0.1, life: 0.45 });
+    }
     const worth = h.rare === 'golden' ? 25 : h.rare === 'ghost' ? 15 : SOLO ? run.kickPay + (h.kind === 'sock' ? run.sockPay : 0) : 5;
-    pop(h.rare === 'golden' ? 'GOLDEN PEEPER! +25' : h.rare === 'ghost' ? 'GHOST MOTH! +15' : h.kind === 'peeper' ? 'POKED! +5' : h.kind === 'moth' ? 'SHOO! +5' : h.kind === 'snapper' ? 'ZIPPED! +5' : h.kind === 'lantern' ? 'BONK! +5'
+    if (SOLO && h.life) pop(['SQUASHED!', 'FLATTENED!', 'SQUISH!', 'PANCAKED!'][Math.floor(Math.random() * 4)], 'boing', toScreen(h.x, h.y + 1.1)); else pop(h.rare === 'golden' ? 'GOLDEN PEEPER! +25' : h.rare === 'ghost' ? 'GHOST MOTH! +15' : h.kind === 'peeper' ? 'POKED! +5' : h.kind === 'moth' ? 'SHOO! +5' : h.kind === 'snapper' ? 'ZIPPED! +5' : h.kind === 'lantern' ? 'BONK! +5'
       : h.kind === 'sock' ? 'SQUISH! +5' : h.kind === 'ball' ? 'BONK! +5' : h.kind === 'teeth' ? 'CLACK! +5' : 'STOMP! +5', 'boing');
     if (h.kind === 'teeth') audio.clack();
     collect(worth, true);

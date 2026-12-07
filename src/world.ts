@@ -53,7 +53,8 @@ export interface Hazard {
   fly?: number;            // kicked: sideways speed as it sails off
   big?: number;            // round 19: drawn this many times bigger (Couch World), and its reach grows with it
   lift?: number;           // ...and how far that moves its middle up (creatures that stand on a seat grow from the feet)
-  life?: string; sfxT?: number; dv?: number;   // which hassle, when it next makes its noise, how fast it is dropping once stomped           // round 19, the root story: which everyday hassle this is (life.ts)
+  life?: string; sfxT?: number; dv?: number; sq?: number;   // sq: seconds since it was squashed flat by a stomp
+    // which hassle, when it next makes its noise, how fast it is dropping once stomped           // round 19, the root story: which everyday hassle this is (life.ts)
   shape?: [number, number, number, number][];   // round 21: where it is solid, slice by slice, about its own middle (life.ts lifeBoxes)
   home?: [number, number, number];             // round 21: a floating hassle keeps near here (x, y, 0 = drifts sideways / 1 = up and down)
   armed?: boolean;         // round 19: holds a weapon out in front, so it reaches further the way it is going
@@ -1058,6 +1059,14 @@ export class Level {
       const dt = hdt;
       h.t += dt;
       if (!h.alive && h.life && !h.fly) {   // Luke: "when they are stomped they fall downward, not poofed or exploded"
+        // Luke 2026-12-07: "when we stomp the enemies they should scale to get a little squished ... we need to add some pizazz".
+        // First it is squashed flat as a pancake under his boots and wobbles like jelly, then it drops away, still flattened.
+        const sq = (h.sq = (h.sq ?? 0) + dt);
+        if (sq < 0.34) {
+          const sy = sq < 0.06 ? 1 - 0.72 * (sq / 0.06) : 0.28 + 0.16 * Math.sin((sq - 0.06) * 38) * Math.exp(-(sq - 0.06) * 9);
+          h.m.scale.set(1 + (1 - sy) * 0.85, sy, 1); h.m.position.set(h.x, h.y - (1 - sy) * 0.5, 0.15); continue;
+        }
+        h.m.scale.set(1.5, 0.42, 1);
         h.dv = (h.dv ?? 1.5) + dt * 26; h.y -= h.dv * dt; h.m.rotation.z += dt * 1.6 * (h.vx < 0 ? -1 : 1); h.m.position.set(h.x, h.y, 0.15);
         const gl = h.m.getObjectByName('danger'); if (gl) gl.visible = false; continue; }
       // round 30 (Luke: "if i kick a hassle it just spins endlessly in the game. it should fall in the direction of the kick and
