@@ -56,6 +56,7 @@ import { fontsReady } from './fonts';
 import { BossFight, makeArena, bossCss } from './boss';
 import { CheeseFight } from './boss2';
 import * as LVL from './levels';
+import { Minis, MINI_WORD, preloadMinis } from './minis';
 import { makeLevelsUi, type LevelsUi } from './levelsui';
 import { makeTruck } from './truck';
 import { makeCheese } from './cheese';
@@ -564,6 +565,10 @@ function goal(kind: GoalKind, n = 1, atM = B.y * METERS) {
 }
 const FLAT: Record<string, { spring?: number; creature?: any; thing?: string; silver?: number }> = { spring: { spring: 0.15 }, sock: { creature: 'sock' }, silver: { silver: 0.2 }, channel: { thing: 'remote' }, bunny: { thing: 'bunny' }, none: {} };
 const level = new Level(scene, () => playHalfW);
+// Level 1's three mini bosses (Luke 2026-12-07, flat pictures that move: minis.ts). Only on level 1 for now; ?nominis turns them off.
+Object.assign(LIFE_WORD, MINI_WORD);
+const minis = new Minis(scene, LVL.MINI_M, METERS); (window as any).__minis = minis;
+if (SOLO) preloadMinis();
 level.weird = BDAY;
 if (SOLO) level.bias = (m) => FLAT[FLOORS[floorAt(m)].kind] ?? FLAT.none;
 // The Eye in the Seam is Harold the Finder, looking for something very small. His lamp sweeps the climb
@@ -1433,7 +1438,7 @@ function play(who?: number, daily?: boolean, now = false) {
   // platforms spring into existence, bottom to top. The daily tower is built from the date.
   level.rand = BDAY && dailyRun ? seeded(daySeed()) : Math.random;
   if (BDAY && dailyRun) { const c = checkIn(); if (c.grew && c.streak > 1) setTimeout(() => toast(`${c.streak} days in a row!`, "Today's couch"), 1400); }
-  keySync(); level.reset(run.base + 1.2); tapeMarks(); bossArm();
+  keySync(); level.reset(run.base + 1.2); tapeMarks(); bossArm(); minis.reset(run.startM, SOLO && LV.n === 1 && !BOSS_LINK && !params.has('nominis'));
   level.fill(camY + 30); bossClear();
   level.platforms.forEach((p, i) => { p.group.scale.setScalar(0.001); (p as any).born = -0.04 * i; });
   level.bolts.forEach((b) => b.m.scale.setScalar(0.001));
@@ -4387,6 +4392,24 @@ function wrapFx() {
 }
 
 const hazY = (h: Hazard) => (h.kind === 'snapper' ? h.y + 0.55 * (h.big ?? 1) : h.y) + (h.kind === 'snapper' ? 0 : h.lift ?? 0);
+const miniEnv: import('./minis').MiniEnv = {
+  scene, god: params.has('god'),
+  dad: () => ({ x: B.x, y: B.y, vx: B.vx, vy: B.vy }),
+  kick: () => (kickT > 0 ? { x: B.x + (kickFoot?.x ?? 0), y: B.y + (kickFoot?.y ?? 0.7), r: Math.max(kickR, 0.6) } : null),
+  dead: () => dead > 0 || state !== 'play', camY: () => camY, halfH: () => halfH, halfW: () => playHalfW,
+  seats: () => level.platforms as any,
+  clearAround: (y0, y1) => { for (const h of level.hazards) if (h.alive && h.y > y0 && h.y < y1) { h.alive = false; h.y = -1e6; h.m.visible = false; } },
+  stompBounce: () => { B.vy = BOUNCE + 4; refill(); setTeamUi(); bob.kick(9); bob.play('flip', 0.05); },
+  kickBack: (dir) => { B.vx = dir * 4; if (B.vy < 6) B.vy = 6; },
+  kill: (id, x, y) => killedBy({ kind: 'life', life: id, x, y, vx: 0, m: new THREE.Group(), alive: true, t: 0, range: [0, 0] } as Hazard),
+  pop: (text, cls, x, y) => pop(text, cls, toScreen(x, y)),
+  banner: (text, sub) => PK.banner(text, sub),
+  say: (text, secs, delay) => heroSay(text, secs ?? 3, delay ?? 0),
+  sfx: (k) => { if (k === 'arrive') audio.sfx('arrive'); else if (k === 'throw' || k === 'lid') audio.swish(); else if (k === 'windup') audio.tone('square', 140, 260, 0.22, 0.12); else if (k === 'hit') audio.sfx('kickHit'); else if (k === 'stomp') audio.stomp(); else if (k === 'ko') { audio.thwack(); setTimeout(() => audio.milestone(), 180); } else if (k === 'bonk') audio.thwack(); else if (k === 'smash') audio.crumble(); },
+  shake: (k) => { shake = Math.max(shake, k); }, hitStop: (s) => { hitStop = Math.max(hitStop, s); }, vibrate,
+  emit: (x, y, z, n, o) => particles.emit(x, y, z, n, o),
+  reward: (n, x, y) => { if (state === 'play') buttonGot(n, x, y); },
+};
 function hitHazard(h: Hazard, stomp?: boolean) {
   // stomp it from above for a bounce and a reward; touch it any other way and you get knocked down.
   // A Snapper with its jaws open can't be stomped: it bites whatever lands on it.
@@ -5200,6 +5223,7 @@ function step(dt: number) {
         }
       }
       hazardsAndPowers(dt); if (FB.length || fbDue) fbStep(dt);
+      if (SOLO) minis.step(dt, miniEnv);
       if (BDAY) lostThings();
       if (SOLO) { handStep(dt); tvStep(dt); geoStep(dt); r17Step(dt); }
       if (trailT > 0) { trailT -= dt; if (B.vy > 12 && Math.random() < 0.5) particles.emit(B.x + (Math.random() - 0.5) * 0.4, B.y + 0.35, -0.1, 1, { color: SOLO ? me().color : [0xffffff], speed: 0.5, up: -2, size: 0.09, life: 0.32 }); }
