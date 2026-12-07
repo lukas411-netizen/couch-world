@@ -168,6 +168,8 @@ export class Audio {
   picks: Record<string, number> = (() => { try { const v = JSON.parse(localStorage.getItem('sfxpicks.v1') || '{}'); const o = v && typeof v === 'object' ? v : {};
     // once: an earlier bounce pick on this device gives way to the original boing Luke asked to have back (he can still pick another on the board)
     if (!localStorage.getItem('cw.bounce.orig.v1')) { delete o.bounce; localStorage.setItem('cw.bounce.orig.v1', '1'); localStorage.setItem('sfxpicks.v1', JSON.stringify(o)); }
+    // once (Luke 2026-12-07, buttons are a big moment now): an earlier button pick gives way to the new chime that climbs to ten
+    if (!localStorage.getItem('cw.button.big.v1')) { delete o.penny; localStorage.setItem('cw.button.big.v1', '1'); localStorage.setItem('sfxpicks.v1', JSON.stringify(o)); }
     return o; } catch { return {}; } })();
   pickOf(id: string) { const g = SFX_BY[id]; if (!g) return 0; const k = this.picks[id] ?? TUNE.sounds[id]?.pick; return Number.isInteger(k) && k >= 0 && k < g.opts.length ? k : g.def; }
   setPick(id: string, k: number) { this.picks[id] = k; try { localStorage.setItem('sfxpicks.v1', JSON.stringify(this.picks)); } catch { /* storage blocked */ } }
@@ -584,10 +586,30 @@ export const SFX: SfxGroup[] = [
     ['Bwoop down', (a) => a.t2('triangle', 520, 110, 0.5, 0.25, 0, { vib: 9, vibAmt: 14 })],
     ['Uh oh', (a) => { a.t2('triangle', 392, 392, 0.16, 0.25, 0, { hold: true }); a.t2('triangle', 294, 277, 0.3, 0.25, 0.2); }],
     ['Record scratch', (a) => { a.n2(0.22, 0.3, 'bandpass', 3000, 400, 0, 4); a.t2('sawtooth', 600, 90, 0.22, 0.1, 0, { lp: 1500 }); }]] },
-  { id: 'penny', name: 'Button picked up',   /* the id stays 'penny' so saved picks keep working; buttons are the money now */ def: 2, opts: [
+  { id: 'penny', name: 'Button picked up',   /* the id stays 'penny' so saved picks keep working; buttons are the money now */ def: 3, opts: [
     ['Ting', (a, p) => a.bell(1976 * p, 0, 0.18, 0.3)],
     ['Two ting', (a, p) => { a.bell(1568 * p, 0, 0.16, 0.2); a.bell(2093 * p, 0.07, 0.18, 0.35); }],
-    ['Jar clink', (a, p) => { a.bell(2637 * p, 0, 0.12, 0.15); a.n2(0.04, 0.12, 'highpass', 5000, 5000); }]] },
+    ['Jar clink', (a, p) => { a.bell(2637 * p, 0, 0.12, 0.15); a.n2(0.04, 0.12, 'highpass', 5000, 5000); }],
+    // Luke 2026-12-07: "a big show ... I wanna be reminded I have another button". Each new one climbs a step up the scale on the
+    // way to ten, so the ear hears the count: p is the step (1 = first of ten). A little plastic click, then a warm two-note chime.
+    ['Click and chime up', (a, p) => { a.n2(0.025, 0.32, 'bandpass', 3800, 3800, 0, 2.5); a.t2('sine', 900, 600, 0.03, 0.18); a.bell(784 * p, 0.02, 0.2, 0.45); a.bell(1175 * p, 0.09, 0.22, 0.7); }],
+    ['Music box up', (a, p) => { a.bell(1046 * p, 0, 0.2, 0.9); a.bell(1568 * p, 0.07, 0.12, 0.8); a.n2(0.02, 0.1, 'highpass', 6000, 6000); }],
+    ['Clack and ding', (a, p) => { a.t2('square', 1300, 1300, 0.018, 0.12); a.t2('triangle', 520, 300, 0.05, 0.25); a.bell(1318 * p, 0.05, 0.22, 0.55); }]] },
+  // the tenth button: enough for a start at the halfway mark
+  { id: 'tenButtons', name: 'Ten buttons!', def: 0, opts: [
+    ['Little fanfare', (a) => { [784, 988, 1175, 1568].forEach((f, i) => a.bell(f, i * 0.08, 0.2, i === 3 ? 1.1 : 0.5)); a.t2('triangle', 392, 392, 0.5, 0.12, 0.24, { attack: 0.02 }); a.n2(0.6, 0.06, 'highpass', 7000, 9000, 0.24, 1, { attack: 0.1 }); }],
+    ['Till ding', (a) => { a.n2(0.12, 0.2, 'bandpass', 2500, 1200, 0, 1.5); a.bell(2093, 0.1, 0.3, 1.2); a.bell(2637, 0.12, 0.15, 1.0); }],
+    ['Warm chord', (a) => { [523, 659, 784, 1046].forEach((f) => a.t2('triangle', f, f, 1.0, 0.1, 0, { attack: 0.04 })); a.bell(2093, 0.05, 0.12, 0.9); }]] },
+  // the cheese puff: after the bite, the power coming on
+  { id: 'puffUp', name: 'Cheese puff kicks in', def: 0, opts: [
+    ['Warm swell', (a) => { a.t2('triangle', 262, 784, 0.55, 0.16, 0.18, { attack: 0.08, vib: 7, vibAmt: 12 }); a.t2('sine', 523, 1568, 0.55, 0.08, 0.2, { attack: 0.1 }); a.bell(1568, 0.7, 0.16, 0.6); a.bell(2093, 0.78, 0.14, 0.7); }],
+    ['Three steps up', (a) => { [523, 659, 784].forEach((f, i) => a.t2('triangle', f, f * 1.01, 0.16, 0.18, 0.2 + i * 0.11, { hold: true })); a.bell(1568, 0.55, 0.2, 0.7); }],
+    ['Spring up', (a) => { a.t2('sine', 200, 900, 0.35, 0.22, 0.18); a.t2('triangle', 400, 1800, 0.3, 0.08, 0.2); a.bell(1760, 0.55, 0.14, 0.5); }],
+    ['None', () => { /* the bite on its own */ }]] },
+  { id: 'puffEnd', name: 'Cheese puff wears off', def: 0, opts: [
+    ['Wind down', (a) => { a.t2('triangle', 784, 262, 0.5, 0.12, 0, { attack: 0.02 }); }],
+    ['Two notes down', (a) => { a.t2('triangle', 659, 659, 0.14, 0.14, 0, { hold: true }); a.t2('triangle', 494, 494, 0.3, 0.14, 0.16); }],
+    ['None', () => { /* quiet */ }]] },
   { id: 'crunch', name: 'Cheese ball', def: 3, opts: [
     ['Crisp chip', (a) => a.chip(0, 0.26, 3400, 0.9)],
     ['Kettle chip', (a) => a.chip(0, 0.36, 2200, 1.0, 300)],
