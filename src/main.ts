@@ -61,6 +61,8 @@ import { makeTruck } from './truck';
 import { makeCheese } from './cheese';
 import { makeKnife } from './knife';
 import * as PK from './pickups';
+import { buttonPicURL } from './coins';
+if (SOLO) document.documentElement.style.setProperty('--btn-img', `url(${buttonPicURL()})`);   // every flat button on the page = the 3D one's picture
 
 // ---------------------------------------------------------------- tuning
 const G = 32;            // gravity

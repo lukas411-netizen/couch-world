@@ -15,6 +15,19 @@ const LOOKS: Record<CoinValue, Look> = {
 /** Luke 2026-12-05: buttons are the money. Luke 2026-12-07: "we have two buttons, the cream colour and the red. lets go with the
  *  red": a classic red four-hole shirt button (the red of Dad's flannel): a raised rim, a dished middle, a bar of shine */
 function buttonFace() {
+  const t = new THREE.CanvasTexture(buttonCanvas()); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+/** Luke 2026-12-07: "make sure they look like that when spinning and in the tally": the flat buttons on the page (the counter,
+ *  the one that flies, the ticket) are this same picture, with the shine and the soft edge the lit 3D one has */
+export function buttonPicURL() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!;
+  g.save(); g.beginPath(); g.arc(64, 64, 63, 0, 7); g.clip(); g.drawImage(buttonCanvas(), 0, 0);
+  const sh = g.createRadialGradient(44, 34, 4, 64, 64, 70); sh.addColorStop(0, 'rgba(255,255,255,.35)'); sh.addColorStop(0.5, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(60,0,0,.35)');
+  g.fillStyle = sh; g.fillRect(0, 0, 128, 128); g.restore();
+  return c.toDataURL('image/png');
+}
+function buttonCanvas() {
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d')!;
   const rg = g.createRadialGradient(48, 40, 6, 64, 64, 68);
@@ -30,8 +43,7 @@ function buttonFace() {
     g.strokeStyle = '#ff9a86'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 10, 0.6, 2.4); g.stroke();
   }
   g.save(); g.beginPath(); g.arc(64, 64, 58, 0, 7); g.clip(); g.globalAlpha = 0.45; g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(40, 30, 30, 10, -0.7, 0, 7); g.fill(); g.restore();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return t;
+  return c;
 }
 function face(L: Look, silver: boolean) {
   if (!silver) return buttonFace();
