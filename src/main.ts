@@ -5079,7 +5079,7 @@ function step(dt: number) {
         sightsStep();
       }
       if (m >= nextMilestone) { bumpEl(ui.height); audio.milestone(); pop(`${nextMilestone} m!`, 'milestone', { x: VW() / 2, y: window.innerHeight * 0.25 }); nextMilestone += 100; }
-      if (B.y < camY - halfH - 1.2) { if (SOLO && cp) { audio.scream(meId()); cpFall(); } else if (SOLO && run.catches > 0) catchFall(); else gameOver(); }   // round 23 (Luke: "when you die maybe we should stay in game. it'll say AGAIN, HOME, SHARE"): the fall ends here; HOME is the tumble back to the living room
+      if (B.y < camY - halfH - 1.2) { if (SOLO && cp) { audio.scream(meId()); cpFall(); } else if (SOLO && run.catches > 0) catchFall(); else if (FALL_HOME) startSpit(); else gameOver(); }   // Luke 2026-12-06: "half the fun or more is going back to the couch and the funny banter": a fall goes back to the living room again, the family talk, then the last-run ticket there (?stayin = round 23's stay-in-the-climb)   // round 23 (Luke: "when you die maybe we should stay in game. it'll say AGAIN, HOME, SHARE"): the fall ends here; HOME is the tumble back to the living room
       // air pose
       bob.idle = false;
       (bob as any).hang = BDAY && B.rush > 0 && H.st !== 'haul' ? 1 : 0;
@@ -5488,7 +5488,8 @@ function napStep(dt: number) {
   particles.update(dt);
 }
 /** out of health: he is knocked off the cushion and the climb is over, the same as any fall */
-function bossLost() { bossOff(); BF.end = ''; bob.root.visible = true; gameOver(); }
+function bossLost() { bossOff(); BF.end = ''; bob.root.visible = true; if (FALL_HOME) startSpit(); else gameOver(); }
+const FALL_HOME = SOLO && !params.has('stayin');
 
 // ---------------------------------------------------------------- companions
 function updateCompanions(dt: number) {
