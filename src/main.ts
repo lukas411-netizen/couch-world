@@ -1419,7 +1419,7 @@ function play(who?: number, daily?: boolean, now = false) {
   ui.title.classList.add('out');
   show(ui.menu, false);
   show(ui.over, false);
-  if (SOLO) { wallet = meta.pennies(); ui.hudBolts.textContent = String(wallet); PK.meter(chipEl, wallet); PK.puffTimer(ui.hud, chipEl, 0, 1); }
+  if (SOLO) { wallet = meta.pennies(); ui.hudBolts.textContent = String(wallet); PK.meter(chipEl, wallet); PK.puffTimer(ui.hud, chipEl, 0, 1); puffReset(); }
   maxY = run.base; runBolts = 0; nextMilestone = Math.floor(run.startM / 100) * 100 + 100; perfectStreak = 0;
   runFinds = []; runNew = []; runCurses = []; runBites = []; lastHurt = { kind: '', rare: '', t: -99 }; dead = 0;
   refill(); combo = 0; comboT = 0; bestCombo = 0; pound = false; swapCD = 0; kickCD = 0; kickT = 0;
@@ -1476,7 +1476,7 @@ function boost() {
 
 // a coin picked up: a penny chinks, silver rings and says what it was worth
 function pickCoin(b: Bolt, quiet = false) {
-  if (SOLO) { buttonGot(1, b.x, b.y, quiet); R9.coinless = false; goal('coin', 1, b.y * METERS); particles.emit(b.x, b.y, 0, 18, { color: [0xfff6e0, 0xe9dcc0, 0xffffff, 0xf2c14e], speed: 5, size: 0.08, life: 0.5 }); return; }
+  if (SOLO) { buttonGot(1, b.x, b.y, quiet); R9.coinless = false; goal('coin', 1, b.y * METERS); particles.emit(b.x, b.y, 0, 22, { color: [0xd63c2c, 0xff8f7c, 0xfff6e0, 0xf2c14e], speed: 5.5, size: 0.09, life: 0.55 }); return; }
   R9.coinless = false;
   goal('coin', b.v, b.y * METERS); if (b.v > 1) goal('silver', 1, b.y * METERS);
   const k3 = tv.t > 0 ? 3 : 1;   // channel 13: everything is worth three
@@ -1503,13 +1503,14 @@ function buttonGot(n: number, x: number, y: number, quiet = false) {
   meta.buttonsAdd(n); wallet = meta.pennies(); runBolts += n;
   const have = wallet, ten = before < PK.HALF_PRICE && have >= PK.HALF_PRICE;
   const k = have >= PK.HALF_PRICE ? 9 : Math.max(0, have - 1) % 10;
-  if (!quiet) { audio.sfx('penny', 1, Math.pow(2, BTN_STEPS[k] / 12)); if (ten) setTimeout(() => audio.sfx('tenButtons'), 260); }
+  if (!quiet) { audio.sfx('penny', 1, Math.pow(2, BTN_STEPS[k] / 12)); audio.sfx('btnCall'); }
   const p = toScreen(x, y);
-  PK.ring(ui.pops, p.x, p.y, ten ? 'gold' : 'btn'); PK.sparks(ui.pops, p.x, p.y, ten ? 12 : 7, ten ? 'gold' : 'btn', ten ? 110 : 64);
-  pop('+' + n, 'perfect', toScreen(x, y + 0.9));
-  vibrate(ten ? 40 : 12);
+  PK.ring(ui.pops, p.x, p.y, ten ? 'gold' : 'btn'); PK.sparks(ui.pops, p.x, p.y, ten ? 14 : 10, ten ? 'gold' : 'btn', ten ? 120 : 80);
+  PK.callout(ui.pops, p.x, p.y - 105, 'BUTTON COLLECTED!');
+  vibrate(ten ? 40 : 15);
   PK.flyTo(ui.pops, p, chipEl, () => {
     ui.hudBolts.textContent = String(wallet); PK.meter(chipEl, wallet);
+    if (!quiet) { audio.sfx('kaching'); if (ten) setTimeout(() => audio.sfx('tenButtons'), 300); }
     if (chipEl) { chipEl.classList.remove('bump', 'big'); void chipEl.offsetWidth; chipEl.classList.add(ten ? 'big' : 'bump'); }
     if (state !== 'play') return;
     const [big, small, cls] = PK.buttonLine(wallet); PK.toast(ui.hud, chipEl, big, small, cls);
@@ -3745,7 +3746,7 @@ function dailyPay(streak: number) {
 }
 function gameOver() {
   state = 'over'; dead = 0;
-  if (SOLO) { PK.puffTimer(ui.hud, chipEl, 0, 1); PK.toastOff(); PK.bannerOff(); }
+  if (SOLO) { PK.puffTimer(ui.hud, chipEl, 0, 1); PK.toastOff(); PK.bannerOff(); puffReset(); }
   if (teachEl) show(teachEl, false);
   overT = 0; hold = null; endRide(); for (const k of kids) (k as any).hang = 0;
   show(ui.hint, false);
@@ -4441,7 +4442,7 @@ function hazardsAndPowers(dt: number) {
   if (stuck > 0) stuck -= dt;
   if (B.rush > 0) {
     B.rush -= dt;
-    B.vy = RUSH_SPEED;
+    B.vy = puffJump ? puffJumpStep(dt) : RUSH_SPEED;
     if (BDAY) {
       // carried by a lost thing going home: a warm glow trailing behind, no flames
       if (Math.random() < 0.6) particles.emit(B.x + (Math.random() - 0.5) * 0.5, B.y + 0.4, 0, 1, { color: [0xffe0a0, 0xffffff, 0xffc66b], speed: 0.8, up: -3, size: 0.09, life: 0.6, grow: 0.3 });
@@ -4449,7 +4450,7 @@ function hazardsAndPowers(dt: number) {
       bob.thrust = 1.3;
       if (Math.random() < 0.7) particles.emit(B.x, B.y - 0.1, 0, 2, { color: [0xff7a1a, 0xffd23f, 0xffffff], speed: 1.5, up: -6, size: 0.16, life: 0.4, grow: 0.6 });
     }
-    if (B.rush <= 0) { B.vy = 10; refill(); setTeamUi(); endRide(); ev('rushend'); safeSeat(10); }
+    if (B.rush <= 0) { if (puffJump) { puffJump = null; (bob as any).crouchOv = null; } B.vy = 10; refill(); setTeamUi(); endRide(); ev('rushend'); safeSeat(10); }
   }
   for (const h of level.hazards) {
     if (!h.alive) continue;
@@ -4512,7 +4513,7 @@ function hazardsAndPowers(dt: number) {
 }
 
 function collectPower(p: Power) {
-  if (p.kind === 'puff') { eatPuff(p); return; }   // its own orange burst, no white flash (Luke: matte, not too flashy)
+  if (p.kind === 'puff') { pocketPuff(p); return; }   // kept for later at the bottom of the screen (Luke 2026-12-07)
   flash(); vibrate(40);
   if (p.kind === 'magnet') { audio.buy(); B.magnet = SOLO ? run.magnetT : MAGNET_TIME; pop('BUTTON MAGNET!', 'perfect'); }
   else if (p.kind === 'home') {
@@ -4580,6 +4581,57 @@ const PUFF_LINES: Record<string, string[]> = {
   iris: ['Protein.', 'Ten second rule.', 'Statistically still food.'],
   lulu: ['CHEESE!', 'My fingers are orange!', 'Mmmmore.'],
 };
+// ---- Luke 2026-12-07: "what does a cheese puff even do? it's not obvious ... make them rarer so they only appear once per run
+// somewhere between 0-500. maybe the cheese puff collects at the center lower screen pulsing, something to indicate press me. if
+// you press the cheese puff dad kind of crouches and a big dramatic jump with particle effects of cheese puff explosion and he
+// jumps like 100 meters or more". One puff a climb (world.ts). Grab it: it flies down to a pulsing button at the bottom of the
+// screen and waits. Tap it: Dad stops in the air and crouches (and eats it), then BOOM, a burst of cheese puffs and he shoots up
+// PUFF_RISE m, flattening anything in the way, and is set down by a seat at the top (safeSeat).
+const PUFF_CROUCH = 0.42, PUFF_V = 27, PUFF_RISE = 120;   // seconds of crouch, rise speed (units/s), metres
+let puffHeld = false, puffJump: null | { t: number; boomed: boolean } = null;
+const puffBtn = (() => {
+  const b = document.createElement('button'); b.id = 'puffBtn'; b.className = 'hidden'; b.setAttribute('aria-label', 'Cheese puff jump');
+  b.innerHTML = '<i></i><b>TAP</b>'; document.body.appendChild(b);
+  b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); usePuff(); });
+  return b;
+})();
+function puffBtnShow(on: boolean) { show(puffBtn, on && SOLO); }
+function pocketPuff(p: Power) {
+  if (puffHeld) return;
+  puffHeld = true; vibrate(30); audio.sfx('puffGet');
+  const s = toScreen(p.x, p.y); PK.ring(ui.pops, s.x, s.y, 'puff'); PK.sparks(ui.pops, s.x, s.y, 10, 'puff', 90);
+  particles.emit(p.x, p.y, 0, 14, { color: [0xff6a00, 0xff8c1a, 0xffc060], speed: 3.2, size: 0.07, life: 0.5 });
+  puffBtnShow(true); puffBtn.classList.add('wait'); puffBtn.classList.remove('land');
+  PK.flyTo(ui.pops, s, puffBtn, () => { puffBtn.classList.remove('wait'); if (state !== 'play' || !puffHeld) return; void puffBtn.offsetWidth; puffBtn.classList.add('land'); audio.sfx('puffGet', 0.5, 1.5); }, 'pk-fly puffball');
+  if (meId() === 'dad') heroSayOnce('puffgot', ['Saving that for later.', 'For emergencies.', 'Mine.'], 0.3, 0.2);
+}
+function usePuff() {
+  if (!puffHeld || state !== 'play' || paused || dead > 0 || hold || B.rush > 0 || BOSS) return;
+  puffHeld = false; puffBtnShow(false); puffJump = { t: 0, boomed: false };
+  B.rush = PUFF_CROUCH + (PUFF_RISE / METERS) / PUFF_V; B.vx *= 0.3; kickT = 0; pound = false; shove = 0; (bob as any).tuck = 0;
+  audio.crunch(); vibrate(25);
+  heroSayOnce('puff', PUFF_LINES[meId()] ?? PUFF_LINES.dad, 0);
+}
+/** the rise speed this frame of a puff jump: still for the crouch, then the boom and up he goes */
+function puffJumpStep(dt: number) {
+  const j = puffJump!; j.t += dt;
+  if (j.t < PUFF_CROUCH) {
+    (bob as any).crouchOv = Math.min(1, j.t / (PUFF_CROUCH * 0.6)); bob.thrust = 0;
+    if (Math.random() < dt * 30) particles.emit(B.x + (Math.random() - 0.5) * 0.7, B.y + 0.6, 0.2, 1, { color: [0xff8c1a, 0xffc060], speed: 0.6, up: 0.5, size: 0.05, life: 0.35 });
+    return 0.2;
+  }
+  if (!j.boomed) {
+    j.boomed = true; (bob as any).crouchOv = null; bob.kick(-10);
+    audio.sfx('puffJump'); vibrate(80); shake = Math.max(shake, 0.55); hitStop = Math.max(hitStop, 0.06);
+    const s = toScreen(B.x, B.y + 0.4); PK.ring(ui.pops, s.x, s.y, 'puff'); PK.sparks(ui.pops, s.x, s.y, 18, 'puff', 170); PK.banner('CHEESE PUFF!', '', 'puff');
+    particles.emit(B.x, B.y + 0.3, 0.2, 40, { color: [0xff6a00, 0xff8c1a, 0xffb040, 0xffd890], speed: 7, up: 1, size: 0.13, life: 0.9, grow: 0.3, spread: 1.4, g: -6 });
+    particles.emit(B.x, B.y - 0.2, 0.2, 24, { color: [0xfff1d8, 0xffd8a0], speed: 3, up: -2, size: 0.18, life: 0.8, grow: 1.2 });
+  }
+  bob.thrust = 1.3;
+  if (Math.random() < 0.8) particles.emit(B.x + (Math.random() - 0.5) * 0.3, B.y - 0.1, 0, 2, { color: [0xff7a1a, 0xffb040, 0xffd890], speed: 1.2, up: -7, size: 0.12, life: 0.5, grow: 0.5 });
+  return PUFF_V;
+}
+function puffReset() { puffHeld = false; puffJump = null; puffBtnShow(false); if (bob) (bob as any).crouchOv = null; }
 function eatPuff(p: Power) {
   puffT = PUFF_TIME; vibrate(45); audio.crunch(); audio.sfx('puffUp'); meet('freshpuff');
   // Luke 2026-12-07: a power-up is a big show. A beat of stillness, an orange burst, CHEESE PUFF! stamped across the screen,
@@ -5778,7 +5830,7 @@ function updateHud() {
     ui.height.textContent = String(Math.floor(maxY * METERS));
     tapeUpdate();
     if (!SOLO) ui.hudBolts.textContent = String(runBolts); goalChip();
-    if (SOLO) PK.puffTimer(ui.hud, chipEl, puffT, PUFF_TIME);
+    if (SOLO) { PK.puffTimer(ui.hud, chipEl, puffT, PUFF_TIME); if (puffHeld) puffBtnShow(!BOSS); }
     const friend = false;
     ui.boostPip.classList.toggle('ready', B.boostReady || B.rush > 0);
     ui.boostPip.classList.toggle('tagme', friend);
@@ -5989,7 +6041,7 @@ function warm() {
   (window as any).__contact = { say: (t: string) => heroSay(t, 30), CONTACT, dad: () => kids[4], room: () => ROOM_Y + SEAT_Y, B, get state() { return state; } };
   // test hooks (pickups): a button or a cheese puff just ahead of Dad, the wallet set to n
   (window as any).__pk = { btn(dx = 0, dy = 2.2) { level.addBolt(B.x + dx, B.y + dy); }, puff(dx = 0, dy = 2.2) { const pw = makePower('puff', B.x + dx, B.y + dy); level.powers.push(pw); level.scene.add(pw.m); return pw; },
-    wallet(n: number) { const have = meta.pennies(); if (n > have) meta.buttonsAdd(n - have); else meta.penniesSpend(have - n); wallet = meta.pennies(); ui.hudBolts.textContent = String(wallet); PK.meter(chipEl, wallet); }, get B() { return B; }, get state() { return state; } };
+    wallet(n: number) { const have = meta.pennies(); if (n > have) meta.buttonsAdd(n - have); else meta.penniesSpend(have - n); wallet = meta.pennies(); ui.hudBolts.textContent = String(wallet); PK.meter(chipEl, wallet); }, get B() { return B; }, get state() { return state; }, use: () => usePuff(), get held() { return puffHeld; } };
   (window as any).__level = { get now() { return LV; }, get won() { return levelWon; }, LVL };
   (window as any).__boss = { get fight() { return BOSS; }, get arena() { return arena; }, BF, get cp() { return bossCp; }, begin() { if (arena && !BOSS) { B.x = 0; arena.over = true; bossBegin(); } }, hit(n = 1) { for (let i = 0; i < n; i++) { if (BOSS) { if (BOSS.phase === 'fight') (BOSS as any).damage(1); } } } };
   (window as any).__r19 = { get dead() { return dead; }, killedBy, undies,

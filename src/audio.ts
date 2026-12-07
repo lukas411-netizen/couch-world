@@ -595,6 +595,17 @@ export const SFX: SfxGroup[] = [
     ['Click and chime up', (a, p) => { a.n2(0.025, 0.32, 'bandpass', 3800, 3800, 0, 2.5); a.t2('sine', 900, 600, 0.03, 0.18); a.bell(784 * p, 0.02, 0.2, 0.45); a.bell(1175 * p, 0.09, 0.22, 0.7); }],
     ['Music box up', (a, p) => { a.bell(1046 * p, 0, 0.2, 0.9); a.bell(1568 * p, 0.07, 0.12, 0.8); a.n2(0.02, 0.1, 'highpass', 6000, 6000); }],
     ['Clack and ding', (a, p) => { a.t2('square', 1300, 1300, 0.018, 0.12); a.t2('triangle', 520, 300, 0.05, 0.25); a.bell(1318 * p, 0.05, 0.22, 0.55); }]] },
+  // Luke 2026-12-07: "BUTTON COLLECTED in a big deep voice ... if the deep voice is too much or obnoxious then think of something
+  // better". Played as the button pops up. A deep "bwomm" is the pick; the phone's own voice, pitched right down, is the try.
+  { id: 'btnCall', name: 'Button collected', def: 0, opts: [
+    ['Deep bwomm', (a) => { a.t2('sine', 110, 82, 0.45, 0.55, 0, { attack: 0.01 }); a.t2('triangle', 220, 165, 0.3, 0.12); }],
+    ['Deep voice', () => { try { const u = new SpeechSynthesisUtterance('Button collected!'); u.pitch = 0.1; u.rate = 0.85; u.volume = 1; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch { /* no voice on this device */ } }],
+    ['None', () => { /* quiet */ }]] },
+  // and when it lands in the tally: "a sound like you just cashed the cheque or money in the till"
+  { id: 'kaching', name: 'Into the tally', def: 0, opts: [
+    ['Till ka-ching', (a) => { a.n2(0.05, 0.5, 'bandpass', 1800, 900, 0, 2); a.t2('square', 160, 90, 0.05, 0.12); for (let i = 0; i < 5; i++) a.n2(0.03, 0.18, 'highpass', R(5000, 8000), 6000, 0.04 + i * 0.025, 3); a.bell(2637, 0.09, 0.32, 1.0); a.bell(3520, 0.1, 0.16, 0.8); }],
+    ['Coins in the drawer', (a) => { for (let i = 0; i < 7; i++) a.bell(R(2600, 4200), i * 0.035 + R(0, 0.02), 0.1, 0.25); a.t2('sine', 140, 70, 0.08, 0.3, 0.2); }],
+    ['Bell ding', (a) => { a.bell(2093, 0, 0.32, 1.1); }]] },
   // the tenth button: enough for a start at the halfway mark
   { id: 'tenButtons', name: 'Ten buttons!', def: 0, opts: [
     ['Little fanfare', (a) => { [784, 988, 1175, 1568].forEach((f, i) => a.bell(f, i * 0.08, 0.2, i === 3 ? 1.1 : 0.5)); a.t2('triangle', 392, 392, 0.5, 0.12, 0.24, { attack: 0.02 }); a.n2(0.6, 0.06, 'highpass', 7000, 9000, 0.24, 1, { attack: 0.1 }); }],
@@ -606,6 +617,15 @@ export const SFX: SfxGroup[] = [
     ['Three steps up', (a) => { [523, 659, 784].forEach((f, i) => a.t2('triangle', f, f * 1.01, 0.16, 0.18, 0.2 + i * 0.11, { hold: true })); a.bell(1568, 0.55, 0.2, 0.7); }],
     ['Spring up', (a) => { a.t2('sine', 200, 900, 0.35, 0.22, 0.18); a.t2('triangle', 400, 1800, 0.3, 0.08, 0.2); a.bell(1760, 0.55, 0.14, 0.5); }],
     ['None', () => { /* the bite on its own */ }]] },
+  // Luke 2026-12-07: the puff is kept for later, and tapping it is a giant jump
+  { id: 'puffGet', name: 'Cheese puff picked up', def: 0, opts: [
+    ['Pop and chime', (a, p) => { a.t2('sine', 500 * p, 1100 * p, 0.08, 0.3); a.bell(1318 * p, 0.06, 0.18, 0.5); a.bell(1760 * p, 0.12, 0.16, 0.6); }],
+    ['Bag rustle', (a) => { for (let i = 0; i < 4; i++) a.n2(R(0.02, 0.05), 0.16, 'highpass', R(4500, 7000), 5000, i * 0.05); a.bell(1568, 0.2, 0.16, 0.6); }],
+    ['Pocket pat', (a) => { a.n2(0.06, 0.3, 'lowpass', 900, 300, 0, 1); a.n2(0.06, 0.25, 'lowpass', 900, 300, 0.1, 1); a.bell(1175, 0.16, 0.14, 0.5); }]] },
+  { id: 'puffJump', name: 'Cheese puff jump', def: 0, opts: [
+    ['Cheesy boom', (a) => { a.t2('sine', 120, 40, 0.5, 0.9); a.n2(0.5, 0.6, 'lowpass', 2200, 200, 0, 0.8); a.n2(1.1, 0.35, 'bandpass', 400, 3200, 0.05, 0.9, { attack: 0.12 }); a.t2('triangle', 220, 880, 0.9, 0.14, 0.05, { attack: 0.06 }); a.bell(1568, 0.75, 0.14, 0.8); }],
+    ['Pop and whoosh', (a) => { a.t2('sine', 300, 80, 0.2, 0.7); a.n2(0.1, 0.5, 'highpass', 2000, 1500); a.n2(1.2, 0.4, 'bandpass', 300, 4000, 0.05, 0.7, { attack: 0.3 }); }],
+    ['Big spring', (a) => { a.t2('sine', 90, 50, 0.3, 0.8); a.t2('triangle', 160, 1400, 0.8, 0.3, 0.02, { vib: 22, vibAmt: 25 }); a.n2(0.9, 0.3, 'bandpass', 600, 5000, 0.05, 1, { attack: 0.2 }); }]] },
   { id: 'puffEnd', name: 'Cheese puff wears off', def: 0, opts: [
     ['Wind down', (a) => { a.t2('triangle', 784, 262, 0.5, 0.12, 0, { attack: 0.02 }); }],
     ['Two notes down', (a) => { a.t2('triangle', 659, 659, 0.14, 0.14, 0, { hold: true }); a.t2('triangle', 494, 494, 0.3, 0.14, 0.16); }],

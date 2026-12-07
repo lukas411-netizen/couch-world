@@ -12,23 +12,24 @@ const LOOKS: Record<CoinValue, Look> = {
   25: { r: 0.36, hi: '#ffffff', mid: '#d6dce4', lo: '#8a94a2', ink: '#56606e', lite: '#ffffff', edge: 0xccd3dc, glow: 0x566274, label: '25', font: 62 },
 };
 
-/** Luke 2026-12-05: buttons are the money. A shiny four-hole shirt button: a raised rim, a dished middle, a bar of shine */
+/** Luke 2026-12-05: buttons are the money. Luke 2026-12-07: "we have two buttons, the cream colour and the red. lets go with the
+ *  red": a classic red four-hole shirt button (the red of Dad's flannel): a raised rim, a dished middle, a bar of shine */
 function buttonFace() {
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d')!;
   const rg = g.createRadialGradient(48, 40, 6, 64, 64, 68);
-  rg.addColorStop(0, '#fffdf4'); rg.addColorStop(0.6, '#f3e6c6'); rg.addColorStop(1, '#c9b27c');
+  rg.addColorStop(0, '#ff8f7c'); rg.addColorStop(0.6, '#d63c2c'); rg.addColorStop(1, '#8a1a12');
   g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
-  g.lineWidth = 9; g.strokeStyle = '#fff8e2'; g.beginPath(); g.arc(64, 64, 55, 0, 7); g.stroke();          // the rim
-  g.lineWidth = 3; g.strokeStyle = '#a8905a'; g.beginPath(); g.arc(64, 64, 49, 0, 7); g.stroke(); g.beginPath(); g.arc(64, 64, 61, 0, 7); g.stroke();
-  const dg = g.createRadialGradient(64, 70, 4, 64, 64, 46); dg.addColorStop(0, '#f6ead0'); dg.addColorStop(1, '#e2d0a4');
+  g.lineWidth = 9; g.strokeStyle = '#ec5a45'; g.beginPath(); g.arc(64, 64, 55, 0, 7); g.stroke();          // the rim
+  g.lineWidth = 3; g.strokeStyle = '#6a120c'; g.beginPath(); g.arc(64, 64, 49, 0, 7); g.stroke(); g.beginPath(); g.arc(64, 64, 61, 0, 7); g.stroke();
+  const dg = g.createRadialGradient(64, 70, 4, 64, 64, 46); dg.addColorStop(0, '#d84432'); dg.addColorStop(1, '#a82a1c');
   g.fillStyle = dg; g.beginPath(); g.arc(64, 64, 46, 0, 7); g.fill();                                       // the dish
   for (const [x, y] of [[49, 49], [79, 49], [49, 79], [79, 79]]) {                                          // four holes
-    g.fillStyle = '#4a3a22'; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill();
-    g.fillStyle = '#1e160c'; g.beginPath(); g.arc(x - 1, y - 1, 6.5, 0, 7); g.fill();
-    g.strokeStyle = '#fff8e2'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 10, 0.6, 2.4); g.stroke();
+    g.fillStyle = '#4a0e08'; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill();
+    g.fillStyle = '#1e0604'; g.beginPath(); g.arc(x - 1, y - 1, 6.5, 0, 7); g.fill();
+    g.strokeStyle = '#ff9a86'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 10, 0.6, 2.4); g.stroke();
   }
-  g.save(); g.beginPath(); g.arc(64, 64, 58, 0, 7); g.clip(); g.globalAlpha = 0.6; g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(40, 30, 30, 10, -0.7, 0, 7); g.fill(); g.restore();
+  g.save(); g.beginPath(); g.arc(64, 64, 58, 0, 7); g.clip(); g.globalAlpha = 0.45; g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(40, 30, 30, 10, -0.7, 0, 7); g.fill(); g.restore();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
@@ -64,7 +65,7 @@ function kit(v: CoinValue) {
     const front = face(L, silver), back = front.clone(); back.center.set(0.5, 0.5); back.rotation = Math.PI; back.needsUpdate = true;
     const look = { metalness: silver ? 0.5 : 0.05, roughness: silver ? 0.3 : 0.18, emissive: L.glow, emissiveIntensity: silver ? 0.9 : 0.8, ...(silver ? {} : { emissiveMap: front }) };
     const edgeM = new THREE.MeshStandardMaterial({ color: L.edge, metalness: 0.4, roughness: 0.4, emissive: L.glow, emissiveIntensity: 0.5 });
-    if (!silver) { (look as any).emissive = 0xffffff; (look as any).emissiveIntensity = 0.42; }
+    if (!silver) { (look as any).emissive = 0xffffff; (look as any).emissiveIntensity = 0.3; }
     cache.set(v, { geo, mats: [edgeM, new THREE.MeshStandardMaterial({ map: front, ...look }), new THREE.MeshStandardMaterial({ map: back, ...look })] });
   }
   return cache.get(v)!;
