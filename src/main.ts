@@ -4474,7 +4474,8 @@ const HIT_WORD: Record<string, string> = { lightning: 'ZAPPED!', snapper: 'CHOMP
 //   a STIFF AS A BOARD: he freezes mid air, goes rigid and tips over like a plank, stars round his head, then drops.
 //   b LET THE AIR OUT: he hangs there and sags like a pool toy with a slow leak, eyes shut, "Five more minutes.", then drifts down.
 //   c BONKED: a white flash, his cap pops off, he spins like a top, then falls flat.
-const DEATH = params.get('death') as 'a' | 'b' | 'c' | null;
+// Luke 2026-12-07 picked A (stiff as a board): the default. ?death=b|c tries the others, ?death=old the old spin off the screen.
+const DEATH = ((q) => (q === 'old' ? null : q === 'b' || q === 'c' ? q : SOLO ? 'a' : null))(params.get('death')) as 'a' | 'b' | 'c' | null;
 const DX = { t: 0, dir: 1, stars: null as THREE.Group | null };
 function deathStars() {
   if (DX.stars) return DX.stars;
