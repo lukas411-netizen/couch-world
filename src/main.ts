@@ -1419,7 +1419,7 @@ function play(who?: number, daily?: boolean, now = false) {
   ui.title.classList.add('out');
   show(ui.menu, false);
   show(ui.over, false);
-  if (SOLO) { wallet = meta.pennies(); ui.hudBolts.textContent = String(wallet); PK.meter(chipEl, wallet); PK.puffTimer(ui.hud, chipEl, 0, 1); puffReset(); }
+  if (SOLO) { wallet = meta.pennies(); ui.hudBolts.textContent = String(wallet); PK.meter(chipEl, wallet); PK.puffTimer(ui.hud, chipEl, 0, 1); puffReset(); if (params.has('puff')) { puffHeld = true; puffBtnShow(true); } }   // ?puff: start every climb with a cheese puff in hand, to try the jump
   maxY = run.base; runBolts = 0; nextMilestone = Math.floor(run.startM / 100) * 100 + 100; perfectStreak = 0;
   runFinds = []; runNew = []; runCurses = []; runBites = []; lastHurt = { kind: '', rare: '', t: -99 }; dead = 0;
   refill(); combo = 0; comboT = 0; bestCombo = 0; pound = false; swapCD = 0; kickCD = 0; kickT = 0;
