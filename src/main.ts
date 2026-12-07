@@ -1148,7 +1148,7 @@ function gapSet(k: number) {
   }
   GAP.k = k; const e = k * k * (3 - 2 * k);
   GAP.back.position.z = GAP.z0 - 0.25 * e; GAP.back.rotation.x = -0.1 * e;
-  if (GAP.slot) GAP.slot.visible = k > 0.02;
+  if (GAP.slot) GAP.slot.visible = false;   // Luke 2026-12-07: the dark slot plane read as a black line across the couch; the open gap is enough
 }
 // his pop: left standing on the arm of the couch while he is at it, back in his hand when he is in the climb or sat down again
 const CANP = { parent: null as THREE.Object3D | null, pos: new THREE.Vector3(), rot: new THREE.Euler(), scl: new THREE.Vector3(), rest: null as THREE.Vector3 | null };
@@ -2149,7 +2149,8 @@ function outroStep(dt: number) {
     if (o.spit) {
       // ptoo: a cough of lint out of the crack, and out she comes
       audio.pop(); audio.thwung(0.9); vibrate(30);
-      particles.emit(CRACK.x, ROOM_Y + CRACK.y + 0.05, CRACK.z + 0.1, 26, { color: [0xd9c3a0, 0xf2e6cf, 0xb99f7c, 0xffffff], speed: 1.6, up: 2.6, size: 0.06, life: 0.9, grow: 0.8, spread: 1.4 });
+      { const dS = SOLO && o.who === 4 && !params.has('oldexit');   // Dad's cough of lint comes out of his slot behind the cushion, not the middle of the couch
+      particles.emit(dS ? E.DAD.CX : CRACK.x, ROOM_Y + CRACK.y + 0.05, dS ? E.DAD.EZ + 0.05 : CRACK.z + 0.1, 26, { color: [0xd9c3a0, 0xf2e6cf, 0xb99f7c, 0xffffff], speed: 1.6, up: 2.6, size: 0.06, life: 0.9, grow: 0.8, spread: 1.4 }); }
     } else audio.magic();
   }
   if (!o.lit) return;
@@ -2175,20 +2176,21 @@ function outroStep(dt: number) {
     // round 13: OUT OF THE CRACK. First the cushions bulge and cough, then she shoots straight up out of the gap at full
     // size (the couch hides what is still inside, the clip plane at the seat), and then the arc over onto her place.
     // A fall turns one tumble on the way, a way out is a proud straight jump. No more growing out of a speck in mid-air.
-    const cx = crackX(o.who), seatTop = ROOM_Y + SEAT_Y, L = h.height * CAST_SCALE, hc = L * 0.52, U1 = 0.34;
+    const cx = dadSits ? E.DAD.CX : crackX(o.who), cz = dadSits ? E.DAD.EZ : CRACK.z, seatTop = ROOM_Y + SEAT_Y, L = h.height * CAST_SCALE, hc = L * 0.52, U1 = 0.34;
+    if (dadSits) gapSet(u < U1 ? 1 : Math.max(GAP.k, 0));   // Luke's rule: in and out through the slot between the seat cushion and the backrest (the back cushion tips back to open it)
     h.root.scale.setScalar(1); h.twirl = 0;
     if (u < U1) {
       const a = ss(u / U1), out = seatTop - L - 0.05 + (L + 0.05 + 0.32) * (1 - (1 - a) * (1 - a));
       h.play('jump', 0.08); h.airVy = 11; h.spin = 0;
       if (dadSits) { h.seat = 'dad'; h.sip = 0; h.seatW = 0.4; h.airVy = 4; }   // he comes up already folding into his seat, not flinging his arms up
-      h.root.position.set(cx, out, CRACK.z);
+      h.root.position.set(cx, out, cz);
       clipAt(o.who, seatTop - 0.005);
-      if (Math.random() < 0.7) particles.emit(cx + (Math.random() - 0.5) * 0.35, seatTop + 0.04, CRACK.z + 0.1, 1, { color: o.spit ? [0xd9c3a0, 0xf2e6cf, 0xb99f7c] : [0x9fffe0, 0xffffff, 0xffe0a0], speed: 1, up: 1.8, size: 0.05, life: 0.7 });
+      if (Math.random() < 0.7) particles.emit(cx + (Math.random() - 0.5) * 0.35, seatTop + 0.04, cz + 0.08, 1, { color: o.spit ? [0xd9c3a0, 0xf2e6cf, 0xb99f7c] : [0x9fffe0, 0xffffff, 0xffe0a0], speed: 1, up: 1.8, size: 0.05, life: 0.7 });
     } else {
       clipAt(o.who, null);
       const v = (u - U1) / (1 - U1), e = ss(v);
       const sitY = ROOM_Y + SEAT_Y + DAD_SIT - hipH[4];
-      const P0 = new THREE.Vector3(cx, seatTop + 0.32 + hc, CRACK.z), P1 = dadSits ? new THREE.Vector3(own.x, sitY + hc, SPOT.dad.z) : new THREE.Vector3(stand.x, stand.y + hc, stand.z);
+      const P0 = new THREE.Vector3(cx, seatTop + 0.32 + hc, cz), P1 = dadSits ? new THREE.Vector3(own.x, sitY + hc, SPOT.dad.z) : new THREE.Vector3(stand.x, stand.y + hc, stand.z);
       const P = new THREE.Vector3().lerpVectors(P0, P1, e); P.y += Math.sin(Math.PI * v) * (dadSits ? 0.55 : o.spit ? 0.9 : 0.7);
       if (dadSits) { h.seat = 'dad'; h.sip = 0; h.seatW = 0.4 + 0.6 * ss(v / 0.7); h.twirl = 0; }
       // one tumble for a fall, turning about the middle of the body (not the feet), upright again for the landing
@@ -4453,6 +4455,7 @@ function hazardsAndPowers(dt: number) {
   for (const h of level.hazards) {
     if (!h.alive) continue;
     if (SOLO && !garbSaid && h.life === 'garbage' && meId() === 'dad' && Math.abs(h.y - camY) < halfH - 1.2 && HS.t <= 0) { garbSaid = true; heroSay('Who forgot to take the garbage out?', 2.4); const [w, t] = GARB_BACK[garbN++ % GARB_BACK.length]; heroSay(t, 2.4, 2.6, w); }
+    if (SOLO && h.life === 'phone' && !(h as any).workSaid && meId() === 'dad' && Math.abs(h.y - camY) < halfH - 1.2 && HS.t <= 0 && time - workAt > WORK_GAP) { (h as any).workSaid = true; workAt = time; heroSay(WORK_LINES[workN++ % WORK_LINES.length], 2.8); }
     if (BDAY && !h.seen && Math.abs(h.y - camY) < halfH - 0.5) { h.seen = true; book.see(bookId(h)); }
     if (h.kind === 'lantern' && h.lure && h.parts) {
       // the lanternfish's lure: harmless, and good for a few pennies
@@ -4691,6 +4694,11 @@ const GARB_BACK: [number, string][] = [[0, 'What garbage?'], [1, 'What garbage?'
 const KICK_SAY = ['Hi-ya!', 'Karate chop!', 'Hoo-wah!', 'Take that!', 'Black belt!', 'Ka-pow!', 'Judo chop!', 'Wa-taaa!', 'Dad kick!', 'Not today!', 'Off my couch!', 'Go to your room!', 'Because I said so!', 'Out you go!', 'I pay the bills here!', 'Still got it!', 'Ow, my hip!', 'Shoo!'];
 let kickSayN = -1, kickSaid = false;
 let garbSaid = false, garbN = 0;
+// Luke 2026-12-07: when the work phone shows up Dad says something about work (his picks, "7 is hilarious"). One per phone, a new
+// line each time round the list, never two in a row too close (WORK_GAP seconds)
+const WORK_LINES = ["They want me in Saturday. I'm in a couch on Saturday.", "Is it urgent? It's never urgent. It's Gary.",
+  'No service down here. ...Three bars. Unbelievable.', 'They found me in a couch. I have to respect that.'];
+const WORK_GAP = 15; let workN = Math.floor(Math.random() * WORK_LINES.length), workAt = -99;
 const FLOP_LINES = ['I meant to do that.', 'Nailed it.', 'My everything.', "That's going to bruise.", 'Ten out of ten.'];
 const HAT_LINES = ['Good hat.', 'Still got it.', "That's my good hat.", 'Fetch.'];
 const UPPER_LINES = ['Saw that on TV.', 'Yellow belt. Nineteen eighty-six.', 'I pulled something.', "Don't tell your mother I can do that.", 'My shoulder.'];

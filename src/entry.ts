@@ -43,10 +43,13 @@ function kneel(kz: number, a: number, th: number, b: Record<string, V3>, extra: 
 }
 export const POSES: Record<string, Pose> = {
   // up on his knees on his own cushion, turned round to the back of the couch
-  kneel: kneel(0.16, 0, 0.1, { Spine: [0.1, 0, 0], Head: [0.3, 0, 0], UpperArm_L: [-0.55, 0, 0.05], LowerArm_L: [-1.5, 0, 0], UpperArm_R: [-0.55, 0, 0], LowerArm_R: [-1.5, 0, 0] }, { gap: 0.4 }, -0.05),
+  // Luke 2026-12-07: "his hands look robotic as he twists around". Hands now rest on the top of the back cushion, wrists
+  // bent, a bit different left to right; the slot stays shut until his hand goes in (a half-open slot showed as a black line)
+  kneel: kneel(0.16, 0, 0.1, { Spine: [0.1, 0, 0.03], Head: [0.3, 0.08, 0], UpperArm_L: [-0.7, 0, 0.18], LowerArm_L: [-0.75, 0, 0], Hand_L: [-0.35, 0, 0.1], UpperArm_R: [-0.6, 0, -0.12], LowerArm_R: [-0.9, 0, 0], Hand_R: [-0.25, 0, -0.1] }, {}, -0.05),
   // getting round without leaving the cushion (Luke: "he can't appear to be floating when he turns around"): first he swings
   // his legs up and sits on his heels side on, facing the couch arm, then he comes up onto his knees facing the back
-  turn: { ...kneel(0.3, -1.05, 0.3, { Spine: [0.1, 0, 0], Head: [0.1, -0.5, 0], UpperArm_L: [-0.5, 0, 0.1], LowerArm_L: [-1.3, 0, 0], UpperArm_R: [-0.5, 0, -0.05], LowerArm_R: [-1.3, 0, 0] }), yaw: YAW / 2,
+  // one hand goes back to the backrest to steady himself, the other hangs loose for balance (both held out in front was robotic)
+  turn: { ...kneel(0.3, -1.05, 0.3, { Spine: [0.1, 0, -0.05], Head: [0.1, -0.5, 0], UpperArm_L: [-0.2, 0, 0.3], LowerArm_L: [-0.45, 0, 0], Hand_L: [0.15, 0, 0], UpperArm_R: [-0.75, 0, -0.2], LowerArm_R: [-0.55, 0, 0], Hand_R: [-0.4, 0, 0] }), yaw: YAW / 2,
     p: [D.CX + 0.14, KNEE_Y + D.THIGH * Math.cos(-1.05) - D.HIP, 0.3] as V3 },
   // 1 HAND: sat back on his heels and bent right over, one arm down behind the seat cushion to the elbow, looking back at the room
   reach: kneel(0.06, -1.05, 1.1, { Spine: [0.2, 0, 0.1], Chest: [0.15, 0, 0.1], Neck: [-0.45, 0, 0], Head: [-0.6, -0.9, 0],
@@ -65,7 +68,7 @@ export const POSES: Record<string, Pose> = {
     UpperLeg_L: [0.5, 0, 0.16], LowerLeg_L: [0.2, 0, 0], Foot_L: [0.35, 0, 0], UpperLeg_R: [0.5, 0, -0.16], LowerLeg_R: [0.2, 0, 0], Foot_R: [0.35, 0, 0],
     UpperArm_L: [-3, 0, 0.1], UpperArm_R: [-3, 0, -0.1] }, { kick: 1, gap: 1 }),
   // 4 GONE: the couch has the rest of him, socks last
-  gone: P([D.CX, D.SEAT - D.HIP - 1.3, D.EZ], 2 * YAW, { Hips: [Math.PI, 0, 0],
+  gone: P([D.CX, D.SEAT - D.HIP - 1.3, D.EZ], YAW, { Hips: [Math.PI, 0, 0],
     UpperLeg_L: [0.12, 0, 0.05], LowerLeg_L: [0.05, 0, 0], Foot_L: [0.5, 0, 0], UpperLeg_R: [0.12, 0, -0.05], LowerLeg_R: [0.05, 0, 0], Foot_R: [0.5, 0, 0],
     UpperArm_L: [-3, 0, 0.1], UpperArm_R: [-3, 0, -0.1] }, { kick: 0.3, gap: 1 }),
 
@@ -103,7 +106,8 @@ export const ENTRY_FULL: Step[] = [
   // Luke 2026-12-06 (v1 answers): "hand in, then head, then all the way in", lines as now. No more over-the-cushion and legs beats.
   { say: 'iris', text: "Dad, you're blocking the TV." },
   { say: 'dad', text: 'Tell your mother I tried.', muf: true },
-  { to: 'gone', dur: 0.8, sfx: 'gone' },
+  { to: 'over', dur: 0.35 },   // legs up over him first, so he goes down the slot head first and never lies flat across the seat
+  { to: 'gone', dur: 0.55, sfx: 'gone' },
   { fx: 'gone' },
   { say: 'lulu', text: "He's gone." },
   { say: 'iris', text: 'Dibs on his spot.' },
@@ -131,7 +135,8 @@ export function entryQuick(n: number): Step[] {
     ...(muf ? [] : [line]),
     { to: 'headin', dur: 0.45, sfx: 'in' },   // Luke 2026-12-06: hand, head, all the way in
     ...(muf ? [line] : [{ wait: 0.25 } as Step]),
-    { to: 'gone', dur: 0.6, sfx: 'gone' },
+    { to: 'over', dur: 0.25 },
+    { to: 'gone', dur: 0.45, sfx: 'gone' },
     { fx: 'gone' },
   ];
 }
@@ -157,7 +162,12 @@ export function lerpPose(a: Pose, b: Pose, u: number, out: Pose): Pose {
   for (let i = 0; i < 3; i++) out.p[i] = a.p[i] + (b.p[i] - a.p[i]) * e;
   out.yaw = a.yaw + (b.yaw - a.yaw) * e;
   out.grope = (a.grope ?? 0) + ((b.grope ?? 0) - (a.grope ?? 0)) * e; out.kick = (a.kick ?? 0) + ((b.kick ?? 0) - (a.kick ?? 0)) * e; out.gap = (a.gap ?? 0) + ((b.gap ?? 0) - (a.gap ?? 0)) * e; out.eye = (a.eye ?? 0) + ((b.eye ?? 0) - (a.eye ?? 0)) * e; out.bum = (a.bum ?? 0) + ((b.bum ?? 0) - (a.bum ?? 0)) * e;
-  for (const k of BONES) { const x = a.b[k] ?? [0, 0, 0], y = b.b[k] ?? [0, 0, 0], o = out.b[k] ?? (out.b[k] = [0, 0, 0]); for (let i = 0; i < 3; i++) o[i] = x[i] + (y[i] - x[i]) * e; }
+  // arms trail the body a touch (upper arm, then forearm, then hand), so they follow through instead of moving in lock step
+  const lag = (d: number) => { const v = u <= d ? 0 : u >= 1 ? 1 : (u - d) / (1 - d); return v * v * (3 - 2 * v); };
+  const eU = lag(0.1), eL = lag(0.18), eH = lag(0.26);
+  for (const k of BONES) { const x = a.b[k] ?? [0, 0, 0], y = b.b[k] ?? [0, 0, 0], o = out.b[k] ?? (out.b[k] = [0, 0, 0]);
+    const ek = k.startsWith('UpperArm') ? eU : k.startsWith('LowerArm') ? eL : k.startsWith('Hand') ? eH : e;
+    for (let i = 0; i < 3; i++) o[i] = x[i] + (y[i] - x[i]) * ek; }
   return out;
 }
 export const blankPose = (): Pose => P([0, 0, 0], 0, {});
