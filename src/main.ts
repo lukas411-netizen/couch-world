@@ -216,6 +216,9 @@ let bob!: Hero;
 let kids: Buddy[] = [];        // the playable pair: Keira and Mila
 let pug!: Buddy;               // George, now a companion you adopt in the house
 // Keira left, Mila right; a companion naps or perches in front
+// CONTACT (Luke 2026-12-06, floating "at the root"): how deep Dad's seat sits into a cushion and his soles into a floor. Scenes
+// say what he rests on; cast.ts contact() measures his skin and moves him onto it every frame. CONTACT keeps the last moves for tests.
+const SEAT_SINK = 0.115, FEET_SINK = +(params.get('feetsink') ?? 0); const CONTACT = { room: 0, boss: 0 };
 const ROOM_Y = -200;            // the standalone's living room sits far below the climb, out of sight of it
 const TITLE_X = SOLO ? [SPOT.kids[0].x, SPOT.kids[1].x] : [-0.5, 0.55];
 const TITLE_Z = SOLO ? [SPOT.kids[0].z, SPOT.kids[1].z] : [0, 0];
@@ -981,7 +984,7 @@ function roomStep(dt: number) {
   // a kid lands: the whole couch gives a little, and so does everybody on it
   fam.jig += (0 - fam.jig) * Math.min(1, dt * 9);
   const j = fam.jig * 0.022;
-  if (jw !== 4) dad.root.position.y = ROOM_Y + SEAT_Y + DAD_SIT - hipH[4] - j;
+  if (jw !== 4) { dad.root.position.y = ROOM_Y + SEAT_Y + DAD_SIT - hipH[4] - j; if (dad.seat === 'dad' && (!outro || outro.landed)) CONTACT.room = dad.contact('seat', ROOM_Y + SEAT_Y - SEAT_SINK - j); }   // contact rule: his seat sits in the cushion
   if (jw !== 3) mom.root.position.y = ROOM_Y + SEAT_Y + MOM_SIT - hipH[3] - j * 0.7;
   // round 8: SOMEBODY JUST LANDED ON THE COUCH. Nobody sleeps through that. Everybody is thrown off the seat in a wave
   // going out from where she came down, Dad's pop jumps out of the can, George leaves the arm, the couch itself gives,
@@ -2192,6 +2195,7 @@ function outroStep(dt: number) {
       // round 20: after his jump out he lands from a real height, so the cushion gives, throws him back up a little and settles
       const give = o.acted || dadSits ? 0.14 * Math.exp(-lt * 5.5) * Math.sin(lt * 12) : 0.07 * Math.sin(Math.min(1, Math.max(0, lt - 0.16) / 0.5) * Math.PI) * Math.exp(-Math.max(0, lt - 0.16) * 3);
       h.root.position.set(own.x, seatY + drop - give, sz);
+      if (o.who === 4) CONTACT.room = h.contact('seat', ROOM_Y + SEAT_Y - SEAT_SINK + drop - give);
       h.spin = 0;
     } else if (o.spit) {
       // she sinks into the cushion, comes back up, and sways a moment while the room stops going round
@@ -5369,6 +5373,7 @@ function bossStep(dt: number) {
   level.update(dt, time);
   bob.update(dt);
   bob.root.position.set(B.x, B.y, B.z); backlight(B.y);
+  if (BF.ground && !lost && (bob as any).contact) CONTACT.boss = (bob as CastHero).contact('feet', F + FEET_SINK);   // contact rule: his soles sit on the floor whatever his legs are doing
   bob.root.visible = !(BF.hurt > 0 && !lost && Math.floor(time * 20) % 2 === 0);
   particles.update(dt);
   if (BF.end === 'win') bossWon(); else if (BF.end === 'lose' && B.y < camY - halfH - 1.5) bossLost();
@@ -5912,6 +5917,7 @@ function warm() {
   (window as any).__knife = (o: any = {}) => { const k = new THREE.Group(), kk = makeKnife(); kk.position.y = o.grip ?? 0; k.add(kk); k.scale.setScalar(o.s ?? 1); if (o.hand) { const hd = (kids[4] as any)?.nodes?.[o.hand]; if (!hd) return null; hd.add(k); } else { scene.add(k); } k.position.set(o.x ?? 0, o.y ?? 0, o.z ?? 0); k.rotation.set(o.rx ?? 0, o.ry ?? 0, o.rz ?? 0); return k; };
   (window as any).__cheese = (x = 2.2, sc = 1) => { if (!arena) return null; const c = makeCheese(); c.g.position.set(x, arena.y, -0.3); c.g.scale.setScalar(sc); scene.add(c.g); return c; };
   (window as any).__truck = (x = 1.6, open = 0) => { if (!arena) return null; const t = makeTruck(); t.g.position.set(x, arena.y, -0.2); t.hood.rotation.z = -open; t.engine.visible = open > 0; scene.add(t.g); return t; };
+  (window as any).__contact = { CONTACT, dad: () => kids[4], room: () => ROOM_Y + SEAT_Y, B, get state() { return state; } };
   (window as any).__level = { get now() { return LV; }, get won() { return levelWon; }, LVL };
   (window as any).__boss = { get fight() { return BOSS; }, get arena() { return arena; }, BF, get cp() { return bossCp; }, begin() { if (arena && !BOSS) { B.x = 0; arena.over = true; bossBegin(); } }, hit(n = 1) { for (let i = 0; i < n; i++) { if (BOSS) { if (BOSS.phase === 'fight') (BOSS as any).damage(1); } } } };
   (window as any).__r19 = { get dead() { return dead; }, killedBy, undies,

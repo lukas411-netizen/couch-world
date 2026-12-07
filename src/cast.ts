@@ -49,6 +49,7 @@ export class CastHero {
   meshy = false;
   /** 2026-12-06 (Luke: the picture Dad "is leaning back too much" in the air): tip the climb Dad forward this far (radians) while he flies */
   static AIR_FWD = 0.16;
+  static HEAD_S = 0.85;
   pose: Pose = 'idle';
   private clip = 'idle';     // the clip actually playing (idle may become splits or nap)
 
@@ -115,6 +116,45 @@ export class CastHero {
     // Luke 2026-12-06: the back of his shirt as it was, but its tail must not show under him on the couch: the model carries a
     // 'tuck' morph (the back of the tail lifted) that is on only while he sits
     scene.traverse((o: any) => { if (o.isMesh && o.morphTargetDictionary?.tuck !== undefined) this.tuckMesh = o; });
+    if (this.nodes.Dad) scene.traverse((o: any) => { if (o.isSkinnedMesh && !this.contactMesh) this.contactMesh = o; });
+    if (this.contactMesh) this.contactSetup(this.contactMesh);
+    // Luke 2026-12-06 ("dad's head looks so much bigger than mom's ... like a bobblehead"): his head at 85%, picked from the line-up
+    if (this.nodes.Dad_pic && this.nodes.Head) this.nodes.Head.scale.setScalar(+(new URLSearchParams(location.search).get('head') ?? CastHero.HEAD_S));
+  }
+  // ---- CONTACT (Luke 2026-12-06: "how do we stop that from happening at the root ... we've tackled floaty stuff several times").
+  // Scenes used to place Dad with a typed-in height, which is only right for one pose; when the pose changed he hung in the
+  // air (or sank). Now a scene says WHAT he is resting on and how high it is, and Dad measures his own skin every frame (the
+  // soles of his socks, or his seat and the backs of his thighs) and moves so that part sits exactly on it.
+  contactMesh: THREE.SkinnedMesh | null = null;
+  private cSamples: Record<'feet' | 'seat', number[]> = { feet: [], seat: [] };
+  private contactSetup(m: THREE.SkinnedMesh) {
+    const g = m.geometry, sk = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight'), P = g.getAttribute('position'), names = m.skeleton.bones.map((b) => b.name);
+    const want = { feet: new Set(['Foot_L', 'Foot_R']), seat: new Set(['Hips', 'UpperLeg_L', 'UpperLeg_R']) };
+    const pick: Record<'feet' | 'seat', number[]> = { feet: [], seat: [] };
+    for (let i = 0; i < P.count; i++) {
+      let best = -1, bw = 0; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; best = sk.getComponent(i, k); } }
+      const n = names[best]; if (bw < 0.5) continue;
+      const y = P.getY(i);
+      if (want.feet.has(n) && y < 0.06) pick.feet.push(i);                    // the soles
+      else if (want.seat.has(n) && y > 0.7 && y < 1.08) pick.seat.push(i);    // bum and the top half of the thighs
+    }
+    for (const k of ['feet', 'seat'] as const) { const a = pick[k], step = Math.max(1, Math.floor(a.length / 260)); this.cSamples[k] = a.filter((_, j) => j % step === 0); }
+  }
+  private cv = new THREE.Vector3();
+  /** the lowest point of his feet or seat right now, in world height (call after his root is placed) */
+  lowest(kind: 'feet' | 'seat'): number {
+    const m = this.contactMesh; if (!m) return NaN;
+    this.root.updateMatrixWorld(true); m.skeleton.update();
+    let lo = Infinity;
+    for (const i of this.cSamples[kind]) { m.getVertexPosition(i, this.cv); this.cv.applyMatrix4(m.matrixWorld); if (this.cv.y < lo) lo = this.cv.y; }
+    return lo;
+  }
+  /** rest his feet or his seat on a surface at world height y: moves his root up or down by however far off it he is.
+   *  Returns the move. Call every frame while he rests on something, after the scene places him. */
+  contact(kind: 'feet' | 'seat', y: number) {
+    if ((window as any).__nocontact) return 0;
+    const lo = this.lowest(kind); if (!isFinite(lo)) return 0;
+    const d = y - lo; this.root.position.y += d; this.root.updateMatrixWorld(true); return d;
   }
 
   /** Luke 2026-12-06: "put the same white pupil in his eyes that the others have". The picture Dad's eyes are painted on, so a

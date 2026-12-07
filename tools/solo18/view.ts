@@ -125,3 +125,20 @@ import { KEIRA_GLB } from '../../src/cast_glb';
   const fl = new THREE.Mesh(new THREE.BoxGeometry(12, 0.05, 2), new THREE.MeshStandardMaterial({ color: 0xc77a4a })); fl.position.y = -0.025; sc.add(fl);
   r.render(sc, cam);
 };
+// ---- Luke 2026-12-06 "dad's head looks so much bigger than mom's ... like a bobblehead": Dad (head scale per entry) beside Mom
+// and the girls, all stood idle; returns each one's head share of their height (top of head to the neck joint / height)
+import { MOM_GLB } from '../../src/cast_glb';
+(window as any).lineup = async (scales: number[], gap = 1.25) => {
+  const items: [string, number][] = [...scales.map((s) => [DAD_GLB, s] as [string, number]), [MOM_GLB, 1], [KEIRA_GLB, 1], [MILA_GLB, 1]];
+  const out: string[] = [];
+  for (const [i, [glb, s]] of items.entries()) {
+    const h = await mk(glb, (i - (items.length - 1) / 2) * gap); h.play('idle', 0); (window as any).__headS = s;
+    if (h.nodes.Head && glb === DAD_GLB) h.nodes.Head.scale.setScalar(s);
+    for (let k = 0; k < 30; k++) { h.update(1 / 60); if (h.nodes.Head && glb === DAD_GLB) h.nodes.Head.scale.setScalar(s); }
+    h.root.updateMatrixWorld(true);
+    const box = new THREE.Box3(); h.root.traverse((o: any) => { if (o.isSkinnedMesh) { const g = o.geometry, v = new THREE.Vector3(); for (let j = 0; j < g.attributes.position.count; j += 7) { o.getVertexPosition(j, v); v.applyMatrix4(o.matrixWorld); box.expandByPoint(v); } } else if (o.isMesh && o.visible) box.expandByObject(o); });
+    const n = h.nodes.Neck?.getWorldPosition(new THREE.Vector3()).y ?? NaN;
+    out.push(`${glb === DAD_GLB ? 'dad' + s : glb === MOM_GLB ? 'mom' : glb === KEIRA_GLB ? 'keira' : 'mila'} h=${(box.max.y - box.min.y).toFixed(2)} head=${((box.max.y - n) / (box.max.y - box.min.y)).toFixed(3)}`);
+  }
+  r.render(sc, cam); return out.join(' | ');
+};
