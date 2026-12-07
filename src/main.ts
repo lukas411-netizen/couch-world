@@ -976,6 +976,7 @@ function roomStep(dt: number) {
   if (fam.bestSay > 0 && state === 'title' && inRoom && !sheetUp) { const b = fam.bestSay; fam.bestSay = 0; setTimeout(() => { if (state === 'title' && inRoom) { fam.pickT = 1.4; fam.pickX = SPOT.kids[0].x; say(`${b.toLocaleString()} m. Huh.`, SPOT.dad.x + 0.3, ROOM_Y + SEAT_Y + 1.85, SPOT.dad.z, 0); } }, 900); }
   // George: asleep unless it is his turn
   if (jw !== 2) { george.napping = heroSel !== 2 && !cheer && poke.geoUp <= 0; george.twirl = 0.0; }
+  if (NO_PUG && george !== (bob as any)) george.root.visible = false;   // Luke's v1 answers 2026-12-06: "Pug GONE" (?pug brings him back)
   pokeStep(dt);
   // a kid lands: the whole couch gives a little, and so does everybody on it
   fam.jig += (0 - fam.jig) * Math.min(1, dt * 9);
@@ -1023,7 +1024,7 @@ function roomStep(dt: number) {
     const f2 = room.frames[1]; if (f2) f2.rotation.z = f2.userData.rz + Math.sin(t * 9 + 1) * 0.07 * Math.exp(-t * 2);
     if (t > 4) { fam.jolt = -1; room.couch.scale.y = couchSY; }
   }
-  if (state === 'title' && !SP.on && Math.floor(time / 1.9) !== Math.floor((time - dt) / 1.9) && heroSel !== 2) pop('z', 'zzz', toScreen(SPOT.george.x - 0.1, ROOM_Y + SPOT.george.y + 0.5, SPOT.george.z));
+  if (state === 'title' && !SP.on && !NO_PUG && Math.floor(time / 1.9) !== Math.floor((time - dt) / 1.9) && heroSel !== 2) pop('z', 'zzz', toScreen(SPOT.george.x - 0.1, ROOM_Y + SPOT.george.y + 0.5, SPOT.george.z));
   void iris; void lulu;
   banterIdle(dt);
   // the couch hums. Nobody has noticed.
@@ -2170,10 +2171,10 @@ function outroStep(dt: number) {
       if (sits) { h.settle(); h.seat = o.who === 4 ? 'dad' : 'mom'; h.lookAt = 0; h.eyeShut = o.who === 4 ? 1.3 : 1.2; h.sip = 0; }
       if (o.spit || dadSits) {
         // flump. The whole couch jumps, Dad's pop nearly goes over, and George has something to say about it
-        h.play('idle', 0.1); (h as any).landed?.(); fam.jig = 2.6; audio.flump(); audio.woof(0.18); vibrate(50); shake = Math.max(shake, 0.25);
+        h.play('idle', 0.1); (h as any).landed?.(); fam.jig = 2.6; audio.flump(); if (!NO_PUG) audio.woof(0.18); vibrate(50); shake = Math.max(shake, 0.25);
         particles.emit(stand.x, stand.y + 0.05, stand.z + 0.1, 16, { color: [0xd9c3a0, 0xf2e6cf, 0xffffff], speed: 1.8, up: 0.8, size: 0.07, life: 0.7, grow: 0.8, spread: 1.6 });
         particles.emit(dn.x, dn.y + 0.05, dn.z + 0.1, 5, { color: [0xc8743a, 0xe08a4f], speed: 1.4, up: 3.2, size: 0.045, life: 0.9, g: 9 });   // a few pennies come up after her
-        if (o.who !== 2) say('Woof.', SPOT.george.x - 0.1, ROOM_Y + SPOT.george.y + 1.3, SPOT.george.z, 0);
+        if (o.who !== 2 && !NO_PUG) say('Woof.', SPOT.george.x - 0.1, ROOM_Y + SPOT.george.y + 1.3, SPOT.george.z, 0);
         // round 8: and nobody on the couch sleeps through it
         fam.jolt = 0; fam.joltX = stand.x; fam.said = false; fam.crook = Math.max(-0.26, fam.crook - 0.04);
         if (!o.acted) for (let i = 0; i < 2; i++) if (i !== o.who) { const t = hop[i]; if (t) { t.wait = 0; t.y = Math.max(0, t.y); t.vy = t.v0 = 6.4; t.flip = i === 1 && !NOFLIP; } }
@@ -3055,7 +3056,7 @@ function titlePoke(cx: number, cy: number) {
     { const q = toScreen(SPOT.mom.x, ROOM_Y + SEAT_Y + 1.62, SPOT.mom.z); q.x = Math.min(q.x - 20, VW() - 152); pop(lines[(poke.mom - 1) % lines.length], 'say', q); }   // left of the calendar, which sits in front of every bubble
     return;
   }
-  if (heroSel !== 2 && near(at(george.root, 0.16), R)) {
+  if (heroSel !== 2 && !NO_PUG && near(at(george.root, 0.16), R)) {
     poke.george++; vibrate(10);
     if (poke.george % 3 === 0) { poke.geoUp = 2.6; audio.woof(); say('Woof.', SPOT.george.x - 0.2, ROOM_Y + SPOT.george.y + 0.75, SPOT.george.z, 0); R9.walkies = true; secret('george'); }
     else { audio.snore(); pop('z', 'zzz', toScreen(SPOT.george.x - 0.1, ROOM_Y + SPOT.george.y + 0.5, SPOT.george.z)); }
@@ -3396,6 +3397,7 @@ const GEO_TIME = 14, GEO_SCALE = 2.3;
 function geoOff() { if (GEO.st !== 'off' && kids[2] && kids[2] !== bob) kids[2].root.visible = false; GEO.st = 'off'; }
 // round 17 (Luke: "no more George coming into the game"): he stays on the arm of the couch. GEO_VISITS turns it back on.
 const GEO_VISITS = false;
+const NO_PUG = SOLO && !params.has('pug');
 function geoReset(startM: number) { geoOff(); if (!GEO_VISITS) { GEO.nextM = Infinity; return; } GEO.nextM = startM + 180 + Math.random() * 80; if (R9.walkies && state !== 'title') { R9.walkies = false; GEO.nextM = startM + 30; } }
 function geoStep(dt: number) {
   const g = kids[2] as CastHero; if (!SOLO || !g || g === bob) return;

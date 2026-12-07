@@ -1,3 +1,5 @@
+// v1 (Luke 2026-12-06): the pug is gone, so his lines only play with ?pug
+const NOPUG_OK = () => typeof location !== 'undefined' && new URLSearchParams(location.search).has('pug');
 // Round 11 (Luke 2026-12-02): "let's work on that funny banter when we get back to the couch after a run. I want it to be a
 // big part of the game. Dad's the most tormented. Mom is proper and elegant, kind of old fashioned. Dad is a bit clumsy,
 // never really knows what's going on, kind of dazed and tired from work and 'the pop' but lets the kids have their way
@@ -47,7 +49,7 @@ export const AFTER: Scene[] = [
   { id: 'd-long2', when: (c) => c.me === 'dad' && long(c), lines: [['mom', 'Where have you been?'], ['dad', 'I was gone five minutes.'], ['iris', "It's Tuesday."]] },
   { id: 'd-best', when: (c) => c.me === 'dad' && c.best, lines: [['lulu', 'DAD! That is your best ever!'], ['dad', 'Is it?'], ['dad', 'Write it down. Nobody will believe me.']] },
   { id: 'd-work', when: (c) => c.me === 'dad', lines: [['dad', 'I worked all day for this.'], ['mom', 'You worked all day so you could fall into a couch?'], ['dad', 'Apparently.']] },
-  { id: 'd-dog', when: (c) => c.me === 'dad', lines: [['geo', 'Woof.'], ['dad', "Don't you start."]] },
+  { id: 'd-dog', when: (c) => c.me === 'dad' && NOPUG_OK(), lines: [['geo', 'Woof.'], ['dad', "Don't you start."]] },
 
   // ---- Mom went down. A lady does not tumble.
   { id: 'm-undignified', when: (c) => c.me === 'mom', lines: [['mom', 'Well. That was undignified.'], ['dad', 'You looked great, hon.'], ['mom', 'My hair, dear. Look at my hair.']] },
@@ -82,7 +84,7 @@ export const AFTER: Scene[] = [
   // anybody
   { id: 'a-daily', when: (c) => c.daily, lines: [['dad', "Same couch as yesterday?"], ['iris', 'No, Dad. It’s a new one every day.'], ['dad', 'It looks the same.'], ['iris', 'It is the same couch.']] },
   { id: 'a-supper', when: () => true, lines: [['dad', 'Is it supper yet?'], ['mom', 'It is always "is it supper yet" with you.']] },
-  { id: 'a-geo', when: (c) => c.me !== 'dad', lines: [['geo', 'Woof.'], ['dad', 'George says well done.'], ['iris', 'George is asleep.'], ['dad', 'He says it in his sleep.']] },
+  { id: 'a-geo', when: (c) => c.me !== 'dad' && NOPUG_OK(), lines: [['geo', 'Woof.'], ['dad', 'George says well done.'], ['iris', 'George is asleep.'], ['dad', 'He says it in his sleep.']] },
 ];
 
 /** on the start screen, now and then, when nobody is doing anything */
@@ -97,7 +99,7 @@ export const IDLE: Scene[] = [
   { id: 'clown', when: () => true, lines: [['lulu', 'When I grow up I am going to be a gymnast AND a clown.'], ['mom', 'A very elegant clown, I hope.']] },
   { id: 'feet', when: () => true, lines: [['mom', 'Feet off the coffee table, please.'], ['dad', "We don't have a coffee table."], ['mom', 'Then you will have no trouble.']] },
   { id: 'piano', when: () => true, lines: [['iris', 'I practised piano for an hour.'], ['dad', 'I heard. Lovely.'], ['iris', 'We do not have a piano.']] },
-  { id: 'pug', when: () => true, lines: [['iris', 'Pugs were the dogs of emperors, you know.'], ['dad', 'Him?'], ['geo', 'Woof.']] },
+  { id: 'pug', when: () => NOPUG_OK(), lines: [['iris', 'Pugs were the dogs of emperors, you know.'], ['dad', 'Him?'], ['geo', 'Woof.']] },
   { id: 'hum', when: () => true, lines: [['mom', 'Is the couch humming?'], ['dad', "That's the fridge."], ['iris', 'The fridge is in the kitchen.'], ['dad', 'Long fridge.']] },
   { id: 'handstand', when: () => true, lines: [['lulu', 'Dad, watch me do a handstand!'], ['dad', 'Mm-hm.'], ['lulu', 'You are not watching.'], ['dad', 'I am watching with my heart.']] },
   { id: 'tea', when: () => true, lines: [['mom', 'Would anybody like a cup of tea?'], ['dad', 'Is there pop?'], ['mom', 'There is tea, dear.']] },
