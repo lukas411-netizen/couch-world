@@ -910,6 +910,50 @@
     box-shadow: inset 0 0 0 .08em #a8905a, 0 1px 1px rgba(0,0,0,.25) !important; border-radius: 50% !important;
   }
 </style>
+
+<style id="pk">
+  /* Luke 2026-12-07: picking up a button or a cheese puff is a big moment (src/pickups.ts). Warm cream and gold, matte, no rainbows */
+  .pk-ring { position:fixed; z-index:8; pointer-events:none; width:34px; height:34px; margin:-17px 0 0 -17px; border-radius:50%; border:5px solid #fff4d6; box-shadow:0 0 8px rgba(255,236,190,.5); animation:pkRing .55s cubic-bezier(.2,.7,.4,1) forwards; }
+  .pk-ring.gold { border-color:#f2c14e; box-shadow:0 0 0 2px rgba(122,82,10,.5); animation-duration:.75s; }
+  .pk-ring.puff { border-color:#ff8a1f; box-shadow:0 0 0 2px rgba(150,60,0,.45); animation-duration:.7s; }
+  .pk-ring.two { border-width:2px; animation-duration:.9s; }
+  @keyframes pkRing { from { transform:scale(.3); opacity:1; } to { transform:scale(4.2); opacity:0; border-width:1px; } }
+  .pk-spark { position:fixed; z-index:8; pointer-events:none; width:16px; height:16px; margin:-8px 0 0 -8px; background:#fff8e2;
+    clip-path:polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); animation:pkSpark .6s cubic-bezier(.15,.8,.4,1) both; }
+  .pk-spark.gold { background:#f2c14e; } .pk-spark.puff { background:#ff9a2e; width:14px; height:14px; border-radius:50%; clip-path:none; }
+  @keyframes pkSpark { from { transform:translate(0,0) scale(calc(var(--s) * 1.3)) rotate(0); opacity:1; } 70% { opacity:1; } to { transform:translate(var(--dx),var(--dy)) scale(0) rotate(90deg); opacity:0; } }
+  .pk-fly { position:fixed; z-index:9; pointer-events:none; width:30px; height:30px; border-radius:50%; will-change:transform; filter:drop-shadow(0 2px 2px rgba(0,0,0,.4)); }
+  /* the counter: a ring round its button fills a tenth for each button, gold when there are ten */
+  #hud .chip::after { content:''; position:absolute; left:-6px; top:50%; width:42px; height:42px; margin-top:-21px; border-radius:50%; z-index:-1;
+    background:conic-gradient(#e0a838 calc(var(--k, 0) * 36deg), rgba(58,34,6,.22) 0); -webkit-mask:radial-gradient(circle, transparent 17px, #000 18px); mask:radial-gradient(circle, transparent 17px, #000 18px); transition:background .3s; }
+  #hud .chip.pk-full::after { background:#f2c14e; box-shadow:0 0 10px #f2c14e; }
+  #hud .chip.bump { animation:pkChip .5s cubic-bezier(.3,1.8,.5,1); } @keyframes pkChip { 30% { scale:1.4; } }
+  #hud .chip.big { animation:pkChipBig .8s cubic-bezier(.3,1.8,.5,1); } @keyframes pkChipBig { 25% { scale:1.7; rotate:-6deg; } 55% { scale:1.25; rotate:4deg; } }
+  #pkToast { position:fixed; z-index:7; pointer-events:none; transform:translate(-50%, -6px) rotate(-2deg) scale(.6); opacity:0; background:var(--tapec); color:var(--ink); padding:5px 12px 4px; box-shadow:0 2px 5px rgba(0,0,0,.45); text-align:center; white-space:nowrap; transition:opacity .25s, transform .25s cubic-bezier(.3,1.6,.5,1); }
+  #pkToast.on { opacity:1; transform:translate(-50%, 0) rotate(-2deg) scale(1); }
+  #pkToast b { display:block; font:400 24px/1 var(--slab); } #pkToast b i { font-style:normal; font-size:15px; opacity:.6; }
+  #pkToast small { display:block; font:400 13px/1.2 var(--type); letter-spacing:.04em; margin-top:2px; }
+  #pkToast.ready { background:#f2c14e; } #pkToast.ready b { font-size:19px; }
+  #pkBanner { position:fixed; left:50%; top:30%; z-index:9; pointer-events:none; transform:translate(-50%,-50%) rotate(-4deg) scale(2.2); opacity:0; text-align:center; white-space:nowrap; }
+  #pkBanner.on { animation:pkStamp 1.5s cubic-bezier(.2,1.6,.4,1) forwards; }
+  @keyframes pkStamp { 0% { transform:translate(-50%,-50%) rotate(-4deg) scale(2.2); opacity:0; } 14% { transform:translate(-50%,-50%) rotate(-4deg) scale(1); opacity:1; } 80% { transform:translate(-50%,-50%) rotate(-4deg) scale(1); opacity:1; } 100% { transform:translate(-50%,-70%) rotate(-4deg) scale(.9); opacity:0; } }
+  #pkBanner b { display:block; font:400 clamp(28px, 8vw, 48px)/1 var(--slab); color:#fff8e2; -webkit-text-stroke:2px #3a2206; paint-order:stroke fill; text-shadow:0 4px 0 #3a2206; letter-spacing:.02em; }
+  #pkBanner small { display:inline-block; margin-top:8px; background:var(--tapec); color:var(--ink); font:400 15px/1 var(--type); padding:6px 10px 4px; box-shadow:0 2px 5px rgba(0,0,0,.45); }
+  #pkBanner.puff b { color:#ff9a2e; } #pkBanner.gold b { color:#f2c14e; }
+  /* the cheese puff's clock beside the counter, and a warm glow round the edge of the screen while it lasts */
+  #pkPuff { position:fixed; z-index:7; pointer-events:none; width:40px; height:40px; margin-top:-20px; border-radius:50%; opacity:0; transform:scale(.3); transition:opacity .2s, transform .3s cubic-bezier(.3,1.6,.5,1); }
+  #pkPuff.on { opacity:1; transform:scale(1); }
+  #pkPuff u { position:absolute; inset:0; border-radius:50%; background:conic-gradient(#ff8a1f calc(var(--f, 1) * 360deg), rgba(58,34,6,.25) 0); -webkit-mask:radial-gradient(circle, transparent 14px, #000 15px); mask:radial-gradient(circle, transparent 14px, #000 15px); }
+  #pkPuff i { position:absolute; inset:7px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #ffd08a, #ff8a1f 55%, #c4520a); box-shadow:inset 0 0 0 1px rgba(120,40,0,.4); }
+  #pkPuff.low { animation:pkBlink .3s steps(2) infinite; } @keyframes pkBlink { 50% { opacity:.35; } }
+  #pkGlow { position:fixed; inset:0; z-index:5; pointer-events:none; opacity:0; transition:opacity .4s; box-shadow:inset 0 0 50px 6px rgba(255,138,31,.3); }
+  body.pk-cheesy #pkGlow { opacity:1; }
+  /* the ticket after a fall: ten buttons buy a start at the halfway mark */
+  #halfGo { display:flex; align-items:center; justify-content:center; gap:10px; width:100%; margin:0 0 8px; }
+  #halfGo .nut { position:static; width:26px; height:26px; }
+  #halfGo.no { opacity:.55; filter:grayscale(.5); pointer-events:none; }
+  #halfGo small { font:400 13px/1 var(--type); }
+</style>
 </head>
 <body data-edition="bday">
 <script>if (/[?&]from=house\b/.test(location.search)) document.documentElement.classList.add("fromhouse");</script>
@@ -987,6 +1031,7 @@
     <span class="hidden"><span id="overBolts"></span><span id="overFinds"></span><span id="overCombo"></span><span id="overDaily"></span><button id="overSkins"></button></span>
   </div>
   <div class="rc-btns">
+    <button id="halfGo" class="tapeb hidden"></button>
     <button id="again" class="gobtn">AGAIN</button>
     <div class="row2"><button id="home"><b>home</b></button><button id="shareBtn" class="hidden"><b>share</b></button><button id="overHouse" class="hidden"><b>back to the house</b></button></div>
   </div>

@@ -60,6 +60,7 @@ import { makeLevelsUi, type LevelsUi } from './levelsui';
 import { makeTruck } from './truck';
 import { makeCheese } from './cheese';
 import { makeKnife } from './knife';
+import * as PK from './pickups';
 
 // ---------------------------------------------------------------- tuning
 const G = 32;            // gravity
@@ -238,6 +239,7 @@ const me = (): Member => {
 // round 5: what this climb has going for it (worked out when it starts): jar perks, upgrades bought with pennies
 let perked: Partial<Record<string, Member>> = {};
 const run = { bounce: 1, catches: 0, magnetT: 8, magnetR: 5, kickPay: 5, sockPay: 0, launch: 19, base: 0, startM: 0, goalPay: 0, extra: 1, jars: new Set<string>() };
+let halfStart = 0;   // a start at the halfway mark, bought on the ticket (Luke 2026-12-07)
 function setupRun(startM: number) {
   fbClear(); garbSaid = false; kickSaid = false;
   const full = meta.jarsFull(), has = (id: string) => full.has(id);
@@ -1400,7 +1402,7 @@ function play(who?: number, daily?: boolean, now = false) {
   outro = null; levelWon = null; levelDoneT = 0;
   if (SOLO) {
     // out of the living room and onto the big sofa at the bottom of the couch (or, by the elevator, at a 500 m mark)
-    setupRun(dailyRun ? 0 : BOSS_LINK ? BOSS_MARKS[0] - 6 : Number(params.get('from')) || liftNow());   // ?boss: just under the boss. A boss beaten since the game was opened: from its cushion
+    setupRun(dailyRun ? 0 : halfStart || (BOSS_LINK ? BOSS_MARKS[0] - 6 : Number(params.get('from')) || liftNow())); halfStart = 0;   // ?boss: just under the boss. A boss beaten since the game was opened: from its cushion
     leaveRoom();
     kids.forEach((k, i) => { k.root.visible = i === who; });
     bob.root.scale.setScalar(me().scale); bob.root.position.set(0, run.base, 0);
@@ -1417,6 +1419,7 @@ function play(who?: number, daily?: boolean, now = false) {
   ui.title.classList.add('out');
   show(ui.menu, false);
   show(ui.over, false);
+  if (SOLO) { wallet = meta.pennies(); ui.hudBolts.textContent = String(wallet); PK.meter(chipEl, wallet); PK.puffTimer(ui.hud, chipEl, 0, 1); }
   maxY = run.base; runBolts = 0; nextMilestone = Math.floor(run.startM / 100) * 100 + 100; perfectStreak = 0;
   runFinds = []; runNew = []; runCurses = []; runBites = []; lastHurt = { kind: '', rare: '', t: -99 }; dead = 0;
   refill(); combo = 0; comboT = 0; bestCombo = 0; pound = false; swapCD = 0; kickCD = 0; kickT = 0;
@@ -1473,7 +1476,7 @@ function boost() {
 
 // a coin picked up: a penny chinks, silver rings and says what it was worth
 function pickCoin(b: Bolt, quiet = false) {
-  if (SOLO) { buttonGot(1, b.x, b.y, quiet); R9.coinless = false; goal('coin', 1, b.y * METERS); coinFly(b.x, b.y, false); particles.emit(b.x, b.y, 0, 14, { color: [0xfff6e0, 0xe9dcc0, 0xffffff], speed: 4, size: 0.08, life: 0.4 }); return; }
+  if (SOLO) { buttonGot(1, b.x, b.y, quiet); R9.coinless = false; goal('coin', 1, b.y * METERS); particles.emit(b.x, b.y, 0, 18, { color: [0xfff6e0, 0xe9dcc0, 0xffffff, 0xf2c14e], speed: 5, size: 0.08, life: 0.5 }); return; }
   R9.coinless = false;
   goal('coin', b.v, b.y * METERS); if (b.v > 1) goal('silver', 1, b.y * METERS);
   const k3 = tv.t > 0 ? 3 : 1;   // channel 13: everything is worth three
@@ -1490,10 +1493,28 @@ function pickCoin(b: Bolt, quiet = false) {
 }
 /** buttons are the only money (Luke 2026-12-05): one for each picked up on a climb, kept the moment it is picked up */
 let wallet = meta.pennies();
+// Luke 2026-12-07: "a big show ... I wanna be reminded I have another button! Only need ten to buy the halfway mark". Each
+// button: a click and a chime a step higher than the last (ten steps to ten), a ring and glints where it was, the button
+// jumps up big and flies into the counter, the ring round the counter fills a tenth, and a line under it says how many more.
+// The tenth: a little fanfare, HALFWAY READY stamped across the screen, the ring goes gold.
+const BTN_STEPS = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16];   // a major scale, one step a button
 function buttonGot(n: number, x: number, y: number, quiet = false) {
+  const before = meta.pennies();
   meta.buttonsAdd(n); wallet = meta.pennies(); runBolts += n;
-  if (!quiet) { audio.coin(4); audio.ready(); }
-  pop('+' + n, 'perfect', toScreen(x, y + 0.6));
+  const have = wallet, ten = before < PK.HALF_PRICE && have >= PK.HALF_PRICE;
+  const k = have >= PK.HALF_PRICE ? 9 : Math.max(0, have - 1) % 10;
+  if (!quiet) { audio.sfx('penny', 1, Math.pow(2, BTN_STEPS[k] / 12)); if (ten) setTimeout(() => audio.sfx('tenButtons'), 260); }
+  const p = toScreen(x, y);
+  PK.ring(ui.pops, p.x, p.y, ten ? 'gold' : 'btn'); PK.sparks(ui.pops, p.x, p.y, ten ? 12 : 7, ten ? 'gold' : 'btn', ten ? 110 : 64);
+  pop('+' + n, 'perfect', toScreen(x, y + 0.9));
+  vibrate(ten ? 40 : 12);
+  PK.flyTo(ui.pops, p, chipEl, () => {
+    ui.hudBolts.textContent = String(wallet); PK.meter(chipEl, wallet);
+    if (chipEl) { chipEl.classList.remove('bump', 'big'); void chipEl.offsetWidth; chipEl.classList.add(ten ? 'big' : 'bump'); }
+    if (state !== 'play') return;
+    const [big, small, cls] = PK.buttonLine(wallet); PK.toast(ui.hud, chipEl, big, small, cls);
+    if (ten) { PK.banner('HALFWAY READY!', `${PK.HALF_PRICE} buttons = start at ${PK.HALF_M} m`, 'gold'); hitStop = Math.max(hitStop, 0.06); }
+  });
 }
 function collect(n: number, silent = false) {
   if (SOLO) return;   // the old penny payouts (kicks, goals, combos) pay nothing now
@@ -1998,7 +2019,7 @@ function showRecap(score: number, isBest: boolean, prevBest: number) {
     d.innerHTML = `<span class="ic">${icon}</span><span>${kick ? `<small class="kick">${kick}</small>` : ''}<b>${title}</b><small>${sub}</small></span>${extra}`;
     rows.appendChild(d); return d;
   };
-  const pr = row('<span class="nut"></span>', runBolts > 0 ? `${runBolts} ${runBolts === 1 ? "button" : "buttons"}` : 'No buttons this time', SOLO ? `You have ${meta.pennies()}. A new shirt is ${spot.SHIRT_PRICE}.` : BDAY ? '' : `Your jar holds ${save.bolts}`);
+  const pr = row('<span class="nut"></span>', runBolts > 0 ? `${runBolts} ${runBolts === 1 ? "button" : "buttons"}` : 'No buttons this time', SOLO ? `You have ${meta.pennies()}. ` + (meta.pennies() >= PK.HALF_PRICE ? `Enough for a start at ${PK.HALF_M} m.` : `${PK.HALF_PRICE - meta.pennies()} more for a start at ${PK.HALF_M} m.`) : BDAY ? '' : `Your jar holds ${save.bolts}`);
   if (SOLO && runBolts <= 0) { pr.remove(); i--; }   // round 15: a row that says nothing happened is just more to read
   if (runBolts > 0) countUp(pr.querySelector('b')!, runBolts, (n) => `${n} ${n === 1 ? "button" : "buttons"}`, 1300, 600);
   if (BDAY && runFinds.length) {
@@ -2053,8 +2074,19 @@ function showRecap(score: number, isBest: boolean, prevBest: number) {
         + (open ? `<div class="lw-next"><span class="lw-lock"><u></u></span><span><small>Now open</small><b>Level ${nxt!.n}</b><i>${nxt!.name}</i></span></div>` : `<div class="lw-next soon"><span><small>Next</small><b>More levels</b><i>are on the way.</i></span></div>`);
       nx.innerHTML = '';
     } }
+  // Luke 2026-12-07 (v1 answers: "10 buttons = restart from halfway ... prompt on death"): once Dad has been up to the halfway
+  // mark, every fall offers a start there for ten buttons. Short of ten, it says how many more.
+  { const hg = $('halfGo'), have = meta.pennies(), ok = have >= PK.HALF_PRICE;
+    const can = SOLO && !cameOut() && !dailyRun && !BOSS_LINK && Math.max(score, save.best) >= PK.HALF_M;
+    hg.className = 'tapeb' + (ok ? '' : ' no'); show(hg, can);
+    hg.innerHTML = ok ? `<span class="nut"></span><span><b>START AT ${PK.HALF_M} m</b><br><small>${PK.HALF_PRICE} buttons (you have ${have})</small></span>`
+      : `<span class="nut"></span><span><b>${have}/${PK.HALF_PRICE}</b><br><small>${PK.HALF_PRICE - have} more to start at ${PK.HALF_M} m</small></span>`; }
   if (SOLO) fitRecap();
 }
+$('halfGo').onclick = () => {
+  if (!meta.penniesSpend(PK.HALF_PRICE)) return;
+  wallet = meta.pennies(); halfStart = PK.HALF_M; audio.sfx('tenButtons'); vibrate(30); nextLevelGo = null; play();
+};
 // round 9: AGAIN is always on the screen. A long ticket loses its least important lines (the ladder first, then new
 // Book pages, Dad's line, finds, sights...) until the ticket and the buttons both fit.
 // round 13 (Luke: "it should be scrollable or we lose some of the clutter"): never more than four rows, and the ticket
@@ -3710,6 +3742,7 @@ function dailyPay(streak: number) {
 }
 function gameOver() {
   state = 'over'; dead = 0;
+  if (SOLO) { PK.puffTimer(ui.hud, chipEl, 0, 1); PK.toastOff(); PK.bannerOff(); }
   if (teachEl) show(teachEl, false);
   overT = 0; hold = null; endRide(); for (const k of kids) (k as any).hang = 0;
   show(ui.hint, false);
@@ -4475,8 +4508,8 @@ function hazardsAndPowers(dt: number) {
 }
 
 function collectPower(p: Power) {
+  if (p.kind === 'puff') { eatPuff(p); return; }   // its own orange burst, no white flash (Luke: matte, not too flashy)
   flash(); vibrate(40);
-  if (p.kind === 'puff') { eatPuff(p); return; }
   if (p.kind === 'magnet') { audio.buy(); B.magnet = SOLO ? run.magnetT : MAGNET_TIME; pop('BUTTON MAGNET!', 'perfect'); }
   else if (p.kind === 'home') {
     // a lost thing on its way home. Somebody upstairs has gone looking for it, so up it goes, and she goes with it.
@@ -4525,14 +4558,17 @@ function heroSayStep(dt: number) {
 const PUFF_TIME = 9, PUFF_BOUNCE = 1.2;
 let puffT = 0;
 const PUFF_LINES: Record<string, string[]> = {
-  dad: ["Cheese ball. Don't tell your mother.", 'Orange fingers. Worth it.', 'Found it in the couch. Still crunchy.', 'Dinner.', "I don't know how old that was."],
+  dad: ["Cheese puff. Don't tell your mother.", 'Orange fingers. Worth it.', 'Found it in the couch. Still crunchy.', 'Dinner.', "I don't know how old that was."],
   mom: ['Just the one.', "Oh, that's dreadful. Lovely.", 'Nobody saw that.'],
   iris: ['Protein.', 'Ten second rule.', 'Statistically still food.'],
   lulu: ['CHEESE!', 'My fingers are orange!', 'Mmmmore.'],
 };
 function eatPuff(p: Power) {
-  puffT = PUFF_TIME; vibrate(30); audio.crunch(); meet('freshpuff');
-  pop('CHEESE BALL!', 'perfect');
+  puffT = PUFF_TIME; vibrate(45); audio.crunch(); audio.sfx('puffUp'); meet('freshpuff');
+  // Luke 2026-12-07: a power-up is a big show. A beat of stillness, an orange burst, CHEESE PUFF! stamped across the screen,
+  // a warm glow round the edge and a little orange clock by the counter for as long as it lasts
+  { const s = toScreen(p.x, p.y); hitStop = Math.max(hitStop, 0.09); shake = Math.max(shake, 0.18);
+    PK.ring(ui.pops, s.x, s.y, 'puff'); PK.sparks(ui.pops, s.x, s.y, 12, 'puff', 120); PK.banner('CHEESE PUFF!', '', 'puff'); }
   heroSayOnce('puff', PUFF_LINES[meId()] ?? PUFF_LINES.dad, 0.4);
   particles.emit(p.x, p.y, 0, 18, { color: [0xff6a00, 0xff8c1a, 0xffc060], speed: 3.2, size: 0.07, life: 0.6 });
   // round 21 (Luke: "sometimes i get a bounce off the cheeseball"): it used to kick him upward when he ate it on the way down.
@@ -4735,6 +4771,7 @@ function r17Step(dt: number) {
   if (puffT > 0) {
     puffT -= dt;
     if (Math.random() < dt * 22) particles.emit(B.x + (Math.random() - 0.5) * 0.5, B.y + 0.5 + Math.random() * 0.8, -0.1, 1, { color: [0xff8c1a, 0xffc060], speed: 0.4, up: -1.2, size: 0.07, life: 0.45 });
+    if (puffT <= 0 && SOLO) audio.sfx('puffEnd');
     if (puffT <= 0 && dad) heroSayOnce('puffend', ["That's worn off.", 'Need another one.', 'And... tired again.'], 0, 0.25);
   }
   hb.steady = puffT > 0 ? 1 : 0;
@@ -5709,7 +5746,8 @@ function updateHud() {
   if (state === 'play' || state === 'dive') {
     ui.height.textContent = String(Math.floor(maxY * METERS));
     tapeUpdate();
-    ui.hudBolts.textContent = String(SOLO ? wallet : runBolts); goalChip();
+    if (!SOLO) ui.hudBolts.textContent = String(runBolts); goalChip();
+    if (SOLO) PK.puffTimer(ui.hud, chipEl, puffT, PUFF_TIME);
     const friend = false;
     ui.boostPip.classList.toggle('ready', B.boostReady || B.rush > 0);
     ui.boostPip.classList.toggle('tagme', friend);
@@ -5918,6 +5956,9 @@ function warm() {
   (window as any).__cheese = (x = 2.2, sc = 1) => { if (!arena) return null; const c = makeCheese(); c.g.position.set(x, arena.y, -0.3); c.g.scale.setScalar(sc); scene.add(c.g); return c; };
   (window as any).__truck = (x = 1.6, open = 0) => { if (!arena) return null; const t = makeTruck(); t.g.position.set(x, arena.y, -0.2); t.hood.rotation.z = -open; t.engine.visible = open > 0; scene.add(t.g); return t; };
   (window as any).__contact = { CONTACT, dad: () => kids[4], room: () => ROOM_Y + SEAT_Y, B, get state() { return state; } };
+  // test hooks (pickups): a button or a cheese puff just ahead of Dad, the wallet set to n
+  (window as any).__pk = { btn(dx = 0, dy = 2.2) { level.addBolt(B.x + dx, B.y + dy); }, puff(dx = 0, dy = 2.2) { const pw = makePower('puff', B.x + dx, B.y + dy); level.powers.push(pw); level.scene.add(pw.m); return pw; },
+    wallet(n: number) { const have = meta.pennies(); if (n > have) meta.buttonsAdd(n - have); else meta.penniesSpend(have - n); wallet = meta.pennies(); ui.hudBolts.textContent = String(wallet); PK.meter(chipEl, wallet); }, get B() { return B; }, get state() { return state; } };
   (window as any).__level = { get now() { return LV; }, get won() { return levelWon; }, LVL };
   (window as any).__boss = { get fight() { return BOSS; }, get arena() { return arena; }, BF, get cp() { return bossCp; }, begin() { if (arena && !BOSS) { B.x = 0; arena.over = true; bossBegin(); } }, hit(n = 1) { for (let i = 0; i < n; i++) { if (BOSS) { if (BOSS.phase === 'fight') (BOSS as any).damage(1); } } } };
   (window as any).__r19 = { get dead() { return dead; }, killedBy, undies,
