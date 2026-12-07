@@ -14,6 +14,8 @@ export interface Hand {
   pinch(k: number, t: number): void;
   /** where the pinch is, in the world */
   pinchAt(v: THREE.Vector3): THREE.Vector3;
+  /** Luke 2026-12-06: Mom's hand is a real sculpted hand (red nails, wedding ring, gold bangle), held in a pinch */
+  setSculpt(scene: THREE.Object3D): void;
 }
 
 function plaid(a: string, b: string, c: string) {
@@ -26,6 +28,7 @@ function plaid(a: string, b: string, c: string) {
 
 // the pinch: index [knuckle, middle joint, sideways], thumb [z, x, tip], the other fingers [knuckle, step per finger, middle joint]
 const PINCH = [0.5, 0.5, -0.25, 0.12, -0.45, -0.1, 0.15, 0, 0.2, -1.2, -0.1, 0.13];
+const SCULPT_TIP = [-0.2, -0.6, 0.1], SCULPT_K = 2.9, SCULPT_ARM = [0.005, -0.03];   // SCULPT_ARM: the middle of the forearm's cut top (sculpt units)
 export function makeHand(): Hand {
   const g = new THREE.Group();
   const skin = new THREE.MeshStandardMaterial({ color: 0xb06c46, roughness: 0.95 });
@@ -70,7 +73,22 @@ export function makeHand(): Hand {
   const t2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.36, 6, 12), skin); t2.position.y = -0.3; thumbB.add(t2);
 
   g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.frustumCulled = false; });
+  // the sculpt (src/cast_glb MOMHAND_GLB, made from art/pipeline/minis/meshy/momhandA-ref.png): wrist top at y 0.95, the pinch
+  // (thumb on index fingertip) at SCULPT_TIP. Scaled to the old hand's size; a forearm runs on up out of sight.
+  const shapes: THREE.Object3D[] = []; g.traverse((o) => { if ((o as THREE.Mesh).isMesh) shapes.push(o); });
+  const sculpt = new THREE.Group(); sculpt.visible = false; g.add(sculpt);
+  const sTip = new THREE.Object3D(); let isMom = false;
   return {
+    setSculpt(scene) {
+      const k = SCULPT_K; scene.scale.setScalar(k); scene.position.set(-SCULPT_TIP[0] * k, -0.9 - SCULPT_TIP[1] * k, 0); sculpt.add(scene);
+      sTip.position.set(SCULPT_TIP[0] * k + scene.position.x, SCULPT_TIP[1] * k + scene.position.y, SCULPT_TIP[2] * k); sculpt.add(sTip);
+      let col = new THREE.Color(0xe8c6ae);
+      scene.traverse((o: any) => { if (o.isMesh) { o.frustumCulled = false; const m = o.material as THREE.MeshStandardMaterial; m.metalness = 0; m.roughness = 0.62; m.envMapIntensity = 0.5;
+        const img = m.map?.image as any; if (img && img.width) { try { const cv = document.createElement('canvas'); cv.width = cv.height = 8; const x = cv.getContext('2d')!; x.drawImage(img, 0, 0, 8, 8); const d = x.getImageData(0, 0, 8, 8).data; let r = 0, gg = 0, b = 0, n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 150 && d[i] > d[i + 2]) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++; } if (n) col = new THREE.Color().setRGB(r / n / 255, gg / n / 255, b / n / 255, THREE.SRGBColorSpace); } catch { /* keep the guess */ } } } });
+      const top = 0.95 * k + scene.position.y, fore = new THREE.Mesh(new THREE.CylinderGeometry(0.26 * k, 0.2 * k, 30, 20), new THREE.MeshStandardMaterial({ color: col, roughness: 0.62 }));
+      fore.scale.z = 0.92; fore.position.set(scene.position.x + SCULPT_ARM[0] * k, top + 15 - 0.02, SCULPT_ARM[1] * k); fore.frustumCulled = false; sculpt.add(fore);
+      if (isMom) this.setWho('mom');
+    },
     g,
     pose(curl, t) {
       for (const f of fingers) {
@@ -92,9 +110,12 @@ export function makeHand(): Hand {
       thumbA.position.x = -0.98 + (P[9] + 0.98) * k; thumbA.position.y = 0.3 + (P[10] - 0.3) * k;
       thumbA.rotation.z = -0.9 + (P[3] + 0.9) * k; thumbA.rotation.x = P[4] * k; thumbB.rotation.x = -0.15 + (P[5] + 0.15) * k;
     },
-    pinchAt(v) { return tip.getWorldPosition(v); },
+    pinchAt(v) { return (sculpt.visible ? sTip : tip).getWorldPosition(v); },
     setWho(who) {
-      const mom = who === 'mom';
+      const mom = who === 'mom'; isMom = mom;
+      const real = mom && sculpt.children.length > 0 && !new URLSearchParams(location.search).has('oldhand');
+      for (const o of shapes) o.visible = !real; sculpt.visible = real;
+      if (real) { g.scale.set(1, 1, 1); return; }
       sleeve.visible = cuff.visible = button.visible = !mom; bangle.visible = arm.visible = mom; ring.visible = true;
       skin.color.set(mom ? 0xc08260 : 0xb06c46); crease.color.set(mom ? 0x8e5438 : 0x7e452a);
       g.scale.set(mom ? 0.84 : 1, mom ? 0.92 : 1, 1);
