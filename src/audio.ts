@@ -680,6 +680,13 @@ export const SFX: SfxGroup[] = [
   { id: 'stormFar', name: 'Thunder, far off', def: 0, opts: [
     ['Low roll', (a) => { a.n2(2.4, 0.2, 'lowpass', 180, 50, 0, 0.7, { attack: 0.6 }); a.t2('sine', 50, 34, 2.0, 0.14, 0.2, { attack: 0.5, trem: 7 }); }],
     ['Two rolls', (a) => { a.n2(1.2, 0.17, 'lowpass', 200, 70, 0, 0.7, { attack: 0.4 }); a.n2(1.6, 0.2, 'lowpass', 160, 50, 1.0, 0.7, { attack: 0.4 }); }]] },
+  // ship plan (Luke 2026-12-06 v1 answers: "All hassles get an arrival sound"): a short heads-up the moment a hassle comes into
+  // earshot, just before its own noise. Pick on the pause sound board
+  { id: 'arrive', name: 'Hassle coming', def: 0, opts: [
+    ['Two-note heads-up', (a) => { a.t2('triangle', 392, 392, 0.1, 0.16); a.t2('triangle', 523, 523, 0.16, 0.16, 0.11); }],
+    ['Whoosh up', (a) => { a.n2(0.35, 0.18, 'bandpass', 500, 2600, 0, 1.2, { attack: 0.2 }); }],
+    ['Uh-oh', (a) => { a.t2('sine', 520, 500, 0.13, 0.2); a.t2('sine', 400, 370, 0.22, 0.2, 0.15); }],
+    ['None', () => {}]] },
   { id: 'stormWarn', name: 'Lightning coming', def: 0, opts: [
     ['Crackle up', (a) => { for (let i = 0; i < 9; i++) a.n2(0.03, 0.2 + i * 0.03, 'highpass', 5000, 7000, i * 0.11 * (1 - i * 0.03)); a.t2('sawtooth', 220, 880, 1.0, 0.07, 0, { attack: 0.6 }); }],
     ['Rising hum', (a) => { a.t2('sawtooth', 110, 660, 1.05, 0.1, 0, { attack: 0.5, trem: 28 }); }],

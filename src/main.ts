@@ -1404,6 +1404,7 @@ function play(who?: number, daily?: boolean, now = false) {
   outro = null; levelWon = null; levelDoneT = 0; OPEN.t = 0; OPEN.n = 0;
   if (SOLO) {
     // out of the living room and onto the big sofa at the bottom of the couch (or, by the elevator, at a 500 m mark)
+    lvCard.want = !halfStart && !dailyRun && !BOSS_LINK && !lvCard.seen.has(LV.n) && !params.has('nolvcard');
     setupRun(dailyRun ? 0 : halfStart || (BOSS_LINK ? BOSS_MARKS[0] - 6 : Number(params.get('from')) || liftNow())); halfStart = 0;   // ?boss: just under the boss. A boss beaten since the game was opened: from its cushion
     leaveRoom();
     kids.forEach((k, i) => { k.root.visible = i === who; });
@@ -1936,7 +1937,7 @@ function countUp(el: HTMLElement, to: number, fmt: (n: number) => string, delay:
 const teachEl = document.getElementById('teach'); let teachTimer = 0, fcTimer = 0, fcWant = false;
 /** the first-play card goes up the moment the climb is his to steer (after the dive and the first-time scene), for 5 s */
 function fcStep() {
-  if (!fcWant || state !== 'play' || pit || rst) return; fcWant = false;
+  if (!fcWant || state !== 'play' || pit || rst || lvCard.want || lvCard.t > 0.3) return; fcWant = false;   // after the level card
   const fc = document.getElementById('firstCard'); if (!fc) return;
   show(fc, true); clearTimeout(fcTimer); fcTimer = window.setTimeout(() => show(fc, false), 5200);
 }
@@ -3783,7 +3784,7 @@ function dailyPay(streak: number) {
 function gameOver() {
   state = 'over'; dead = 0;
   if (SOLO) { PK.puffTimer(ui.hud, chipEl, 0, 1); PK.toastOff(); PK.bannerOff(); puffReset(); }
-  if (teachEl) show(teachEl, false); { fcWant = false; const fc = document.getElementById('firstCard'); if (fc) show(fc, false); }
+  if (teachEl) show(teachEl, false); { fcWant = false; const fc = document.getElementById('firstCard'); if (fc) show(fc, false); lvCard.want = false; lvCard.t = 0; lvCard.el?.classList.remove('on'); }
   overT = 0; hold = null; endRide(); for (const k of kids) (k as any).hang = 0;
   show(ui.hint, false);
   if (teamEl) show(teamEl, false); if (comboEl) show(comboEl, false); if (curseEl) show(curseEl, false); if (kickEl) show(kickEl, false);
@@ -4602,6 +4603,22 @@ const OPEN_LINES = ['So this is where the remote goes.', "There's weather in her
   'Eleven years in this house. Never seen this room.', "Buttons. So that's where they all went.", "If I'm not back by supper, I live here now.",
   'Every couch I ever sat on. They\'re all in here.', "Huh. Gravity's optional."];
 const OPEN = { t: 0, n: 0 };
+// ship plan (Luke 2026-12-06 v1 answers: "intro card + Dad line (level 1 intro too)"): the first climb of a level each time the
+// game is opened, a card names the level and its boss, and Dad's first line is that level's own
+const LEVEL_LINES: Record<number, string[]> = {
+  1: ['Five minutes. Nobody will notice.', 'Five more minutes. Then the list.', "I'm not hiding. I'm resting somewhere else."],
+  2: ["Is that... a cheese plate? Somebody's party is down here.", 'Christmas party. I was never invited to this part.'],
+};
+const lvCard = { want: false, seen: new Set<number>(), t: 0, el: null as HTMLElement | null, said: false };
+function lvCardStep(dt: number) {
+  if (lvCard.t > 0) { lvCard.t -= dt; if (lvCard.t <= 0) lvCard.el?.classList.remove('on'); }
+  if (!lvCard.want || state !== 'play' || pit || rst || inRoom) return;
+  lvCard.want = false; lvCard.seen.add(LV.n); lvCard.said = false;
+  if (!lvCard.el) { lvCard.el = document.createElement('div'); lvCard.el.id = 'lvCard'; document.body.appendChild(lvCard.el); }
+  lvCard.el.innerHTML = `<i>LEVEL ${LV.n}</i><b>${LV.name}</b><small>Boss at the top: <u>${LV.bossName}</u></small>`;
+  void lvCard.el.offsetWidth; lvCard.el.classList.add('on'); lvCard.t = 3; audio.click();
+  const L = LEVEL_LINES[LV.n]; if (L && meId() === 'dad') { lvCard.said = true; OPEN.n = Math.max(OPEN.n, 1); OPEN.t = 0; heroSay(L[Math.floor(Math.random() * L.length)], 3.4, 1.2); }
+}
 function openStep(dt: number) {
   OPEN.t += dt; if (OPEN.n >= 2 || HS.t > 0) return;
   if (OPEN.t < (OPEN.n === 0 ? 2.5 : 11)) return;
@@ -4927,6 +4944,8 @@ function r17Step(dt: number) {
   if (!dead) for (const h of level.hazards) if (h.alive && h.life) {
     const lead = (TUNE.sounds[h.life]?.lead ?? HEAR_M) / METERS, top = camY + halfH;
     if (h.y > top + lead || h.y < camY - halfH - 0.5) continue;
+    // ship plan: the first time it is heard, a heads-up, and its own noise at full strength
+    if (!(h as any).heard) { (h as any).heard = true; audio.sfx('arrive'); audio.life(h.life, 1); h.sfxT = 0.6 + (LIFE_EVERY[h.life] ?? 2) * 0.7; continue; }
     h.sfxT = (h.sfxT ?? 0) - dt;
     if (h.sfxT <= 0) {
       const near = 1 - Math.min(1, Math.max(0, Math.hypot(h.x - B.x, (h.y - B.y) * 0.8) - 1.5) / ((halfH * 1.5 + lead) * 0.8));
@@ -5105,6 +5124,7 @@ function step(dt: number) {
     }
   }
 
+  if (SOLO) lvCardStep(dt);
   fcStep();
   if ((state === 'play' || state === 'over') && !roomish()) {
     // steering
