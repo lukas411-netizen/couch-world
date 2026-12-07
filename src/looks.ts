@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { FLOORS } from './solo';
 
-export type Pat = 'tuft' | 'weave' | 'cord' | 'knit' | 'quilt' | 'paisley' | 'lines' | 'wood' | 'tick' | 'stuff' | 'tacks' | 'plaid' | 'chevron' | 'felt' | 'seam' | 'button' | 'dawn';
+export type Pat = 'plainA' | 'plainB' | 'plainC' | 'tuft' | 'weave' | 'cord' | 'knit' | 'quilt' | 'paisley' | 'lines' | 'wood' | 'tick' | 'stuff' | 'tacks' | 'plaid' | 'chevron' | 'felt' | 'seam' | 'button' | 'dawn';
 export type Mote = 'dust' | 'crumb' | 'lint' | 'fluff' | 'glint' | 'draft' | 'warm' | 'thread' | 'static' | 'storm';
 export interface Look { pat: Pat; mote: Mote; mix: Record<string, number>; tint: number; gain: number; every?: number }
 
@@ -176,6 +176,26 @@ const DRAW: Record<Pat, (g: G) => void> = {
       g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(x - 2, 0, 5, S);
       for (const ny of [24, S / 2 + 24]) for (const nx of [22, w - 22]) { g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.arc(x + nx, ny + 2, 6, 0, Math.PI * 2); g.fill(); g.fillStyle = '#b4b4b4'; g.beginPath(); g.arc(x + nx, ny, 5, 0, Math.PI * 2); g.fill(); }
     }
+  },
+  // climb background options (ship plan C, Luke 2026-12-06: "plain fabric, Doodle Jump-style contrast, nothing lost in the walls")
+  // A: light cream linen. Only a fine even weave, so the seats and Dad stand out like on Doodle Jump's paper
+  plainA: (g) => {
+    fill(g, '#ece3cf');
+    for (let y = 0; y < S; y += 4) { g.fillStyle = `rgba(120,96,60,${0.035 + 0.02 * ((y / 4) % 2)})`; g.fillRect(0, y, S, 2); }
+    for (let x = 0; x < S; x += 4) { g.fillStyle = `rgba(120,96,60,${0.025 + 0.02 * ((x / 4) % 2)})`; g.fillRect(x, 0, 2, S); }
+    for (let i = 0; i < 260; i++) { const y = Math.random() * S; g.fillStyle = `rgba(90,70,40,${0.03 + Math.random() * 0.04})`; g.fillRect(Math.random() * S, y, 8 + Math.random() * 40, 1); }   // slubs in the linen
+  },
+  // B: soft faded denim, a mid blue with a fine diagonal twill
+  plainB: (g) => {
+    fill(g, '#7b8ea3');
+    g.lineWidth = 2; for (let k = -S; k < S * 2; k += 5) { g.strokeStyle = `rgba(255,255,255,${0.05 + 0.04 * ((k / 5) % 2)})`; g.beginPath(); g.moveTo(k, 0); g.lineTo(k - S, S); g.stroke(); }
+    for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(255,255,255,${0.03 + Math.random() * 0.05})`; g.fillRect(Math.random() * S, Math.random() * S, 1, 6 + Math.random() * 18); }
+  },
+  // C: deep brown corduroy, soft wide ribs, nothing else
+  plainC: (g) => {
+    fill(g, '#4a362a');
+    for (let x = 0; x < S; x += 16) { const gr = g.createLinearGradient(x, 0, x + 16, 0); gr.addColorStop(0, 'rgba(0,0,0,.22)'); gr.addColorStop(0.5, 'rgba(255,230,200,.07)'); gr.addColorStop(1, 'rgba(0,0,0,.22)'); g.fillStyle = gr; g.fillRect(x, 0, 16, S); }
+    speckle(g, 500, 0.04);
   },
   // mattress ticking: the fold-out bed
   tick: (g) => {

@@ -15,7 +15,7 @@ import { Scenery } from './scenery';
 import type { Bob } from './bob';   // loaded on demand: the standalone never draws Bob (saves 1.6 MB)
 import { Kid, KEIRA, MILA, makeOwl } from './kid';
 import { Pug } from './pug';
-import { skyStops, lookAt, wallTex, MOTES, WALL_TILE } from './looks';
+import { skyStops, lookAt, wallTex, MOTES, WALL_TILE, type Pat } from './looks';
 import { LANDMARKS, dropLandmark, makeShafts } from './landmarks';
 import { CAST_SCALE, CastHero } from './cast';
 
@@ -5723,8 +5723,19 @@ function lmStep(alt: number, i: number) {
   shafts?.set(LM.k, camY + halfH, B.x, time);
 }
 let moteAcc = 0, lookIdx = -1;
+// climb background options for Luke to pick from (?bg=a, b or c): one plain fabric the whole climb, nothing drifting behind
+const BG = (({ a: ['plainA', 1], b: ['plainB', 1], c: ['plainC', 1] } as Record<string, [Pat, number]>)[(params.get('bg') ?? '').toLowerCase()]) ?? null;
 function lookStep(dt: number, alt: number, i: number) {
   if (!couchWall || !wall2) return;
+  if (BG && !inRoom) {
+    const m = couchWall.mat, tA = wallTex(BG[0]); if (m.map !== tA) { m.map = tA; m.needsUpdate = true; }
+    m.color.setScalar(BG[1]); tA.offset.y = (camY * 0.12) / WALL_TILE; wall2.visible = false;
+    for (const w2 of sideWalls) (w2.material as THREE.MeshStandardMaterial).color.setScalar(0.9);
+    for (const p of (scenery as WeirdScenery).pieces) p.obj.visible = false;
+    for (const l of LM.on) l.obj.visible = false; LM.k = 0;
+    hemi.color.lerp(HEMI0, Math.min(1, dt * 2));
+    return;
+  }
   const L = lookAt(i), N = lookAt(i + 1), nextM = FLOORS[i + 1]?.m ?? 1e9;
   const t0 = (alt - (nextM - 40)) / 40, t = t0 > 0 ? Math.min(1, t0 * t0 * (3 - 2 * t0)) : 0;
   const m = couchWall.mat, tA = wallTex(L.pat);
