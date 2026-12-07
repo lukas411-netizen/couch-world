@@ -276,19 +276,17 @@ export class BossFight {
     this.stars.visible = false;
     this.steps = [
       { who: 'boss', text: 'IMPOSSIBLE! NOBODY... FINISHES... THE LIST!', dur: 1.7, fn: () => e.audio.sfx('bossOw') },
-      { who: 'card', dur: 1.9, fn: () => this.burst() },
+      { who: 'card', dur: 1.1, fn: () => this.burst() },
       ...(e.kick ? [] : [{ who: 'card', dur: 2.6, fn: () => { this.card('NEW MOVE: TAP TO KICK', 'THE KICK!', 'win'); e.audio.sfx('kick'); e.audio.sfx('bossAppear', 0.6); } }] as Step[]),
-      { who: 'dad', text: e.kick ? 'All done. Somebody tell your mother.' : 'Still got it. Hi-ya!', dur: 2.1 },
-      { who: 'mom', text: "Proud of you, hon! There's a page three.", dur: 2.3 },
-      { who: 'dad', text: 'There it is.', dur: 1.2 }];
+      { who: 'dad', text: 'All done. Somebody tell your mother.', dur: 2.1 }];   // Luke 2026-12-06: a small celebration, his line, then out (no Mom page three)
     this.si = -1; this.next();
   }
   /** the list is done: it goes up in a cloud of paper */
   private burst() {
     const e = this.env; this.g.visible = false; this.shadow.visible = false; this.sayEl.classList.remove('on');
-    e.audio.sfx('bossWin'); e.shake(0.7); e.vibrate(120);
-    for (let i = 0; i < 5; i++) e.emit(this.x + (Math.random() - 0.5) * 1.4, this.y + (Math.random() - 0.5) * 2.2, 0.4, 26, { color: [0xfffbe6, 0xfff3c0, 0xffe14a, 0xe0352f, 0x9cc4e4], speed: 6.5, up: 2.5, size: 0.16, life: 1.5, g: 5, spread: 0.6 });
-    this.card('ALL TEN CHORES', 'LIST DONE!', 'win'); e.reward(5); this.bar.classList.remove('on');
+    e.audio.sfx('bossWin'); e.shake(0.35); e.vibrate(80);
+    for (let i = 0; i < 2; i++) e.emit(this.x + (Math.random() - 0.5) * 1.4, this.y + (Math.random() - 0.5) * 2.2, 0.4, 18, { color: [0xfffbe6, 0xfff3c0, 0xffe14a, 0xe0352f, 0x9cc4e4], speed: 6.5, up: 2.5, size: 0.16, life: 1.5, g: 5, spread: 0.6 });
+    this.card('', 'LIST DONE!', 'win'); e.reward(5); this.bar.classList.remove('on');
     this.burstAt = this.t;
   }
   burstAt = -1;

@@ -6,7 +6,7 @@
 // (rest 1, ~0.001 off); Eye_L / Eye_R blink by scale-y; clips idle crouch jump boost fall
 // land wave flip cheer, plus splits + cartwheel (Mila) and nap (George).
 import * as THREE from 'three';
-import { makeLimiter } from './limits';
+import { makeLimiter, makeShoulders } from './limits';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { unpackModel } from './unpack';
 import { TUNE, poseDadOn, poseDadOff, type PoseDid } from './tuning';
@@ -111,7 +111,7 @@ export class CastHero {
     if (this.name === 'Dad' && !this.meshy) this.slimUnderSleeves();
     if (this.nodes.Dad && this.nodes.Dad_pic) this.addEyeShine();
     // Luke 2026-12-06: "rig this guy up so he can't do things that humans can't do": human joint limits, applied last every frame
-    if (this.nodes.Dad) this.limiter = makeLimiter(this.nodes, this.model!);
+    if (this.nodes.Dad) { this.limiter = makeLimiter(this.nodes, this.model!); this.shoulders = makeShoulders(this.nodes); }
     // Luke 2026-12-06: the back of his shirt as it was, but its tail must not show under him on the couch: the model carries a
     // 'tuck' morph (the back of the tail lifted) that is on only while he sits
     scene.traverse((o: any) => { if (o.isMesh && o.morphTargetDictionary?.tuck !== undefined) this.tuckMesh = o; });
@@ -133,6 +133,7 @@ export class CastHero {
     }
   }
   limiter: ReturnType<typeof makeLimiter> | null = null;
+  shoulders: ReturnType<typeof makeShoulders> | null = null;
   tuckMesh: THREE.Mesh | null = null;
   static SHINE = [-0.002, 0.014, 0.012, 0.0045, -0.009];   // x (viewer's left eye), up, out, radius, x (right eye)
 
@@ -441,12 +442,14 @@ export class CastHero {
     can.quaternion.copy(par.getWorldQuaternion(this.q)).invert().multiply(want);
   }
   private v3 = new THREE.Vector3(); private q2 = new THREE.Quaternion();
+  /** how far into his seated shape (1 = sat). Luke 2026-12-06: he jumps out of the couch and folds into his seat on the way down */
+  seatW = 1;
   lookAt = 0;         // head turn while seated, radians (+ = to her left, the viewer's right)
   eyeSide = 0; private eyeWas = 0; private eyeGap = 0;
   eyeShut: number | null = null;   // hold the eyelids here (1 open .. 0.1 shut) instead of blinking
   private seatLayer() {
     const k = this.seat; if (!k) return;
-    const br = Math.sin(this.time * 1.4) * 0.5 + 0.5, w = 1;
+    const br = Math.sin(this.time * 1.4) * 0.5 + 0.5, w = this.seatW;
     if (this.meshy) {
       // Luke 2026-12-06 ("the old code aint mixing with the new man"): Meshy's Sit and Drink does all of him. Only his hips
       // are moved, back into the cushion at standing height (the game puts that height on the seat)
@@ -858,6 +861,7 @@ export class CastHero {
     this.ovLayer();
     if (this.name === 'Dad' && TUNE.dad.pose) poseDadOn((b) => this.nodes[b], TUNE.dad.pose, this.poseDid);
     if (this.limiter && !(window as any).__nolimits) this.limiter.apply();
+    if (this.shoulders && !(window as any).__noshoulders) this.shoulders.apply();
     if (this.tuckMesh) { const inf = this.tuckMesh.morphTargetInfluences!, i = this.tuckMesh.morphTargetDictionary!.tuck; inf[i] = (window as any).__tuck ?? (this.seat ? 1 : 0); }
     this.build();
 

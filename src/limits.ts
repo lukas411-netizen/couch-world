@@ -75,3 +75,33 @@ export function makeLimiter(nodes: Record<string, THREE.Object3D>, model: THREE.
   };
   return { apply, joints, hits: () => hits, reset: () => { hits = 0; } };
 }
+
+// Shoulder rhythm (Luke 2026-12-06: arms up made the armpits look "off or contorted"). A real arm only goes about 100-120
+// degrees up at the ball joint; the rest comes from the collarbone and shoulder blade rising. Dad's model has Shoulder_L/R
+// bones (art/pipeline/dadref/shoulder.mjs) carrying the top of the shoulder and the armpit. Each frame, after the pose and the
+// limits, the arm's angle up from hanging is measured; past ARM_FREE part of it is handed to the Shoulder bone, the arm itself
+// is turned back the same amount so the hand ends where the pose wanted it, and the shoulder rises like a person's does.
+const ARM_FREE = 55 * D, ARM_SHARE = 0.38, ARM_LIFT_MAX = 32 * D;
+export function makeShoulders(nodes: Record<string, THREE.Object3D>) {
+  const sides: { S: THREE.Object3D; U: THREE.Object3D; L: THREE.Object3D; d0: THREE.Vector3; c: THREE.Vector3; set: THREE.Quaternion; ok: boolean }[] = [];
+  for (const s of ['L', 'R']) {
+    const S = nodes['Shoulder_' + s], U = nodes['UpperArm_' + s], L = nodes['LowerArm_' + s];
+    if (!S || !U || !L || U.parent !== S) continue;
+    // in the Shoulder's rest frame (= the Chest's): the hanging arm's direction, and the collarbone's (breastbone -> arm)
+    const d0 = L.position.clone().applyQuaternion(U.quaternion).normalize(), c = U.position.clone().setY(0).normalize();
+    sides.push({ S, U, L, d0, c, set: new THREE.Quaternion(), ok: false });
+  }
+  const raw = new THREE.Quaternion(), q = new THREE.Quaternion(), d = new THREE.Vector3(), ax = new THREE.Vector3();
+  const apply = () => {
+    for (const j of sides) {
+      // the arm's turn as the pose meant it (relative to the chest). If nothing re-posed the arm since last frame, it still
+      // holds our counter-turn, so put the shoulder's turn back on top first
+      raw.copy(j.ok && j.U.quaternion.equals(j.set) ? q.copy(j.S.quaternion).multiply(j.U.quaternion) : j.U.quaternion);
+      d.copy(j.L.position).applyQuaternion(raw).normalize();
+      const e = j.d0.angleTo(d), lift = Math.min(ARM_LIFT_MAX, Math.max(0, e - ARM_FREE) * ARM_SHARE);
+      ax.crossVectors(j.c, d); if (lift < 1e-4 || ax.lengthSq() < 1e-8) q.identity(); else q.setFromAxisAngle(ax.normalize(), lift);
+      j.S.quaternion.copy(q); j.U.quaternion.copy(q.invert().multiply(raw)); j.set.copy(j.U.quaternion); j.ok = true;
+    }
+  };
+  return { apply, n: sides.length };
+}

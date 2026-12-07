@@ -42,6 +42,7 @@ const withCan = (h: CastHero) => { const can = makeCan(); can.scale.setScalar(1.
     (window as any).__sip = S ?? S0;
     const h = withCan(await mk(DAD_GLB, (i - (items.length - 1) / 2) * gap));
     if (what === 'air') { h.play(v > 0 ? 'jump' : 'fall', 0); h.airVy = v; }
+    else if (what.startsWith('clip:')) { h.play(what.slice(5), 0); h.twirl = ry; for (let k = 0; k < Math.round(v * 60); k++) h.update(1 / 60); h.root.position.x = (i - (items.length - 1) / 2) * gap; continue; }
     else { h.seat = 'dad'; h.sip = v; }
     h.twirl = ry; for (let k = 0; k < 60; k++) h.update(1 / 60);
   }

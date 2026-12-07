@@ -992,6 +992,24 @@
   </div>
 </div>
 
+<style id="lvwin">
+  #recap.lvwin .rc-height, #recap.lvwin #overGap, #recap.lvwin #overLadder, #recap.lvwin #overZone, #recap.lvwin #overNext { display:none !important; }
+  #lvWin { text-align:center; margin:4px 0 8px; }
+  #lvWin .lw-stamp { display:inline-block; transform:rotate(-4deg); border:4px solid #c8312b; color:#c8312b; border-radius:10px; padding:6px 18px 8px; margin:6px 0 12px; animation:lwStamp .45s cubic-bezier(.2,1.6,.4,1) both .25s; }
+  #lvWin .lw-stamp small { display:block; font:800 18px/1 'Londrina Solid','Fraunces',serif; letter-spacing:.06em; text-transform:uppercase; }
+  #lvWin .lw-stamp b { display:block; font:800 38px/1 'Londrina Solid','Fraunces',serif; letter-spacing:.04em; }
+  #lvWin .lw-stamp i { display:block; font:700 13px 'Shantell Sans','Nunito',sans-serif; font-style:normal; color:#3a2a20; margin-top:3px; }
+  #lvWin .lw-next { display:flex; align-items:center; gap:12px; text-align:left; background:#ffe9a8; border:2px solid #3a2a20; border-radius:12px; padding:10px 14px; animation:lwPop .5s cubic-bezier(.2,1.5,.4,1) both .9s; }
+  #lvWin .lw-next small { display:block; font:800 12px 'Shantell Sans','Nunito',sans-serif; text-transform:uppercase; letter-spacing:.06em; color:#2e7d4f; }
+  #lvWin .lw-next b { display:block; font:800 30px/1 'Londrina Solid','Fraunces',serif; }
+  #lvWin .lw-next i { display:block; font:700 15px 'Shantell Sans','Nunito',sans-serif; font-style:normal; }
+  #lvWin .lw-lock { position:relative; flex:0 0 38px; height:44px; }
+  #lvWin .lw-lock::after { content:''; position:absolute; left:2px; right:2px; bottom:0; height:26px; background:#e0a92e; border:2.5px solid #3a2a20; border-radius:5px; }
+  #lvWin .lw-lock u { position:absolute; left:7px; width:20px; height:24px; top:0; border:5px solid #3a2a20; border-bottom:0; border-radius:12px 12px 0 0; transform-origin:100% 100%; animation:lwOpen .5s ease-out both 1.3s; }
+  @keyframes lwStamp { from { transform:rotate(-4deg) scale(2.2); opacity:0; } to { transform:rotate(-4deg) scale(1); opacity:1; } }
+  @keyframes lwPop { from { transform:scale(.6); opacity:0; } to { transform:scale(1); opacity:1; } }
+  @keyframes lwOpen { from { transform:translateY(8px); } to { transform:translateY(-6px) rotate(28deg); } }
+</style>
 <div id="skins" class="hidden">
   <div class="panel">
     <div class="top"><button id="skinsBack" class="pill">BACK</button><div id="skinName">Emerald</div><div style="width:80px"></div></div>

@@ -2037,6 +2037,18 @@ function showRecap(score: number, isBest: boolean, prevBest: number) {
     if (can) nx.innerHTML = `Next: the button jar can buy <b>${can.name}</b> (${meta.upPrice(can.id)}).`;
     else { const near = nearJar(); if (near) nx.innerHTML = `Next: <b>${near.left}</b> more for <b>${near.jar.name}</b>.`; }
   }
+  // Luke 2026-12-06: "back in the living room we have to show that he completed level one and level 2 has opened up".
+  // A level win gets its own ticket: a big LEVEL 1 COMPLETE stamp, the next level's card unlocking, and PLAY LEVEL 2.
+  { const rc = $('recap'), win = SOLO && cameOut() && !!levelWon, nxt = win ? LVL.levelDef(levelWon!.n + 1) : null, open = !!nxt && nxt.n > levelWon!.n && nxt.ready;
+    rc.classList.toggle('lvwin', win); $('again').textContent = win && open ? `PLAY LEVEL ${nxt!.n}` : 'AGAIN'; nextLevelGo = win && open ? nxt : null;
+    let lw = document.getElementById('lvWin'); if (!lw) { lw = document.createElement('div'); lw.id = 'lvWin'; $('overRows').before(lw); }
+    lw.className = 'st'; lw.style.setProperty('--i', '1'); show(lw, win);
+    if (win) {
+      $('overTitle').textContent = 'Nice work, Dad'; show(ui.newBest, false);
+      lw.innerHTML = `<div class="lw-stamp"><small>Level ${levelWon!.n}</small><b>COMPLETE</b><i>${levelWon!.bossName} is done.</i></div>`
+        + (open ? `<div class="lw-next"><span class="lw-lock"><u></u></span><span><small>Now open</small><b>Level ${nxt!.n}</b><i>${nxt!.name}</i></span></div>` : `<div class="lw-next soon"><span><small>Next</small><b>More levels</b><i>are on the way.</i></span></div>`);
+      nx.innerHTML = '';
+    } }
   if (SOLO) fitRecap();
 }
 // round 9: AGAIN is always on the screen. A long ticket loses its least important lines (the ladder first, then new
@@ -2060,6 +2072,7 @@ const END_M = meta.TOP_M;   // round 5 (Luke 2026-12-01): the way out is at the 
 const OUT_DARK = 0.45, OUT_POP = 1.25, OUT_END = 4.6;
 /** the level whose boss was just beaten: the ticket says so, and the next climb is the next level */
 let levelWon: LVL.LevelDef | null = null;
+let nextLevelGo: LVL.LevelDef | null = null;   // the ticket's PLAY LEVEL N button
 let outro: null | { t: number; who: number; lit: boolean; landed: boolean; spit?: boolean; acted?: boolean } = null;
 function exitSkip() { ACT.over = true; }
 /** true only for the real way out at the top (a fall also ends in the living room now, but nobody made it out) */
@@ -2105,7 +2118,10 @@ function outroStep(dt: number) {
   if (!o.lit) return;
   // round 20: Dad comes back out a bit at a time too (entry.ts EXIT): his pop first, then his head, a look round, and he
   // hauls himself up and drops back into his seat. Then the landing below takes over (the couch jumps, the talk, the ticket).
-  if (SOLO && o.spit && o.who === 4 && !o.acted) {
+  // Luke 2026-12-06: "when he's back in the living room lets just have him jump right out of the couch into his seated position"
+  // (no peek, no standing on the cushion). Win or fall, Dad comes up out of the crack in one jump and lands sat in his place.
+  const dadSits = SOLO && o.who === 4 && !params.has('oldexit');
+  if (SOLO && o.spit && o.who === 4 && !o.acted && !dadSits) {
     if (!ACT.kind) { h.root.scale.setScalar(1); actStart('out', E.EXIT, E.POSES.under, (fx) => {
       if (fx === 'sfx:pop') { audio.thwung(0.5); fam.jig = Math.max(fam.jig, 0.6); }
       else if (fx === 'sfx:out') { audio.thwung(0.8); fam.jig = Math.max(fam.jig, 0.8); h.eyeShut = 1.3; }
@@ -2127,17 +2143,20 @@ function outroStep(dt: number) {
     if (u < U1) {
       const a = ss(u / U1), out = seatTop - L - 0.05 + (L + 0.05 + 0.32) * (1 - (1 - a) * (1 - a));
       h.play('jump', 0.08); h.airVy = 11; h.spin = 0;
+      if (dadSits) { h.seat = 'dad'; h.sip = 0; h.seatW = 0.4; h.airVy = 4; }   // he comes up already folding into his seat, not flinging his arms up
       h.root.position.set(cx, out, CRACK.z);
       clipAt(o.who, seatTop - 0.005);
       if (Math.random() < 0.7) particles.emit(cx + (Math.random() - 0.5) * 0.35, seatTop + 0.04, CRACK.z + 0.1, 1, { color: o.spit ? [0xd9c3a0, 0xf2e6cf, 0xb99f7c] : [0x9fffe0, 0xffffff, 0xffe0a0], speed: 1, up: 1.8, size: 0.05, life: 0.7 });
     } else {
       clipAt(o.who, null);
       const v = (u - U1) / (1 - U1), e = ss(v);
-      const P0 = new THREE.Vector3(cx, seatTop + 0.32 + hc, CRACK.z), P1 = new THREE.Vector3(stand.x, stand.y + hc, stand.z);
-      const P = new THREE.Vector3().lerpVectors(P0, P1, e); P.y += Math.sin(Math.PI * v) * (o.spit ? 0.9 : 0.7);
+      const sitY = ROOM_Y + SEAT_Y + DAD_SIT - hipH[4];
+      const P0 = new THREE.Vector3(cx, seatTop + 0.32 + hc, CRACK.z), P1 = dadSits ? new THREE.Vector3(own.x, sitY + hc, SPOT.dad.z) : new THREE.Vector3(stand.x, stand.y + hc, stand.z);
+      const P = new THREE.Vector3().lerpVectors(P0, P1, e); P.y += Math.sin(Math.PI * v) * (dadSits ? 0.55 : o.spit ? 0.9 : 0.7);
+      if (dadSits) { h.seat = 'dad'; h.sip = 0; h.seatW = 0.4 + 0.6 * ss(v / 0.7); h.twirl = 0; }
       // one tumble for a fall, turning about the middle of the body (not the feet), upright again for the landing
-      const s = o.spit && o.who !== 3 && !NOFLIP ? -Math.PI * 2 * ss(v * 1.15) : 0; h.spin = s;   // Mom keeps her dignity (round 17: so does everybody, no flips)
-      if (o.spit) { h.play('fall', 0.1); h.airVy = -6 + 10 * (1 - v); } else { h.play('jump', 0.1); h.airVy = 8 * (1 - 2 * v); }
+      const s = o.spit && o.who !== 3 && !NOFLIP && !dadSits ? -Math.PI * 2 * ss(v * 1.15) : 0; h.spin = s;   // Mom keeps her dignity (round 17: so does everybody, no flips)
+      if (dadSits) { h.play('jump', 0.1); h.airVy = 6 * (1 - 2 * v); } else if (o.spit) { h.play('fall', 0.1); h.airVy = -6 + 10 * (1 - v); } else { h.play('jump', 0.1); h.airVy = 8 * (1 - 2 * v); }
       h.root.position.set(P.x, P.y - hc * Math.cos(s), P.z - hc * Math.sin(s));
       if (o.spit && Math.random() < 0.4) particles.emit(P.x, P.y, P.z, 1, { color: [0xd9c3a0, 0xf2e6cf, 0xe08a4f], speed: 0.6, up: 0.2, size: 0.04, life: 0.6 });
     }
@@ -2147,9 +2166,9 @@ function outroStep(dt: number) {
       h.airVy = null;
       // round 13 (Luke: "dad... just floats in the air"): Mom and Dad do not stand on the cushions after a fall. They
       // drop straight back into their own seat, the way they sat before, and the couch takes it.
-      const sits = o.spit && (o.who === 3 || o.who === 4);
+      const sits = (o.spit && (o.who === 3 || o.who === 4)) || dadSits; h.seatW = 1;
       if (sits) { h.settle(); h.seat = o.who === 4 ? 'dad' : 'mom'; h.lookAt = 0; h.eyeShut = o.who === 4 ? 1.3 : 1.2; h.sip = 0; }
-      if (o.spit) {
+      if (o.spit || dadSits) {
         // flump. The whole couch jumps, Dad's pop nearly goes over, and George has something to say about it
         h.play('idle', 0.1); (h as any).landed?.(); fam.jig = 2.6; audio.flump(); audio.woof(0.18); vibrate(50); shake = Math.max(shake, 0.25);
         particles.emit(stand.x, stand.y + 0.05, stand.z + 0.1, 16, { color: [0xd9c3a0, 0xf2e6cf, 0xffffff], speed: 1.8, up: 0.8, size: 0.07, life: 0.7, grow: 0.8, spread: 1.6 });
@@ -2165,12 +2184,12 @@ function outroStep(dt: number) {
       }
     }
     const lt = o.t - POP;
-    if (o.spit && (o.who === 3 || o.who === 4)) {
+    if ((o.spit && (o.who === 3 || o.who === 4)) || dadSits) {
       // plonk: the last bit of the drop into the seat, then the cushion gives and gives back
       const seatY = o.who === 4 ? ROOM_Y + SEAT_Y + DAD_SIT - hipH[4] : ROOM_Y + SEAT_Y + MOM_SIT - hipH[3], sz = o.who === 4 ? SPOT.dad.z : SPOT.mom.z;
-      const drop = lt < 0.16 && !o.acted ? 0.34 * (1 - (lt / 0.16) ** 2) : 0;
+      const drop = lt < 0.16 && !o.acted && !dadSits ? 0.34 * (1 - (lt / 0.16) ** 2) : 0;
       // round 20: after his jump out he lands from a real height, so the cushion gives, throws him back up a little and settles
-      const give = o.acted ? 0.14 * Math.exp(-lt * 5.5) * Math.sin(lt * 12) : 0.07 * Math.sin(Math.min(1, Math.max(0, lt - 0.16) / 0.5) * Math.PI) * Math.exp(-Math.max(0, lt - 0.16) * 3);
+      const give = o.acted || dadSits ? 0.14 * Math.exp(-lt * 5.5) * Math.sin(lt * 12) : 0.07 * Math.sin(Math.min(1, Math.max(0, lt - 0.16) / 0.5) * Math.PI) * Math.exp(-Math.max(0, lt - 0.16) * 3);
       h.root.position.set(own.x, seatY + drop - give, sz);
       h.spin = 0;
     } else if (o.spit) {
@@ -4244,7 +4263,7 @@ function setDailyLabel() {
   if (SOLO) buildPicker(); else pickHero(heroSel, false);
   setHome();
 }
-$('again').onclick = () => play();
+$('again').onclick = () => { if (nextLevelGo) { LV = nextLevelGo; levelPickStore(LV.n); nextLevelGo = null; setHome(); } play(); };
 { const sb = document.getElementById('shareBtn'); if (sb) sb.onclick = () => { void shareRun(); }; }
 $('home').onclick = () => { audio.click(); goHome(); };
 $('overSkins').onclick = () => openSkins();
@@ -5340,7 +5359,8 @@ function bossStep(dt: number) {
     const face = moving ? cartDir * (0.75 + 0.45 * Math.min(1, Math.abs(B.vx) / 3)) : BF.ground ? THREE.MathUtils.clamp((f.x - B.x) * 0.4, -0.5, 0.5) : cartDir * 0.35;
     bob.twirl += (face - bob.twirl) * Math.min(1, dt * 12);
     // side on, his easy slouch reads as falling over backwards: he is tipped forward the way he faces, more when he runs
-    h.tip += ((BF.ground ? (moving ? 0.08 + Math.abs(bob.twirl) * 0.16 : STAND_TIP) : 0.1) - h.tip) * Math.min(1, dt * 12); if (Math.abs(h.tip) < 0.004) h.tip = 0;
+    const picD = !!(bob as any).nodes?.Dad_pic;   // Luke 2026-12-06 ("leaning forward when running and fighting the boss"): the picture Dad stands straight, so he runs and jumps upright too
+    h.tip += ((BF.ground ? (moving ? (picD ? STAND_TIP : 0.08 + Math.abs(bob.twirl) * 0.16) : STAND_TIP) : (picD ? STAND_TIP : 0.1)) - h.tip) * Math.min(1, dt * 12); if (Math.abs(h.tip) < 0.004) h.tip = 0;
   } else { h.tip = 0; h.ov = null; bob.play('fall', 0.1); (bob as any).airVy = B.vy; }
   camTargetY = F + halfH - BOSS_FLOOR;
   level.target.x = B.x; level.target.y = B.y; level.view.x = camera.position.x; level.view.y = camera.position.y; level.view.d = camera.position.z;
@@ -5375,6 +5395,7 @@ const NAP_POSE: Record<string, [number, number, number]> = { UpperLeg_L: [-0.9, 
 let WNAP: null | { t: number; F: number; st: 0 | 1 | 2 | 3; said: number; zN: number; lift: number } = null;
 /** how far his hips drop from standing to sat on the floor (measured by eye on the picture Dad; tuned with tools/solo18 view nap()) */
 const NAP_DROP = 0.72;
+const WIN_NAP = params.has('winnap');
 function napStart(F: number) {
   WNAP = { t: 0, F, st: 0, said: 0, zN: 0, lift: 0 };
   B.vx = 0; B.vy = 0; B.y = F; hold = null; kickT = 0; FB.length = 0;
@@ -5388,9 +5409,21 @@ function napStep(dt: number) {
     // stood, a breath, then down he goes
     h.ov = BF.stand; h.ovW = 1; h.play('idle', 0.2); h.airVy = null; bob.twirl += (0 - bob.twirl) * Math.min(1, dt * 6);
     n.said = 1;
-    if (t > 0.8) { n.st = 1; n.t = 0; audio.flump(); bob.kick(4); }
+    if (t > 0.8) { n.st = 1; n.t = 0; if (WIN_NAP) { audio.flump(); bob.kick(4); } }
   } else if (n.st === 1) {
     // sat down on the cushion; out like a light
+    // Luke 2026-12-06: "just a small celebration and somebody tell your mother then we're out" -> no nap: her hand comes
+    // straight down for him where he stands (?winnap brings the nap back)
+    if (!WIN_NAP) {
+      h.ov = BF.stand; h.ovW = 1; h.play('idle', 0.2); h.airVy = null; bob.twirl += (0 - bob.twirl) * Math.min(1, dt * 6);
+      if (hand) {
+        if (!hand.g.visible) { hand.setWho('mom'); hand.g.visible = true; audio.whoosh(); H.dir = 1; H.pk = 0; H.t = 0; H.hx = B.x; H.y = camY + halfH; }
+        const d = ss(t / 1.0);
+        pinchHold(0); H.pk = 0; hand.pinch(0, time); (h as any).dangle = 0; if (undies) undies.visible = false;
+        hand.g.position.y += (1 - d) * 6;
+      }
+      if (t > 1.0 || !hand) { n.st = 2; n.t = 0; H.t = 0; h.ov = null; h.eyeShut = 1.3; hitStop = 0.09; shake = Math.max(shake, 0.3); vibrate(40); audio.twang(0.8); audio.clunk(); ev('pinch'); }
+    } else {
     const u = ss(t / 0.6);
     h.seat = 'dad'; h.ov = NAP_POSE; h.ovW = 1; h.eyeShut = t < 0.8 ? 0.5 : 0.1; h.lookAt = 0;
     bob.twirl += (0.55 - bob.twirl) * Math.min(1, dt * 5);
@@ -5412,11 +5445,12 @@ function napStep(dt: number) {
         heroSay(NAP_SAY.dad, 2.6, 0.5, 4);
       }
     }
+    }
   } else if (n.st === 2) {
     // up and out, hanging by his underpants
     H.t += dt; pinchHold(dt);
-    n.lift += dt * (1.5 + t * 6); B.y = F - NAP_DROP * Math.max(0, 1 - t * 3) + n.lift;
-    if (t > 2.9) { n.st = 3; levelWon = LV; WNAP = null; pinchOff(); if (hand) hand.g.visible = false; startOutro(); return; }
+    n.lift += dt * (1.5 + t * 6); B.y = F - (WIN_NAP ? NAP_DROP * Math.max(0, 1 - t * 3) : 0) + n.lift;
+    if (t > (WIN_NAP ? 2.9 : 1.8)) { n.st = 3; levelWon = LV; WNAP = null; pinchOff(); if (hand) hand.g.visible = false; startOutro(); return; }
   }
   camTargetY = F + halfH - BOSS_FLOOR + Math.max(0, n.lift - 1.5) * 0.6;
   level.target.x = B.x; level.target.y = B.y; level.view.x = camera.position.x; level.view.y = camera.position.y; level.view.d = camera.position.z;
