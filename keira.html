@@ -923,6 +923,10 @@
       radial-gradient(circle at 36% 28%, #ff8f7c, #d63c2c 62%, #8a1a12) !important;
     box-shadow: inset 0 0 0 .08em #6a120c, 0 1px 1px rgba(0,0,0,.25) !important; border-radius: 50% !important;
   }
+  /* Luke 2026-12-07: the flat buttons look exactly like the shiny red one in the climb (the same picture, coins.ts buttonPicURL) */
+  html[style*="--btn-img"] :is(.nut, #wallet .nut, .chip .nut, #shopBtn .nut, .shoprow .nut, .askc .nut, #goalChip .gi .nut, #spot .nut, .rrow .ic .nut, .shophead .nut) {
+    background: var(--btn-img) center / 100% 100% no-repeat !important; box-shadow: 0 1px 2px rgba(0,0,0,.4) !important;
+  }
 </style>
 
 <style id="pk">

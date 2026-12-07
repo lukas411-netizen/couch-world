@@ -616,7 +616,7 @@ export class Level {
   }
 
   addBolt(x: number, y: number, v: CoinValue = 1) {
-    const b = makePenny(x, y, v);
+    const b = makePenny(x, y, SOLO ? 1 : v);
     this.bolts.push(b);
     this.scene.add(b.m);
   }
@@ -683,7 +683,7 @@ export class Level {
   }
   // a coin, only if its spot is free (returns whether it was placed)
   tryBolt(x: number, y: number, v?: CoinValue) {
-    const val = v ?? this.coinValue(y), r = val === 25 ? 0.38 : 0.26;
+    const val: CoinValue = SOLO ? 1 : v ?? this.coinValue(y), r = val === 25 ? 0.38 : 0.26;   // Luke 2026-12-07: one kind of button only, the red one (no silver coins)
     if (!this.free(x, y, r)) return false;
     this.addBolt(x, y, val); this.claim(x, y, r);
     return true;
@@ -766,7 +766,7 @@ export class Level {
       else if (thing === 'battery') { type = 'moving'; look = 'battery'; w = 1.5; }
       else if (thing === 'slipper') { look = 'slipper'; w = 1.4; }
       else if (!four && this.weird && type === 'moving' && R() < 0.5) { look = 'card'; w = Math.max(w, 1.45); }
-      else if (!four && this.weird && type === 'crumble' && R() < 0.5) look = 'puff';
+      else if (!SOLO && !four && this.weird && type === 'crumble' && R() < 0.5) look = 'puff';   // Luke 2026-12-07: the only cheese puff is the one you pick up
       else if (this.weird && type === 'star') { look = 'breath'; w = Math.max(w, 1.7); }
       // a spring, a spoon or a dust bunny sometimes has a long empty stretch above it: only the bounce gets you there
       // round 30 (Luke: "when a monster appears lets not have any springs spawning nearby. you should have to maneuve around it")
