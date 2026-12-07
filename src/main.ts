@@ -932,7 +932,7 @@ function enterRoom() {
 // in the living room everybody has a layer, back to front: Iris, Mom, George and Lulu, Dad, and whoever is the star of the
 // Shop in front of them all. A layer is drawn as if it stood a foot nearer the camera than it does, so where two of them
 // overlap (an arm through a shoulder, a shoe through a head) the one in front simply covers the other, whole.
-const FAM_LAYER = [0, 2, 2, 1, 3];
+const FAM_LAYER = [0, 1, 1, 2, 3];   // Luke 2026-12-07: Lulu's hand went in front of Mom when she bounces: Mom is in front of Lulu now (was [0, 2, 2, 1, 3])
 function famLayers(on: boolean) {
   const d = Math.max(2, camera.position.distanceTo(new THREE.Vector3(0, ROOM_Y + 1, 0.3))), step = 0.3 * (0.1 / (d * d)) / 5.96e-8;
   kids.forEach((k, i) => {
@@ -3337,10 +3337,10 @@ function banterIdle(dt: number) {
   if (!SOLO || state !== 'title' || !inRoom || SP.on || sheetUp || jump || outro) { BT.idleT = Math.max(BT.idleT, 4); return; }
   if (performance.now() < BT.until) return;
   // between scenes Mom sometimes just closes her eyes for a few seconds
-  BT.eyesT -= dt; if (BT.eyesT <= 0) { BT.eyesT = 14 + Math.random() * 14; if (momEyesT <= 0 && BT.idleT > 4.5) momEyes(2.6 + Math.random() * 1.6); }
+  BT.eyesT -= dt; if (BT.eyesT <= 0) { BT.eyesT = 14 + Math.random() * 14; if (momEyesT <= 0 && BT.idleT > 2.5) momEyes(2.6 + Math.random() * 1.6); }
   BT.idleT -= dt; if (BT.idleT > 0) return;
   // ship plan B (Luke 2026-12-06 v1 answers): "talk on load then every 10-12 s" (was every 20 to 32 s)
-  BT.idleT = 10 + Math.random() * 2;
+  BT.idleT = 5 + Math.random();   // Luke 2026-12-07: "the banter is so good ... halve the interval" (was 10-12 s)
   const c = banterCtx(save.best, false), sc = banter.pick(banter.IDLE, c);
   if (sc) playScene(sc, c, 0, () => state === 'title' && inRoom && !SP.on && !sheetUp && !jump, 'idle-' + sc.id);
 }
@@ -5725,7 +5725,7 @@ function lmStep(alt: number, i: number) {
 let moteAcc = 0, lookIdx = -1;
 // climb background options for Luke to pick from (?bg=a, b or c): one plain fabric the whole climb, nothing drifting behind
 // d: the original floor-by-floor walls, just without the clutter; e: the couch's own buttoned back, in the family couch's tan; f: the family's rust corduroy
-const BG = (({ a: ['plainA', 1], b: ['plainB', 1], c: ['plainC', 1], d: [null, 0], e: ['tuft', 0xb5713a], f: ['plainF', 1] } as Record<string, [Pat | null, number]>)[(params.get('bg') ?? '').toLowerCase()]) ?? null;
+const BG = (({ a: ['plainA', 1], b: ['plainB', 1], c: ['plainC', 1], d: [null, 0], e: ['tuft', 0xb5713a], f: ['plainF', 1] } as Record<string, [Pat | null, number]>)[(params.get('bg') ?? (SOLO ? 'd' : '')).toLowerCase()]) ?? null;   // Luke 2026-12-07 picked D: the old walls, no clutter. ?bg=old brings the clutter back
 function lookStep(dt: number, alt: number, i: number) {
   if (!couchWall || !wall2) return;
   if (BG && !inRoom) for (const p of (scenery as WeirdScenery).pieces) p.obj.visible = false;
