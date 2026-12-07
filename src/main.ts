@@ -1397,7 +1397,7 @@ function play(who?: number, daily?: boolean, now = false) {
   audio.setIntensity(1);
   audio.click();
   if (state === 'over') toTitle();
-  outro = null; levelWon = null; levelDoneT = 0;
+  outro = null; levelWon = null; levelDoneT = 0; OPEN.t = 0; OPEN.n = 0;
   if (SOLO) {
     // out of the living room and onto the big sofa at the bottom of the couch (or, by the elevator, at a 500 m mark)
     setupRun(dailyRun ? 0 : BOSS_LINK ? BOSS_MARKS[0] - 6 : Number(params.get('from')) || liftNow());   // ?boss: just under the boss. A boss beaten since the game was opened: from its cushion
@@ -4515,6 +4515,19 @@ function fluffPoof(p: Platform) {
   particles.emit(p.x, p.y, 0.2, 10, { color: [0xb5713a, 0x8a5a30], speed: 2.4, up: 1.2, size: 0.09, life: 0.7, spread: p.w * 0.4 });
   heroSayOnce('fluff', ['A puff of fluff!', 'Huh. Fluff.', 'That one was mended.'], 0.15, 0.12);
 }
+// Luke 2026-12-06: "in the beginning of the jump session he should have some funny observations about where he is. it's not
+// every day you just open a portal into the back of your couch." Two a climb, early on, going round the list (saved, so a
+// new climb starts where the last one left off). Luke kept these nine of twelve drafts.
+const OPEN_LINES = ['So this is where the remote goes.', "There's weather in here.", 'Smells like 1987.', 'Nobody vacuums down here. I respect that.',
+  'Eleven years in this house. Never seen this room.', "Buttons. So that's where they all went.", "If I'm not back by supper, I live here now.",
+  'Every couch I ever sat on. They\'re all in here.', "Huh. Gravity's optional."];
+const OPEN = { t: 0, n: 0 };
+function openStep(dt: number) {
+  OPEN.t += dt; if (OPEN.n >= 2 || HS.t > 0) return;
+  if (OPEN.t < (OPEN.n === 0 ? 2.5 : 11)) return;
+  let k = 0; try { k = Number(localStorage.getItem('cw.open.v1')) || 0; localStorage.setItem('cw.open.v1', String(k + 1)); } catch { /* storage blocked */ }
+  OPEN.n++; heroSay(OPEN_LINES[k % OPEN_LINES.length], 3.6);
+}
 function heroSayStep(dt: number) {
   if (!HS.el || HS.t <= 0) return;
   HS.t -= dt; if (HS.t <= 0 || state !== 'play') { HS.t = 0; HS.el.classList.remove('on'); }
@@ -5633,6 +5646,7 @@ function updateCamera(dt: number) {
     camera.position.lerp(new THREE.Vector3(pitCam.x * 0.75, pitCam.top + 1.35, d), z); look.lerp(new THREE.Vector3(pitCam.x * 0.75, pitCam.top + 1.05, 0), z);
   } else if (!pit) pitZoom = 0;
   heroSayStep(dt);
+  if (SOLO && state === 'play' && !inRoom && !BOSS) openStep(dt);
   if (DBG_BOX) boxDraw();
   if (SOLO && room && inRoom) famLayers(true);
   shake *= Math.exp(-dt * 9);
