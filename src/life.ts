@@ -545,8 +545,46 @@ export function lifeBoxes(h: Hazard): Box[] {
   return out;
 }
 /** r picks how a floating one drifts: a little side to side, or a little up and down (never across the whole screen) */
+// Luke 2026-12-07 ("what makes that red button look so good ... the light just bouncing right off it. can we give the enemies that
+// makeover too?"): the red button's trick, minus its halo (a halo says "pick me up"). Glossy lacquer so the room's light makes a
+// hot spot and a bright edge, a little light of its own so it never sinks into the dark wall, and a star glint that winks now and
+// then. Painted faces and printed words (anything with a picture on it) and the flat eyes are left as they are, so they stay readable.
+const shined = new WeakMap<THREE.Material, THREE.Material>();
+let starT: THREE.Texture | undefined;
+export function shine(g: THREE.Object3D) {
+  g.traverse((o) => {
+    const m = o as THREE.Mesh; if (!m.isMesh) return;
+    const swap = (mt: THREE.Material) => {
+      const sm = mt as THREE.MeshStandardMaterial; if (!sm.isMeshStandardMaterial || sm.map) return mt;
+      let n = shined.get(mt); if (n) return n;
+      const c = sm.color.clone();
+      const pm2 = new THREE.MeshPhysicalMaterial({ color: c, roughness: Math.min(sm.roughness, 0.12), metalness: sm.metalness, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 2.6,
+        emissive: c, emissiveIntensity: Math.max(0.22, (sm.emissiveIntensity ?? 0) * (sm.emissive.equals(c) ? 1 : 0)), side: sm.side, transparent: sm.transparent, opacity: sm.opacity });
+      // the edge catches the light: a thin bright rim where the surface turns away from you (what makes the button read as lit)
+      pm2.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\n  float rimK = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.6);\n  totalEmissiveRadiance += vec3(1.0, 0.97, 0.9) * rimK * 0.95;'); };
+      pm2.customProgramCacheKey = () => 'shine-rim';
+      n = pm2; shined.set(mt, n); return n;
+    };
+    m.material = Array.isArray(m.material) ? m.material.map(swap) : swap(m.material);
+  });
+  starT ??= (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!; x.translate(32, 32); x.fillStyle = '#fff';
+    for (let k = 0; k < 2; k++) { x.rotate(Math.PI / 2 * k); x.beginPath(); x.moveTo(0, -30); x.quadraticCurveTo(2.5, -2.5, 30, 0); x.quadraticCurveTo(2.5, 2.5, 0, 30); x.quadraticCurveTo(-2.5, 2.5, -30, 0); x.quadraticCurveTo(-2.5, -2.5, 0, -30); x.fill(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const b = new THREE.Box3().setFromObject(g), st = new THREE.Sprite(new THREE.SpriteMaterial({ map: starT, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false, opacity: 0 }));
+  st.name = 'star'; st.userData.box = [b.min.x, b.max.x, b.min.y, b.max.y, b.max.z]; st.userData.t = Math.random() * 3; st.position.set(b.min.x + (b.max.x - b.min.x) * 0.3, b.min.y + (b.max.y - b.min.y) * 0.8, b.max.z + 0.02); g.add(st);
+}
+/** the glint: every couple of seconds a star flares on an upper corner of the hassle and is gone */
+export function shineStep(g: THREE.Object3D, dt: number) {
+  const st = g.getObjectByName('star') as THREE.Sprite | undefined; if (!st) return;
+  const t = (st.userData.t += dt), P = 2.3, u = (t % P) / 0.45, on = u < 1 ? Math.sin(Math.PI * u) : 0, [x0, x1, y0, y1, z] = st.userData.box;
+  (st.material as THREE.SpriteMaterial).opacity = on * 0.9; (st.material as THREE.SpriteMaterial).rotation = t * 1.4; st.scale.setScalar(0.08 + on * 0.3);
+  if (u < 0.05) { const k = (Math.floor(t / P) * 0.61) % 1; st.position.set(x0 + (x1 - x0) * (0.2 + 0.6 * k), y0 + (y1 - y0) * (0.62 + 0.3 * ((k * 1.7) % 1)), z + 0.02); }
+}
+const SHINE = typeof location !== 'undefined' && new URLSearchParams(location.search).has('shine');   // picture test first: ?shine turns it on
 export function makeLife(d: LifeDef, p: Platform | null, x: number, y: number, range: [number, number], r = Math.random()): Hazard {
   const t = d.make(), m = new THREE.Group(), k = kOf(d);
+  if (SHINE) shine(t.g);
   t.g.scale.setScalar(k); t.g.position.y = -d.mid * k; m.add(t.g);
   const P = t.parts; P.model = t.g;
   if (p) { x = p.x; y = p.y + 0.17 + d.mid * k; }
@@ -560,6 +598,7 @@ const SIZE = 1.0, kOf = (d: LifeDef) => (d.k ?? 1) * SIZE;   // round 26 (Luke: 
 const DEF: Record<string, LifeDef> = Object.fromEntries(LIFE.map((d) => [d.id, d]));
 export function updateLife(h: Hazard, dt: number): boolean {
   if (h.kind !== 'life' || !h.life || !h.parts) return false;
+  if (h.parts.model) shineStep(h.parts.model, dt);
   const d = DEF[h.life], P = h.parts, dir = Math.sign(h.vx) || 1; let lift = 0;
   if (d.mode === 'sit') {
     // the vacuum: the canister shudders on its seat, the hose swings over the top from side to side like a wiper
