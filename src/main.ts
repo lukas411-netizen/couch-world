@@ -567,7 +567,7 @@ const FLAT: Record<string, { spring?: number; creature?: any; thing?: string; si
 const level = new Level(scene, () => playHalfW);
 // Level 1's three mini bosses (Luke 2026-12-07, flat pictures that move: minis.ts). Only on level 1 for now; ?nominis turns them off.
 Object.assign(LIFE_WORD, MINI_WORD);
-const minis = new Minis(scene, LVL.MINI_M, METERS); (window as any).__minis = minis; (window as any).__world = level; (window as any).__cam = () => camY;
+const minis = new Minis(scene, LVL.MINI_M, METERS); (window as any).__minis = minis; (window as any).__world = level; (window as any).__cam = () => camY; (window as any).__dadAt = () => toScreen(B.x, B.y + 0.8); (window as any).__climbing = () => state === 'play' && !pit && !rst && dead <= 0 && B.y > run.base + 3; (window as any).__die = () => { const h = level.hazards.find((q) => q.alive && q.life) ?? ({ kind: 'life', life: 'garbage', x: B.x + 0.5, y: B.y, vx: 0, m: new THREE.Group(), alive: true, t: 0, range: [0, 0] } as Hazard); killedBy({ ...h, x: B.x + 0.6, y: B.y + 0.5 }); };
 if (SOLO) preloadMinis();
 level.weird = BDAY;
 if (SOLO) level.bias = (m) => FLAT[FLOORS[floorAt(m)].kind] ?? FLAT.none;
@@ -2144,6 +2144,7 @@ function cameOut() { return !!outro && !outro.spit; }
 const SPIT_DARK = 0.42, SPIT_POP = 1.22, SPIT_END = 2.45;
 function startSpit() {
   if (dead > 0) { dead = 0; bob.spin = 0; }
+  if (DX.stars) DX.stars.visible = false; if (DEATH) { const hb = bob as any; hb.dadRoll = 0; hb.twirl = 0; hb.eyeShut = null; hb.squashOv = null; }
   outro = { t: 0, who: Math.max(0, kids.indexOf(bob as Buddy)), lit: false, landed: false, spit: true };
   state = 'out'; hold = null; endRide(); shove = 0; geoOff();
   audio.fall(); vibrate(60); fadeEl?.classList.add('on');
@@ -4468,6 +4469,40 @@ function hitHazard(h: Hazard, stomp?: boolean) {
  *  drops out of the bottom of the picture (the rest stop's one dream restart still counts). */
 const STOMP_LOW = -0.3;   // coming down with his feet anywhere in the top two thirds of a creature is a stomp (generous on purpose)
 const HIT_WORD: Record<string, string> = { lightning: 'ZAPPED!', snapper: 'CHOMP!', moth: 'MOTHED!', peeper: 'DUSTED!', brick: 'BONK!', crayon: 'SCRIBBLED!', crumb: 'CRUNCH!', sock: 'SOCKED!', ball: 'BOWLED OVER!' };
+// Luke 2026-12-07: "same when the player dies .. not sure what to do when the player [dies] by just coming into contact with an
+// enemy". Three ways to go, to film and pick from (?death=a|b|c); none is the default until he picks.
+//   a STIFF AS A BOARD: he freezes mid air, goes rigid and tips over like a plank, stars round his head, then drops.
+//   b LET THE AIR OUT: he hangs there and sags like a pool toy with a slow leak, eyes shut, "Five more minutes.", then drifts down.
+//   c BONKED: a white flash, his cap pops off, he spins like a top, then falls flat.
+const DEATH = params.get('death') as 'a' | 'b' | 'c' | null;
+const DX = { t: 0, dir: 1, stars: null as THREE.Group | null };
+function deathStars() {
+  if (DX.stars) return DX.stars;
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!; g.translate(32, 32); g.fillStyle = '#ffe14a'; g.strokeStyle = '#5a3b00'; g.lineWidth = 4; g.beginPath();
+  for (let i = 0; i < 10; i++) { const r = i % 2 ? 12 : 28, a = -Math.PI / 2 + i * Math.PI / 5; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); g.stroke();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const grp = new THREE.Group();
+  for (let i = 0; i < 3; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); sp.scale.setScalar(0.5); sp.renderOrder = 90; grp.add(sp); }
+  grp.visible = false; scene.add(grp); return (DX.stars = grp);
+}
+function deathStep(dt: number) {
+  const t = (DX.t += dt), hb = bob as any, st = deathStars();
+  const orbit = (y: number) => { st.visible = true; st.children.forEach((c, i) => { const a = t * 6 + i * Math.PI * 2 / 3; c.position.set(B.x + Math.cos(a) * 0.45, y + Math.sin(a) * 0.12, 0.6 + Math.sin(a) * 0.1); }); };
+  if (DEATH === 'a') {
+    const hang = 0.75;
+    if (t < hang) { B.vy = 0; B.vx = 0; const u = Math.min(1, t / 0.28); hb.flailRoll = 0; hb.dadRoll = DX.dir * 1.45 * (u * u * (3 - 2 * u)) + (u >= 1 ? Math.sin(t * 30) * 0.03 * (1 - (t - 0.28) / 0.47) : 0); bob.spin = 0; orbit(B.y + 1.3 - u * 0.5); hb.eyeShut = 0.1; }
+    else { B.vy -= G * 1.2 * dt; hb.dadRoll = DX.dir * 1.45; orbit(B.y + 0.8); }
+  } else if (DEATH === 'b') {
+    const hang = 1.0, u = Math.min(1, t / hang), e = u * u * (3 - 2 * u);
+    hb.eyeShut = 0.12; bob.spin = 0;
+    hb.squashOv = -0.45 * e + 0.05 * Math.sin(t * 22) * (1 - u);
+    if (t < hang) { B.vy = 0.6 * (1 - u); B.vx = 0; hb.dadRoll = Math.sin(t * 9) * 0.06; }
+    else { B.vy = -3.2; B.x += Math.sin(t * 3.2) * dt * 1.6; hb.dadRoll = Math.sin(t * 3.2) * 0.35; }
+  } else if (DEATH === 'c') {
+    if (t < 0.12) { B.vy = 0; B.vx = 0; }
+    else if (t < 0.9) { B.vy = Math.max(B.vy - G * 0.6 * dt, -2); hb.twirl += dt * (26 - t * 20); orbit(B.y + 1.6); }
+    else { B.vy -= G * 1.4 * dt; hb.twirl += dt * 6; bob.spin += dt * 4 * DX.dir; orbit(B.y + 1.2); }
+  }
+}
 function killedBy(h: Hazard) {
   if (dead > 0) return;
   dead = 0.0001; ev('hurt:' + (h.life ?? h.kind)); ev('dead'); rollBreak();
@@ -4480,6 +4515,12 @@ function killedBy(h: Hazard) {
   if (kickEl) show(kickEl, false);
   audio.caught(); shake = 0.55; vibrate(120); hitStop = 0.14;
   pop((h.life ? LIFE_WORD[h.life] : h.armed ? 'POKED!' : HIT_WORD[h.kind]) ?? 'OOF!', 'boing', toScreen(B.x, B.y + 2.2));
+  if (DEATH) {
+    DX.t = 0; DX.dir = Math.sign(B.x - h.x) || 1; hitStop = 0.2;
+    if (DEATH === 'a') { heroSay('...Fine.', 2.2, 0.5); }
+    if (DEATH === 'b') { heroSay('Five more minutes.', 2.6, 0.3); audio.sfx('sock', 1, 1, 1); }
+    if (DEATH === 'c') { flash(); B.vy = 7; hatOff(); heroSay('Ow. My everything.', 2.4, 0.6); particles.emit(B.x, B.y + 1.4, 0.4, 20, { color: [0xffffff, 0xffe14a], speed: 7, size: 0.12, life: 0.5 }); }
+  }
   particles.emit(B.x, B.y + 0.7, 0.2, 22, { color: [0xffe14a, 0xffffff, 0xff5a4a], speed: 6.5, size: 0.11, life: 0.5 });
 }
 /** round 21 (Luke: "sometimes when i hit the side of a hassle nothing happens"): the hassle's own shape, slice by slice
@@ -5198,7 +5239,7 @@ function step(dt: number) {
         B.float -= dt;
         B.vy = Math.max(B.vy - G * 0.25 * dt, -1.5);
         if (B.float <= 0) { bubble.visible = false; audio.pop(); particles.emit(B.x, B.y + 0.7, 0, 18, { color: [0xff7fc8, 0xffc2e4, 0xffffff], speed: 5, size: 0.1, life: 0.5 }); }
-      } else if (dead > 0) { dead += dt; B.vy -= G * 1.5 * dt; bob.spin += dt * 7 * (Math.sign(B.vx) || 1); }
+      } else if (dead > 0) { dead += dt; if (DEATH) deathStep(dt); else { B.vy -= G * 1.5 * dt; bob.spin += dt * 7 * (Math.sign(B.vx) || 1); } }
       else { const g = G * (curse.kind === 'floaty' ? 0.55 : 1) * (SOLO && B.vy < 0 && !pound ? me().fall : 1); B.vy -= reachG(g) * dt * vt; }
       B.y += B.vy * dt * vt;
     }

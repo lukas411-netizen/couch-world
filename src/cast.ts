@@ -486,6 +486,7 @@ export class CastHero {
   seatW = 1;
   lookAt = 0;         // head turn while seated, radians (+ = to her left, the viewer's right)
   eyeSide = 0; private eyeWas = 0; private eyeGap = 0;
+  squashOv: number | null = null;
   eyeShut: number | null = null;   // hold the eyelids here (1 open .. 0.1 shut) instead of blinking
   private seatLayer() {
     const k = this.seat; if (!k) return;
@@ -908,7 +909,7 @@ export class CastHero {
     const k = 260, damp = 14;
     this.squashV += (-k * this.squash - damp * this.squashV) * dt;
     this.squash += this.squashV * dt;
-    const sq = THREE.MathUtils.clamp(this.squash, -0.4, 0.55);
+    const sq = this.squashOv ?? THREE.MathUtils.clamp(this.squash, -0.4, 0.55);   // squashOv: held squashed (a death that lets the air out of him)
     this.nodes.Root?.scale.set(1 - sq * 0.4, 1 + sq, 1 - sq * 0.4);
     const pw = this.punchW, fpw = this.flopW, mr = this.moveRoll;
     if (fpw > 0.01 && this.model) {
