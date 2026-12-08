@@ -40,6 +40,8 @@ export interface LevelKit {
   breakPoof: { colors: number[]; lines: string[] } | null;
   /** Dad's one line when he sits down at a rest stop (every 500 m). null = level 1's floor scenes and couch lines (banter.ts PIT) */
   restLines: string[] | null;
+  /** true: the old floor names ("SOCK COUNTRY", "THE CRUMB LAYER"...) pop up as he climbs. Level 1's only */
+  floorNames: boolean;
   /** the one storm a level gets (wind, drops, strikes), or null */
   storm: StormKit | null;
   /** after the boss: Dad naps on the floor cushion, Mom calls down twice, yanks him out, he says his line */
@@ -52,7 +54,7 @@ const ANY_REST = ['Just resting my eyes.', "Nobody tell your mother I sat down."
 const ANY_WIN = { mom1: 'Honey? Where did you go?', mom2: 'I can see your socks.', dad: 'I was resting my eyes.', yank: 'I can taste the elastic.' };
 
 export const BLANK: LevelKit = {
-  n: 0, seats: '', wall: null, hassles: 1, minis: null, story: '', startLines: [], openLines: ANY_OPEN, breakPoof: null, restLines: ANY_REST, storm: null, win: ANY_WIN,
+  n: 0, seats: '', wall: null, hassles: 1, minis: null, story: '', startLines: [], openLines: ANY_OPEN, breakPoof: null, restLines: ANY_REST, floorNames: false, storm: null, win: ANY_WIN,
 };
 
 const KITS: Record<number, LevelKit> = {
@@ -66,7 +68,7 @@ const KITS: Record<number, LevelKit> = {
       'Eleven years in this house. Never seen this room.', "Buttons. So that's where they all went.", "If I'm not back by supper, I live here now.",
       "Every couch I ever sat on. They're all in here.", "Huh. Gravity's optional."],
     breakPoof: { colors: [0xffffff, 0xf6efe2, 0xe8dfd0], lines: ['A puff of fluff!', 'Huh. Fluff.', 'That one was mended.'] },
-    restLines: null,
+    restLines: null, floorNames: true,
     // ship plan C (Luke's v1 answers): wind = the furnace, rain = Dad's spilled pop, lightning warns and shows where it hits
     storm: { banner: 'THE FURNACE KICKED ON', startLines: ['Furnace kicked on. There goes forty bucks.', 'Who touched the thermostat?'],
       laterLines: ['Is that my pop?', 'That was a full pop.', 'Somebody knocked my pop over. I know who.'],
@@ -82,6 +84,7 @@ const KITS: Record<number, LevelKit> = {
       'I remember this party. Barely.', "So that's where the toothpicks go.", 'Good crackers. Stale. But good.',
       "If anyone asks, I'm at a party.", 'Somebody brought a pickle tray. To Christmas.'],
     breakPoof: { colors: [0xf1d9a0, 0xd9a85a, 0xfff3d0], lines: ['Crumbs.', 'Stale.', 'That one was a saltine.'] },
+    floorNames: false,
     restLines: ['Just resting my eyes.', 'Is this a crumb? Is this MY crumb?', 'Somebody left a toothpick. In me.', 'Nobody tell your mother I sat down.',
       "I'm not lost. I'm at a party.", 'This cracker has seen things.', 'Pass the dip. No. Nobody pass anything.', 'Most exercise I\'ve had since the wedding.'],
     // Luke's v1 answers: "No wind/rain: something else that fits the scene". The party's bubbly: fizz floats up through the

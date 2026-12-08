@@ -53,6 +53,9 @@ const mlog = (...a: unknown[]) => { const g = globalThis as any; const l = (g.__
 interface PartDef { id: string; x: number; y: number; w: number; h: number; px: number; py: number; z: number }
 interface Sheet { w: number; h: number; legTop: number; bands: [number, number, number, number][]; parts: PartDef[] }
 const TALL = 3.3;   // world units, feet to top of the picture (a plain hassle is about 1)
+/** each mini's size against TALL (hit boxes follow, they are cut from the same picture). Luke 2026-12-08: "the olive is huge ..
+ *  make him about 50%". The nib and pickle are bar snacks too, so they come down with him */
+const SIZE: Partial<Record<MiniId, number>> = { olive: 0.5, nib: 0.6, pickle: 0.75 };
 const BASE = (() => { try { return (import.meta as any).env?.BASE_URL ?? '/'; } catch { return '/'; } })();
 const sheets: Partial<Record<MiniId, Promise<{ sheet: Sheet; tex: Record<string, THREE.Texture> }>>> = {};
 function load(id: MiniId) {
@@ -126,7 +129,7 @@ class Mini {
   blinkT = 1.5 + Math.random() * 2; blink = 0; look = new THREE.Vector2(); said = false; tauntT = 3; squash = 0; squashV = 0; flash = 0;
   born = 0; koV = new THREE.Vector2(); shots: Shot[] = []; lidOut = false; sockN = 0;
   constructor(public id: MiniId, sheet: Sheet, tex: Record<string, THREE.Texture>) {
-    const u = (this.u = TALL / sheet.h); this.W = sheet.w * u; this.legTop = (sheet.h - sheet.legTop) * u;
+    const tall = TALL * (SIZE[id] ?? 1); this.H = tall; const u = (this.u = tall / sheet.h); this.W = sheet.w * u; this.legTop = (sheet.h - sheet.legTop) * u;
     this.bands = sheet.bands.map(([x0, y0, x1, y1]) => [(x0 - sheet.w / 2) * u, (sheet.h - y1) * u, (x1 - sheet.w / 2) * u, (sheet.h - y0) * u]);
     this.root.add(this.face); this.upper.position.y = this.legTop; this.face.add(this.upper);
     const at = (px: number, py: number): [number, number] => [(px - sheet.w / 2) * u, (sheet.h - py) * u];

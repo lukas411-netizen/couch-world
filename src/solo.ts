@@ -115,9 +115,9 @@ export function goalsDone(g = goalsLoad()) { return FLOORS.filter((f, i) => g[i]
 
 // ---------------------------------------------------------------- settings (the standalone has its own page for these)
 const SET = 'settings.v1';
-export interface Settings { sound: boolean; music: boolean }
+export interface Settings { sound: boolean; music: boolean; buzz: boolean }
 export function settingsLoad(): Settings {
-  try { const s = JSON.parse(localStorage.getItem(SET) || 'null'); if (s && typeof s === 'object') return { sound: s.sound !== false, music: s.music !== false }; } catch { /* storage blocked */ }
-  return { sound: true, music: true };
+  try { const s = JSON.parse(localStorage.getItem(SET) || 'null'); if (s && typeof s === 'object') return { sound: s.sound !== false, music: s.music !== false, buzz: s.buzz !== false }; } catch { /* storage blocked */ }
+  return { sound: true, music: true, buzz: true };
 }
 export function settingsStore(s: Settings) { try { localStorage.setItem(SET, JSON.stringify(s)); } catch { /* storage blocked */ } }

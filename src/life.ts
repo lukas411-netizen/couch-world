@@ -501,7 +501,7 @@ export const LIFE: LifeDef[] = [
   { id: 'dishes', make: dishes, mode: 'walk', from: 575, word: 'YOUR TURN!', speed: 0.45, mid: 0.62, k: 0.85 },
   { id: 'engine', make: checkEngine, mode: 'float', from: 700, word: 'CHECK ENGINE!', speed: 1.0, mid: 0.66 },
   // level 2 only
-  { id: 'onion', make: sweetOnion, mode: 'walk', from: 0, word: 'TEARS!', speed: 0.4, mid: 0.5, lv: 2 },
+  { id: 'onion', make: sweetOnion, mode: 'walk', from: 0, word: 'TOO SWEET!', speed: 0.4, mid: 0.5, lv: 2 },
   { id: 'pig', make: pigBlanket, mode: 'hop', from: 0, word: 'TUCKED IN!', speed: 0.6, mid: 0.5, lv: 2 },
 ];
 /** how often each one makes its noise while it is on screen (seconds) */

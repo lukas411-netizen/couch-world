@@ -879,7 +879,7 @@ function tip(id: string) { return TIPS[id]; }   // playthrough round 4: Mila kic
 const moveWord = () => (SOLO ? ({ iris: 'kick', lulu: 'kick', george: 'zoom', mom: 'twirl', dad: 'move' } as Record<string, string>)[meId()] : 'kick');
 function setWallet() { ui.wallet.textContent = String(save.bolts); }
 function show(el: HTMLElement, on: boolean) { el.classList.toggle('hidden', !on); }
-function vibrate(ms: number) { try { navigator.vibrate?.(ms); } catch { /* not supported */ } }
+function vibrate(ms: number) { if (SOLO && !settingsLoad().buzz) return; try { navigator.vibrate?.(ms); } catch { /* not supported */ } }
 
 // ---------------------------------------------------------------- run control
 function toTitle() {
@@ -1421,7 +1421,7 @@ function play(who?: number, daily?: boolean, now = false) {
     B.y = run.base; startCloud.position.set(0, run.base - 0.62, 0); startCloud.visible = true;
     camBlend = 0; camBlendTarget = 0; camY = camTargetY = run.base + 3.5; runGoals = []; openAtStart = canList(); askDone = false; sneezeN = 0; r17Reset(); pitReset();
     stageShown = meta.stageAt(run.startM); stormSaid = false; twistReset();
-    if (run.startM > 0) setTimeout(() => pop(zoneOf(run.startM).name.toUpperCase(), 'zone', { x: VW() / 2, y: window.innerHeight * 0.3 }), 500);
+    if (run.startM > 0 && LK().floorNames) setTimeout(() => pop(zoneOf(run.startM).name.toUpperCase(), 'zone', { x: VW() / 2, y: window.innerHeight * 0.3 }), 500);
     if (dailyRun) setTimeout(() => pop("TODAY'S COUCH", 'zone', { x: VW() / 2, y: window.innerHeight * 0.3 }), 500);
   } else run.base = 0;
   state = 'launch';
@@ -2026,7 +2026,8 @@ function showRecap(score: number, isBest: boolean, prevBest: number) {
   if (SOLO) {
     const gapEl = $('overGap'), cands: { d: number; from: number; to: number; label: string }[] = [];
     if (!isBest && prevBest > score) cands.push({ d: prevBest - score + 1, from: 0, to: prevBest + 1, label: 'beats your best' });
-    if (nz) cands.push({ d: nz.m - score, from: zone.m, to: nz.m, label: `to <b>${nz.name}</b>` });
+    if (nz && LK().floorNames) cands.push({ d: nz.m - score, from: zone.m, to: nz.m, label: `to <b>${nz.name}</b>` });
+    else if (!LK().floorNames) { const st = levelStop(score); if (st) cands.push({ d: st.m - score, from: st.from, to: st.m, label: `to <b>${st.name}</b>` }); }
     if (meta.upLevel('lift') && bossCp > 0) { const stop = (Math.floor(score / 500) + 1) * 500; if (stop > bossCp && stop < END_M && stop > Math.max(prevBest, score)) cands.push({ d: stop - score, from: stop - 500, to: stop, label: `to a new elevator stop at <b>${stop.toLocaleString('en-US')} m</b>` }); }
     cands.sort((a, b) => a.d - b.d);
     const c = cands[0], past = isBest && prevBest >= 30 ? score - prevBest : 0;
@@ -2040,7 +2041,7 @@ function showRecap(score: number, isBest: boolean, prevBest: number) {
     }
   }
   const firstTime = isBest && zone.m > 0 && prevBest < zone.m;
-  $('overZone').innerHTML = cameOut() && levelWon ? `<b>${levelWon.bossName}</b> is done.` : cameOut() ? 'All the way up and out of the couch.' : firstTime ? `You made it to <b>${zone.name}</b> for the first time!` : `You climbed to <b>${zone.name}</b>.`;
+  $('overZone').innerHTML = cameOut() && levelWon ? `<b>${levelWon.bossName}</b> is done.` : cameOut() ? 'All the way up and out of the couch.' : !LK().floorNames ? `You climbed <b>${score} m</b> of ${LV.name}.` : firstTime ? `You made it to <b>${zone.name}</b> for the first time!` : `You climbed to <b>${zone.name}</b>.`;
   // what came back with you, one row at a time
   const rows = $('overRows'); rows.innerHTML = '';
   let i = 2;
@@ -3623,6 +3624,9 @@ const STORM = { k: 0, next: 3.5, warn: 0, x: 0, bolt: 0, far: 5, rainT: 0, flash
 const rainG = new THREE.Group(); scene.add(rainG); rainG.visible = false;
 const rainM = new THREE.MeshBasicMaterial({ color: 0xf0c45a, transparent: true, opacity: 0, depthWrite: false, fog: false });
 for (let i = 0; i < 70; i++) { const d = new THREE.Mesh(new THREE.PlaneGeometry(0.028, 0.5 + Math.random() * 0.4), rainM); d.position.set((Math.random() * 2 - 1) * 6, Math.random() * 16 - 8, 0.4 + Math.random() * 1.2); rainG.add(d); }
+// a level whose storm rises (level 2's bubbly) gets fizz: little round bubbles of three sizes, not streaks
+const BUBBLE_GEO = [0.05, 0.08, 0.12].map((r) => new THREE.RingGeometry(r * 0.62, r, 14));
+function rainShape(bubbles: boolean) { rainG.children.forEach((d, i) => { const m = d as THREE.Mesh; m.userData.line ??= m.geometry; m.geometry = bubbles ? BUBBLE_GEO[i % 3] : m.userData.line; }); }
 const warnM = new THREE.MeshBasicMaterial({ color: 0xfff2a0, transparent: true, opacity: 0, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
 const warnStrip = new THREE.Mesh(new THREE.PlaneGeometry(STORM_HALF * 2, 60), warnM); warnStrip.visible = false; scene.add(warnStrip);
 const boltCore = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1, depthWrite: false, fog: false });
@@ -3652,7 +3656,7 @@ const BOLT_SVG = '<svg viewBox="0 0 24 24"><path d="M13.5 1 4 13.5h6.5L8.5 23 20
 const CORK_SVG = '<svg viewBox="0 0 24 24"><path d="M7 2h10l-1.4 14H8.4z" style="fill:#d9a066"/><path d="M6 15h12v4.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19.5z" style="fill:#f3e2b8"/></svg><i></i>';
 let stormKitOn = '';
 function stormLook(sk: NonNullable<ReturnType<typeof LK>['storm']>) {
-  stormDom(); rainM.color.set(sk.rain); boltCore.color.set(sk.core); boltGlow.color.set(sk.glow);
+  stormDom(); rainM.color.set(sk.rain); boltCore.color.set(sk.core); boltGlow.color.set(sk.glow); rainShape(sk.rise);
   if (stormEl) stormEl.style.background = sk.dim;
   if (boltSign && stormKitOn !== sk.strike) { stormKitOn = sk.strike; boltSign.innerHTML = sk.strike === 'cork' ? CORK_SVG : BOLT_SVG; }
   HIT_WORD.lightning = sk.hitWord;
@@ -3668,9 +3672,9 @@ function stormStep(dt: number, on: boolean) {
   if (STORM.k <= 0 && !on) { if (rainG.visible || boltG.visible) stormOff(); return; }
   stormDom(); const k = STORM.k;
   // rain: down fast, slanted by the gust that is blowing
-  rainG.visible = true; rainM.opacity = 0.5 * k; const slant = wind.dir * wind.env * 0.5;
+  rainG.visible = true; rainM.opacity = (LK().storm?.rise ? 0.8 : 0.5) * k; const slant = wind.dir * wind.env * 0.5;
   for (const d of rainG.children) {
-    const up = LK().storm?.rise; d.position.y += (up ? 9 : -24) * dt; d.position.x += slant * 24 * dt + (up ? Math.sin(time * 6 + d.id) * 0.02 : 0); d.rotation.z = slant;   // bubbles float up, pop falls
+    const up = LK().storm?.rise; d.position.y += (up ? 9 : -24) * dt; d.position.x += slant * 24 * dt + (up ? Math.sin(time * 6 + d.id) * 0.02 : 0); d.rotation.z = up ? 0 : slant;   // bubbles float up, pop falls
     if (d.position.y < camY - halfH - 1) { d.position.y = camY + halfH + 1 + Math.random() * 2; d.position.x = (Math.random() * 2 - 1) * 6; }
     if (up && d.position.y > camY + halfH + 1) { d.position.y = camY - halfH - 1 - Math.random() * 2; d.position.x = (Math.random() * 2 - 1) * 6; }
     if (d.position.y > camY + halfH + 4) d.position.y = camY + (Math.random() * 2 - 1) * halfH;
@@ -4325,19 +4329,25 @@ function openSheet(kind: 'floors' | 'box' | 'settings' | 'grown' | 'shop' | 'sec
   } else if (kind === 'settings') {
     title.textContent = 'Settings'; count.textContent = '';
     const st = settingsLoad();
-    const sw = (label: string, key: 'sound' | 'music') => {
+    const sw = (label: string, key: 'sound' | 'music' | 'buzz') => {
       const b = document.createElement('button'); b.className = 'srow sw' + (st[key] ? ' on' : ''); b.innerHTML = `<b>${label}</b><i><u></u></i>`;
       b.onclick = () => { st[key] = !st[key]; settingsStore(st); applySettings(); b.classList.toggle('on', st[key]); audio.click(); };
       body.appendChild(b);
     };
-    sw('Sounds', 'sound'); sw('Music', 'music');
+    sw('Sounds', 'sound'); sw('Music', 'music'); sw('Buzz (phones that shake)', 'buzz');
     const link = (label: string, sub: string, fn: () => void) => { const b = document.createElement('button'); b.className = 'srow'; b.innerHTML = `<b>${label}</b><small>${sub}</small>`; b.onclick = fn; body.appendChild(b); };
     link('Watch the story again', 'How the couch came to the house', () => { closeSheet(); startStory(); });
     link('For grown-ups', 'What this game does and does not do', () => openSheet('grown'));
+    // a fresh start for a new player on the same device (family testers pass the phone round). Asks twice, nothing else wipes saves
+    link('Start over', 'Wipe levels, buttons and best heights on this device', () => {
+      if (!confirm('Start Couch World over from level 1? Your levels, buttons and best heights on this device will be wiped.')) return;
+      try { for (const k of Object.keys(localStorage)) if (k.startsWith('cw.') || k === 'levels.v1' || k.startsWith('boostbob.') || k.startsWith('keiramila.')) localStorage.removeItem(k); } catch { /* storage blocked */ }
+      location.reload();
+    });
   } else {
     title.textContent = 'For grown-ups'; count.textContent = '';
     const d = document.createElement('div'); d.className = 'grown';
-    d.innerHTML = `<p><b>No ads.</b> Not one, anywhere.</p><p><b>Nothing to buy with real money.</b> The shirts cost buttons found down the couch, and buttons are never for sale.</p><p><b>Nothing collected.</b> No account, no tracking. Scores and finds stay on this device.</p><p><b>Plays offline.</b> Once it is on the device it needs no internet.</p><p class="fine">Couch World. Tilt or drag to steer, tap for your move. A family made this for their own kids first.</p>`;
+    d.innerHTML = `<p><b>No ads.</b> Not one, anywhere.</p><p><b>Nothing to buy with real money.</b> Buttons are found down the couch, and they are never for sale.</p><p><b>Nothing collected.</b> No account, no tracking. Scores and finds stay on this device.</p><p><b>Plays offline.</b> Once it is on the device it needs no internet.</p><p class="fine">Couch World. Tilt or drag to steer, tap to kick. A family made this for their own kids first.</p>`;
     body.appendChild(d);
   }
   show(sheetEl, true); show(ui.menu, false);
@@ -5480,6 +5490,12 @@ let LV = LVL.levelDef(!SOLO ? 1 : params.has('level') ? Number(params.get('level
 if (!LV.ready) LV = LVL.levelDef(1);
 /** this level's kit: everything that belongs to one level (src/levelkit.ts). Never test LV.n for level things: add them to the kit */
 function LK() { return kit(SOLO ? LV.n : 1); }
+/** the next thing up this level (a mini boss or the boss), for levels without level 1's floor names */
+function levelStop(m: number): { m: number; from: number; name: string } | null {
+  const at = [...LVL.MINI_M, LVL.LEVEL_M], names = [...LV.minis, LV.bossName];
+  for (let i = 0; i < at.length; i++) if (m < at[i] && names[i]) return { m: at[i], from: i ? at[i - 1] : 0, name: names[i] };
+  return null;
+}
 if (SOLO && params.has('level')) { const miss = missing(LV.n); if (miss.length) console.warn(`Level ${LV.n} still borrows: ${miss.join(', ')}`); }
 let levelDoneT = 0;
 /** his kick is the prize for the first boss: before that a tap in a climb does nothing */
@@ -5948,7 +5964,7 @@ function updateCamera(dt: number) {
       // round 17: rest stops come every 500 m now (REST_EVERY), not at each new floor
       // round 6: one card per floor, not two. A floor with its goal still open gets the card with the goal on it; a finished one just its name
       const open = !GOALS_OFF && SOLO && state === 'play' && goals[z.index] < FLOORS[z.index].need;
-      if (z.index > zoneIdx && state === 'play' && !open) pop(z.name.toUpperCase(), 'zone', { x: VW() / 2, y: window.innerHeight * 0.3 });
+      if (z.index > zoneIdx && state === 'play' && !open && LK().floorNames) pop(z.name.toUpperCase(), 'zone', { x: VW() / 2, y: window.innerHeight * 0.3 });
       if (open) { const f = FLOORS[z.index]; toast(f.goal + (f.need > 1 ? ` (${Math.floor(goals[z.index])}/${f.need})` : ''), `Floor ${z.index + 1}: ${f.name}`, 3200); }
       zoneIdx = z.index;
     }

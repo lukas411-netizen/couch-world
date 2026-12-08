@@ -2,6 +2,7 @@
 // screen, and a paper page that slides in from the right with all ten levels: the two built ones as cards, the rest locked.
 // Its own piece: nothing here knows about the climb. main.ts hands it what is beaten and what to do when a level is picked.
 import { LEVELS, isOpen, isBeaten, type LevelDef } from './levels';
+import { kit } from './levelkit';
 import pic1 from './levelpics/level1.jpg?inline';
 import pic2 from './levelpics/level2.jpg?inline';
 const PICS: Record<number, string> = { 1: pic1, 2: pic2 };
@@ -22,6 +23,7 @@ const CSS = `
   .lv .pic { flex:none; width:98px; height:118px; background:#222 center/cover no-repeat; }
   .lv .no { display:block; font:400 12px/1 var(--type); color:#8a5a26; letter-spacing:.1em; margin-top:3px; }
   .lv .nm { display:block; font:400 21px/1.05 var(--slab); color:#2a1a12; margin:9px 0 6px; }
+  .lv .sy { display:block; font:italic 400 12px/1.25 var(--type); color:#6a5646; margin:2px 0 3px; }
   .lv .bs { display:block; font:400 13px/1.25 var(--type); color:#4a3a30; } .lv .bs b { color:#b3261c; font-weight:400; }
   .lv .dots { display:flex; gap:6px; margin-top:8px; align-items:center; }
   .lv .dots u { width:22px; height:22px; border-radius:50%; border:2px solid #2a1a12; box-sizing:border-box; font:400 13px/18px var(--slab); text-align:center; text-decoration:none; color:#2a1a12; }
@@ -50,7 +52,7 @@ export function makeLevelsUi(o: { oldBoss: () => number; minisDone: (n: number) 
       if (isOpen(d.n, old)) {
         lastOpen = d.n; const won = isBeaten(d.n, old), m = won ? 3 : o.minisDone(d.n);
         const b = document.createElement('button'); b.className = 'lv';
-        b.innerHTML = `<span class="pic" style="background-image:url(${PICS[d.n] ?? ''})"></span><span><span class="no">LEVEL ${d.n}</span><span class="nm">${d.name}</span><span class="bs">Boss: <b>${d.bossName}</b></span>`
+        b.innerHTML = `<span class="pic" style="background-image:url(${PICS[d.n] ?? ''})"></span><span><span class="no">LEVEL ${d.n}</span><span class="nm">${d.name}</span>${kit(d.n).story ? `<span class="sy">${kit(d.n).story}</span>` : ''}<span class="bs">Boss: <b>${d.bossName}</b></span>`
           + `<span class="dots">${[0, 1, 2].map((k) => (k < m ? '<u class="on">&#10003;</u>' : `<u>${k + 1}</u>`)).join('')}${won ? '<u class="bg on">&#10003;</u>' : '<u class="bg">B</u>'}</span></span>`
           + `<span class="go">JUMP IN</span>${won ? '<span class="st">BEATEN</span>' : ''}`;
         b.onclick = () => { close(); o.pick(d); };
