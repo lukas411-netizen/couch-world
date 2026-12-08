@@ -581,6 +581,7 @@ export class Level {
   sinceStar = 0;
   colorI = 0;
   weird = false;                                    // Couch World
+  lv = 1;                                           // which level: picks its hassles (main.ts sets it each climb)
   target = { x: 0, y: 0, flame: 0 };                // where the player is, and how recently they boosted
   rand: () => number = Math.random;               // swapped for a seeded one on the daily tower
   constructor(public scene: THREE.Object3D, public halfW: () => number) {}
@@ -780,7 +781,7 @@ export class Level {
       this.rows++;
       let lifeDef: LifeDef | null = null;
       if (SOLO) {
-        if (this.rows >= this.nextHz && !noHassles(h * 2) && type === 'normal' && !thing && !this.platforms.slice(-10).some((q) => q.type === 'spring' && q.y > this.topY - SPRING_CLEAR)) { /* never just above a spring: it waits a row or two */ lifeDef = pickLife(h, this.recent, R()); creature = 'life'; }
+        if (this.rows >= this.nextHz && !noHassles(h * 2) && type === 'normal' && !thing && !this.platforms.slice(-10).some((q) => q.type === 'spring' && q.y > this.topY - SPRING_CLEAR)) { /* never just above a spring: it waits a row or two */ lifeDef = pickLife(h, this.recent, R(), this.lv); creature = 'life'; }
       } else if (h > (this.kind ? 40 : 25) && type === 'normal' && !thing && R() < (0.16 + d * 0.16) * (kn?.creature ?? 1)) {
         if (this.weird) {
           const fav = this.bias?.(h * 2).creature, wt = (c: [HazardKind, number, number]) => (c[0] === fav ? c[1] * 7 : c[1]);

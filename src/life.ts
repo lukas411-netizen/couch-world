@@ -474,8 +474,21 @@ export function dishes(): Life {
 import type { Hazard, Platform } from './world';
 type Mode = 'inch' | 'walk' | 'hop' | 'float' | 'hang' | 'sit';
 /** lives on a seat (the others have a lane of air to themselves) */
+// LEVEL 2 hassles (Luke 2026-12-08, "our new enemies in and old ones out"): flat pictures like the mini bosses, made by
+// art/pipeline/minis/don/prep.py. The sweet onion (locked 3D look, drawn flat) and the pig in a blanket.
+const LBASE = (() => { try { return (import.meta as any).env?.BASE_URL ?? '/'; } catch { return '/'; } })();
+const flatTex: Record<string, THREE.Texture> = {};
+function flatLife(name: string, w: number, h: number, tall: number): () => Life {
+  return () => {
+    const t = (flatTex[name] ??= (() => { const x = new THREE.TextureLoader().load(`${LBASE}boss2/${name}.png`); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; return x; })());
+    const g = new THREE.Group(), body = new THREE.Group(), geo = new THREE.PlaneGeometry(tall * w / h, tall); geo.translate(0, tall / 2, 0);
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.04, depthWrite: false, fog: false, toneMapped: false })); m.renderOrder = 30;
+    body.add(m); g.add(body); return { g, parts: { body, pic: m }, h: tall };
+  };
+}
+export const sweetOnion = flatLife('onion', 483, 560, 1.15), pigBlanket = flatLife('pig', 368, 560, 1.25);
 export const isRider = (d: LifeDef) => d.mode === 'inch' || d.mode === 'walk' || d.mode === 'hop' || d.mode === 'sit';
-export interface LifeDef { id: string; make: () => Life; mode: Mode; from: number; word: string; speed: number; mid: number; k?: number }
+export interface LifeDef { id: string; make: () => Life; mode: Mode; from: number; word: string; speed: number; mid: number; k?: number; lv?: number }
 export const LIFE: LifeDef[] = [
   { id: 'sock', make: sockWorm, mode: 'inch', from: 0, word: 'SOCKED!', speed: 0.3, mid: 0.2 },
   { id: 'trex', make: trex, mode: 'walk', from: 0, word: 'TOYS EVERYWHERE!', speed: 0.5, mid: 0.55 },
@@ -487,14 +500,17 @@ export const LIFE: LifeDef[] = [
   { id: 'chirper', make: chirper, mode: 'float', from: 450, word: 'CHIRP!', speed: 0.7, mid: 0.7 },
   { id: 'dishes', make: dishes, mode: 'walk', from: 575, word: 'YOUR TURN!', speed: 0.45, mid: 0.62, k: 0.85 },
   { id: 'engine', make: checkEngine, mode: 'float', from: 700, word: 'CHECK ENGINE!', speed: 1.0, mid: 0.66 },
+  // level 2 only
+  { id: 'onion', make: sweetOnion, mode: 'walk', from: 0, word: 'TEARS!', speed: 0.4, mid: 0.5, lv: 2 },
+  { id: 'pig', make: pigBlanket, mode: 'hop', from: 0, word: 'TUCKED IN!', speed: 0.6, mid: 0.5, lv: 2 },
 ];
 /** how often each one makes its noise while it is on screen (seconds) */
 export const LIFE_EVERY: Record<string, number> = { sock: 1.26, trex: 1.9, cookie: 2.6, honeyDo: 1.7, bill: 2.8, phone: 2.2, garbage: 2.4, vacuum: 1.7, alarm: 1.7, chirper: 2.4, dishes: 1.5, engine: 2.8 };
 export const LIFE_WORD: Record<string, string> = Object.fromEntries(LIFE.map((d) => [d.id, d.word]));
 /** which hassle turns up at this height. The newest one that fits is twice as likely, so each floor has its own face.
  *  Round 21 (Luke: "dont spawn the same hassle close together"): never one of the last two, while there is anything else to send. */
-export function pickLife(h: number, avoid: string[], r: number): LifeDef {
-  const all = LIFE.filter((d) => d.from <= h);
+export function pickLife(h: number, avoid: string[], r: number, lv = 1): LifeDef {
+  const all = LIFE.filter((d) => d.from <= h && (d.lv ?? 1) === (lv === 2 ? 2 : 1));   // each level has its own hassles (levels 3+ keep level 1's until they get theirs)
   let ok = all.filter((d) => !avoid.includes(d.id));
   if (!ok.length) ok = all.filter((d) => d.id !== avoid[avoid.length - 1]);
   if (!ok.length) ok = all;
@@ -635,6 +651,7 @@ export function updateLife(h: Hazard, dt: number): boolean {
       if (hopping) lift = air * 0.32;
     }
     const s = Math.sin(h.t * 7);
+    if (P.pic) { P.model.scale.x = Math.abs(P.model.scale.x) * (h.vx < 0 ? -1 : 1); P.pic.scale.set(1 + Math.sin(h.t * 6) * 0.04, 1 - Math.sin(h.t * 6) * 0.05 + (d.mode === 'hop' ? Math.max(0, Math.sin(h.t * 5)) * 0.08 : 0), 1); }   // flat ones: face the way they walk, and breathe
     if (P.legL && P.legR) { P.legL.rotation.x = s * 0.6; P.legR.rotation.x = -s * 0.6; }
     P.body.rotation.z = d.mode === 'hop' ? Math.sin(h.t * 5) * 0.12 : s * 0.06;
     if (h.life === 'trex') { P.model.scale.x = dir * Math.abs(P.model.scale.y); if (P.jaw) P.jaw.rotation.z = -0.12 - Math.max(0, Math.sin(h.t * 3)) * 0.3; if (P.head) P.head.rotation.z = Math.sin(h.t * 3) * 0.08; }

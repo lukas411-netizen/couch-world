@@ -17,7 +17,7 @@ export const MINI_M = [250, 500, 750];
 const soon = (n: number): LevelDef => ({ n, id: 'level' + n, name: '? ? ?', boss: 'list', bossName: '', minis: ['', '', ''], ready: false });
 export const LEVELS: LevelDef[] = [
   { n: 1, id: 'couches', name: 'Five More Minutes', boss: 'list', bossName: 'The Honey-Do List', minis: ['The Dirty Laundry', 'The Garbage Can', 'The Dirty Dishes'], ready: true },
-  { n: 2, id: 'cheese', name: 'Cheese and Crackers', boss: 'cheese', bossName: 'The Big Cheese', minis: ['The Olive', 'The Pepperoni', 'The Pickle'], ready: true },
+  { n: 2, id: 'cheese', name: 'Cheese and Crackers', boss: 'cheese', bossName: 'Chad Cheddar and Don Camembert', minis: ['The Olive', 'The Pepperoni', 'The Pickle'], ready: true },
   soon(3), soon(4), soon(5), soon(6), soon(7), soon(8), soon(9), soon(10),
 ];
 export const levelDef = (n: number) => LEVELS[Math.max(1, Math.min(LEVELS.length, Math.round(n) || 1)) - 1];

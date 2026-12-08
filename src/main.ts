@@ -55,6 +55,7 @@ import { load as loadSave, store, K, STAGE } from './save';
 import { fontsReady } from './fonts';
 import { BossFight, makeArena, bossCss } from './boss';
 import { CheeseFight } from './boss2';
+import { DonFight, preloadDon } from './boss3';
 import * as LVL from './levels';
 import { Minis, MINI_WORD, preloadMinis, miniOrder } from './minis';
 import { makeLevelsUi, type LevelsUi } from './levelsui';
@@ -1438,7 +1439,7 @@ function play(who?: number, daily?: boolean, now = false) {
   // platforms spring into existence, bottom to top. The daily tower is built from the date.
   level.rand = BDAY && dailyRun ? seeded(daySeed()) : Math.random;
   if (BDAY && dailyRun) { const c = checkIn(); if (c.grew && c.streak > 1) setTimeout(() => toast(`${c.streak} days in a row!`, "Today's couch"), 1400); }
-  keySync(); SEATS.theme = SOLO && LV.n === 2 ? 'cracker' : ''; level.reset(run.base + 1.2); tapeMarks(); bossArm(); minis.reset(run.startM, SOLO && !BOSS_LINK && !params.has('nominis'), miniOrder(LV.n));
+  keySync(); SEATS.theme = SOLO && LV.n === 2 ? 'cracker' : ''; level.lv = SOLO ? LV.n : 1; level.reset(run.base + 1.2); tapeMarks(); bossArm(); minis.reset(run.startM, SOLO && !BOSS_LINK && !params.has('nominis'), miniOrder(LV.n));
   level.fill(camY + 30); bossClear();
   level.platforms.forEach((p, i) => { p.group.scale.setScalar(0.001); (p as any).born = -0.04 * i; });
   level.bolts.forEach((b) => b.m.scale.setScalar(0.001));
@@ -5484,7 +5485,7 @@ const STAND_TIP = +(params.get('standtip') ?? 0.04);   // Luke 2026-12-05 ("when
 let bossCp = params.has('bossm') ? 0 : LVL.beatenList(meta.bossDone()).length ? LVL.LEVEL_M : 0;                        // the last boss beaten since the game was opened: climbs start there (not saved: gone when the game is closed)
 const bossBeat = new Set<number>();
 let arena: null | { m: number; y: number; g: THREE.Group; seat: boolean; over: boolean; done: boolean } = null;
-let BOSS: BossFight | CheeseFight | null = null; const bossSeen = new Set<number>();
+let BOSS: BossFight | CheeseFight | DonFight | null = null; const bossSeen = new Set<number>();
 const BF = { ground: true, hurt: 0, runT: 0, end: '' as '' | 'win' | 'lose', cheer: false, legs: { Hips: [0, 0, 0], UpperLeg_L: [0, 0, 0], UpperLeg_R: [0, 0, 0], LowerLeg_L: [0, 0, 0], LowerLeg_R: [0, 0, 0], Spine: [0.1, 0, 0] } as Record<string, [number, number, number]>, stand: { Hips: [0, 0, 0], UpperLeg_L: [-0.04, 0, 0], UpperLeg_R: [-0.04, 0, 0], LowerLeg_L: [0.06, 0, 0], LowerLeg_R: [0.06, 0, 0], Spine: [0.04, 0, 0] } as Record<string, [number, number, number]> };
 function bossOff() {
   if (BOSS) { BOSS.dispose(); BOSS = null; (bob as CastHero).ov = null; (bob as CastHero).tip = 0; }
@@ -5534,7 +5535,7 @@ function bossBegin() {
   document.body.classList.add('bossing'); show(ui.hint, false); if (teachEl) show(teachEl, false);
   camTargetY = a.y + halfH - BOSS_FLOOR;
   const bi = LV.n - 1;
-  BOSS = new (LV.boss === 'cheese' ? CheeseFight : BossFight)({
+  BOSS = new (LV.boss === 'cheese' ? (params.has('oldcheese') ? CheeseFight : DonFight) : BossFight)({   // level 2: Chad Cheddar then Don Camembert (Luke 2026-12-08); ?oldcheese = the old Big Cheese
     kick: kickOwned(),
     scene, audio, pops: ui.pops, emit: (x, y, z, n, o) => particles.emit(x, y, z, n, o), toScreen,
     shake: (k) => { shake = Math.max(shake, k); }, vibrate, hitStop: (t) => { hitStop = Math.max(hitStop, t); },
@@ -6179,7 +6180,7 @@ function warm() {
   // ?boss (Luke: "create a link straight to the boss for me"): one tap (the phone needs a tap for sound and tilt) and Dad
   // starts a few seats under the boss. Falling or losing and pressing AGAIN comes back to the same place.
   if (BOSS_LINK) {
-    const go = document.createElement('button'); go.id = 'bossGo'; go.innerHTML = LV.n === 2 ? '<i>HASSLE No. 2</i><b>THE BIG<br>CHEESE</b><u>TAP TO FIGHT</u>' : '<i>HASSLE No. 1</i><b>THE<br>HONEY-DO<br>LIST</b><u>TAP TO FIGHT</u>';
+    const go = document.createElement('button'); go.id = 'bossGo'; go.innerHTML = LV.n === 2 ? '<i>HASSLE No. 2</i><b>CHAD &amp;<br>DON</b><u>TAP TO FIGHT</u>' : '<i>HASSLE No. 1</i><b>THE<br>HONEY-DO<br>LIST</b><u>TAP TO FIGHT</u>';
     go.onclick = () => { go.remove(); tiltAsked = true; enableTilt(); audio.unlock(); play(4, false, true); };
     bossCss(); document.body.appendChild(go);
   }
@@ -6199,7 +6200,7 @@ function warm() {
   (window as any).__pk = { btn(dx = 0, dy = 2.2) { level.addBolt(B.x + dx, B.y + dy); }, puff(dx = 0, dy = 2.2) { const pw = makePower('puff', B.x + dx, B.y + dy); level.powers.push(pw); level.scene.add(pw.m); return pw; },
     wallet(n: number) { const have = meta.pennies(); if (n > have) meta.buttonsAdd(n - have); else meta.penniesSpend(have - n); wallet = meta.pennies(); ui.hudBolts.textContent = String(wallet); PK.meter(chipEl, wallet); }, get B() { return B; }, get state() { return state; }, use: () => usePuff(), get held() { return puffHeld; } };
   (window as any).__level = { get now() { return LV; }, get won() { return levelWon; }, LVL };
-  (window as any).__boss = { get fight() { return BOSS; }, get arena() { return arena; }, BF, get cp() { return bossCp; }, begin() { if (arena && !BOSS) { B.x = 0; arena.over = true; bossBegin(); } }, hit(n = 1) { for (let i = 0; i < n; i++) { if (BOSS) { if (BOSS.phase === 'fight') (BOSS as any).damage(1); } } } };
+  (window as any).__boss = { get fight() { return BOSS; }, get arena() { return arena; }, BF, get cp() { return bossCp; }, begin() { if (arena && !BOSS) { B.x = 0; arena.over = true; bossBegin(); } }, hit(n = 1) { for (let i = 0; i < n; i++) { if (BOSS) { if (BOSS.phase === 'fight') (BOSS as any).damage(1); } } }, skipChad() { (BOSS as any)?.skipChad?.(); } };
   (window as any).__r19 = { get dead() { return dead; }, killedBy, undies,
     /** test hook: put a creature just above him. kind 'brick' | 'bunny' | 'crumb' */
     spawn(kind: string, armed = false, dy = 3) { const p = level.platforms.filter((q) => q.type === 'normal' && !q.look && !q.broken && q.y > B.y + dy).sort((a, b) => a.y - b.y)[0]; if (!p) return null; for (const o of level.hazards) if (Math.abs(o.y - p.y) < 2.5) { o.alive = false; o.m.visible = false; } const ld = LIFE.find((d) => d.id === kind); const h = ld ? makeLife(ld, ld.mode !== 'float' && ld.mode !== 'hang' ? p : null, p.x, p.y - 1.4, [p.x - 1.2, p.x + 1.2]) : kind === 'brick' ? makeBrickMan(p, armed) : kind === 'bunny' ? makePeeper(p.x, p.y - 1.4, [p.x - 0.6, p.x + 0.6]) : makeCrumb(p.x, p.y - 1.4, [p.x - 0.8, p.x + 0.8], armed); standOut(h); level.hazards.push(h); scene.add(h.m); return h; } };
