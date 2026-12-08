@@ -315,7 +315,8 @@ export class DonFight {
         const sp = this.hp <= 3 ? 6.2 : 5.0; this.x += this.dir * sp * dt;
         if (this.dir < 0 && this.x < -W + 1.2) { this.dir = 1; this.slideN++; }
         if (this.dir > 0 && this.x > W - 1.4) { this.dir = -1; this.slideN++; }
-        if (this.slideN >= (this.hp <= 3 ? 3 : 2)) { this.donMode('firm'); e.audio.sfx('chzSniff'); this.bossSay('OOF. I AM SETTING UP.', 1.4); if (!this.said.firm) { this.said.firm = 1; e.say('Now. Poke him!', 1.5); } }
+        if (this.slideN >= (this.hp <= 3 ? 3 : 2) && Math.abs(this.x + 0.6) < 0.25) {   // he sets up out in the middle of the cushion, well away from his pot
+          this.donMode('firm'); e.audio.sfx('chzSniff'); this.bossSay('OOF. I AM SETTING UP.', 1.4); if (!this.said.firm) { this.said.firm = 1; e.say('Now. Poke him!', 1.5); } }
         if (!dad.safe && onGround && Math.abs(dad.x - this.x) < 1.15) e.dadHurt(Math.sign(dad.x - this.x) || -1);
         if (!this.said.slide) { this.said.slide = 1; e.say('Jump it!', 1.2); }
       } else if (m === 'firm') { if (this.mt > (this.hp <= 3 ? 2.4 : 3.0)) this.donMode('gather'); }
@@ -354,7 +355,7 @@ export class DonFight {
       const m = this.dm, pot = m === 'enter' || m === 'pot' || m === 'cool' || m === 'relight' || m === 'spill' && this.mt < 0.35;
       const melt = m === 'slide' || m === 'spill' && this.mt >= 0.35, firm = m === 'firm' || m === 'gather' || this.phase === 'win';
       this.donS = this.phase === 'win' ? this.donS : 0.55 + 0.45 * (this.hp - 1) / (DON_HP - 1);
-      this.pot.visible = pot || melt || firm; this.melt.visible = melt; this.firm.visible = firm && this.donS > 0.02;
+      this.pot.visible = pot;   // when he is out of it, the pot is out of the picture (a squashed empty pot read as a second Don) this.melt.visible = melt; this.firm.visible = firm && this.donS > 0.02;
       // the empty pot stays at home while Don is out of it
       if (pot) { this.pot.position.set(this.x, F, -0.25); this.pot.scale.set(1 + breath * 0.5 + (m === 'cool' ? Math.sin(this.t * 40) * 0.02 : 0), 1 - breath * 0.3, 1); this.pot.rotation.z = m === 'spill' ? -this.mt * 0.5 : 0; }
       else { this.pot.position.set(this.home, F, -0.25); this.pot.scale.set(0.82, 0.55, 1); this.pot.rotation.z = 0; }
