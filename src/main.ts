@@ -56,6 +56,7 @@ import { fontsReady } from './fonts';
 import { BossFight, makeArena, bossCss } from './boss';
 import { CheeseFight } from './boss2';
 import { DonFight, preloadDon } from './boss3';
+import { kit, missing } from './levelkit';
 import * as LVL from './levels';
 import { Minis, MINI_WORD, preloadMinis, miniOrder } from './minis';
 import { makeLevelsUi, type LevelsUi } from './levelsui';
@@ -385,6 +386,8 @@ function pitLines(): { id: string; lines: FsLine[] } {
   const id = meId() as 'dad' | 'mom' | 'iris' | 'lulu', heard = banter.heardLoad();
   // Dad, the first time he sits in a floor: that floor's own scene. After that (and for the others) one line of their own
   // round 17: rest stops come every 500 m, not every floor, so the scene is the lowest floor's he has not heard yet
+  const RL = LK().restLines;   // a level with its own rest lines uses only those (level 1's floor scenes talk about couches)
+  if (id === 'dad' && RL) { const fresh = RL.map((t, i) => i).filter((i) => !heard.has(`p-l${LV.n}-${i}`)), i = fresh.length ? fresh[Math.floor(Math.random() * fresh.length)] : Math.floor(Math.random() * RL.length); return { id: `p-l${LV.n}-${i}`, lines: [['dad', RL[i]]] }; }
   if (id === 'dad') for (let f = 1; f <= pitFloor; f++) { const sc = banter.FLOOR_SCENES[f]; if (sc && !heard.has('f-' + f)) return { id: 'f-' + f, lines: sc as FsLine[] }; }
   const ls = banter.PIT[id] ?? banter.PIT.dad;
   const fresh = ls.map((t, i) => i).filter((i) => !heard.has(`p-${id}-${i}`));
@@ -1439,7 +1442,7 @@ function play(who?: number, daily?: boolean, now = false) {
   // platforms spring into existence, bottom to top. The daily tower is built from the date.
   level.rand = BDAY && dailyRun ? seeded(daySeed()) : Math.random;
   if (BDAY && dailyRun) { const c = checkIn(); if (c.grew && c.streak > 1) setTimeout(() => toast(`${c.streak} days in a row!`, "Today's couch"), 1400); }
-  keySync(); SEATS.theme = SOLO && LV.n === 2 ? 'cracker' : ''; level.lv = SOLO ? LV.n : 1; level.reset(run.base + 1.2); tapeMarks(); bossArm(); minis.reset(run.startM, SOLO && !BOSS_LINK && !params.has('nominis'), miniOrder(LV.n));
+  keySync(); SEATS.theme = LK().seats; level.lv = LK().hassles; level.reset(run.base + 1.2); tapeMarks(); bossArm(); minis.reset(run.startM, SOLO && !BOSS_LINK && !params.has('nominis'), LK().minis);
   level.fill(camY + 30); bossClear();
   level.platforms.forEach((p, i) => { p.group.scale.setScalar(0.001); (p as any).born = -0.04 * i; });
   level.bolts.forEach((b) => b.m.scale.setScalar(0.001));
@@ -1856,7 +1859,7 @@ function land(p: Platform) {
     audio.clink();
     return;
   }
-  if (p.type === 'crumble') { level.breakPlatform(p); audio.crumble(); if (PLAT_STYLE === 'a' && !p.look) fluffPoof(p); }
+  if (p.type === 'crumble') { level.breakPlatform(p); audio.crumble(); if ((PLAT_STYLE === 'a' || LK().seats) && !p.look) fluffPoof(p); }
   if (p.type === 'star' && (p.star || p.look === 'breath')) { gum = false; startDive(); return; }
   if (BDAY && p.look === 'remote') {
     chan = chan >= 13 ? 2 : chan + 1; goal('channel');
@@ -3616,9 +3619,7 @@ function makeLint() {
 // a second (STORM_WARN) and then the bolt comes down it. Still in the strip then: zapped, and that is the climb
 const STORM_WARN = 1.15, STORM_HALF = 0.62;
 const STORM = { k: 0, next: 3.5, warn: 0, x: 0, bolt: 0, far: 5, rainT: 0, flash: 0, popSaid: 0 };
-// Dad's two lines in the storm: when the furnace kicks on, then when the pop starts coming down
-const STORM_LINES = [['Furnace kicked on. There goes forty bucks.', 'Who touched the thermostat?'],
-  ['Is that my pop?', 'That was a full pop.', 'Somebody knocked my pop over. I know who.']];
+// (the storm's banner, lines and colours are each level's own: LK().storm in src/levelkit.ts)
 const rainG = new THREE.Group(); scene.add(rainG); rainG.visible = false;
 const rainM = new THREE.MeshBasicMaterial({ color: 0xf0c45a, transparent: true, opacity: 0, depthWrite: false, fog: false });
 for (let i = 0; i < 70; i++) { const d = new THREE.Mesh(new THREE.PlaneGeometry(0.028, 0.5 + Math.random() * 0.4), rainM); d.position.set((Math.random() * 2 - 1) * 6, Math.random() * 16 - 8, 0.4 + Math.random() * 1.2); rainG.add(d); }
@@ -3631,7 +3632,7 @@ const segG = new THREE.PlaneGeometry(1, 1);
 function boltDraw(x: number) {
   boltG.clear(); let px = x + (Math.random() * 2 - 1) * 0.5, py = camY + halfH + 1; const bot = camY - halfH - 1;
   while (py > bot) {
-    const ny = py - (0.7 + Math.random() * 0.9), nx = ny < bot + 2 ? x : x + (Math.random() * 2 - 1) * 0.42, len = Math.hypot(nx - px, ny - py), a = Math.atan2(nx - px, py - ny);
+    const cork = LK().storm?.strike === 'cork', ny = py - (0.7 + Math.random() * 0.9), nx = ny < bot + 2 || cork ? x : x + (Math.random() * 2 - 1) * 0.42, len = Math.hypot(nx - px, ny - py), a = Math.atan2(nx - px, py - ny);
     for (const [mat, w, z] of [[boltGlow, 0.5, 1.5], [boltCore, 0.13, 1.6]] as [THREE.Material, number, number][]) { const s2 = new THREE.Mesh(segG, mat); s2.scale.set(w, len + 0.1, 1); s2.position.set((px + nx) / 2, (py + ny) / 2, z); s2.rotation.z = a; boltG.add(s2); }
     px = nx; py = ny;
   }
@@ -3646,6 +3647,16 @@ function stormDom() {
   flashEl = document.createElement('div'); flashEl.style.cssText = 'position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;background:#f4f8ff';
   document.body.appendChild(stormEl); document.body.appendChild(flashEl);
 }
+/** dress the storm as this level's (level 1: furnace, pop and lightning; level 2: the bubbly, fizz and corks) */
+const BOLT_SVG = '<svg viewBox="0 0 24 24"><path d="M13.5 1 4 13.5h6.5L8.5 23 20 9.5h-6.5z"/></svg><i></i>';
+const CORK_SVG = '<svg viewBox="0 0 24 24"><path d="M7 2h10l-1.4 14H8.4z" style="fill:#d9a066"/><path d="M6 15h12v4.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19.5z" style="fill:#f3e2b8"/></svg><i></i>';
+let stormKitOn = '';
+function stormLook(sk: NonNullable<ReturnType<typeof LK>['storm']>) {
+  stormDom(); rainM.color.set(sk.rain); boltCore.color.set(sk.core); boltGlow.color.set(sk.glow);
+  if (stormEl) stormEl.style.background = sk.dim;
+  if (boltSign && stormKitOn !== sk.strike) { stormKitOn = sk.strike; boltSign.innerHTML = sk.strike === 'cork' ? CORK_SVG : BOLT_SVG; }
+  HIT_WORD.lightning = sk.hitWord;
+}
 function stormOff() { STORM.k = 0; STORM.next = 3.5; STORM.warn = 0; STORM.bolt = 0; STORM.far = 5; STORM.flash = 0; STORM.popSaid = 0; boltSign?.classList.remove('on'); rainG.visible = false; rainM.opacity = 0; warnStrip.visible = false; boltG.visible = false; if (stormEl) stormEl.style.opacity = '0'; if (flashEl) flashEl.style.opacity = '0'; }
 function zapped(x: number) {
   killedBy({ kind: 'lightning', x: x + (B.x >= x ? -0.01 : 0.01) } as unknown as Hazard);
@@ -3659,8 +3670,9 @@ function stormStep(dt: number, on: boolean) {
   // rain: down fast, slanted by the gust that is blowing
   rainG.visible = true; rainM.opacity = 0.5 * k; const slant = wind.dir * wind.env * 0.5;
   for (const d of rainG.children) {
-    d.position.y -= 24 * dt; d.position.x += slant * 24 * dt; d.rotation.z = slant;
+    const up = LK().storm?.rise; d.position.y += (up ? 9 : -24) * dt; d.position.x += slant * 24 * dt + (up ? Math.sin(time * 6 + d.id) * 0.02 : 0); d.rotation.z = slant;   // bubbles float up, pop falls
     if (d.position.y < camY - halfH - 1) { d.position.y = camY + halfH + 1 + Math.random() * 2; d.position.x = (Math.random() * 2 - 1) * 6; }
+    if (up && d.position.y > camY + halfH + 1) { d.position.y = camY - halfH - 1 - Math.random() * 2; d.position.x = (Math.random() * 2 - 1) * 6; }
     if (d.position.y > camY + halfH + 4) d.position.y = camY + (Math.random() * 2 - 1) * halfH;
     if (d.position.x > 6) d.position.x -= 12; if (d.position.x < -6) d.position.x += 12;
   }
@@ -3697,10 +3709,12 @@ function twistStep(dt: number, m: number) {
   const k = meta.knobs(m);
   level.hzSpeed = k.hzSpeed;
   // ship plan C: the storm is the house getting in. The furnace kicks on (the wind), Dad's pop comes through the cushions (the rain)
-  if (k.storm && !stormSaid) { stormSaid = true; STORM.popSaid = 5.5; pop('THE FURNACE KICKED ON', 'zone twist', { x: VW() / 2, y: window.innerHeight * 0.38 });
-    if (meId() === 'dad') heroSay(STORM_LINES[0][Math.floor(Math.random() * STORM_LINES[0].length)], 3); }
-  if (STORM.popSaid > 0 && state === 'play') { STORM.popSaid -= dt; if (STORM.popSaid <= 0 && k.storm && meId() === 'dad' && HS.t <= 0) heroSay(STORM_LINES[1][Math.floor(Math.random() * STORM_LINES[1].length)], 3); }
-  stormStep(dt, k.storm);
+  const SK = LK().storm, stormOn = k.storm && !!SK;   // a level with no storm in its kit gets none
+  if (!SK && k.storm) k.wind = 0;
+  if (stormOn && !stormSaid) { stormSaid = true; STORM.popSaid = 5.5; stormLook(SK!); pop(SK!.banner, 'zone twist', { x: VW() / 2, y: window.innerHeight * 0.38 });
+    if (meId() === 'dad') heroSay(SK!.startLines[Math.floor(Math.random() * SK!.startLines.length)], 3); }
+  if (STORM.popSaid > 0 && state === 'play') { STORM.popSaid -= dt; if (STORM.popSaid <= 0 && stormOn && meId() === 'dad' && HS.t <= 0) heroSay(SK!.laterLines[Math.floor(Math.random() * SK!.laterLines.length)], 3); }
+  stormStep(dt, stormOn);
   // a new stage: one short banner naming what it adds
   const st = meta.stageAt(m);
   if (st > stageShown) { stageShown = st; const S = meta.STAGES[st]; if (S.twist) pop('NEW: ' + S.twist.toUpperCase(), 'zone twist', { x: VW() / 2, y: window.innerHeight * 0.38 }); }
@@ -4663,43 +4677,35 @@ function heroSayOnce(key: string, lines: string[], delay = 0, later = 0.3) {
  *  when he bounces, a puff of fluff!)"): the patched cushion is gone in a cloud of stuffing */
 function fluffPoof(p: Platform) {
   for (const pc of p.pieces ?? []) pc.m.visible = false;
-  particles.emit(p.x, p.y + 0.1, 0.2, 34, { color: [0xffffff, 0xf6efe2, 0xe8dfd0], speed: 3.2, up: 1.4, size: 0.26, life: 0.9, spread: p.w * 0.5, grow: 0.5 });
-  particles.emit(p.x, p.y, 0.2, 10, { color: [0xb5713a, 0x8a5a30], speed: 2.4, up: 1.2, size: 0.09, life: 0.7, spread: p.w * 0.4 });
-  heroSayOnce('fluff', ['A puff of fluff!', 'Huh. Fluff.', 'That one was mended.'], 0.15, 0.12);
+  const bp = LK().breakPoof ?? kit(1).breakPoof!, cush = PLAT_STYLE === 'a' && !LK().seats;   // what flies off is the level's own (fluff, cracker crumbs...)
+  particles.emit(p.x, p.y + 0.1, 0.2, 34, { color: bp.colors, speed: 3.2, up: 1.4, size: cush ? 0.26 : 0.16, life: 0.9, spread: p.w * 0.5, grow: cush ? 0.5 : 0.1 });
+  if (cush) particles.emit(p.x, p.y, 0.2, 10, { color: [0xb5713a, 0x8a5a30], speed: 2.4, up: 1.2, size: 0.09, life: 0.7, spread: p.w * 0.4 });
+  heroSayOnce('fluff' + LV.n, bp.lines, 0.15, 0.12);
 }
 // Luke 2026-12-06: "in the beginning of the jump session he should have some funny observations about where he is. it's not
 // every day you just open a portal into the back of your couch." Two a climb, early on, going round the list (saved, so a
 // new climb starts where the last one left off). Luke kept these nine of twelve drafts.
-const OPEN_LINES = ['So this is where the remote goes.', "There's weather in here.", 'Smells like 1987.', 'Nobody vacuums down here. I respect that.',
-  'Eleven years in this house. Never seen this room.', "Buttons. So that's where they all went.", "If I'm not back by supper, I live here now.",
-  'Every couch I ever sat on. They\'re all in here.', "Huh. Gravity's optional."];
+// (the lines themselves are each level's own: LK().openLines in src/levelkit.ts)
 const OPEN = { t: 0, n: 0 };
 // ship plan (Luke 2026-12-06 v1 answers: "intro card + Dad line (level 1 intro too)"): the first climb of a level each time the
 // game is opened, a card names the level and its boss, and Dad's first line is that level's own
-const LEVEL_LINES: Record<number, string[]> = {
-  1: ['Five minutes. Nobody will notice.', 'Five more minutes. Then the list.', "I'm not hiding. I'm resting somewhere else."],
-  2: ["Is that... a cheese plate? Somebody's party is down here.", 'Christmas party. I was never invited to this part.', 'So that is where the crackers went.'],
-};
-// one line of story on the level card, under the name (Luke's questionnaire: an intro card for each level)
-const LEVEL_STORY: Record<number, string> = {
-  1: 'Dad needs five minutes. The house has other plans.',
-  2: 'A party tray fell down the couch at Christmas, 1998. It never came back up.',
-};
+// (each level's card line and Dad's first lines are in its kit: src/levelkit.ts)
 const lvCard = { want: false, seen: new Set<number>(), t: 0, el: null as HTMLElement | null, said: false };
 function lvCardStep(dt: number) {
   if (lvCard.t > 0) { lvCard.t -= dt; if (lvCard.t <= 0) lvCard.el?.classList.remove('on'); }
   if (!lvCard.want || state !== 'play' || pit || rst || inRoom) return;
   lvCard.want = false; lvCard.seen.add(LV.n); lvCard.said = false;
   if (!lvCard.el) { lvCard.el = document.createElement('div'); lvCard.el.id = 'lvCard'; document.body.appendChild(lvCard.el); }
-  lvCard.el.innerHTML = `<i>LEVEL ${LV.n}</i><b>${LV.name}</b>${LEVEL_STORY[LV.n] ? `<em>${LEVEL_STORY[LV.n]}</em>` : ''}<small>Boss at the top: <u>${LV.bossName}</u></small>`;
-  void lvCard.el.offsetWidth; lvCard.el.classList.add('on'); lvCard.t = LEVEL_STORY[LV.n] ? 4 : 3; audio.click();
-  const L = LEVEL_LINES[LV.n]; if (L && meId() === 'dad') { lvCard.said = true; OPEN.n = Math.max(OPEN.n, 1); OPEN.t = 0; heroSay(L[Math.floor(Math.random() * L.length)], 3.4, 1.2); }
+  lvCard.el.innerHTML = `<i>LEVEL ${LV.n}</i><b>${LV.name}</b>${LK().story ? `<em>${LK().story}</em>` : ''}<small>Boss at the top: <u>${LV.bossName}</u></small>`;
+  void lvCard.el.offsetWidth; lvCard.el.classList.add('on'); lvCard.t = LK().story ? 4 : 3; audio.click();
+  const L = LK().startLines; if (L.length && meId() === 'dad') { lvCard.said = true; OPEN.n = Math.max(OPEN.n, 1); OPEN.t = 0; heroSay(L[Math.floor(Math.random() * L.length)], 3.4, 1.2); }
 }
 function openStep(dt: number) {
   OPEN.t += dt; if (OPEN.n >= 2 || HS.t > 0) return;
   if (OPEN.t < (OPEN.n === 0 ? 2.5 : 11)) return;
-  let k = 0; try { k = Number(localStorage.getItem('cw.open.v1')) || 0; localStorage.setItem('cw.open.v1', String(k + 1)); } catch { /* storage blocked */ }
-  OPEN.n++; heroSay(OPEN_LINES[k % OPEN_LINES.length], 3.6);
+  const key = LV.n <= 1 ? 'cw.open.v1' : 'cw.open.v1.l' + LV.n, L = LK().openLines;   // each level goes round its own list
+  let k = 0; try { k = Number(localStorage.getItem(key)) || 0; localStorage.setItem(key, String(k + 1)); } catch { /* storage blocked */ }
+  OPEN.n++; heroSay(L[k % L.length], 3.6);
 }
 function heroSayStep(dt: number) {
   if (!HS.el || HS.t <= 0) return;
@@ -5472,6 +5478,9 @@ function levelPicked() { const n = Number(meta.levelPick()) || 0, far = LVL.furt
 function levelPickStore(n: number) { meta.levelPickSet(n); }
 let LV = LVL.levelDef(!SOLO ? 1 : params.has('level') ? Number(params.get('level')) : params.get('boss') === '2' ? 2 : levelPicked());
 if (!LV.ready) LV = LVL.levelDef(1);
+/** this level's kit: everything that belongs to one level (src/levelkit.ts). Never test LV.n for level things: add them to the kit */
+function LK() { return kit(SOLO ? LV.n : 1); }
+if (SOLO && params.has('level')) { const miss = missing(LV.n); if (miss.length) console.warn(`Level ${LV.n} still borrows: ${miss.join(', ')}`); }
 let levelDoneT = 0;
 /** his kick is the prize for the first boss: before that a tap in a climb does nothing */
 function kickOwned() { return true; }   // Luke 2026-12-06 (v1 answers): "KICK FROM THE START (tap)". Was: only after the first boss   // ?bossm=60 puts it at 60 m, for trying the walk up to it
@@ -5653,7 +5662,7 @@ function bossWon() {
 // by the underpants)". The list is beaten: Dad says so, sits down on the cushion and is asleep in seconds. Mom, from up
 // there: the list has a back page. Her hand comes down, finger and thumb on his waistband, and up and out he goes.
 // (the fight's own end lines already have Mom on "page three", so up here she only has to find him)
-const NAP_SAY = { mom1: 'Honey? Page three.', mom2: 'I can see your socks.', dad: 'I was resting my eyes.', yank: 'I can taste the elastic.' };
+const NAP_SAY = { get mom1() { return LK().win.mom1; }, get mom2() { return LK().win.mom2; }, get dad() { return LK().win.dad; }, get yank() { return LK().win.yank; } };   // each level's own (src/levelkit.ts)
 /** Dad sat on the floor cushion, slumped back, legs out, hands on his belly, head lolled (joint limits keep it human) */
 const NAP_POSE: Record<string, [number, number, number]> = { UpperLeg_L: [-0.9, 0, 0.15], UpperLeg_R: [-0.9, 0, -0.15], LowerLeg_L: [0.1, 0, 0], LowerLeg_R: [0.1, 0, 0], Foot_L: [0.3, 0, 0], Foot_R: [0.3, 0, 0] };
 let WNAP: null | { t: number; F: number; st: 0 | 1 | 2 | 3; said: number; zN: number; lift: number } = null;
@@ -5826,7 +5835,7 @@ const BG0 = (({ a: ['plainA', 1], b: ['plainB', 1], c: ['plainC', 1], d: [null, 
 const PINE_BG: [Pat, number] = ['pine', 1];   // level 2: pine quilting with the party's Christmas lights
 function lookStep(dt: number, alt: number, i: number) {
   if (!couchWall || !wall2) return;
-  const BG = SOLO && LV.n === 2 && !params.has('bg') ? PINE_BG : BG0;
+  const kw = LK().wall, BG = kw && !params.has('bg') ? (kw === 'pine' ? PINE_BG : [kw, 1] as [Pat, number]) : BG0;
   if (BG && !inRoom) for (const p of (scenery as WeirdScenery).pieces) p.obj.visible = false;
   if (BG && !inRoom && BG[0]) {
     const m = couchWall.mat, tA = wallTex(BG[0]); if (m.map !== tA) { m.map = tA; m.needsUpdate = true; }
