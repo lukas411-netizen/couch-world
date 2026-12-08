@@ -355,7 +355,7 @@ export class DonFight {
       const m = this.dm, pot = m === 'enter' || m === 'pot' || m === 'cool' || m === 'relight' || m === 'spill' && this.mt < 0.35;
       const melt = m === 'slide' || m === 'spill' && this.mt >= 0.35, firm = m === 'firm' || m === 'gather' || this.phase === 'win';
       this.donS = this.phase === 'win' ? this.donS : 0.55 + 0.45 * (this.hp - 1) / (DON_HP - 1);
-      this.pot.visible = pot;   // when he is out of it, the pot is out of the picture (a squashed empty pot read as a second Don) this.melt.visible = melt; this.firm.visible = firm && this.donS > 0.02;
+      this.pot.visible = pot; this.melt.visible = melt; this.firm.visible = firm && this.donS > 0.02;   // when he is out of it, the pot is out of the picture (a squashed empty pot read as a second Don)
       // the empty pot stays at home while Don is out of it
       if (pot) { this.pot.position.set(this.x, F, -0.25); this.pot.scale.set(1 + breath * 0.5 + (m === 'cool' ? Math.sin(this.t * 40) * 0.02 : 0), 1 - breath * 0.3, 1); this.pot.rotation.z = m === 'spill' ? -this.mt * 0.5 : 0; }
       else { this.pot.position.set(this.home, F, -0.25); this.pot.scale.set(0.82, 0.55, 1); this.pot.rotation.z = 0; }
