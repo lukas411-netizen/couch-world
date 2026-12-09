@@ -17,6 +17,13 @@ await p.route('http://local/**', (r) => {
 await p.goto('http://local/index.html'); await p.waitForFunction(() => window.studioReady, null, { timeout: 120000 });
 const jobs = JSON.parse(process.argv[2]);
 for (const j of jobs) {
+  if (j.proj) {   // 2026-12-06: a front picture to paint onto Dad's clothes (look.proj), loaded once into window.PROJ
+    const url = 'data:image/png;base64,' + fs.readFileSync(j.proj).toString('base64');
+    await p.evaluate(async (url) => { const im = new Image(); im.src = url; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+      const g = c.getContext('2d'); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
+      for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 40) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      window.PROJ = { w: c.width, h: c.height, d, x0, x1, y0, y1 }; }, url);
+  }
   if (j.export) {
     const b64 = await p.evaluate(async (j) => {
       const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
