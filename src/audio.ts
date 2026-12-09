@@ -228,6 +228,16 @@ export class Audio {
   /** Pop Ride's tap (Luke: the pfft "sounds weak"): a deep thump with a hard burst of fizz on top, like a shaken can let go */
   fizzKick() { this.tone('sine', 130, 48, 0.16, 0.7); this.tone('square', 2200, 700, 0.025, 0.14); this.hiss(0.2, 0.55, 2600, 7200, 0, 0.9, 'highpass'); this.hiss(0.12, 0.35, 700, 1600, 0, 1.2); }
   /** Pop Ride: a pipe cleared */
+  /** level 4 plunger: the cup slams onto the glass and sucks on (a thwock, then a little fwup of air) */
+  plungeOn(hard = 0.5) { this.tone('sine', 230, 60, 0.14, 0.55 + hard * 0.3); this.hiss(0.07, 0.35, 900, 300, 0, 1.4, 'lowpass'); this.tone('triangle', 380, 950, 0.07, 0.14, 0.05); }
+  /** the rubber starting to let go: a short wet squeak, higher as it gets worse */
+  rubberSqueak(k = 0) { const f = 820 + k * 520; this.tone('sawtooth', f, f * 1.25, 0.06, 0.05); this.tone('square', f * 0.5, f * 0.62, 0.05, 0.035); }
+  /** the cup lets go of the glass: a fat pop */
+  popOff(push = false) { this.tone('sine', 700, 140, 0.08, 0.5); this.hiss(0.05, 0.3, 2500, 900, 0, 1.2); if (push) this.tone('sine', 120, 60, 0.12, 0.35, 0.02); }
+  /** the cup hits the window frame and will not stick: a hollow wooden knock */
+  thonk() { this.tone('triangle', 190, 120, 0.11, 0.5); this.tone('square', 95, 70, 0.06, 0.12); }
+  /** Dad's face squeaks down the window */
+  smoosh() { this.tone('sawtooth', 520, 760, 0.22, 0.06); this.tone('sine', 140, 90, 0.12, 0.35); this.hiss(0.1, 0.2, 500, 250, 0, 1, 'lowpass'); }
   clank(n = 0) { const f = 520 + (n % 3) * 90; this.tone('triangle', f, f * 0.98, 0.18, 0.22); this.tone('sine', f * 2.7, f * 2.6, 0.1, 0.08); }
   pfft() { this.hiss(0.14, 0.22, 3200, 1500, 0, 1.2); this.tone('sine', 300, 180, 0.1, 0.1); }
   /** the hat going round: quick chops of air */

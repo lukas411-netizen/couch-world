@@ -67,6 +67,7 @@ import { makeKnife } from './knife';
 import * as PK from './pickups';
 import { buttonPicURL } from './coins';
 import { Flap } from './flap';
+import { Plunge } from './plunge';
 import { HoneyDo, showCard as honeyCard, hideCard as honeyCardOff, homeTalk as honeyTalk, noteButton as honeyNote, paintNote as honeyPaint } from './honeydo';
 if (SOLO) document.documentElement.style.setProperty('--btn-img', `url(${buttonPicURL()})`);   // every flat button on the page = the 3D one's picture
 
@@ -660,7 +661,7 @@ for (let i = 0; i < (BDAY ? 0 : 16); i++) {
 }
 
 // ---------------------------------------------------------------- state
-type State = 'loading' | 'intro' | 'title' | 'jumpin' | 'launch' | 'play' | 'dive' | 'over' | 'skins' | 'out' | 'honey' | 'flap';
+type State = 'loading' | 'intro' | 'title' | 'jumpin' | 'launch' | 'play' | 'dive' | 'over' | 'skins' | 'out' | 'honey' | 'flap' | 'plunge';
 let state: State = 'loading';
 let paused = false;
 const B = { float: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, steer: 0, dragDX: 0, boostReady: true, boostTrail: 0, spinV: 0, magnet: 0, rush: 0, hurt: 0 };
@@ -1436,6 +1437,25 @@ function flapStart() {
   flap.start(kids[4] as CastHero);
 }
 function flapDone() {
+  const dad = kids[4] as CastHero;
+  scene.add(dad.root); dad.ov = null; dad.root.position.set(0, 0, 0); dad.root.rotation.set(0, 0, 0);
+  toTitle();
+}
+
+// ---------------------------------------------------------------- level 4 test: the plunger on the window (plunge.ts)
+let plunge: Plunge | null = null;
+function plungeStart() {
+  if (!SOLO || kids.length < 5) return;
+  if (!plunge) plunge = new Plunge({ renderer, env: scene.environment, audio, vibrate, done: plungeDone });
+  honeyCardOff(); banterStop(); jump = null;
+  audio.unlock();
+  leaveRoom();
+  kids.forEach((k, i) => { k.root.visible = i === 4; });
+  show(ui.hud, false); show(ui.over, false); ui.title.classList.add('out'); show(ui.menu, false);
+  state = 'plunge';
+  plunge.start(kids[4] as CastHero);
+}
+function plungeDone() {
   const dad = kids[4] as CastHero;
   scene.add(dad.root); dad.ov = null; dad.root.position.set(0, 0, 0); dad.root.rotation.set(0, 0, 0);
   toTitle();
@@ -3997,7 +4017,7 @@ ui.skinBuy.onclick = () => { audio.click(); };
 const keys: Record<string, boolean> = {};
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
-  if (state === 'honey' || state === 'flap') return;
+  if (state === 'honey' || state === 'flap' || state === 'plunge') return;
   if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
     e.preventDefault(); if (BOSS && e.repeat) return;   // a held key is one jump, not a jump and a kick
     if (state === 'intro') { introPlayer?.next(); return; }
@@ -6186,6 +6206,7 @@ function frame(now: number) {
   if (state === 'loading') return;
   if (state === 'honey' && honey) { honey.update(dt); honey.render(); return; }
   if (state === 'flap' && flap) { flap.update(dt); flap.render(); return; }
+  if (state === 'plunge' && plunge) { plunge.autoStep(); plunge.update(dt); plunge.render(); return; }
   if (paused) dt = 0;
   if (hitStop > 0 && dt > 0) { hitStop -= dt; dt = 0; }   // a beat of stillness on a hit: the picture holds, nothing moves
   // split the frame into equal substeps (about 1/120 s each) so motion is exactly
@@ -6319,6 +6340,14 @@ function warm() {
     bossCss(); document.body.appendChild(go);
   }
   (window as any).__flap = { get f() { return flap; }, start: flapStart };
+  // ?plunge: level 4 test, the plunger on the window, straight in (one tap first, for sound)
+  if (SOLO && params.has('plunge') && !BOSS_LINK && !LEVEL_LINK) {
+    const go = document.createElement('button'); go.id = 'bossGo'; go.innerHTML = '<i>LEVEL 4 TEST</i><b>THE BIG<br>PLUNGE</b><u>TAP TO START</u>';
+    go.onclick = () => { go.remove(); plungeStart(); };
+    bossCss(); document.body.appendChild(go);
+  }
+  (window as any).__plunge = { get p() { return plunge; }, start: plungeStart };
+
   (window as any).__honey = { get h() { return honey; }, start: honeyStart, begin: () => { if (state === 'title') { jump = null; honeyBegin(); } } };
   (window as any).__storm = { STORM, zapped, get stops() { return startStops(); }, get haz() { const h = level.hazards.map((z) => Math.round(z.y * METERS)); const w = window as any; w.__firstHz = w.__firstHz || []; w.__hzSeen = w.__hzSeen || new Set(); for (const z of level.hazards) if (!w.__hzSeen.has(z)) { w.__hzSeen.add(z); w.__firstHz.push(Math.round(z.y * METERS)); } return h; } };
   (window as any).__knife = (o: any = {}) => { const k = new THREE.Group(), kk = makeKnife(); kk.position.y = o.grip ?? 0; k.add(kk); k.scale.setScalar(o.s ?? 1); if (o.hand) { const hd = (kids[4] as any)?.nodes?.[o.hand]; if (!hd) return null; hd.add(k); } else { scene.add(k); } k.position.set(o.x ?? 0, o.y ?? 0, o.z ?? 0); k.rotation.set(o.rx ?? 0, o.ry ?? 0, o.rz ?? 0); return k; };
