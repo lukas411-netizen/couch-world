@@ -66,6 +66,7 @@ import { makeCheese } from './cheese';
 import { makeKnife } from './knife';
 import * as PK from './pickups';
 import { buttonPicURL } from './coins';
+import { HoneyDo, showCard as honeyCard, hideCard as honeyCardOff, homeTalk as honeyTalk, noteButton as honeyNote, paintNote as honeyPaint } from './honeydo';
 if (SOLO) document.documentElement.style.setProperty('--btn-img', `url(${buttonPicURL()})`);   // every flat button on the page = the 3D one's picture
 
 // ---------------------------------------------------------------- tuning
@@ -658,7 +659,7 @@ for (let i = 0; i < (BDAY ? 0 : 16); i++) {
 }
 
 // ---------------------------------------------------------------- state
-type State = 'loading' | 'intro' | 'title' | 'jumpin' | 'launch' | 'play' | 'dive' | 'over' | 'skins' | 'out';
+type State = 'loading' | 'intro' | 'title' | 'jumpin' | 'launch' | 'play' | 'dive' | 'over' | 'skins' | 'out' | 'honey';
 let state: State = 'loading';
 let paused = false;
 const B = { float: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, steer: 0, dragDX: 0, boostReady: true, boostTrail: 0, spinV: 0, magnet: 0, rush: 0, hurt: 0 };
@@ -1057,7 +1058,7 @@ function roomStep(dt: number) {
 // to face the back, a little spring, over head first, and down into the crack between the seat and the back. Whatever
 // has gone into the crack is hidden by a clip plane at the seat, so the couch swallows them a bit at a time while their
 // legs kick. Each grown-up uses their own end of the crack, so nobody goes through the girls.
-let jump: null | { who: number; daily: boolean; t: number; from: THREE.Vector3; gone: boolean; flail?: boolean; tipped?: boolean; fade?: number; first?: boolean } = null;
+let jump: null | { who: number; daily: boolean; t: number; from: THREE.Vector3; gone: boolean; flail?: boolean; tipped?: boolean; fade?: number; first?: boolean; honey?: boolean } = null;
 const JUMP_UP = 0.42, JUMP_TIP = 0.68, JUMP_IN = 1.22, JUMP_END = 1.5;
 const heroClip: THREE.Plane[] = [];
 /** every player gets a clip plane of their own (set once, so no shader is ever rebuilt mid-dive); clipAt moves it */
@@ -1330,6 +1331,7 @@ function entryStep(dt: number) {
   if (ACT.over && !j.fade) { j.fade = j.t; fadeEl?.classList.add('on'); }
   if (j.fade && j.t >= j.fade + 0.3) {
     const { who, daily, first } = j; jump = null; state = 'title'; actEnd(); h.root.visible = true;
+    if (j.honey) { honeyBegin(); setTimeout(() => fadeEl?.classList.remove('on'), 60); return; }   // the Honey-Do list: the couch spits him out into the jobs
     firstInside = !!first || params.has('firstin');
     play(who, daily, true);
     setTimeout(() => fadeEl?.classList.remove('on'), 60);
@@ -1384,6 +1386,40 @@ function enableTilt() {
 }
 let tiltAsked = false;
 const NOFLIP = SOLO;   // round 17 (Luke): nobody somersaults going into the couch, coming out of it, or bouncing on it
+
+// ---------------------------------------------------------------- the Honey-Do list (test, honeydo.ts)
+let honey: HoneyDo | null = null;
+function honeyGet() {
+  if (!honey) honey = new HoneyDo({ renderer, env: scene.environment, audio, vibrate, done: honeyDone });
+  return honey;
+}
+/** the note on the home screen: Dad dives into the couch the usual way, and comes out in the jobs */
+function honeyStart() {
+  if (!SOLO || state !== 'title' || !inRoom || jump || outro || SP.on || kids.length < 5) return;
+  honeyCardOff(); banterStop();
+  if (!tiltAsked) { tiltAsked = true; enableTilt(); }
+  audio.unlock(); audio.click();
+  state = 'jumpin'; jump = { who: 4, daily: false, t: 0, from: kids[4].root.position.clone(), gone: false, honey: true };
+  ui.title.classList.add('out'); show(ui.menu, false);
+}
+function honeyBegin() {
+  leaveRoom();
+  kids.forEach((k, i) => { k.root.visible = i === 4; });
+  show(ui.hud, false); show(ui.over, false); ui.title.classList.add('out'); show(ui.menu, false);
+  state = 'honey';
+  honeyGet().start(kids[4] as CastHero);
+}
+function honeyDone(r: import('./honeydo').HoneyResult | null) {
+  const dad = kids[4] as CastHero;
+  scene.add(dad.root); dad.ov = null;
+  toTitle();
+  honeyPaint(document.getElementById('honeyBtn'));
+  if (!r) return;
+  // back on the couch: a word from the family, then the card to send
+  let at = 700;
+  for (const [i, line] of honeyTalk(r.done)) { const ms = 1700 + line.length * 40; setTimeout(() => { if (state === 'title' && inRoom) talk(i, line, ms); }, at); at += ms + 150; }
+  setTimeout(() => { if (state === 'title' && inRoom) honeyCard(r, faces[4], () => honeyStart(), () => honeyPaint(document.getElementById('honeyBtn'))); }, at);
+}
 
 function play(who?: number, daily?: boolean, now = false) {
   if (SOLO && state === 'jumpin') return;
@@ -3941,6 +3977,7 @@ ui.skinBuy.onclick = () => { audio.click(); };
 const keys: Record<string, boolean> = {};
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
+  if (state === 'honey') return;
   if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
     e.preventDefault(); if (BOSS && e.repeat) return;   // a held key is one jump, not a jump and a kick
     if (state === 'intro') { introPlayer?.next(); return; }
@@ -4110,7 +4147,8 @@ function buildPicker() {
     if (!levelsUi) levelsUi = makeLevelsUi({ oldBoss: () => meta.bossDone(), minisDone: () => 0,
       pick: (d) => { LV = d; levelPickStore(d.n); setHome(); audio.click(); play(BDAY ? heroSel : undefined, BDAY ? false : undefined); },
       opened: () => { audio.click(); sheetUp = 'levels'; }, closed: () => { if (sheetUp === 'levels') sheetUp = ''; } });
-    who.appendChild(levelsUi.button); levelsUi.setNow(LV.n); }
+    who.appendChild(levelsUi.button); levelsUi.setNow(LV.n);
+    if (!params.has('nohoney')) who.appendChild(honeyNote(() => honeyStart())); }
   if (!canPlay(heroSel)) heroSel = SOLO ? 4 : 0;
   pickFam(heroSel, false);
 }
@@ -6126,6 +6164,7 @@ function frame(now: number) {
   let dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (state === 'loading') return;
+  if (state === 'honey' && honey) { honey.update(dt); honey.render(); return; }
   if (paused) dt = 0;
   if (hitStop > 0 && dt > 0) { hitStop -= dt; dt = 0; }   // a beat of stillness on a hit: the picture holds, nothing moves
   // split the frame into equal substeps (about 1/120 s each) so motion is exactly
@@ -6246,6 +6285,13 @@ function warm() {
     go.onclick = () => { go.remove(); tiltAsked = true; enableTilt(); audio.unlock(); play(4, false, true); };
     bossCss(); document.body.appendChild(go);
   }
+  // ?honey: straight to today's Honey-Do list (one tap, for sound): Dad dives in from the couch
+  if (SOLO && params.has('honey') && !BOSS_LINK && !LEVEL_LINK) {
+    const go = document.createElement('button'); go.id = 'bossGo'; go.innerHTML = '<i>TODAY’S LIST</i><b>THE<br>HONEY-DO<br>LIST</b><u>TAP TO START</u>';
+    go.onclick = () => { go.remove(); honeyStart(); };
+    bossCss(); document.body.appendChild(go);
+  }
+  (window as any).__honey = { get h() { return honey; }, start: honeyStart, begin: () => { if (state === 'title') { jump = null; honeyBegin(); } } };
   (window as any).__storm = { STORM, zapped, get stops() { return startStops(); }, get haz() { const h = level.hazards.map((z) => Math.round(z.y * METERS)); const w = window as any; w.__firstHz = w.__firstHz || []; w.__hzSeen = w.__hzSeen || new Set(); for (const z of level.hazards) if (!w.__hzSeen.has(z)) { w.__hzSeen.add(z); w.__firstHz.push(Math.round(z.y * METERS)); } return h; } };
   (window as any).__knife = (o: any = {}) => { const k = new THREE.Group(), kk = makeKnife(); kk.position.y = o.grip ?? 0; k.add(kk); k.scale.setScalar(o.s ?? 1); if (o.hand) { const hd = (kids[4] as any)?.nodes?.[o.hand]; if (!hd) return null; hd.add(k); } else { scene.add(k); } k.position.set(o.x ?? 0, o.y ?? 0, o.z ?? 0); k.rotation.set(o.rx ?? 0, o.ry ?? 0, o.rz ?? 0); return k; };
   (window as any).__cheese = (x = 2.2, sc = 1) => { if (!arena) return null; const c = makeCheese(); c.g.position.set(x, arena.y, -0.3); c.g.scale.setScalar(sc); scene.add(c.g); return c; };
