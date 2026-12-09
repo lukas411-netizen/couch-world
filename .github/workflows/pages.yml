@@ -26,6 +26,7 @@ jobs:
         run: |
           mkdir -p site/assets
           cp dist/keira.html site/index.html
+          cp dist/plunger.html site/plunger.html
           find dist/assets -type f ! -name 'workshop-*' -exec cp {} site/assets/ \;
           # the public/ folder (minis, boss2, cast...): flat enemy and boss pictures load from here at run time
           for d in dist/*/; do n=$(basename "$d"); [ "$n" = assets ] || cp -r "$d" "site/$n"; done

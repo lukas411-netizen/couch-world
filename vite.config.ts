@@ -70,6 +70,7 @@ export default defineConfig({
         main: resolve(__dirname, 'index.html'),
         workshop: resolve(__dirname, 'workshop.html'),
         keira: resolve(__dirname, 'keira.html'),
+        plunger: resolve(__dirname, 'plunger.html'),
       },
     },
   },

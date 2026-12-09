@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#16233f">
+<title>Screen Time</title>
+<style>
+  :root { --slab:'Alfa Slab One','Rockwell',serif; --type:'Special Elite','Courier New',monospace; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #16233f; touch-action: none; overscroll-behavior: none; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; color: #fbf8f0; font: 400 22px var(--type); letter-spacing: .2em; z-index: 50; background: #16233f; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="loading">ONE SEC…</div>
+<script type="module" src="/src/plunger_main.ts"></script>
+</body>
+</html>

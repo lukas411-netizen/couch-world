@@ -54,7 +54,7 @@ function store(s: PSave) { try { localStorage.setItem(SAVE, JSON.stringify(s)); 
 
 // ------------------------------------------------------------------ looks
 const mat = (c: number, r = 0.8, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, ...extra });
-function canvasTex(w: number, h: number, paint: (g: CanvasRenderingContext2D) => void, rep: [number, number] = [1, 1]) {
+export function canvasTex(w: number, h: number, paint: (g: CanvasRenderingContext2D) => void, rep: [number, number] = [1, 1]) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d')!);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); t.anisotropy = 4; return t;
 }
@@ -77,7 +77,7 @@ function fenceTex() {
     g.fillStyle = '#7d5c3c'; g.fillRect(0, 28, 256, 8); g.fillRect(0, 96, 256, 8);
   }, [1, 1]);
 }
-function glassTex() {
+export function glassTex() {
   // the glass is clean-ish: a few faint wipe streaks and a fingerprint or two, so you can tell there IS glass
   return canvasTex(512, 512, (g) => {
     g.clearRect(0, 0, 512, 512);
@@ -91,16 +91,16 @@ function glassTex() {
 function skyTex() {
   return canvasTex(8, 256, (g) => { const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#5fa9e3'); gr.addColorStop(0.7, '#a9d6f2'); gr.addColorStop(1, '#e6f1ea'); g.fillStyle = gr; g.fillRect(0, 0, 8, 256); });
 }
-function ringTex() {
+export function ringTex() {
   // the suction mark a cup leaves on the glass
   return canvasTex(128, 128, (g) => { g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 7; g.beginPath(); g.arc(64, 64, 52, 0, 7); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 3; g.beginPath(); g.arc(64, 64, 44, 0, 7); g.stroke(); });
 }
-function fogTex() {
+export function fogTex() {
   return canvasTex(128, 128, (g) => { const gr = g.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(255,255,255,.75)'); gr.addColorStop(0.6, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); });
 }
 
 /** the plunger: a red rubber cup, mouth along +z at the group's origin, and a wooden handle drawn separately */
-function makeCup() {
+export function makeCup() {
   const g = new THREE.Group();
   const out = new THREE.Mesh(new THREE.SphereGeometry(0.56, 30, 14, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xc92a22, 0.38, { side: THREE.FrontSide }));
   out.rotation.x = -Math.PI / 2; out.scale.set(1, 0.95, 1); g.add(out);
@@ -112,17 +112,17 @@ function makeCup() {
 }
 
 // Dad's poses (bone -> local euler, as in flap.ts / honeydo.ts)
-type Ov = Record<string, [number, number, number]>;
+export type Ov = Record<string, [number, number, number]>;
 // hanging off the handle, both hands up on it, legs loose
-const HANG: Ov = { UpperArm_L: [0.3, 0, 3.0], UpperArm_R: [0.3, 0, -3.0], LowerArm_L: [0, 0, 0.12], LowerArm_R: [0, 0, -0.12], Head: [-0.25, 0, 0], Spine: [0.05, 0, 0], UpperLeg_L: [-0.15, 0, 0.08], UpperLeg_R: [-0.05, 0, -0.08], LowerLeg_L: [0.35, 0, 0], LowerLeg_R: [0.2, 0, 0], Foot_L: [0.3, 0, 0], Foot_R: [0.3, 0, 0] };
+export const HANG: Ov = { UpperArm_L: [0.3, 0, 3.0], UpperArm_R: [0.3, 0, -3.0], LowerArm_L: [0, 0, 0.12], LowerArm_R: [0, 0, -0.12], Head: [-0.25, 0, 0], Spine: [0.05, 0, 0], UpperLeg_L: [-0.15, 0, 0.08], UpperLeg_R: [-0.05, 0, -0.08], LowerLeg_L: [0.35, 0, 0], LowerLeg_R: [0.2, 0, 0], Foot_L: [0.3, 0, 0], Foot_R: [0.3, 0, 0] };
 // the slam: knees up, chin tucked
-const SLAM: Ov = { ...HANG, UpperLeg_L: [-1.0, 0, 0.2], UpperLeg_R: [-0.9, 0, -0.2], LowerLeg_L: [1.4, 0, 0], LowerLeg_R: [1.3, 0, 0], Head: [0.05, 0, 0] };
+export const SLAM: Ov = { ...HANG, UpperLeg_L: [-1.0, 0, 0.2], UpperLeg_R: [-0.9, 0, -0.2], LowerLeg_L: [1.4, 0, 0], LowerLeg_R: [1.3, 0, 0], Head: [0.05, 0, 0] };
 // the shove off the glass: arms straight out at it, legs trailing
-const PUSH: Ov = { UpperArm_L: [-1.45, 0, 0.35], UpperArm_R: [-1.45, 0, -0.35], LowerArm_L: [0, 0, 0], LowerArm_R: [0, 0, 0], Head: [-0.1, 0, 0], Spine: [-0.2, 0, 0], UpperLeg_L: [0.25, 0, 0.15], UpperLeg_R: [0.35, 0, -0.15], LowerLeg_L: [0.4, 0, 0], LowerLeg_R: [0.5, 0, 0] };
+export const PUSH: Ov = { UpperArm_L: [-1.45, 0, 0.35], UpperArm_R: [-1.45, 0, -0.35], LowerArm_L: [0, 0, 0], LowerArm_R: [0, 0, 0], Head: [-0.1, 0, 0], Spine: [-0.2, 0, 0], UpperLeg_L: [0.25, 0, 0.15], UpperLeg_R: [0.35, 0, -0.15], LowerLeg_L: [0.4, 0, 0], LowerLeg_R: [0.5, 0, 0] };
 // flying: plunger hand up, the other out for balance, legs bicycling (the flail adds the wiggle)
-const FLY: Ov = { UpperArm_R: [-0.5, 0, -2.3], LowerArm_R: [-0.1, 0, -0.3], UpperArm_L: [0.1, 0, 1.3], LowerArm_L: [0, 0, 0.6], Head: [-0.15, 0, 0], UpperLeg_L: [-0.6, 0, 0.15], UpperLeg_R: [0.1, 0, -0.15], LowerLeg_L: [0.9, 0, 0], LowerLeg_R: [0.4, 0, 0] };
+export const FLY: Ov = { UpperArm_R: [-0.5, 0, -2.3], LowerArm_R: [-0.1, 0, -0.3], UpperArm_L: [0.1, 0, 1.3], LowerArm_L: [0, 0, 0.6], Head: [-0.15, 0, 0], UpperLeg_L: [-0.6, 0, 0.15], UpperLeg_R: [0.1, 0, -0.15], LowerLeg_L: [0.9, 0, 0], LowerLeg_R: [0.4, 0, 0] };
 // the plunge itself: both hands driving the plunger at you
-const STAB: Ov = { UpperArm_L: [-1.9, 0, 0.6], UpperArm_R: [-1.9, 0, -0.6], LowerArm_L: [0, 0, 0], LowerArm_R: [0, 0, 0], Head: [-0.2, 0, 0], Spine: [-0.15, 0, 0], UpperLeg_L: [-0.5, 0, 0.1], UpperLeg_R: [0.1, 0, -0.1], LowerLeg_L: [0.8, 0, 0], LowerLeg_R: [0.4, 0, 0] };
+export const STAB: Ov = { UpperArm_L: [-1.9, 0, 0.6], UpperArm_R: [-1.9, 0, -0.6], LowerArm_L: [0, 0, 0], LowerArm_R: [0, 0, 0], Head: [-0.2, 0, 0], Spine: [-0.15, 0, 0], UpperLeg_L: [-0.5, 0, 0.1], UpperLeg_R: [0.1, 0, -0.1], LowerLeg_L: [0.8, 0, 0], LowerLeg_R: [0.4, 0, 0] };
 const FLAT: Ov = { UpperArm_L: [0.25, 0, 1.75], UpperArm_R: [0.25, 0, -1.75], LowerArm_L: [0, 0, 0.25], LowerArm_R: [0, 0, -0.25], UpperLeg_L: [0.3, 0, 0.5], UpperLeg_R: [0.3, 0, -0.5], LowerLeg_L: [0.35, 0, 0], LowerLeg_R: [0.35, 0, 0], Foot_L: [0.7, 0, 0], Foot_R: [0.7, 0, 0], Spine: [-0.1, 0, 0], Head: [-0.35, 0, 0.15] };
 
 // ------------------------------------------------------------------ the page on top
