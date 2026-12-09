@@ -23,30 +23,32 @@ export interface FlapHost {
 // ------------------------------------------------------------------ the feel (world units: the screen is 15 tall)
 export interface Feel { name: string; g: number; kick: number; maxFall: number; speed: number; gap: number; space: number }
 export const FEELS: Feel[] = [
-  // A: the classic snappy one-tap feel: strong pull down, a sharp fixed kick up, about 1.2 s between stacks
-  { name: 'SNAPPY', g: 34, kick: 10.5, maxFall: 19, speed: 4.6, gap: 4.1, space: 5.8 },
-  // B: floatier: softer pull, gentler kick, a touch slower and roomier (kids, first goes)
-  { name: 'FLOATY', g: 23, kick: 8.4, maxFall: 14, speed: 4.0, gap: 4.5, space: 6.2 },
-  // C: heavy Dad: drops like a sack, big kick, quicker
-  { name: 'HEAVY', g: 44, kick: 12.2, maxFall: 23, speed: 5.0, gap: 4.0, space: 5.8 },
+  // Luke 2026-12-08: "you could really feel the weight ... gravity bringing you back down". All three are heavy now:
+  // a hard pull down, a short sharp kick, a fast top speed falling (and he tips nose down hard as he drops).
+  // A: heavy (the old SNAPPY was g 34, kick 10.5, fall 19)
+  { name: 'HEAVY', g: 50, kick: 12.6, maxFall: 26, speed: 4.6, gap: 4.4, space: 6.0 },
+  // B: heavier
+  { name: 'HEAVIER', g: 60, kick: 13.6, maxFall: 30, speed: 4.6, gap: 4.4, space: 6.0 },
+  // C: like a dropped toolbox
+  { name: 'DAD BOD', g: 72, kick: 14.8, maxFall: 34, speed: 4.8, gap: 4.5, space: 6.0 },
 ];
 const VIEW_H = 15, FLOOR = 0, CEIL = 12.6, MID = 5.3;
 const HIT_R = 0.52;          // Dad and the can, a forgiving circle round his seat
-const BOT_HW = 0.86, TOP_HW = 0.62;   // half widths of a stack and a toothpick load, for bumping
 const STEP = 1 / 120;
-const RZ = 1.0;   // Dad rides in front of the food, so a bump never hides him behind a stack
+const RZ = 1.0;   // Dad rides in front of the plumbing, so a bump never hides him behind it
 
 const LINES = [
-  'I’m part of the board now.',
-  'Somebody’s going to eat around me.',
-  'Leave me. Save the brie.',
-  'That cracker came out of nowhere.',
-  'I’m fine. I’m garnish.',
-  'Tell the kids I was sharp cheddar.',
-  'I can taste the party.',
+  'I’m fine. Don’t flush.',
+  'Call a plumber. Call two.',
+  'It’s not a clog. It’s a lifestyle.',
+  'I’m one with the pipes now.',
+  'This is why we don’t flush the wipes.',
+  'Tell your mother I tried.',
+  'I’ve seen things. Mostly pipes.',
+  'Righty tighty. Lefty... ow.',
   'Five more minutes.',
-  'Is this the good cheese? Asking for me.',
-  'I’ve been sliced.',
+  'I know that pipe personally now.',
+  'Who flushed a sock?',
 ];
 
 const SAVE = 'cw.flap.v1';
@@ -60,82 +62,120 @@ function canvasTex(w: number, h: number, paint: (g: CanvasRenderingContext2D) =>
   const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d')!);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); t.anisotropy = 4; return t;
 }
-function speckTex(base: string, dots: string, n: number, size = 3) {
-  return canvasTex(128, 128, (g) => { g.fillStyle = base; g.fillRect(0, 0, 128, 128); g.fillStyle = dots; for (let i = 0; i < n; i++) g.fillRect(Math.random() * 128, Math.random() * 128, size, size); });
+// the bathroom: mint tiles with white grout, and a little white hex tile floor
+function tileTex() {
+  return canvasTex(256, 256, (g) => {
+    g.fillStyle = '#d9e2dc'; g.fillRect(0, 0, 256, 256);
+    const cols = ['#5f9e86', '#64a38b', '#5a9881', '#68a68f'];
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+      g.fillStyle = cols[(x * 3 + y * 5) % 4]; g.fillRect(x * 64 + 3, y * 64 + 3, 58, 58);
+      const gr = g.createLinearGradient(x * 64, y * 64, x * 64 + 64, y * 64 + 64); gr.addColorStop(0, 'rgba(255,255,255,.22)'); gr.addColorStop(0.5, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x * 64 + 3, y * 64 + 3, 58, 58);
+    }
+  });
 }
-// the cutting board: end-grain stripes and knife marks
-function boardTex() {
-  return canvasTex(512, 128, (g) => {
-    g.fillStyle = '#b07a46'; g.fillRect(0, 0, 512, 128);
-    const cols = ['#a26c3a', '#bd8a52', '#9a6534', '#c29158'];
-    for (let x = 0, i = 0; x < 512; i++) { const w = 22 + (i * 37) % 30; g.fillStyle = cols[i % 4]; g.fillRect(x, 0, w, 128); x += w; }
-    g.strokeStyle = 'rgba(70,40,18,.25)'; g.lineWidth = 1.5;
-    for (let i = 0; i < 40; i++) { const x = Math.random() * 512, y = Math.random() * 128; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 30 + Math.random() * 40, y + (Math.random() - 0.5) * 10); g.stroke(); }
-    g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(0, 0, 512, 6);
+function floorTex() {
+  return canvasTex(256, 128, (g) => {
+    g.fillStyle = '#9a9ca0'; g.fillRect(0, 0, 256, 128);
+    const r = 15, dx = r * 1.732, dy = r * 1.5;
+    for (let row = -1; row < 128 / dy + 1; row++) for (let col = -1; col < 256 / dx + 1; col++) {
+      const cx = col * dx + (row % 2 ? dx / 2 : 0), cy = row * dy; g.fillStyle = (row * 7 + col * 3) % 11 === 0 ? '#2a2a30' : '#f4f2ec';
+      g.beginPath(); for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + k * Math.PI / 3; g.lineTo(cx + Math.cos(a) * (r - 1.5), cy + Math.sin(a) * (r - 1.5)); } g.fill();
+    }
   });
 }
 
-type Item = 'cheddar' | 'swiss' | 'jack' | 'cracker' | 'wheat' | 'olive' | 'pickle' | 'pep';
+// ---- the washroom: the plumbing behind Dad's bathroom wall (Luke 2026-12-08: "no more cheese ... washroom theme. Pipes
+// bursting trying to unplug toilet"). Real household stuff, never matching pipe pairs: from the floor a copper riser with a
+// red shut-off valve, a tower of toilet paper, or a white drain stack; from above a copper drop with a burst joint
+// spraying, Mom's plunger coming down, or the shower rod's curtain.
 const M: Partial<Record<string, THREE.Material>> = {};
 function m(k: string) {
   if (M[k]) return M[k]!;
   const t: Record<string, () => THREE.Material> = {
-    cheddar: () => new THREE.MeshStandardMaterial({ map: speckTex('#f0a030', 'rgba(255,220,120,.35)', 160), roughness: 0.7 }),
-    swiss: () => new THREE.MeshStandardMaterial({ map: speckTex('#efc64e', 'rgba(255,240,170,.45)', 100), roughness: 0.65 }),
-    jack: () => new THREE.MeshStandardMaterial({ map: speckTex('#efe0b4', '#c8352f', 40, 4), roughness: 0.7 }),
-    cracker: () => new THREE.MeshStandardMaterial({ map: speckTex('#c98d44', '#8a5420', 70, 4), roughness: 0.85 }),
-    wheat: () => new THREE.MeshStandardMaterial({ map: speckTex('#a66f34', '#7a4a1c', 120, 3), roughness: 0.9 }),
-    olive: () => mat(0x5f7a2a, 0.35, { emissive: 0x1a2408, emissiveIntensity: 0.3 }),
-    pimento: () => mat(0xd8382e, 0.4),
-    pickle: () => mat(0x5d8a3a, 0.5),
-    pickleIn: () => mat(0xc7d68a, 0.6),
-    pep: () => new THREE.MeshStandardMaterial({ map: speckTex('#a8302a', '#f0d2b0', 50, 3), roughness: 0.55 }),
-    pick: () => mat(0xd8b67e, 0.8),
-    frill: () => mat(0xd8382e, 0.6),
-    frill2: () => mat(0x3a9a57, 0.6),
+    copper: () => new THREE.MeshStandardMaterial({ color: 0xc0784a, roughness: 0.32, metalness: 0.75 }),
+    copperDk: () => new THREE.MeshStandardMaterial({ color: 0x8e5230, roughness: 0.4, metalness: 0.7 }),
+    green: () => new THREE.MeshStandardMaterial({ color: 0x6fa58c, roughness: 0.5, metalness: 0.4 }),   // a bit of old verdigris on a joint
+    chrome: () => new THREE.MeshStandardMaterial({ color: 0xdfe4ea, roughness: 0.15, metalness: 0.95 }),
+    pvc: () => new THREE.MeshStandardMaterial({ color: 0xf1efe8, roughness: 0.55 }),
+    primer: () => new THREE.MeshStandardMaterial({ color: 0x7a4bb0, roughness: 0.6 }),   // the purple primer smear on every white joint
+    valve: () => new THREE.MeshStandardMaterial({ color: 0xc8352f, roughness: 0.45, metalness: 0.2 }),
+    tp: () => new THREE.MeshStandardMaterial({ map: tpTex(), roughness: 0.95 }),
+    tpTop: () => new THREE.MeshStandardMaterial({ color: 0xf7f4ee, roughness: 1 }),
+    core: () => new THREE.MeshStandardMaterial({ color: 0x9a7448, roughness: 0.9, side: THREE.DoubleSide }),
+    rubber: () => new THREE.MeshStandardMaterial({ color: 0xb8201c, roughness: 0.4 }),
+    wood: () => new THREE.MeshStandardMaterial({ color: 0xb88a52, roughness: 0.7 }),
+    curtain: () => new THREE.MeshStandardMaterial({ map: curtainTex(), roughness: 0.8, side: THREE.DoubleSide }),
   };
   M[k] = t[k](); return M[k]!;
 }
-function piece(k: Item): { o: THREE.Object3D; h: number } {
-  if (k === 'cracker' || k === 'wheat') {
-    const o = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.17, 1.3), m(k)); return { o, h: 0.17 };
+function tpTex() { return canvasTex(128, 64, (g) => { g.fillStyle = '#f7f4ee'; g.fillRect(0, 0, 128, 64); g.fillStyle = 'rgba(0,0,0,.05)'; for (let x = 0; x < 128; x += 8) g.fillRect(x, 0, 1, 64); g.fillStyle = 'rgba(150,170,200,.18)'; for (let y = 6; y < 64; y += 14) for (let x = 4; x < 128; x += 14) { g.beginPath(); g.arc(x, y, 2.5, 0, 7); g.fill(); } }, [2, 1]); }
+function curtainTex() { return canvasTex(128, 128, (g) => { g.fillStyle = '#f3ecd8'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#e7a6b0'; for (let x = 0; x < 128; x += 32) g.fillRect(x, 0, 14, 128); g.fillStyle = 'rgba(0,0,0,.07)'; for (let x = 0; x < 128; x += 16) g.fillRect(x + 12, 0, 4, 128); }, [3, 4]); }
+const cyl = (r: number, h: number, mk: string, seg = 24) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), m(mk));
+
+type Bot = 'riser' | 'tp' | 'drain';
+type Top = 'drop' | 'plunger' | 'curtain';
+export interface Piece { g: THREE.Group; hw: number; jets: THREE.Vector3[] }
+/** from the floor, its top at y 0 of the group, running down out of sight */
+function fromFloor(k: Bot, seed: number): Piece {
+  const g = new THREE.Group();
+  if (k === 'tp') {
+    // a tower of toilet paper: rolls stacked a little crooked, the top one showing its cardboard tube
+    let y = 0;
+    for (let i = 0; y > -16; i++) {
+      const roll = new THREE.Group(), r = cyl(0.7, 0.82, 'tp', 28); roll.add(r);
+      if (i === 0) { const top = new THREE.Mesh(new THREE.RingGeometry(0.25, 0.7, 28), m('tpTop')); top.rotation.x = -Math.PI / 2; top.position.y = 0.411; roll.add(top); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.83, 20, 1, true), m('core')); roll.add(c); const hole = new THREE.Mesh(new THREE.CircleGeometry(0.24, 20), new THREE.MeshBasicMaterial({ color: 0x2a1c10 })); hole.rotation.x = -Math.PI / 2; hole.position.y = 0.3; roll.add(hole); }
+      // a loose sheet hanging off the top roll
+      if (i === 0 && seed % 2) { const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.9), m('tpTop')); sh.position.set(0.15, -0.3, 0.705); roll.add(sh); }
+      roll.position.set(((seed * 13 + i * 7) % 5 - 2) * 0.04, y - 0.41, 0); roll.rotation.y = i * 0.7; g.add(roll); y -= 0.84;
+    }
+    return { g, hw: 0.72, jets: [] };
   }
-  if (k === 'olive') {
-    const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 14), m('olive')); b.scale.set(1, 0.82, 1); g.add(b);
-    const p = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 8), m('pimento')); p.position.set(0.0, 0, 0.36); p.scale.z = 0.5; g.add(p);
-    return { o: g, h: 0.7 };
+  if (k === 'drain') {
+    // the white plastic drain stack: a cleanout cap on top, purple primer at every joint
+    const p = cyl(0.55, 30, 'pvc'); p.position.y = -15.4; g.add(p);
+    const cap = cyl(0.68, 0.42, 'pvc'); cap.position.y = -0.21; g.add(cap);
+    const plug = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.34), m('pvc')); plug.position.y = 0.06; g.add(plug);
+    for (const y of [-0.42, -3.2, -6.4]) { const j = cyl(0.64, 0.5, 'pvc'); j.position.y = y - 0.25; g.add(j); const pr = cyl(0.655, 0.12, 'primer'); pr.position.y = y - 0.08; g.add(pr); }
+    // a tee going back into the wall
+    const tee = cyl(0.4, 1.6, 'pvc'); tee.rotation.x = Math.PI / 2; tee.position.set(0, -2.2, -0.8); g.add(tee);
+    return { g, hw: 0.7, jets: [] };
   }
-  if (k === 'pickle') {
-    const g = new THREE.Group(); const d = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.16, 24), m('pickle')); g.add(d);
-    const i = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.165, 24), m('pickleIn')); g.add(i); return { o: g, h: 0.16 };
-  }
-  if (k === 'pep') { const o = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.12, 24), m('pep')); return { o, h: 0.12 }; }
-  const o = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.62, 1.0), m(k)); return { o, h: 0.62 };
+  // copper riser: a shut-off valve with a red handle near the top, a fitting below, and a burst joint that sprays
+  const p = cyl(0.36, 30, 'copper'); p.position.y = -15.3; g.add(p);
+  const cap = cyl(0.46, 0.3, 'copperDk'); cap.position.y = -0.15; g.add(cap);
+  const valve = new THREE.Group(); valve.position.y = -0.9;
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.55, 20, 14), m('chrome')); body.scale.set(1, 0.8, 1); valve.add(body);
+  const stem = cyl(0.08, 0.5, 'chrome', 10); stem.rotation.x = Math.PI / 2; stem.position.z = 0.6; valve.add(stem);
+  const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.07, 10, 24), m('valve')); wheel.position.z = 0.85; valve.add(wheel);
+  for (let i = 0; i < 3; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.07, 0.07), m('valve')); sp.rotation.z = i * Math.PI / 3; sp.position.z = 0.85; valve.add(sp); }
+  g.add(valve);
+  for (const y of [-2.4, -5.2]) { const f = cyl(0.45, 0.42, y < -3 ? 'green' : 'copperDk'); f.position.y = y; g.add(f); }
+  const jets = seed % 2 ? [new THREE.Vector3(0.4, -2.4, 0.2)] : [];
+  return { g, hw: 0.6, jets };
 }
-/** a stack on the board: crackers and cheese, its top at y 0 of the group (it runs down out of sight under the board) */
-function stack(seed: number) {
-  const g = new THREE.Group(); let y = 0;
-  const cheese: Item[] = ['cheddar', 'swiss', 'jack'];
-  // the topper: an olive sometimes
-  if (seed % 3 === 0) { const p = piece('olive'); p.o.position.y = -0.3; g.add(p.o); y = -0.58; }
-  for (let i = 0; y > -16; i++) {
-    const k: Item = i % 2 === 0 ? ((seed + i) % 4 === 0 ? 'wheat' : 'cracker') : cheese[(seed + i) % 3];
-    const p = piece(k); p.o.position.y = y - p.h / 2; p.o.rotation.y = ((seed * 7 + i * 3) % 5 - 2) * 0.05; g.add(p.o); y -= p.h;
+/** from above, its lowest point at y 0 of the group */
+function fromAbove(k: Top, seed: number): Piece {
+  const g = new THREE.Group();
+  if (k === 'plunger') {
+    // somebody upstairs is plunging: the red cup at the bottom, the wooden handle up out of sight
+    const cup = new THREE.Mesh(new THREE.SphereGeometry(0.72, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), m('rubber')); cup.position.y = 0; cup.scale.y = 0.9; g.add(cup);
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.08, 8, 28), m('rubber')); lip.rotation.x = Math.PI / 2; lip.position.y = 0.02; g.add(lip);
+    const h = cyl(0.13, 30, 'wood', 12); h.position.y = 15.6; g.add(h);
+    return { g, hw: 0.72, jets: [] };
   }
-  return g;
-}
-/** a party toothpick from above, loaded up: its lowest bite at y 0 of the group */
-function skewer(seed: number) {
-  const g = new THREE.Group(); let y = 0;
-  const order: Item[] = ['cheddar', 'olive', 'pep', 'swiss', 'pickle', 'jack', 'olive', 'pep'];
-  for (let i = 0; y < 16; i++) {
-    const k = order[(seed + i) % order.length], p = piece(k); p.o.position.y = y + p.h / 2;
-    if (k === 'cheddar' || k === 'swiss' || k === 'jack') { p.o.scale.set(0.9, 1.05, 0.9); p.o.rotation.y = 0.5 + i * 0.3; }
-    g.add(p.o); y += p.h * (k === 'cheddar' || k === 'swiss' || k === 'jack' ? 1.05 : 1) + 0.04;
+  if (k === 'curtain') {
+    // the shower curtain, bunched, its hem at the bottom
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.82, 30, 16, 1, true), m('curtain')); c.position.y = 15; g.add(c);
+    const hem = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.05, 6, 16), m('curtain')); hem.rotation.x = Math.PI / 2; g.add(hem);
+    return { g, hw: 0.8, jets: [] };
   }
-  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 30, 8), m('pick')); stick.position.y = 14.75; g.add(stick);
-  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.3, 8), m('pick')); tip.rotation.x = Math.PI; tip.position.y = -0.35; g.add(tip);
-  return g;
+  // a copper drop from the ceiling with an elbow at the bottom, dripping; some have a burst joint spraying sideways
+  const p = cyl(0.36, 30, 'copper'); p.position.y = 15.2; g.add(p);
+  const end = cyl(0.46, 0.34, 'copperDk'); end.position.y = 0.17; g.add(end);
+  const lip = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.06, 8, 20), m('copperDk')); lip.rotation.x = Math.PI / 2; lip.position.y = 0.0; g.add(lip);
+  for (const y of [2.3, 5.2]) { const f = cyl(0.45, 0.42, y > 3 ? 'green' : 'copperDk'); f.position.y = y; g.add(f); }
+  const jets = seed % 3 !== 1 ? [new THREE.Vector3(-0.4, 2.3, 0.2)] : [];
+  return { g, hw: 0.55, jets };
 }
 
 // Dad on the can (bone -> local euler; the same convention as honeydo.ts)
@@ -164,11 +204,13 @@ html.flap #lvSheet { display:none; }
 #fl .score { position:absolute; left:0; right:0; top:calc(18px + env(safe-area-inset-top)); text-align:center; font:400 clamp(54px,16vw,80px)/1 var(--slab); color:#fff; -webkit-text-stroke:4px #231a1a; paint-order:stroke; text-shadow:0 5px 0 #231a1a; pointer-events:none; transition:transform .08s; }
 #fl .score.bump { transform:scale(1.18); }
 #fl .quit { all:unset; cursor:pointer; position:absolute; left:12px; top:calc(12px + env(safe-area-inset-top)); width:44px; height:44px; display:flex; align-items:center; justify-content:center; color:#fff; font:400 22px/1 system-ui; background:rgba(0,0,0,.3); border-radius:22px; z-index:2; }
-#fl .ready { position:absolute; left:50%; top:20%; transform:translateX(-50%); text-align:center; width:min(90vw,420px); pointer-events:none; transition:opacity .2s; }
+#fl .ready { position:absolute; left:50%; top:calc(70px + env(safe-area-inset-top)); transform:translateX(-50%); text-align:center; width:min(90vw,420px); pointer-events:none; transition:opacity .2s; }
 #fl .ready.hide { opacity:0; }
 #fl .ready .tag { display:inline-block; background:#c8352f; color:#fff; font:400 13px/1 var(--type); letter-spacing:.26em; padding:6px 10px 5px 13px; transform:rotate(-2deg) translateY(10px); position:relative; z-index:1; }
 #fl .ready h2 { margin:0; background:#231a1a; color:#fbf8f0; font:400 clamp(30px,9vw,44px)/1.02 var(--slab); padding:16px 16px 13px; border:3px solid #fbf8f0; box-shadow:0 6px 0 rgba(0,0,0,.3); transform:rotate(-1.5deg); }
-#fl .ready p { margin:14px 0 0; color:#fff; font:400 18px/1.2 var(--type); letter-spacing:.16em; text-shadow:0 1px 3px rgba(0,0,0,.9); animation:flPulse 1s ease-in-out infinite alternate; }
+#fl .ready .mom { display:inline-block; margin:14px 0 0; background:#fbf8f0; color:#231a1a; border-radius:10px; padding:8px 12px; font:400 15px/1.35 var(--type); text-align:left; box-shadow:0 3px 0 rgba(0,0,0,.25); }
+#fl .ready .mom b { font:800 10px/1 'Nunito',system-ui,sans-serif; letter-spacing:.12em; color:#c8352f; margin-right:6px; }
+#fl .ready p { margin:14px 0 0; color:#fff; font:400 18px/1.2 var(--type); letter-spacing:.16em; text-shadow:0 1px 3px rgba(0,0,0,.9), 0 0 10px rgba(0,0,0,.6); animation:flPulse 1s ease-in-out infinite alternate; }
 @keyframes flPulse { to { opacity:.45; } }
 #fl .feel { position:absolute; left:50%; bottom:calc(22px + env(safe-area-inset-bottom)); transform:translateX(-50%); display:flex; gap:8px; align-items:center; background:rgba(35,26,26,.82); padding:8px 10px; border-radius:14px; transition:opacity .2s; z-index:2; }
 #fl .feel.hide { opacity:0; pointer-events:none; }
@@ -195,8 +237,8 @@ html.flap #lvSheet { display:none; }
 function ensureCss() { if (document.getElementById('flapCss')) return; const st = document.createElement('style'); st.id = 'flapCss'; st.textContent = CSS; document.head.appendChild(st); }
 
 type Phase = 'ready' | 'fly' | 'crash' | 'over' | 'out';
-interface Stack { x: number; gapY: number; g: THREE.Group; top: THREE.Group; bot: THREE.Group; scored: boolean }
-interface Fizz { m: THREE.Mesh; vx: number; vy: number; t: number; life: number; s: number }
+interface Stack { x: number; gapY: number; g: THREE.Group; top: Piece; bot: Piece; scored: boolean }
+interface Fizz { m: THREE.Mesh; vx: number; vy: number; t: number; life: number; s: number; gr?: number }
 
 export class Flap {
   scene = new THREE.Scene();
@@ -211,14 +253,15 @@ export class Flap {
   private stacks: Stack[] = [];
   private fizz: Fizz[] = [];
   private fizzGeo = new THREE.SphereGeometry(1, 8, 6);
-  private fizzMats = [0xffffff, 0xe8f6e0, 0xcfeec4].map((c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false }));
+  private fizzMats = [0xffffff, 0xf2fbef, 0xe2f4dc].map((c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false }));
+  private waterMats = [0xbfe6ff, 0x8fd0f5, 0xe6f6ff].map((c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false }));
   private el: HTMLElement; private ui: Record<string, HTMLElement> = {};
   private phase: Phase = 'out'; private t = 0; private acc = 0;
   private y = MID; private vy = 0; private ang = 0; private x = -1.2;
   private score = 0; private dist = 0; private nextAt = 0; private seed = 1;
   private feel: Feel = FEELS[0]; private save = load();
   private halfW = 3.5;
-  private kickT = 9; private hitStop = 0; private shake = 0;
+  private kickT = 9; private canSquash = 0; private hitStop = 0; private shake = 0;
   private crash = { vy: 0, vx: 0, spin: 0, landed: false, landT: 0, line: '', said: false, canVx: 0, canVy: 0, canSpin: 0, canY: 0, canX: 0 };
   private cur: Ov = {};
   active = false;
@@ -226,21 +269,23 @@ export class Flap {
   constructor(private host: FlapHost) {
     ensureCss();
     this.scene.environment = host.env; this.scene.environmentIntensity = 0.8;
-    this.scene.background = new THREE.Color(0x15301f);
-    this.scene.add(new THREE.HemisphereLight(0xfff4e4, 0x6a5040, 1.7));
-    const key = new THREE.DirectionalLight(0xfff0d8, 2.4); key.position.set(3, 8, 9); this.scene.add(key, key.target);
+    this.scene.background = new THREE.Color(0x8fc3ae);
+    this.scene.add(new THREE.HemisphereLight(0xfff4e4, 0x6a5040, 1.15));
+    const key = new THREE.DirectionalLight(0xfff0d8, 1.9); key.position.set(3, 8, 9); this.scene.add(key, key.target);
     const fill = new THREE.DirectionalLight(0xffd0a0, 0.8); fill.position.set(-6, 2, 5); this.scene.add(fill, fill.target);
     this.cam.layers.enableAll();
-    // the pine quilt with the party's lights, far behind
-    this.wallT = wallTex('pine').clone(); this.wallT.needsUpdate = true; this.wallT.repeat.set(9, 4.5);
-    this.wall = new THREE.Mesh(new THREE.PlaneGeometry(90, 45), new THREE.MeshStandardMaterial({ map: this.wallT, roughness: 0.95, emissive: 0xffffff, emissiveMap: this.wallT, emissiveIntensity: 0.9 }));
+    // the bathroom wall behind the plumbing: mint tile, a black trim row, and the floor in front
+    this.wallT = tileTex(); this.wallT.repeat.set(36, 18);
+    this.wall = new THREE.Mesh(new THREE.PlaneGeometry(90, 45), new THREE.MeshStandardMaterial({ map: this.wallT, roughness: 0.35, metalness: 0.05 }));
     this.wall.position.set(0, 6, -9);
-    // the cutting board along the bottom
-    this.boardT = boardTex(); this.boardT.repeat.set(8, 1);
-    const topT = this.boardT.clone(); topT.needsUpdate = true; topT.repeat.set(8, 1);
-    const side = new THREE.MeshStandardMaterial({ map: this.boardT, roughness: 0.8 }), top = new THREE.MeshStandardMaterial({ map: topT, roughness: 0.8 });
+    const trim = new THREE.Mesh(new THREE.PlaneGeometry(90, 0.5), new THREE.MeshStandardMaterial({ color: 0x232327, roughness: 0.3 })); trim.position.set(0, 9.5, -8.98); this.scene.add(trim);
+    this.boardT = floorTex(); this.boardT.repeat.set(30, 3);
+    const topT = this.boardT.clone(); topT.needsUpdate = true; topT.repeat.set(30, 2);
+    const side = new THREE.MeshStandardMaterial({ color: 0xf4f2ec, roughness: 0.6 }), top = new THREE.MeshStandardMaterial({ map: topT, roughness: 0.5 });
     this.board = new THREE.Mesh(new THREE.BoxGeometry(80, 6, 5), [side, side, top, side, side, side]);
     this.board.position.set(0, FLOOR - 3, -0.2); this.board.userData.top = topT;
+    // a dark baseboard line where the floor meets the front, so the floor reads as a floor
+    const base = new THREE.Mesh(new THREE.BoxGeometry(80, 0.18, 0.05), new THREE.MeshStandardMaterial({ color: 0x5a5d63, roughness: 0.5 })); base.position.set(0, FLOOR - 0.09, 2.32); this.scene.add(base);
     this.scene.add(this.wall, this.board, this.world, this.rider);
     // the can: on its side, the open end at the back where the fizz comes out
     this.can = makeCan(); this.can.scale.setScalar(12); this.can.rotation.z = Math.PI / 2;
@@ -253,8 +298,8 @@ export class Flap {
     const el = document.createElement('div'); el.id = 'fl'; el.className = 'off';
     el.innerHTML = `<div class="flash"></div><button class="quit" aria-label="Go home">✕</button>
       <div class="score">0</div>
-      <div class="ready"><span class="tag">LEVEL 2 · CHEESE AND CRACKERS</span><h2>POP RIDE</h2><p>TAP TO FIZZ</p></div>
-      <div class="over"><div class="k">CRACKERS CLEARED</div><div class="n">0</div><div class="b">BEST 0</div><div class="t">TAP TO GO AGAIN</div></div>
+      <div class="ready"><span class="tag">LEVEL 2 · THE BIG CLOG</span><h2>POP RIDE</h2><div class="mom"><b>MOM</b> Toilet’s plugged.<br><b>DAD</b> I’m going in.</div><p>TAP TO FIZZ</p></div>
+      <div class="over"><div class="k">PIPES CLEARED</div><div class="n">0</div><div class="b">BEST 0</div><div class="t">TAP TO GO AGAIN</div></div>
       <div class="say"></div>
       <div class="feel"><span>FEEL</span>${FEELS.map((f, i) => `<button data-i="${i}">${'ABC'[i]}<small>${f.name}</small></button>`).join('')}</div>`;
     document.documentElement.appendChild(el); this.el = el;
@@ -298,7 +343,7 @@ export class Flap {
     for (const f of this.fizz) this.scene.remove(f.m); this.fizz = [];
     this.y = MID + 0.4; this.vy = 0; this.ang = 0; this.score = 0; this.dist = 0; this.seed = (Math.random() * 1000) | 0;
     this.nextAt = 0; this.kickT = 9; this.hitStop = 0; this.shake = 0;
-    this.rider.rotation.set(0, 0, 0); (this.rider.userData.canHold as THREE.Group).position.set(0, -0.38, 0); (this.rider.userData.canHold as THREE.Group).rotation.set(0, 0, 0);
+    this.rider.rotation.set(0, 0, 0); (this.rider.userData.canHold as THREE.Group).position.set(0, -0.38, 0); (this.rider.userData.canHold as THREE.Group).rotation.set(0, 0, 0); (this.rider.userData.canHold as THREE.Group).scale.setScalar(1); this.canSquash = 0;
     this.dadHold.position.set(0, 0, 0); this.dadHold.rotation.set(0, 1.05, 0);
     this.ui.score.textContent = '0'; this.ui.score.style.opacity = '0';
     this.ui.ready.classList.remove('hide'); this.ui.feel.classList.remove('hide');
@@ -324,7 +369,9 @@ export class Flap {
   private flap() {
     // the whole feel: the kick SETS his speed up (it does not add to it), so every tap feels the same
     this.vy = this.feel.kick; this.kickT = 0;
-    this.host.audio.pfft();
+    this.host.audio.fizzKick();
+    this.dad?.kick(7);   // his weight sinks into the can as it shoves up under him
+    this.canSquash = 1;
     this.puff(10, 1);
   }
 
@@ -367,7 +414,7 @@ export class Flap {
         if (this.dist >= this.nextAt) { this.spawn(); this.nextAt += F.space; }
         // score and bump
         for (const s of this.stacks) {
-          if (!s.scored && s.x + BOT_HW < this.x - HIT_R * 0.5) { s.scored = true; this.point(); }
+          if (!s.scored && s.x + Math.max(s.bot.hw, s.top.hw) < this.x - HIT_R * 0.5) { s.scored = true; this.point(); }
           if (this.hits(s)) { this.crashNow(); return; }
         }
         if (this.y - HIT_R * 0.75 <= FLOOR) { this.crashNow(); return; }
@@ -381,8 +428,8 @@ export class Flap {
   private scroll(dt: number, v: number) {
     for (const s of this.stacks) { s.x -= v * dt; s.g.position.x = s.x; }
     while (this.stacks.length && this.stacks[0].x < -this.halfW - 3) { this.world.remove(this.stacks[0].g); this.stacks.shift(); }
-    this.wallT.offset.x += v * dt * 0.006;
-    this.boardT.offset.x += v * dt / 10; (this.board.userData.top as THREE.Texture).offset.x += v * dt / 10;
+    this.wallT.offset.x += v * dt * 0.012;
+    (this.board.userData.top as THREE.Texture).offset.x += v * dt * 30 / 80;
   }
   private spawn() {
     const F = this.feel, lo = FLOOR + 1.3 + F.gap / 2, hi = CEIL - 1.0 - F.gap / 2;
@@ -391,21 +438,24 @@ export class Flap {
     let gy = lo + Math.random() * (hi - lo);
     gy = THREE.MathUtils.clamp(gy, last - 4.2, last + 3.6);
     this.seed++;
-    const g = new THREE.Group(), bot = stack(this.seed), top = skewer(this.seed);
-    bot.position.y = gy - F.gap / 2; top.position.y = gy + F.gap / 2;
-    g.add(bot, top);
+    const BOTS: Bot[] = ['riser', 'tp', 'drain'], TOPS: Top[] = ['drop', 'plunger', 'curtain'];
+    const r1 = Math.random(), r2 = Math.random();
+    const bot = fromFloor(BOTS[r1 < 0.45 ? 0 : r1 < 0.75 ? 1 : 2], this.seed), top = fromAbove(TOPS[r2 < 0.45 ? 0 : r2 < 0.8 ? 1 : 2], this.seed);
+    const g = new THREE.Group();
+    bot.g.position.y = gy - F.gap / 2; top.g.position.y = gy + F.gap / 2;
+    g.add(bot.g, top.g);
     const x = this.halfW + 2; g.position.x = x; this.world.add(g);
     this.stacks.push({ x, gapY: gy, g, top, bot, scored: false });
   }
   private hits(s: Stack) {
     const F = this.feel, cx = this.x, cy = this.y, r = HIT_R;
     const box = (hw: number, y0: number, y1: number) => { const nx = THREE.MathUtils.clamp(cx, s.x - hw, s.x + hw), ny = THREE.MathUtils.clamp(cy, y0, y1); return (cx - nx) ** 2 + (cy - ny) ** 2 < r * r; };
-    return box(BOT_HW, -50, s.gapY - F.gap / 2) || box(TOP_HW, s.gapY + F.gap / 2, 80);
+    return box(s.bot.hw, -50, s.gapY - F.gap / 2) || box(s.top.hw, s.gapY + F.gap / 2, 80);
   }
   private point() {
     this.score++; this.ui.score.textContent = String(this.score);
     this.ui.score.classList.add('bump'); setTimeout(() => this.ui.score.classList.remove('bump'), 90);
-    this.host.audio.blip(this.score % 10 === 0 ? 1320 : 880);
+    this.host.audio.clank(this.score);
   }
 
   // ---------------------------------------------------------------- bump: Dad and the can part ways
@@ -473,13 +523,26 @@ export class Flap {
       f.m.position.copy(back); f.m.position.z += (Math.random() - 0.5) * 0.3; f.m.scale.setScalar(s); this.scene.add(f.m); this.fizz.push(f);
     }
   }
+  /** the burst joints spray: a jet of water out the side of the pipe, falling away */
+  private spray(dt: number) {
+    const v = new THREE.Vector3();
+    for (const s of this.stacks) for (const p of [s.bot, s.top]) for (const j of p.jets) {
+      if (Math.random() > dt * 70) continue;
+      v.copy(j); p.g.localToWorld(v); if (v.x > this.halfW + 1 || v.x < -this.halfW - 1) continue;
+      const side = j.x < 0 ? -1 : 1, sz = 0.05 + Math.random() * 0.08;
+      const f: Fizz = { m: new THREE.Mesh(this.fizzGeo, this.waterMats[(Math.random() * 3) | 0]), vx: side * (3 + Math.random() * 2.5), vy: 1 + Math.random() * 2.2, t: 0, life: 0.6 + Math.random() * 0.3, s: sz, gr: 16 };
+      f.m.position.copy(v); f.m.scale.setScalar(sz); this.scene.add(f.m); this.fizz.push(f);
+    }
+  }
   private fizzStep(dt: number) {
+    if (this.phase === 'fly' || this.phase === 'ready') this.spray(dt);
     const v = this.phase === 'fly' ? this.feel.speed : this.phase === 'ready' ? this.feel.speed * 0.6 : 0;
     for (let i = this.fizz.length - 1; i >= 0; i--) {
       const f = this.fizz[i]; f.t += dt;
-      f.vx *= 1 - dt * 3; f.vy *= 1 - dt * 3; f.vy += 1.2 * dt;   // bubbles slow and drift up a bit
+      if (f.gr) { f.vy -= f.gr * dt; f.vx *= 1 - dt * 0.6; }   // water: thrown out, then falls
+      else { f.vx *= 1 - dt * 3; f.vy *= 1 - dt * 3; f.vy += 1.2 * dt; }   // bubbles slow and drift up a bit
       f.m.position.x += (f.vx - v) * dt; f.m.position.y += f.vy * dt;
-      const u = f.t / f.life; f.m.scale.setScalar(f.s * (1 + u * 1.6) * (1 - u * u));
+      const u = f.t / f.life; f.m.scale.setScalar(f.gr ? f.s * (1 - u * 0.5) : f.s * (1 + u * 1.6) * (1 - u * u));
       if (u >= 1) { this.scene.remove(f.m); this.fizz.splice(i, 1); }
     }
   }
@@ -491,8 +554,10 @@ export class Flap {
     const dad = this.dad!;
     // nose up on a fizz, tipping forward as he drops (eased so it never snaps)
     if (this.phase === 'ready' || this.phase === 'fly') {
-      const want = this.vy > 0 ? 0.38 : THREE.MathUtils.mapLinear(Math.max(this.vy, -this.feel.maxFall), 0, -this.feel.maxFall, 0.38, -1.05);
-      this.ang += (want - this.ang) * Math.min(1, dt * (want > this.ang ? 22 : 7));
+      const want = this.vy > 0 ? 0.42 : THREE.MathUtils.mapLinear(Math.max(this.vy, -this.feel.maxFall * 0.75), 0, -this.feel.maxFall * 0.75, 0.42, -1.35);
+      this.ang += (want - this.ang) * Math.min(1, dt * (want > this.ang ? 24 : 9));
+      // the can squashes as it takes his weight on a fizz, then springs back
+      this.canSquash = Math.max(0, this.canSquash - dt * 7); const cq = this.canSquash; (this.rider.userData.canHold as THREE.Group).scale.set(1 + cq * 0.1, 1 - cq * 0.16, 1 + cq * 0.1);
       if (this.phase === 'fly') this.target = this.kickT < 0.16 ? KICK : this.vy < -this.feel.maxFall * 0.55 ? DROP : RIDE;
     }
     this.rider.position.set(this.x, this.y, RZ);
@@ -535,7 +600,7 @@ export class Flap {
   auto = false;
   autoStep() {
     if (!this.auto || this.phase !== 'fly') return;
-    const s = this.stacks.find((q) => q.x + BOT_HW > this.x - HIT_R);
+    const s = this.stacks.find((q) => q.x + Math.max(q.bot.hw, q.top.hw) > this.x - HIT_R);
     const target = s ? s.gapY - this.feel.gap / 2 + 1.0 : MID;
     if (this.y < target && this.vy < 1) this.flap();
   }

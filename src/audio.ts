@@ -225,6 +225,10 @@ export class Audio {
   /** a shaken can let go: crack, then a rush of fizz */
   fizz() { this.tone('square', 1900, 500, 0.04, 0.18); this.hiss(0.6, 0.36, 5200, 7600, 0.02, 0.8, 'highpass'); this.hiss(0.45, 0.2, 1800, 3200, 0.02, 1.5); this.tone('sine', 180, 520, 0.45, 0.14, 0.02); }
   /** an empty can: a sad little spit */
+  /** Pop Ride's tap (Luke: the pfft "sounds weak"): a deep thump with a hard burst of fizz on top, like a shaken can let go */
+  fizzKick() { this.tone('sine', 130, 48, 0.16, 0.7); this.tone('square', 2200, 700, 0.025, 0.14); this.hiss(0.2, 0.55, 2600, 7200, 0, 0.9, 'highpass'); this.hiss(0.12, 0.35, 700, 1600, 0, 1.2); }
+  /** Pop Ride: a pipe cleared */
+  clank(n = 0) { const f = 520 + (n % 3) * 90; this.tone('triangle', f, f * 0.98, 0.18, 0.22); this.tone('sine', f * 2.7, f * 2.6, 0.1, 0.08); }
   pfft() { this.hiss(0.14, 0.22, 3200, 1500, 0, 1.2); this.tone('sine', 300, 180, 0.1, 0.1); }
   /** the hat going round: quick chops of air */
   hatSpin() { for (let i = 0; i < 4; i++) this.hiss(0.07, 0.22, 1500 + i * 250, 3200, i * 0.085, 2); this.tone('sine', 420, 700, 0.3, 0.07); }
