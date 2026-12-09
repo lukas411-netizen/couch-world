@@ -8,7 +8,7 @@ const { open } = require('../couch-round/lib.cjs');
     f.render();
     for (let feel = 0; feel < 3; feel++) for (let run = 0; run < 4; run++) {
       f.setFeel(feel); f.reset();
-      f.auto = true; f.tapNow(); let t = 0; while (t < 90 && f.debug().phase === 'fly') { f.update(1 / 60); t += 1 / 60; }
+      f.auto = true; f.tapNow(); let t = 0; while (t < 90 && f.debug().phase === "fly") { f.update(1 / 60); t += 1 / 60; }
       out.push(feel + ':' + f.debug().score + (f.debug().phase === 'fly' ? '+' : ''));
     }
     return out.join(' ');

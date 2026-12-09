@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import type { CastHero } from './cast';
 import type { Audio } from './audio';
-import { makeCan } from './family';
+
 import { wallTex } from './looks';
 
 export interface FlapHost {
@@ -23,15 +23,15 @@ export interface FlapHost {
 // ------------------------------------------------------------------ the feel (world units: the screen is 15 tall)
 export interface Feel { name: string; g: number; kick: number; maxFall: number; speed: number; gap: number; space: number }
 export const FEELS: Feel[] = [
-  // Luke 2026-12-08: "you could really feel the weight ... gravity bringing you back down". All three are heavy now:
-  // a hard pull down, a short sharp kick, a fast top speed falling (and he tips nose down hard as he drops).
-  // A: heavy (the old SNAPPY was g 34, kick 10.5, fall 19)
-  { name: 'HEAVY', g: 50, kick: 12.6, maxFall: 26, speed: 4.6, gap: 4.4, space: 6.0 },
-  // B: heavier
-  { name: 'HEAVIER', g: 60, kick: 13.6, maxFall: 30, speed: 4.6, gap: 4.4, space: 6.0 },
-  // C: like a dropped toolbox
-  { name: 'DAD BOD', g: 72, kick: 14.8, maxFall: 34, speed: 4.8, gap: 4.5, space: 6.0 },
+  // Luke 2026-12-09: the bathroom is flooded, "make it feel a little more like you're in water". Still weighty (he
+  // sinks with intent), but the water drags on him (DRAG below): a tap shoves him up and the water eats the speed, he
+  // never falls as fast as in air, and he leans and settles a touch slower.
+  { name: 'HEAVY', g: 30, kick: 10.5, maxFall: 12, speed: 4.2, gap: 4.5, space: 6.2 },
+  { name: 'HEAVIER', g: 36, kick: 11.4, maxFall: 14, speed: 4.3, gap: 4.5, space: 6.2 },
+  { name: 'DAD BOD', g: 44, kick: 12.4, maxFall: 16, speed: 4.4, gap: 4.6, space: 6.2 },
 ];
+const DRAG = 0.9;          // water: speed lost per second (a share of it)
+const GOAL = 30;           // pipes to clear to drain the room and free the toilet
 const VIEW_H = 15, FLOOR = 0, CEIL = 12.6, MID = 5.3;
 const HIT_R = 0.52;          // Dad and the can, a forgiving circle round his seat
 const STEP = 1 / 120;
@@ -53,8 +53,10 @@ const LINES = [
   'Who flushed a sock?',
 ];
 
+const WIN_LINES = ['Found the problem. It was a sock.', 'I’ve been to the bottom. It was Tuesday.', 'Nobody flush for a week.', 'I’m a plumber now. Don’t tell anyone.', 'You’re welcome. Don’t go in there.'];
+
 const SAVE = 'cw.flap.v1';
-interface FSave { best: number; feel: number; plays: number }
+interface FSave { best: number; feel: number; plays: number; wins?: number }
 function load(): FSave { let s: FSave = { best: 0, feel: 0, plays: 0 }; try { s = { ...s, ...JSON.parse(localStorage.getItem(SAVE) || '{}') }; } catch { /* blocked */ } if (!(s.feel >= 0 && s.feel < FEELS.length)) s.feel = 0; return s; }
 function store(s: FSave) { try { localStorage.setItem(SAVE, JSON.stringify(s)); } catch { /* blocked */ } }
 
@@ -180,6 +182,40 @@ function fromAbove(k: Top, seed: number): Piece {
   return { g, hw: 0.55, jets };
 }
 
+// ---- the clogs (Luke: "things you can unplug like socks, rubber ducky, roll of toilet paper"): one floats stuck in a
+// gap now and then; ride through it and Dad yanks it free. Shiny and glowing like every collectible (Luke's rule).
+type Clog = 'sock' | 'duck' | 'tp' | 'brush';
+const CLOG_NAME: Record<Clog, string> = { sock: 'SOCK!', duck: 'DUCKY!', tp: 'TP!', brush: 'TOOTHBRUSH!' };
+function clogModel(k: Clog) {
+  const g = new THREE.Group(), sh = (c: number, r = 0.35) => new THREE.MeshStandardMaterial({ color: c, roughness: r, emissive: c, emissiveIntensity: 0.18 });
+  if (k === 'duck') {
+    const y = sh(0xffcf26, 0.25);
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 14), y); body.scale.set(1.25, 0.85, 1); g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 18, 12), y); head.position.set(0.3, 0.42, 0); g.add(head);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.24, 12), sh(0xff7a1a)); beak.rotation.z = -Math.PI / 2; beak.position.set(0.6, 0.4, 0); beak.scale.z = 0.6; g.add(beak);
+    for (const z of [-0.13, 0.13]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshBasicMaterial({ color: 0x111111 })); e.position.set(0.45, 0.5, z); g.add(e); }
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.28, 10), y); tail.rotation.z = 1.1; tail.position.set(-0.52, 0.15, 0); g.add(tail);
+  } else if (k === 'sock') {
+    const w = sh(0xf2f0ea, 0.8), band = sh(0xc8352f, 0.7);
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.6, 6, 12), w); leg.position.y = 0.15; g.add(leg);
+    const foot = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.38, 6, 12), w); foot.rotation.z = Math.PI / 2; foot.position.set(0.22, -0.3, 0); g.add(foot);
+    for (const y of [0.42, 0.53]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.175, 0.06, 14), band); r.position.y = y; g.add(r); }
+    g.rotation.z = 0.5;
+  } else if (k === 'tp') {
+    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.5, 24), sh(0xf7f4ee, 0.9)); r.rotation.x = Math.PI / 2; g.add(r);
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.52, 16), new THREE.MeshStandardMaterial({ color: 0x6a4a28 })); c.rotation.x = Math.PI / 2; g.add(c);
+    const tail = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.7), new THREE.MeshStandardMaterial({ color: 0xf7f4ee, side: THREE.DoubleSide })); tail.position.set(0.3, -0.5, 0); tail.rotation.z = 0.3; g.add(tail); g.rotation.set(0.3, 0.9, 0);
+  } else {
+    const hnd = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.12, 0.12), sh(0x2f7fd0, 0.3)); g.add(hnd);
+    const br = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.13), sh(0xffffff, 0.9)); br.position.set(0.46, 0.15, 0); g.add(br);
+    g.rotation.z = 0.4;
+  }
+  // the glow behind it, so it calls out
+  const glow = new THREE.Mesh(new THREE.CircleGeometry(0.85, 32), new THREE.MeshBasicMaterial({ color: 0xfff2a8, transparent: true, opacity: 0.22, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
+  glow.position.z = -0.4; g.add(glow); g.userData.glow = glow;
+  return g;
+}
+
 // Dad on the can (bone -> local euler; the same convention as honeydo.ts)
 type Ov = Record<string, [number, number, number]>;
 const RIDE: Ov = {
@@ -237,30 +273,49 @@ html.flap #lvSheet { display:none; }
 #fl .say.on { opacity:1; }
 #fl .say::before { content:'DAD'; display:block; font:800 11px/1 'Nunito',system-ui,sans-serif; letter-spacing:.12em; color:#c8352f; margin-bottom:4px; }
 #fl .say::after { content:''; position:absolute; left:50%; bottom:-9px; margin-left:-9px; border:9px solid transparent; border-bottom:0; border-top-color:#fbf8f0; }
+#fl .water { position:absolute; left:0; right:0; top:0; bottom:0; pointer-events:none; background:
+    radial-gradient(ellipse 60% 18% at 30% 20%, rgba(255,255,255,.10), transparent 70%),
+    radial-gradient(ellipse 50% 14% at 70% 55%, rgba(255,255,255,.08), transparent 70%),
+    linear-gradient(180deg, rgba(70,170,200,.22), rgba(20,90,130,.34)); background-size:240px 160px, 300px 200px, 100% 100%;
+  animation:flWave 6s linear infinite; transition:transform 2.4s cubic-bezier(.5,0,.6,1); }
+#fl .water::before { content:''; position:absolute; left:0; right:0; top:-14px; height:16px; background:radial-gradient(circle at 10px 16px, transparent 9px, rgba(190,240,255,.85) 10px, rgba(190,240,255,.85) 12px, transparent 13px) 0 0/20px 16px repeat-x; }
+@keyframes flWave { to { background-position:240px 160px, -300px 200px, 0 0; } }
+#fl.drain .water { transform:translateY(102%); }
+#fl .goal { position:absolute; left:0; right:0; top:calc(98px + env(safe-area-inset-top)); text-align:center; font:400 14px/1 var(--type); letter-spacing:.2em; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.8); pointer-events:none; transition:opacity .2s; }
+#fl .ready .aim { margin-top:10px; color:#fff; font:400 13px/1 var(--type); letter-spacing:.18em; text-shadow:0 1px 3px rgba(0,0,0,.9); }
+#fl .over .c { font:400 14px/1 var(--type); color:#2f7fd0; letter-spacing:.12em; margin-top:6px; min-height:14px; }
+#fl .stamp { position:absolute; left:50%; top:40%; font:400 clamp(40px,12vw,64px)/1 var(--slab); color:#2f8a4f; border:6px solid currentColor; border-radius:14px; padding:8px 16px 4px; background:rgba(251,248,240,.8); transform:translate(-50%,-50%) rotate(-8deg) scale(0); opacity:0; pointer-events:none; white-space:nowrap; }
+#fl .stamp.on { animation:flStamp .35s cubic-bezier(.2,1.6,.4,1) forwards, flOut .4s 1.6s forwards; }
+@keyframes flStamp { from { transform:translate(-50%,-50%) rotate(-20deg) scale(2.2); opacity:0; } to { transform:translate(-50%,-50%) rotate(-8deg) scale(1); opacity:1; } }
+@keyframes flOut { to { opacity:0; } }
+#fl .shout { position:absolute; font:400 clamp(26px,7.5vw,38px)/1 var(--toy, var(--slab)); color:#ffd23f; -webkit-text-stroke:2px #231a1a; paint-order:stroke; text-shadow:0 3px 0 #231a1a; transform:translate(-50%,-50%) rotate(-6deg); opacity:0; pointer-events:none; white-space:nowrap; }
+#fl .shout.on { animation:flShout 1.1s ease-out forwards; }
+@keyframes flShout { 0% { opacity:0; transform:translate(-50%,-50%) rotate(-6deg) scale(.4); } 15% { opacity:1; transform:translate(-50%,-90%) rotate(-6deg) scale(1.15); } 75% { opacity:1; } 100% { opacity:0; transform:translate(-50%,-200%) rotate(-6deg) scale(1); } }
 #fl .flash { position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; }
 #fl .flash.on { animation:flFlash .25s ease-out; }
 @keyframes flFlash { from { opacity:.75; } to { opacity:0; } }
 `;
 function ensureCss() { if (document.getElementById('flapCss')) return; const st = document.createElement('style'); st.id = 'flapCss'; st.textContent = CSS; document.head.appendChild(st); }
 
-type Phase = 'ready' | 'fly' | 'crash' | 'over' | 'out';
+type Phase = 'ready' | 'fly' | 'drainUp' | 'crash' | 'over' | 'out';
 interface Stack { x: number; gapY: number; g: THREE.Group; top: Piece; bot: Piece; scored: boolean }
+interface ClogIt { g: THREE.Group; s: Stack; kind: Clog; got: boolean; t: number }
 interface Fizz { m: THREE.Mesh; vx: number; vy: number; t: number; life: number; s: number; gr?: number }
 
 export class Flap {
   scene = new THREE.Scene();
   cam = new THREE.PerspectiveCamera(30, 1, 0.1, 120);
   private rider = new THREE.Group();     // Dad and the can, pivoting at his seat
-  private can: THREE.Group;
+  private can: THREE.Group;   // the plunger
   private dadHold = new THREE.Group();   // Dad's root sits in here, turned three-quarters to us
   private dad: CastHero | null = null;
   private wall: THREE.Mesh; private wallT: THREE.Texture;
   private board: THREE.Mesh; private boardT: THREE.Texture;
   private world = new THREE.Group();
-  private stacks: Stack[] = [];
+  private stacks: Stack[] = []; private clogs: ClogIt[] = []; private spawned = 0; private lastClog = 0; private pulled = 0; private won = false; private drainT = -1;
   private fizz: Fizz[] = [];
   private fizzGeo = new THREE.SphereGeometry(1, 8, 6);
-  private fizzMats = [0xffffff, 0xf2fbef, 0xe2f4dc].map((c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false }));
+  private fizzMats = [0xffffff, 0xdff4ff, 0xc4eaff].map((c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false }));
   private waterMats = [0xbfe6ff, 0x8fd0f5, 0xe6f6ff].map((c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false }));
   private el: HTMLElement; private ui: Record<string, HTMLElement> = {};
   private phase: Phase = 'out'; private t = 0; private acc = 0;
@@ -277,6 +332,8 @@ export class Flap {
     ensureCss();
     this.scene.environment = host.env; this.scene.environmentIntensity = 0.8;
     this.scene.background = new THREE.Color(0x8fc3ae);
+    // underwater: the far wall goes blue-green and soft (thins out when the room drains)
+    this.scene.fog = new THREE.Fog(0x2f8aa0, 26, 70);
     this.scene.add(new THREE.HemisphereLight(0xfff4e4, 0x6a5040, 1.15));
     const key = new THREE.DirectionalLight(0xfff0d8, 1.9); key.position.set(3, 8, 9); this.scene.add(key, key.target);
     const fill = new THREE.DirectionalLight(0xffd0a0, 0.8); fill.position.set(-6, 2, 5); this.scene.add(fill, fill.target);
@@ -295,22 +352,32 @@ export class Flap {
     const base = new THREE.Mesh(new THREE.BoxGeometry(80, 0.18, 0.05), new THREE.MeshStandardMaterial({ color: 0x5a5d63, roughness: 0.5 })); base.position.set(0, FLOOR - 0.09, 2.32); this.scene.add(base);
     this.scene.add(this.wall, this.board, this.world, this.rider);
     // the can: on its side, the open end at the back where the fizz comes out
-    this.can = makeCan(); this.can.scale.setScalar(12); this.can.rotation.z = Math.PI / 2;
-    const hole = new THREE.Mesh(new THREE.CircleGeometry(0.02, 16), new THREE.MeshBasicMaterial({ color: 0x0b0b0b })); hole.position.y = 0.0655; hole.rotation.x = -Math.PI / 2; hole.position.x = 0.006; this.can.add(hole);
-    const canHold = new THREE.Group(); canHold.add(this.can); canHold.position.y = -0.38; this.rider.add(canHold); this.rider.userData.canHold = canHold;
+    // the plunger he rides (Luke: "trade the pop for a plunger"): wooden handle under him, the red cup at the back.
+    // Every tap the cup squashes and shoves a big gulp of water (and bubbles) out the back.
+    this.can = new THREE.Group();
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 2.0, 14), new THREE.MeshStandardMaterial({ color: 0xb88a52, roughness: 0.6 })); handle.rotation.z = Math.PI / 2; handle.position.x = 0.55; this.can.add(handle);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 10), new THREE.MeshStandardMaterial({ color: 0xa07440, roughness: 0.6 })); knob.position.x = 1.58; this.can.add(knob);
+    const cup = new THREE.Group(); cup.position.x = -1.1; this.can.add(cup); this.can.userData.cup = cup;
+    const rub = new THREE.MeshStandardMaterial({ color: 0xc8241f, roughness: 0.35, side: THREE.DoubleSide });
+    const bell = new THREE.Mesh(new THREE.SphereGeometry(0.62, 26, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), rub); bell.rotation.z = -Math.PI / 2; bell.scale.set(0.85, 1, 1); cup.add(bell);
+    const lipR = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.07, 10, 28), rub); lipR.rotation.y = Math.PI / 2; lipR.position.x = -0.1; cup.add(lipR);
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.22, 16), rub); collar.rotation.z = Math.PI / 2; collar.position.x = 0.62; cup.add(collar);
+    const canHold = new THREE.Group(); canHold.add(this.can); canHold.position.y = -0.16; this.rider.add(canHold); this.rider.userData.canHold = canHold;
     this.rider.add(this.dadHold); this.dadHold.rotation.y = 1.05;
     const sh = new THREE.Mesh(new THREE.CircleGeometry(0.8, 24), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.2, depthWrite: false }));
     sh.rotation.x = -Math.PI / 2; sh.position.y = FLOOR + 0.01; sh.scale.set(1.3, 0.5, 1); this.scene.add(sh); this.rider.userData.shadow = sh;
 
     const el = document.createElement('div'); el.id = 'fl'; el.className = 'off';
-    el.innerHTML = `<div class="flash"></div><button class="quit" aria-label="Go home">✕</button>
+    el.innerHTML = `<div class="water"></div><div class="flash"></div><button class="quit" aria-label="Go home">✕</button>
       <div class="score">0</div>
-      <div class="ready"><span class="tag">LEVEL 2 · THE BIG CLOG</span><h2>POP RIDE</h2><div class="mom"><b>MOM</b> Toilet’s plugged.<br><b>DAD</b> I’m going in.</div><p>TAP TO FIZZ</p></div>
-      <div class="over"><div class="k">PIPES CLEARED</div><div class="n">0</div><div class="b">BEST 0</div><div class="t">TAP TO GO AGAIN</div></div>
+      <div class="ready"><span class="tag">LEVEL 2</span><h2>THE BIG CLOG</h2><div class="mom"><b>MOM</b> The bathroom’s flooded.<br><b>DAD</b> I’m going in.</div><div class="aim">CLEAR 30 PIPES TO DRAIN IT</div><p>TAP TO PLUNGE</p></div>
+      <div class="stamp"></div><div class="shout"></div>
+      <div class="goal">OF 30</div>
+      <div class="over"><div class="k">PIPES CLEARED</div><div class="n">0</div><div class="c"></div><div class="b">BEST 0</div><div class="t">TAP TO GO AGAIN</div></div>
       <div class="say"></div>
       <div class="feel"><span>FEEL</span>${FEELS.map((f, i) => `<button data-i="${i}">${'ABC'[i]}<small>${f.name}</small></button>`).join('')}</div>`;
     document.documentElement.appendChild(el); this.el = el;
-    for (const k of ['flash', 'quit', 'score', 'ready', 'over', 'say', 'feel']) this.ui[k] = el.querySelector('.' + k) as HTMLElement;
+    for (const k of ['flash', 'quit', 'score', 'ready', 'over', 'say', 'feel', 'water', 'stamp', 'shout', 'goal']) this.ui[k] = el.querySelector('.' + k) as HTMLElement;
     this.ui.quit.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.ui.quit.addEventListener('click', (e) => { e.stopPropagation(); if (this.active) this.finish(); });
     this.ui.feel.addEventListener('pointerdown', (e) => {
@@ -347,10 +414,12 @@ export class Flap {
   }
   private reset() {
     for (const s of this.stacks) this.world.remove(s.g); this.stacks = [];
+    for (const k of this.clogs) k.g.parent?.remove(k.g); this.clogs = []; this.spawned = 0; this.lastClog = 0; this.pulled = 0; this.won = false; this.drainT = -1;
+    this.el.classList.remove('drain'); this.paintGoal(); { const fog = this.scene.fog as THREE.Fog; fog.near = 26; fog.far = 70; } this.ui.goal.style.opacity = '0';
     for (const f of this.fizz) this.scene.remove(f.m); this.fizz = [];
     this.y = MID + 0.4; this.vy = 0; this.ang = 0; this.score = 0; this.dist = 0; this.seed = (Math.random() * 1000) | 0;
     this.nextAt = 0; this.kickT = 9; this.hitStop = 0; this.shake = 0;
-    this.rider.rotation.set(0, 0, 0); this.rider.add(this.rider.userData.canHold as THREE.Group); (this.rider.userData.canHold as THREE.Group).position.set(0, -0.38, 0); (this.rider.userData.canHold as THREE.Group).rotation.set(0, 0, 0); (this.rider.userData.canHold as THREE.Group).scale.setScalar(1); this.canSquash = 0;
+    this.rider.rotation.set(0, 0, 0); this.rider.add(this.rider.userData.canHold as THREE.Group); (this.rider.userData.canHold as THREE.Group).position.set(0, -0.16, 0); (this.rider.userData.canHold as THREE.Group).rotation.set(0, 0, 0); (this.rider.userData.canHold as THREE.Group).scale.setScalar(1); (this.can.userData.cup as THREE.Group).scale.setScalar(1); this.canSquash = 0;
     this.dadHold.position.set(0, 0, 0); this.dadHold.rotation.set(0, 1.05, 0);
     this.ui.score.textContent = '0'; this.ui.score.style.opacity = '0';
     this.ui.ready.classList.remove('hide'); this.ui.feel.classList.remove('hide');
@@ -366,7 +435,7 @@ export class Flap {
     if (!this.active) return;
     this.host.audio.unlock();
     if (this.phase === 'ready') {
-      this.ui.ready.classList.add('hide'); this.ui.feel.classList.add('hide'); this.ui.score.style.opacity = '1';
+      this.ui.ready.classList.add('hide'); this.ui.feel.classList.add('hide'); this.ui.score.style.opacity = '1'; this.ui.goal.style.opacity = '1';
       this.save.plays++; store(this.save);
       this.go('fly'); this.nextAt = this.halfW + 4; this.flap(); return;
     }
@@ -376,7 +445,7 @@ export class Flap {
   private flap() {
     // the whole feel: the kick SETS his speed up (it does not add to it), so every tap feels the same
     this.vy = this.feel.kick; this.kickT = 0;
-    this.host.audio.fizzKick();
+    this.host.audio.shloop();
     this.dad?.kick(7);   // his weight sinks into the can as it shoves up under him
     this.canSquash = 1;
     this.puff(10, 1);
@@ -412,14 +481,15 @@ export class Flap {
       case 'fly': {
         this.autoStep();
         if (this.kickT < 0.14) this.puff(2, 1.25);   // the jet keeps spraying for a moment after the tap
-        this.vy = Math.max(-F.maxFall, this.vy - F.g * dt);
+        this.vy = Math.max(-F.maxFall, this.vy - F.g * dt); this.vy *= 1 - DRAG * dt;
         this.y += this.vy * dt;
         if (this.y > CEIL) { this.y = CEIL; this.vy = Math.min(this.vy, 0); }
         this.scroll(dt, F.speed);
         this.dist += F.speed * dt;
         // new stacks come in off the right edge, spaced evenly
-        if (this.dist >= this.nextAt) { this.spawn(); this.nextAt += F.space; }
+        if (this.dist >= this.nextAt && this.spawned < GOAL) { this.spawn(); this.nextAt += F.space; }
         // score and bump
+        for (const k of this.clogs) if (!k.got && Math.hypot(k.s.x - this.x, k.g.position.y - this.y) < HIT_R + 0.6) this.unplug(k);
         for (const s of this.stacks) {
           if (!s.scored && s.x + Math.max(s.bot.hw, s.top.hw) < this.x - HIT_R * 0.5) { s.scored = true; this.point(); }
           if (this.hits(s)) { this.crashNow(); return; }
@@ -427,6 +497,11 @@ export class Flap {
         if (this.y - HIT_R * 0.75 <= FLOOR) { this.crashNow(); return; }
         break;
       }
+      case 'drainUp':
+        // the water goes down around him; he hangs there a beat (a cartoon look down), then drops
+        this.vy *= 1 - 3 * dt; this.y += this.vy * dt; this.scroll(dt, F.speed * Math.max(0, 1 - this.t * 1.5));
+        if (this.t > 1.1) this.crashNow(true);
+        break;
       case 'crash': this.crashStep(dt); break;
       case 'over': this.crashStep(dt); break;
     }
@@ -434,7 +509,8 @@ export class Flap {
   }
   private scroll(dt: number, v: number) {
     for (const s of this.stacks) { s.x -= v * dt; s.g.position.x = s.x; }
-    while (this.stacks.length && this.stacks[0].x < -this.halfW - 3) { this.world.remove(this.stacks[0].g); this.stacks.shift(); }
+    while (this.stacks.length && this.stacks[0].x < -this.halfW - 3) { const gone = this.stacks.shift()!; this.world.remove(gone.g); this.clogs = this.clogs.filter((k) => k.s !== gone); }
+    for (const k of this.clogs) if (!k.got) { k.t += dt; k.g.position.y = k.s.gapY + Math.sin(k.t * 2.2) * 0.18; k.g.rotation.y = Math.sin(k.t * 1.3) * 0.5; const gl = k.g.userData.glow as THREE.Mesh; gl.scale.setScalar(1 + Math.sin(k.t * 5) * 0.12); }
     this.wallT.offset.x += v * dt * 0.012;
     (this.board.userData.top as THREE.Texture).offset.x += v * dt * 30 / 80;
   }
@@ -452,7 +528,12 @@ export class Flap {
     bot.g.position.y = gy - F.gap / 2; top.g.position.y = gy + F.gap / 2;
     g.add(bot.g, top.g);
     const x = this.halfW + 2; g.position.x = x; this.world.add(g);
-    this.stacks.push({ x, gapY: gy, g, top, bot, scored: false });
+    const st: Stack = { x, gapY: gy, g, top, bot, scored: false }; this.stacks.push(st); this.spawned++;
+    // a clog stuck in about every other gap (never the first two)
+    if (this.spawned > 2 && (Math.random() < 0.45 || this.spawned - this.lastClog >= 3)) {
+      this.lastClog = this.spawned; const kinds: Clog[] = ['sock', 'duck', 'tp', 'brush'], kind = kinds[(Math.random() * 4) | 0];
+      const cg = clogModel(kind); cg.position.set(0, gy, 0.4); cg.scale.setScalar(0.9); g.add(cg); this.clogs.push({ g: cg, s: st, kind, got: false, t: Math.random() * 6 });
+    }
   }
   private hits(s: Stack) {
     const F = this.feel, cx = this.x, cy = this.y, r = HIT_R;
@@ -461,36 +542,64 @@ export class Flap {
   }
   private point() {
     this.score++; this.ui.score.textContent = String(this.score);
+    if (this.score >= GOAL) { this.drained(); return; }
     this.ui.score.classList.add('bump'); setTimeout(() => this.ui.score.classList.remove('bump'), 90);
     this.host.audio.clank(this.score);
   }
 
+  /** a clog yanked free: it pops off spinning and shoots up toward the counter, with a word */
+  private unplug(k: ClogIt) {
+    k.got = true; this.pulled++;
+    this.host.audio.unplug(); this.host.vibrate(15);
+    const wp = new THREE.Vector3(); k.g.getWorldPosition(wp); this.scene.attach(k.g); k.g.position.copy(wp);
+    const t0 = performance.now(), from = wp.clone();
+    const fly = () => { if (!k.g.parent) return; const u = Math.min(1, (performance.now() - t0) / 650); k.g.position.set(from.x + (0 - from.x) * u * u, from.y + (CEIL + 2 - from.y) * u + Math.sin(u * Math.PI) * 1.2, from.z + u * 2); k.g.rotation.z += 0.35; k.g.scale.setScalar(0.9 * (1 + u * 0.6) * (1 - u * 0.85)); if (u < 1) requestAnimationFrame(fly); else this.scene.remove(k.g); };
+    requestAnimationFrame(fly);
+    const s = this.ui.shout, p = this.scr(wp); s.textContent = CLOG_NAME[k.kind]; s.style.left = p.x + 'px'; s.style.top = p.y + 'px'; s.className = 'shout'; void s.offsetWidth; s.className = 'shout on';
+    this.paintGoal();
+  }
+  private paintGoal() { this.ui.goal.textContent = `OF ${GOAL}` + (this.pulled ? ` · CLOGS ${this.pulled}` : ''); }
+  /** 30 cleared: the room drains, the toilet is free, and Dad (no water holding him up any more) drops to the floor */
+  private drained() {
+    this.won = true; this.drainT = 0;
+    this.save.wins = (this.save.wins || 0) + 1; store(this.save);
+    this.host.audio.flush(); this.host.audio.magic();
+    this.el.classList.add('drain');
+    this.stamp('TOILET FREED!');
+    this.go('drainUp');
+  }
+  private stamp(t: string) { const s = this.ui.stamp; s.textContent = t; s.className = 'stamp'; void s.offsetWidth; s.className = 'stamp on'; }
+
   // ---------------------------------------------------------------- bump: Dad and the can part ways
-  private crashNow() {
+  private crashNow(win = false) {
     this.go('crash');
-    this.hitStop = 0.11; this.shake = 0.35;
-    this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on');
-    this.host.audio.clunk(); this.host.audio.oof(); this.host.vibrate(60);
+    if (!win) {
+      this.hitStop = 0.11; this.shake = 0.35;
+      this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on');
+      this.host.audio.clunk(); this.host.audio.oof(); this.host.vibrate(60);
+    } else this.host.audio.yelp('dad');
     const c = this.crash;
     // knocked back off the pipe, tumbling (Luke 2026-12-09: "bounce off the floor ragdoll style")
     c.vy = Math.max(this.vy, 0) * 0.3 + 4.2; c.vx = -0.9; c.dx = 0; c.spin = (Math.random() < 0.6 ? 1 : -1) * (4 + Math.random() * 2.5);
     c.hits = 0; c.rest = false; c.hitT = -1; c.said = false;
-    c.line = LINES[Math.floor(Math.random() * LINES.length)];
+    c.line = win ? WIN_LINES[Math.floor(Math.random() * WIN_LINES.length)] : LINES[Math.floor(Math.random() * LINES.length)];
+    if (win) { c.vy = 1.5; c.spin = 2.5; }
     // the can comes away from him and flies off on its own, spraying
     const ch = this.rider.userData.canHold as THREE.Group; this.scene.attach(ch);
     c.canVx = 2.5; c.canVy = 5; c.canSpin = -9;
     this.dad!.flailOut(1, 0.6, 0);
     this.setPose(FLAT, 0.08);
-    this.ui.score.style.opacity = '0.35';
+    this.ui.score.style.opacity = '0.35'; this.ui.goal.style.opacity = '0';
   }
   private crashStep(dt: number) {
     const c = this.crash;
     const ch = this.rider.userData.canHold as THREE.Group;
     c.canVy -= 30 * dt; ch.position.x += c.canVx * dt; ch.position.y += c.canVy * dt; ch.rotation.z += c.canSpin * dt;
-    if (ch.position.y < FLOOR + 0.38) { ch.position.y = FLOOR + 0.38; c.canVy = Math.abs(c.canVy) * 0.3; c.canVx *= 0.6; c.canSpin *= 0.5; }
+    if (ch.position.y < FLOOR + 0.6) { ch.position.y = FLOOR + 0.6; c.canVy = Math.abs(c.canVy) * 0.3; c.canVx *= 0.6; c.canSpin *= 0.5; }
     if (Math.random() < dt * 30 && this.t < 1.2) this.puff(1, 0.6);
     if (!c.rest) {
-      c.vy -= this.feel.g * 0.8 * dt; this.y += c.vy * dt; c.dx += c.vx * dt; this.ang += c.spin * dt;
+      const wet = !this.won;   // in the water he sinks slow and loose; once it has drained he drops
+      c.vy -= this.feel.g * (wet ? 0.55 : 1.2) * dt; if (wet) { c.vy *= 1 - 1.4 * dt; c.spin *= 1 - 0.8 * dt; } this.y += c.vy * dt; c.dx += c.vx * dt; this.ang += c.spin * dt;
     } else {
       // settle flat: ease to lying along the floor (the floor check in place() keeps every bit of him above it)
       // Luke: "that's not how a person looks lying on the floor": on his back on the floor, head one way, feet the other, face up
@@ -523,7 +632,9 @@ export class Flap {
   }
   private gameOver() {
     const nb = this.score > this.save.best; if (nb) { this.save.best = this.score; store(this.save); }
-    (this.ui.over.querySelector('.n') as HTMLElement).textContent = String(this.score);
+    (this.ui.over.querySelector('.k') as HTMLElement).textContent = this.won ? 'TOILET FREED!' : 'PIPES CLEARED';
+    (this.ui.over.querySelector('.n') as HTMLElement).textContent = this.won ? `${GOAL}` : `${this.score}`;
+    (this.ui.over.querySelector('.c') as HTMLElement).textContent = this.pulled ? `CLOGS PULLED: ${this.pulled}` : '';
     const b = this.ui.over.querySelector('.b') as HTMLElement; b.textContent = nb && this.score > 0 ? 'NEW BEST!' : `BEST ${this.save.best}`; b.classList.toggle('new', nb && this.score > 0);
     this.ui.over.classList.add('on'); this.ui.score.style.opacity = '0';
     if (nb && this.score > 0) this.host.audio.magic();
@@ -534,14 +645,14 @@ export class Flap {
   /** a burst out of the back of the can */
   private puff(n: number, power: number) {
     const ch = this.rider.userData.canHold as THREE.Group;
-    const back = new THREE.Vector3(-0.72, 0, 0); ch.localToWorld(back);
+    const back = new THREE.Vector3(-1.3, 0, 0); ch.localToWorld(back);
     const dirA = this.rider.rotation.z + ch.rotation.z;   // the can's axis, pointing out the back
     const bx = -Math.cos(dirA), by = -Math.sin(dirA);
     for (let i = 0; i < n; i++) {
       const sp = (2.5 + Math.random() * 4.5) * power, spread = (Math.random() - 0.5) * 0.8;
       const vx = (bx * Math.cos(spread) - by * Math.sin(spread)) * sp, vy = (by * Math.cos(spread) + bx * Math.sin(spread)) * sp - 1.5 * power;
       const s = 0.08 + Math.random() * 0.14;
-      const f: Fizz = { m: new THREE.Mesh(this.fizzGeo, this.fizzMats[i % 3]), vx, vy, t: 0, life: 0.4 + Math.random() * 0.35, s };
+      const f: Fizz = { m: new THREE.Mesh(this.fizzGeo, this.fizzMats[i % 3]), vx, vy, t: 0, life: 0.55 + Math.random() * 0.5, s };
       f.m.position.copy(back); f.m.position.z += (Math.random() - 0.5) * 0.3; f.m.scale.setScalar(s); this.scene.add(f.m); this.fizz.push(f);
     }
   }
@@ -549,20 +660,31 @@ export class Flap {
   private spray(dt: number) {
     const v = new THREE.Vector3();
     for (const s of this.stacks) for (const p of [s.bot, s.top]) for (const j of p.jets) {
-      if (Math.random() > dt * 70) continue;
+      if (Math.random() > dt * 28) continue;
       v.copy(j); p.g.localToWorld(v); if (v.x > this.halfW + 1 || v.x < -this.halfW - 1) continue;
       const side = j.x < 0 ? -1 : 1, sz = 0.05 + Math.random() * 0.08;
-      const f: Fizz = { m: new THREE.Mesh(this.fizzGeo, this.waterMats[(Math.random() * 3) | 0]), vx: side * (3 + Math.random() * 2.5), vy: 1 + Math.random() * 2.2, t: 0, life: 0.6 + Math.random() * 0.3, s: sz, gr: 16 };
+      const f: Fizz = { m: new THREE.Mesh(this.fizzGeo, this.waterMats[(Math.random() * 3) | 0]), vx: side * (0.8 + Math.random() * 0.8), vy: 1.5 + Math.random() * 1.5, t: 0, life: 0.9 + Math.random() * 0.5, s: sz, gr: -3 };
       f.m.position.copy(v); f.m.scale.setScalar(sz); this.scene.add(f.m); this.fizz.push(f);
     }
   }
+  private bubble(x: number, y: number, size: number, vx = 0, vy = 1.5) {
+    const f: Fizz = { m: new THREE.Mesh(this.fizzGeo, this.fizzMats[(Math.random() * 3) | 0]), vx, vy, t: 0, life: 1.6 + Math.random(), s: size, gr: -2.5 };
+    f.m.position.set(x, y, RZ - 0.6 + Math.random() * 1.2); f.m.scale.setScalar(size); this.scene.add(f.m); this.fizz.push(f);
+  }
   private fizzStep(dt: number) {
+    const fog = this.scene.fog as THREE.Fog | null;
+    if (this.won) { if (fog) { fog.near += dt * 40; fog.far += dt * 80; } }
+    else if (this.phase !== 'out') {
+      // the room is under water: little bubbles rise off the floor, and now and then out of Dad
+      if (Math.random() < dt * 7) this.bubble((Math.random() * 2 - 1) * this.halfW, FLOOR + 0.2, 0.04 + Math.random() * 0.07, 0, 0.5);
+      if ((this.phase === 'fly' || this.phase === 'ready') && Math.random() < dt * 0.9) { const h = new THREE.Vector3(); this.dad?.nodes.Head?.getWorldPosition(h); for (let i = 0; i < 3; i++) this.bubble(h.x + 0.2, h.y + i * 0.12, 0.05 + Math.random() * 0.05, 0.3, 1.2); }
+    }
     if (this.phase === 'fly' || this.phase === 'ready') this.spray(dt);
     const v = this.phase === 'fly' ? this.feel.speed : this.phase === 'ready' ? this.feel.speed * 0.6 : 0;
     for (let i = this.fizz.length - 1; i >= 0; i--) {
       const f = this.fizz[i]; f.t += dt;
       if (f.gr) { f.vy -= f.gr * dt; f.vx *= 1 - dt * 0.6; }   // water: thrown out, then falls
-      else { f.vx *= 1 - dt * 3; f.vy *= 1 - dt * 3; f.vy += 1.2 * dt; }   // bubbles slow and drift up a bit
+      else { f.vx *= 1 - dt * 3.5; f.vy *= 1 - dt * 3.5; f.vy += 4 * dt; f.m.position.x += Math.sin(f.t * 14 + f.s * 50) * dt * 0.4; }   // bubbles: slowed by the water, then they rise, wobbling
       f.m.position.x += (f.vx - v) * dt; f.m.position.y += f.vy * dt;
       const u = f.t / f.life; f.m.scale.setScalar(f.gr ? f.s * (1 - u * 0.5) : f.s * (1 + u * 1.6) * (1 - u * u));
       if (u >= 1) { this.scene.remove(f.m); this.fizz.splice(i, 1); }
@@ -579,7 +701,7 @@ export class Flap {
       const want = this.vy > 0 ? 0.42 : THREE.MathUtils.mapLinear(Math.max(this.vy, -this.feel.maxFall * 0.75), 0, -this.feel.maxFall * 0.75, 0.42, -1.35);
       this.ang += (want - this.ang) * Math.min(1, dt * (want > this.ang ? 24 : 9));
       // the can squashes as it takes his weight on a fizz, then springs back
-      this.canSquash = Math.max(0, this.canSquash - dt * 7); const cq = this.canSquash; (this.rider.userData.canHold as THREE.Group).scale.set(1 + cq * 0.1, 1 - cq * 0.16, 1 + cq * 0.1);
+      this.canSquash = Math.max(0, this.canSquash - dt * 7); const cq = this.canSquash; (this.can.userData.cup as THREE.Group).scale.set(1 - cq * 0.45, 1 + cq * 0.22, 1 + cq * 0.22);
       if (this.phase === 'fly') this.target = this.kickT < 0.16 ? KICK : this.vy < -this.feel.maxFall * 0.55 ? DROP : RIDE;
     }
     const down = this.phase === 'crash' || this.phase === 'over';

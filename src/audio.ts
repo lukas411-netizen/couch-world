@@ -227,6 +227,12 @@ export class Audio {
   /** an empty can: a sad little spit */
   /** Pop Ride's tap (Luke: the pfft "sounds weak"): a deep thump with a hard burst of fizz on top, like a shaken can let go */
   fizzKick() { this.tone('sine', 130, 48, 0.16, 0.7); this.tone('square', 2200, 700, 0.025, 0.14); this.hiss(0.2, 0.55, 2600, 7200, 0, 0.9, 'highpass'); this.hiss(0.12, 0.35, 700, 1600, 0, 1.2); }
+  /** the plunger's push underwater: a deep rubbery shloop with a gulp of bubbles */
+  shloop() { this.tone('sine', 210, 62, 0.2, 0.75); this.tone('triangle', 140, 90, 0.08, 0.18); this.hiss(0.22, 0.35, 900, 300, 0, 1.4, 'lowpass'); this.blub(1.3); this.blub(0.7); }
+  /** a clog pulled free: a big suction pop and a sparkle */
+  unplug() { this.tone('sine', 300, 1100, 0.09, 0.6); this.tone('square', 1600, 600, 0.04, 0.15, 0.03); [1319, 1760, 2349].forEach((f, i) => this.tone('triangle', f, f, 0.16, 0.16, 0.08 + i * 0.05)); }
+  /** the room drains: a long swirling flush */
+  flush() { this.hiss(2.4, 0.6, 1400, 220, 0, 0.9, 'lowpass'); this.hiss(1.8, 0.25, 3200, 900, 0.2, 2); for (let i = 0; i < 6; i++) this.blub(1 - i * 0.12); this.tone('sine', 120, 50, 2.2, 0.3, 0.3); }
   /** Pop Ride: a pipe cleared */
   clank(n = 0) { const f = 520 + (n % 3) * 90; this.tone('triangle', f, f * 0.98, 0.18, 0.22); this.tone('sine', f * 2.7, f * 2.6, 0.1, 0.08); }
   pfft() { this.hiss(0.14, 0.22, 3200, 1500, 0, 1.2); this.tone('sine', 300, 180, 0.1, 0.1); }
