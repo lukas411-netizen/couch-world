@@ -17,8 +17,8 @@ exports.open = async (query = '', opts = {}) => {
   if (opts.seed !== undefined) await page.addInitScript((seed) => { let s = seed >>> 0; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }, opts.seed);
   if (opts.init) await page.addInitScript(opts.init);
   if (opts.clock) await page.clock.install({ time: new Date('2026-11-28T10:00:00') });
-  await page.goto('http://localhost:' + (process.env.PORT || 4173) + '/keira.html' + query);
-  if (opts.clock) { await page.waitForFunction(() => !!window.__game, null, { timeout: 60000 }); await page.clock.pauseAt(new Date('2026-11-28T10:05:00')); await page.clock.runFor(200); }
-  else await page.waitForFunction(() => !!window.__game, null, { timeout: 60000 });
+  await page.goto('http://localhost:' + (process.env.PORT || 4173) + (opts.page || '/keira.html') + query);
+  if (opts.clock) { await page.waitForFunction((n) => !!window[n], opts.ready || '__game', { timeout: 60000 }); await page.clock.pauseAt(new Date('2026-11-28T10:05:00')); await page.clock.runFor(200); }
+  else await page.waitForFunction((n) => !!window[n], opts.ready || '__game', { timeout: 60000 });
   return { browser, page, errors };
 };

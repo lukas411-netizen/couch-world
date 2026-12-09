@@ -8,7 +8,7 @@ import '@fontsource/alfa-slab-one/latin-400.css';
 import '@fontsource/special-elite/latin-400.css';
 import { CastHero } from './cast';
 import { Audio } from './audio';
-import { PhonePlunge } from './phone';
+import { RoadTrip } from './road';
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -25,7 +25,7 @@ const vibrate = (ms: number) => { try { navigator.vibrate?.(ms); } catch { /* no
   const dad = await CastHero.load(DAD_GLB);
   dad.showRockets = false; dad.root.remove(dad.flameLight);
   for (const [name, o] of Object.entries(dad.nodes)) if (/_(shades|lenses|nozzles|jets|flame_[LR])$/.test(name)) o.visible = false;
-  const game = new PhonePlunge({ renderer, env, audio, vibrate, done: () => game.start(dad) });
+  const game = new RoadTrip({ renderer, env, audio, vibrate, done: () => game.start(dad) });
   game.start(dad);
   document.getElementById('loading')?.remove();
   (window as any).__phone = { get p() { return game; } };
