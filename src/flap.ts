@@ -35,6 +35,8 @@ export const FEELS: Feel[] = [
 const VIEW_H = 15, FLOOR = 0, CEIL = 12.6, MID = 5.3;
 const HIT_R = 0.52;          // Dad and the can, a forgiving circle round his seat
 const STEP = 1 / 120;
+// the bits of Dad that must stay above the floor, with how far the body sticks out past the bone (head, hands, boots...)
+const FLOOR_BONES: [string, number][] = [['Head', 0.2], ['Neck', 0.1], ['Chest', 0.16], ['Spine', 0.15], ['Hips', 0.15], ['Hand_L', 0.08], ['Hand_R', 0.08], ['LowerArm_L', 0.07], ['LowerArm_R', 0.07], ['UpperArm_L', 0.08], ['UpperArm_R', 0.08], ['Foot_L', 0.12], ['Foot_R', 0.12], ['Toes_L', 0.06], ['Toes_R', 0.06], ['LowerLeg_L', 0.08], ['LowerLeg_R', 0.08], ['UpperLeg_L', 0.1], ['UpperLeg_R', 0.1]];
 const RZ = 1.0;   // Dad rides in front of the plumbing, so a bump never hides him behind it
 
 const LINES = [
@@ -262,7 +264,7 @@ export class Flap {
   private feel: Feel = FEELS[0]; private save = load();
   private halfW = 3.5;
   private kickT = 9; private canSquash = 0; private hitStop = 0; private shake = 0;
-  private crash = { vy: 0, vx: 0, spin: 0, landed: false, landT: 0, line: '', said: false, canVx: 0, canVy: 0, canSpin: 0, canY: 0, canX: 0 };
+  private crash = { vy: 0, vx: 0, dx: 0, spin: 0, hits: 0, rest: false, hitT: -1, line: '', said: false, canVx: 0, canVy: 0, canSpin: 0 };
   private cur: Ov = {};
   active = false;
 
@@ -343,7 +345,7 @@ export class Flap {
     for (const f of this.fizz) this.scene.remove(f.m); this.fizz = [];
     this.y = MID + 0.4; this.vy = 0; this.ang = 0; this.score = 0; this.dist = 0; this.seed = (Math.random() * 1000) | 0;
     this.nextAt = 0; this.kickT = 9; this.hitStop = 0; this.shake = 0;
-    this.rider.rotation.set(0, 0, 0); (this.rider.userData.canHold as THREE.Group).position.set(0, -0.38, 0); (this.rider.userData.canHold as THREE.Group).rotation.set(0, 0, 0); (this.rider.userData.canHold as THREE.Group).scale.setScalar(1); this.canSquash = 0;
+    this.rider.rotation.set(0, 0, 0); this.rider.add(this.rider.userData.canHold as THREE.Group); (this.rider.userData.canHold as THREE.Group).position.set(0, -0.38, 0); (this.rider.userData.canHold as THREE.Group).rotation.set(0, 0, 0); (this.rider.userData.canHold as THREE.Group).scale.setScalar(1); this.canSquash = 0;
     this.dadHold.position.set(0, 0, 0); this.dadHold.rotation.set(0, 1.05, 0);
     this.ui.score.textContent = '0'; this.ui.score.style.opacity = '0';
     this.ui.ready.classList.remove('hide'); this.ui.feel.classList.remove('hide');
@@ -465,39 +467,52 @@ export class Flap {
     this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on');
     this.host.audio.clunk(); this.host.audio.oof(); this.host.vibrate(60);
     const c = this.crash;
-    c.vy = Math.max(this.vy, 0) * 0.3 + 3.2; c.vx = -1.2; c.spin = 3.2; c.landed = false; c.landT = 0; c.said = false;
+    // knocked back off the pipe, tumbling (Luke 2026-12-09: "bounce off the floor ragdoll style")
+    c.vy = Math.max(this.vy, 0) * 0.3 + 4.2; c.vx = -0.9; c.dx = 0; c.spin = (Math.random() < 0.6 ? 1 : -1) * (4 + Math.random() * 2.5);
+    c.hits = 0; c.rest = false; c.hitT = -1; c.said = false;
     c.line = LINES[Math.floor(Math.random() * LINES.length)];
-    c.canVx = 2.5; c.canVy = 5; c.canSpin = -9; c.canX = 0; c.canY = 0;
+    // the can comes away from him and flies off on its own, spraying
+    const ch = this.rider.userData.canHold as THREE.Group; this.scene.attach(ch);
+    c.canVx = 2.5; c.canVy = 5; c.canSpin = -9;
     this.dad!.flailOut(1, 0.6, 0);
-    this.setPose(DROP, 0.08);
+    this.setPose(FLAT, 0.08);
     this.ui.score.style.opacity = '0.35';
   }
   private crashStep(dt: number) {
-    const c = this.crash, dad = this.dad!;
-    // the can flies off spraying, and rolls away
+    const c = this.crash;
     const ch = this.rider.userData.canHold as THREE.Group;
-    c.canVy -= 30 * dt; c.canX += c.canVx * dt; c.canY += c.canVy * dt; ch.rotation.z += c.canSpin * dt;
-    const canWorldY = this.y + c.canY - 0.38;
-    if (canWorldY < FLOOR + 0.37) { c.canY = FLOOR + 0.37 - this.y + 0.38; c.canVy = Math.abs(c.canVy) * 0.3; c.canVx *= 0.6; c.canSpin *= 0.5; }
-    ch.position.set(c.canX, -0.38 + c.canY, 0);
+    c.canVy -= 30 * dt; ch.position.x += c.canVx * dt; ch.position.y += c.canVy * dt; ch.rotation.z += c.canSpin * dt;
+    if (ch.position.y < FLOOR + 0.38) { ch.position.y = FLOOR + 0.38; c.canVy = Math.abs(c.canVy) * 0.3; c.canVx *= 0.6; c.canSpin *= 0.5; }
     if (Math.random() < dt * 30 && this.t < 1.2) this.puff(1, 0.6);
-    if (!c.landed) {
-      c.vy -= this.feel.g * 0.9 * dt; this.y += c.vy * dt;
-      this.ang += c.spin * dt; c.spin *= 1 - dt * 1.5;
-      if (this.y <= FLOOR + 0.3) {
-        this.y = FLOOR + 0.3; c.landed = true; c.landT = 0;
-        this.host.audio.flump(); this.host.audio.squelch(); this.shake = 0.25; this.host.vibrate(40); dad.kick(14);
-        this.setPose(FLAT, 0.12);
-      }
-      return;
+    if (!c.rest) {
+      c.vy -= this.feel.g * 0.8 * dt; this.y += c.vy * dt; c.dx += c.vx * dt; this.ang += c.spin * dt;
+    } else {
+      // settle flat: ease to lying along the floor (the floor check in place() keeps every bit of him above it)
+      const want = Math.PI / 2 + Math.round((this.ang - Math.PI / 2) / Math.PI) * Math.PI;
+      this.ang += (want - this.ang) * Math.min(1, dt * 6); this.y += (FLOOR - 5 - this.y) * Math.min(1, dt * 3);   // sink toward the floor; place() holds him on it
     }
-    // flat on the board, a bounce and a wobble, then he says something
-    c.landT += dt; const k = c.landT, decay = Math.exp(-k * 4.2);
-    const lift = Math.abs(Math.sin(k * 11)) * 0.18 * decay, rock = Math.sin(k * 15) * 0.12 * decay;
-    this.y = FLOOR + 0.3 + lift; this.ang = Math.PI / 2 - Math.abs(rock) * 0.6;
-    if (k > 0.4 && !c.said) { c.said = true; this.say(c.line); dad.eyeShut = 0.35; }
-    if (k > 0.55 && this.phase === 'crash') this.gameOver();
+    if (c.hitT >= 0) {
+      const k = this.t - c.hitT;
+      if (k > 0.5 && !c.said) { c.said = true; this.say(c.line); this.dad!.eyeShut = 0.35; }
+      if (k > 0.95 && this.phase === 'crash') this.gameOver();
+    } else if (this.t > 3) { c.hitT = this.t; }
     if (this.phase === 'over' && this.t > 0.45) (this.ui.over.querySelector('.t') as HTMLElement).classList.add('on');
+  }
+  /** no bit of Dad below the floor: lift him, and if he was coming down, bounce (after the bones are posed this frame) */
+  private floorCheck() {
+    const dad = this.dad!, c = this.crash, v = new THREE.Vector3();
+    let low = Infinity;
+    for (const [n, r] of FLOOR_BONES) { const b = dad.nodes[n]; if (!b) continue; b.getWorldPosition(v); low = Math.min(low, v.y - r); }
+    if (!isFinite(low) || low >= FLOOR) return;
+    const d = FLOOR - low; this.y += d; this.rider.position.y += d; this.rider.updateMatrixWorld(true);
+    if (c.rest || c.vy >= 0) return;
+    c.hits++;
+    const hard = Math.min(1, -c.vy / 14);
+    if (c.hitT < 0) c.hitT = this.t;
+    this.host.audio.flump(); if (c.hits === 1) this.host.audio.squelch();
+    this.shake = 0.12 + 0.22 * hard; this.host.vibrate(c.hits === 1 ? 40 : 15); dad.kick(14 * hard + 3);
+    c.vy = -c.vy * 0.55; c.spin = -c.spin * 0.5 + (Math.random() - 0.5) * 4; c.vx *= 0.5;
+    if (c.vy < 1.4 || c.hits >= 5) { c.rest = true; c.vy = 0; c.spin = 0; }
   }
   private gameOver() {
     const nb = this.score > this.save.best; if (nb) { this.save.best = this.score; store(this.save); }
@@ -560,11 +575,11 @@ export class Flap {
       this.canSquash = Math.max(0, this.canSquash - dt * 7); const cq = this.canSquash; (this.rider.userData.canHold as THREE.Group).scale.set(1 + cq * 0.1, 1 - cq * 0.16, 1 + cq * 0.1);
       if (this.phase === 'fly') this.target = this.kickT < 0.16 ? KICK : this.vy < -this.feel.maxFall * 0.55 ? DROP : RIDE;
     }
-    this.rider.position.set(this.x, this.y, RZ);
-    this.rider.rotation.z = this.crash.landed && this.phase !== 'ready' && this.phase !== 'fly' ? 0 : this.ang;
-    // lying flat on the board: turn Dad onto his back in his own holder
-    if ((this.phase === 'crash' || this.phase === 'over') && this.crash.landed) { this.dadHold.rotation.set(0, 0.25, this.ang); this.dadHold.position.set(0.9, -0.2, 0.3); }
-    else if (this.phase === 'crash' || this.phase === 'over') { this.dadHold.rotation.set(0, 1.05, 0); }
+    const down = this.phase === 'crash' || this.phase === 'over';
+    this.rider.position.set(this.x + (down ? this.crash.dx : 0), this.y, RZ);
+    this.rider.rotation.z = this.ang;
+    // tumbling: he turns toward us so you see him go
+    if (down) this.dadHold.rotation.y += (0.35 - this.dadHold.rotation.y) * Math.min(1, dt * 5);
     // ease toward the target pose
     const k = Math.min(1, dt * (this.target === KICK ? 30 : 12));
     const o: Ov = {};
@@ -572,14 +587,21 @@ export class Flap {
       const a = this.cur[b] ?? [0, 0, 0], t = this.target[b] ?? [0, 0, 0];
       o[b] = [a[0] + (t[0] - a[0]) * k, a[1] + (t[1] - a[1]) * k, a[2] + (t[2] - a[2]) * k];
     }
-    this.cur = o; dad.ov = o; dad.ovW = 1;
+    this.cur = o;
+    // in the air after a bump his arms and legs flail loose; they go still as he settles
+    if (down && !this.crash.rest) { const w = Math.sin(this.t * 23), w2 = Math.sin(this.t * 17 + 1);
+      const f: Ov = {}; for (const b in o) f[b] = o[b].slice() as [number, number, number];
+      for (const [b, ax, a] of [['UpperArm_L', 2, 0.5 * w], ['UpperArm_R', 2, -0.5 * w2], ['LowerArm_L', 0, 0.6 * w2], ['LowerArm_R', 0, 0.6 * w], ['UpperLeg_L', 0, 0.5 * w2], ['UpperLeg_R', 0, -0.5 * w], ['LowerLeg_L', 0, 0.4 + 0.4 * w], ['LowerLeg_R', 0, 0.4 + 0.4 * w2], ['Head', 0, 0.25 * w]] as [string, number, number][]) if (f[b]) f[b][ax] += a;
+      dad.ov = f; } else dad.ov = o;
+    dad.ovW = 1;
     dad.update(dt);
+    if (down) { this.rider.updateMatrixWorld(true); this.floorCheck(); }
     // sit him on the can: his hips just above the top of it
-    if (!(this.phase === 'crash' || this.phase === 'over') || !this.crash.landed) {
+    if (!down) {
       const hp = new THREE.Vector3(); dad.nodes.Hips?.getWorldPosition(hp);
       if (dad.nodes.Hips) { this.dadHold.worldToLocal(hp); dad.root.position.y += (0.12 - hp.y); dad.root.position.x += (0 - hp.x) * 0.5; dad.root.position.z += (0 - hp.z) * 0.5; }
     }
-    const sh = this.rider.userData.shadow as THREE.Mesh; sh.position.x = this.x; sh.position.z = RZ; const hgt = Math.max(0, this.y - FLOOR); sh.scale.set(1.3 / (1 + hgt * 0.12), 0.5 / (1 + hgt * 0.12), 1); (sh.material as THREE.MeshBasicMaterial).opacity = 0.22 / (1 + hgt * 0.15);
+    const sh = this.rider.userData.shadow as THREE.Mesh; sh.position.x = this.rider.position.x; sh.position.z = RZ; const hgt = Math.max(0, this.y - FLOOR); sh.scale.set(1.3 / (1 + hgt * 0.12), 0.5 / (1 + hgt * 0.12), 1); (sh.material as THREE.MeshBasicMaterial).opacity = 0.22 / (1 + hgt * 0.15);
     this.placeSay();
   }
   private say(text: string) { const s = this.ui.say; s.textContent = text; s.classList.add('on'); this.placeSay(); }
