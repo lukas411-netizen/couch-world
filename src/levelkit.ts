@@ -42,6 +42,9 @@ export interface LevelKit {
   restLines: string[] | null;
   /** true: the old floor names ("SOCK COUNTRY", "THE CRUMB LAYER"...) pop up as he climbs. Level 1's only */
   floorNames: boolean;
+  /** level 2's fondue flood (src/flood.ts): how fast it rises at the bottom and top of the climb (world units a second), and
+   *  Dad's lines when it starts and when it gets close. null = no flood */
+  flood: { slow: number; fast: number; startLines: string[]; closeLines: string[] } | null;
   /** the one storm a level gets (wind, drops, strikes), or null */
   storm: StormKit | null;
   /** after the boss: Dad naps on the floor cushion, Mom calls down twice, yanks him out, he says his line */
@@ -54,7 +57,7 @@ const ANY_REST = ['Just resting my eyes.', "Nobody tell your mother I sat down."
 const ANY_WIN = { mom1: 'Honey? Where did you go?', mom2: 'I can see your socks.', dad: 'I was resting my eyes.', yank: 'I can taste the elastic.' };
 
 export const BLANK: LevelKit = {
-  n: 0, seats: '', wall: null, hassles: 1, minis: null, story: '', startLines: [], openLines: ANY_OPEN, breakPoof: null, restLines: ANY_REST, floorNames: false, storm: null, win: ANY_WIN,
+  n: 0, seats: '', wall: null, hassles: 1, minis: null, story: '', startLines: [], openLines: ANY_OPEN, breakPoof: null, restLines: ANY_REST, floorNames: false, flood: null, storm: null, win: ANY_WIN,
 };
 
 const KITS: Record<number, LevelKit> = {
@@ -68,7 +71,7 @@ const KITS: Record<number, LevelKit> = {
       'Eleven years in this house. Never seen this room.', "Buttons. So that's where they all went.", "If I'm not back by supper, I live here now.",
       "Every couch I ever sat on. They're all in here.", "Huh. Gravity's optional."],
     breakPoof: { colors: [0xffffff, 0xf6efe2, 0xe8dfd0], lines: ['A puff of fluff!', 'Huh. Fluff.', 'That one was mended.'] },
-    restLines: null, floorNames: true,
+    restLines: null, floorNames: true, flood: null,
     // ship plan C (Luke's v1 answers): wind = the furnace, rain = Dad's spilled pop, lightning warns and shows where it hits
     storm: { banner: 'THE FURNACE KICKED ON', startLines: ['Furnace kicked on. There goes forty bucks.', 'Who touched the thermostat?'],
       laterLines: ['Is that my pop?', 'That was a full pop.', 'Somebody knocked my pop over. I know who.'],
@@ -87,14 +90,21 @@ const KITS: Record<number, LevelKit> = {
     floorNames: false,
     restLines: ['Just resting my eyes.', 'Is this a crumb? Is this MY crumb?', 'Somebody left a toothpick. In me.', 'Nobody tell your mother I sat down.',
       "I'm not lost. I'm at a party.", 'This cracker has seen things.', 'Pass the dip. No. Nobody pass anything.', 'Most exercise I\'ve had since the wedding.'],
+    // Luke 2026-12-09 picked the Fondue Flood as level 2's own way to play: hot cheese rising from below, race it up
+    flood: { slow: 1.3, fast: 2.6,
+      startLines: ['Is that... fondue? Coming UP?', 'Somebody left the fondue on.', "That's not a hot tub."],
+      closeLines: ['Hot. Hot. HOT.', 'My socks are melting.', 'Not the good socks.', 'I can feel it in my heels.', 'Up. Up up up.'] },
     // Luke's v1 answers: "No wind/rain: something else that fits the scene". The party's bubbly: fizz floats up through the
     // cushions and corks come down where the sign says
-    storm: { banner: 'SOMEBODY POPPED THE BUBBLY', startLines: ['Somebody opened the bubbly.', 'Uncle Gary found the champagne.'],
-      laterLines: ['Champagne. On the good couch.', 'That was a nineteen dollar bottle.', 'Watch the corks.'],
-      rain: 0xfff1b0, rise: true, strike: 'cork', core: 0xf3e2b8, glow: 0xfff6cf, hitWord: 'CORKED!', dim: 'linear-gradient(#0c1a10cc,#14261aaa 60%,#0c1a1088)' },
+    storm: null,   // the flood is this level's event; the bubbly (BUBBLY below) was too much with it. Put BUBBLY back here to bring it back
     win: { mom1: 'Who ate the cheese plate?', mom2: 'I can see the crumbs, honey.', dad: 'It was already open.', yank: 'There is a cracker in my waistband.' },
   },
 };
+
+/** level 2's champagne storm, parked when the fondue flood came in (Luke 2026-12-09). Fizz rises, corks come down */
+export const BUBBLY: StormKit = { banner: 'SOMEBODY POPPED THE BUBBLY', startLines: ['Somebody opened the bubbly.', 'Uncle Gary found the champagne.'],
+      laterLines: ['Champagne. On the good couch.', 'That was a nineteen dollar bottle.', 'Watch the corks.'],
+      rain: 0xfff1b0, rise: true, strike: 'cork', core: 0xf3e2b8, glow: 0xfff6cf, hitWord: 'CORKED!', dim: 'linear-gradient(#0c1a10cc,#14261aaa 60%,#0c1a1088)' };
 
 export function kit(n: number): LevelKit { return KITS[n] ?? { ...BLANK, n }; }
 /** what this level still lacks: anything it borrows from BLANK */
@@ -109,7 +119,7 @@ export function missing(n: number): string[] {
   if (!k.startLines.length) out.push("Dad's first lines");
   if (k.openLines === ANY_OPEN) out.push("Dad's own observations");
   if (!k.breakPoof) out.push('breaking seat poof');
-  if (!k.storm) out.push('storm / event');
+  if (!k.storm && !k.flood) out.push('storm / event');
   if (k.restLines === ANY_REST) out.push('rest stop lines');
   if (k.win === ANY_WIN) out.push('win lines');
   return out;

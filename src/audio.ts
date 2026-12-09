@@ -276,6 +276,10 @@ export class Audio {
     this.hiss(1.2, 0.6, 300, 8000, 0, 0.6);
     [0, 0.1, 0.2, 0.3, 0.4].forEach((w, i) => this.tone('square', 523 * Math.pow(2, i * 4 / 12), 523 * Math.pow(2, i * 4 / 12), 0.1, 0.16, w + 0.6));
   }
+  /** level 2's fondue flood: thick cheese plopping and a low simmer (k = how close it is, 0..1) */
+  blub(k = 1) { const f = 90 + Math.random() * 70; this.tone('sine', f, f * 2.6, 0.13, 0.16 * k); this.tone('sine', f * 1.5, f * 3.4, 0.09, 0.08 * k, 0.11); this.hiss(0.5, 0.05 * k, 260, 160, 0, 0.9, 'lowpass'); }
+  /** the cheese gets him */
+  sizzle() { this.hiss(0.7, 0.35, 3800, 1400, 0, 0.7, 'highpass'); this.tone('sine', 140, 70, 0.4, 0.2); }
   bubble() { this.tone('sine', 220, 520, 0.35, 0.5); this.tone('sine', 330, 760, 0.3, 0.25, 0.05); this.hiss(0.25, 0.25, 600, 1600, 0, 3); }
   snore() {
     // a big rumbly pug snore, then a little whistle out, on top of the rocket blast

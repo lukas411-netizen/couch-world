@@ -57,6 +57,7 @@ import { BossFight, makeArena, bossCss } from './boss';
 import { CheeseFight } from './boss2';
 import { DonFight, preloadDon } from './boss3';
 import { kit, missing } from './levelkit';
+import { Flood } from './flood';
 import * as LVL from './levels';
 import { Minis, MINI_WORD, preloadMinis, miniOrder } from './minis';
 import { makeLevelsUi, type LevelsUi } from './levelsui';
@@ -201,7 +202,7 @@ if (BDAY) audio.style = 'weird';
 const save = loadSave();
 const params = new URLSearchParams(location.search);
 if (params.has('bolts')) { save.bolts = Math.max(save.bolts, parseInt(params.get('bolts')!) || 0); store(save); }
-const autopilot = params.has('autopilot');
+const autopilot = params.has('autopilot'); const APX = { off: false }; (window as any).__apOff = (v = true) => { APX.off = v; };
 audio.muted = save.muted;
 
 // ---------------------------------------------------------------- DOM
@@ -1442,7 +1443,7 @@ function play(who?: number, daily?: boolean, now = false) {
   // platforms spring into existence, bottom to top. The daily tower is built from the date.
   level.rand = BDAY && dailyRun ? seeded(daySeed()) : Math.random;
   if (BDAY && dailyRun) { const c = checkIn(); if (c.grew && c.streak > 1) setTimeout(() => toast(`${c.streak} days in a row!`, "Today's couch"), 1400); }
-  keySync(); SEATS.theme = LK().seats; level.lv = LK().hassles; level.reset(run.base + 1.2); tapeMarks(); bossArm(); minis.reset(run.startM, SOLO && !BOSS_LINK && !params.has('nominis'), LK().minis);
+  floodReset(); keySync(); SEATS.theme = LK().seats; SEATS.fork = !!LK().flood; level.lv = LK().hassles; level.reset(run.base + 1.2); tapeMarks(); bossArm(); minis.reset(run.startM, SOLO && !BOSS_LINK && !params.has('nominis'), LK().minis);
   level.fill(camY + 30); bossClear();
   level.platforms.forEach((p, i) => { p.group.scale.setScalar(0.001); (p as any).born = -0.04 * i; });
   level.bolts.forEach((b) => b.m.scale.setScalar(0.001));
@@ -4493,7 +4494,7 @@ function hitHazard(h: Hazard, stomp?: boolean) {
 /** round 19: a creature touched him and it was not a stomp or a move. That is the end of this climb: a jolt, a yelp, and he
  *  drops out of the bottom of the picture (the rest stop's one dream restart still counts). */
 const STOMP_LOW = -0.3;   // coming down with his feet anywhere in the top two thirds of a creature is a stomp (generous on purpose)
-const HIT_WORD: Record<string, string> = { lightning: 'ZAPPED!', snapper: 'CHOMP!', moth: 'MOTHED!', peeper: 'DUSTED!', brick: 'BONK!', crayon: 'SCRIBBLED!', crumb: 'CRUNCH!', sock: 'SOCKED!', ball: 'BOWLED OVER!' };
+const HIT_WORD: Record<string, string> = { fondue: 'FONDUED!', lightning: 'ZAPPED!', snapper: 'CHOMP!', moth: 'MOTHED!', peeper: 'DUSTED!', brick: 'BONK!', crayon: 'SCRIBBLED!', crumb: 'CRUNCH!', sock: 'SOCKED!', ball: 'BOWLED OVER!' };
 // Luke 2026-12-07: "same when the player dies .. not sure what to do when the player [dies] by just coming into contact with an
 // enemy". Three ways to go, to film and pick from (?death=a|b|c); none is the default until he picks.
 //   a STIFF AS A BOARD: he freezes mid air, goes rigid and tips over like a plank, stars round his head, then drops.
@@ -5221,12 +5222,12 @@ function step(dt: number) {
   if ((state === 'play' || state === 'over') && !roomish()) {
     // steering
     if (state === 'play') {
-      if (autopilot) autopilotStep();
+      if (autopilot && !APX.off) autopilotStep();
       const kd = (keys['ArrowRight'] || keys['KeyD'] ? 1 : 0) - (keys['ArrowLeft'] || keys['KeyA'] ? 1 : 0);
       let want = 0, gripK = 1;
       if (kd) want = kd;
       else if (tilt.active) [want, gripK] = tiltWant(dt);
-      else if (autopilot) want = B.steer;
+      else if (autopilot && !APX.off) want = B.steer;
       if (dead > 0) { want = 0; B.dragDX = 0; }
       if (H.st === 'haul') { want = 0; B.dragDX = 0; B.vx = 0; }   // round 21 (Luke: "when the hand grabs dad he shouldnt be able to move the hand around by tilting")
       if (curse.kind === 'mirror') { want = -want; B.dragDX = -B.dragDX; }
@@ -5325,6 +5326,7 @@ function step(dt: number) {
       if (SOLO && m >= END_M && !outro && state === 'play') { goal('out', 1, END_M - 1); startOutro(); }
       if (SOLO && levelDoneT > 0 && state === 'play' && !outro && (levelDoneT -= dt) <= 0) { levelDoneT = 0; levelWon = LV; startOutro(); }
       if (SOLO && state === 'play') twistStep(dt, m);
+      if (SOLO) floodStep(dt, m);
       if (SOLO && m >= restNext && m < END_M - 150) { restNext += REST_EVERY; pitDue = true; pitFloor = zoneAt(m).index; }
       if (SOLO) {
         if (R9.bestAt && !R9.passed && m > R9.bestAt) newBest();
@@ -5490,6 +5492,34 @@ let LV = LVL.levelDef(!SOLO ? 1 : params.has('level') ? Number(params.get('level
 if (!LV.ready) LV = LVL.levelDef(1);
 /** this level's kit: everything that belongs to one level (src/levelkit.ts). Never test LV.n for level things: add them to the kit */
 function LK() { return kit(SOLO ? LV.n : 1); }
+// ---- the level's flood (level 2: the fondue flood, src/flood.ts). Rises from the bottom, waits just under the screen if Dad is
+// well ahead, and ends the climb when it reaches him
+const flood = SOLO ? new Flood(scene) : null, FL = { said: false, close: 0, blub: 0, go: false, glow: null as HTMLDivElement | null }; (window as any).__fl = flood; (window as any).__flood = () => flood && { top: flood.top, on: flood.on, by: B.y, camY, halfH, base: run.base, state, dead, hurt: lastHurt, go: FL.go };
+function floodReset() {
+  const F = LK().flood; FL.said = false; FL.close = 0; FL.blub = 0; FL.go = false;
+  flood?.reset(run.base - 9, !!F && !BOSS_LINK && !params.has('noflood'));
+}
+function floodStep(dt: number, m: number) {
+  const F = LK().flood; if (!flood || !flood.on || !F) return;
+  flood.g.visible = !inRoom;
+  const u = THREE.MathUtils.clamp(m / LVL.LEVEL_M, 0, 1), rate = state === 'play' && dead <= 0 && !outro ? F.slow + (F.fast - F.slow) * u : 0;
+  // it waits until he is up and bouncing in the climb proper (not dropping in, not on the start seat)
+  if (!FL.go && state === 'play' && dead <= 0 && B.y > run.base + 12 && B.y < run.base + 400) FL.go = true;
+  const top = flood.step(dt, FL.go ? rate : 0, FL.go ? camY - halfH - 6 : -1e9, arena ? arena.y - 2.6 : 1e9, time);
+  // a warm glow up the bottom of the screen the closer it gets, so it is never a surprise
+  if (!FL.glow) { FL.glow = document.createElement('div'); FL.glow.id = 'floodGlow'; FL.glow.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:22vh;pointer-events:none;z-index:4;opacity:0;background:linear-gradient(transparent,rgba(255,176,40,.32) 55%,rgba(255,120,20,.62));transition:opacity .25s'; document.body.appendChild(FL.glow); }
+  FL.glow.style.opacity = !inRoom && FL.go && state === 'play' ? String(THREE.MathUtils.clamp(1 - (camY - halfH - top) / 4, 0, 1).toFixed(2)) : '0';
+  if (!FL.go) return;
+  if (state !== 'play' || inRoom) return;
+  if (!FL.said && top > camY - halfH - 0.5) { FL.said = true; if (meId() === 'dad') heroSay(F.startLines[Math.floor(Math.random() * F.startLines.length)], 2.8); }
+  // close behind him: a line now and then, and the screen edge goes warm
+  const gap = B.y - flood.at(B.x, time);
+  FL.close -= dt; if (gap < 2.4 && FL.close <= 0 && dead <= 0 && meId() === 'dad' && HS.t <= 0) { FL.close = 7; heroSay(F.closeLines[Math.floor(Math.random() * F.closeLines.length)], 2); }
+  FL.blub -= dt; if (FL.blub <= 0 && top > camY - halfH - 1) { FL.blub = 0.55 + Math.random() * 0.6; audio.blub(THREE.MathUtils.clamp(1 - gap / 8, 0.25, 1)); }
+  if (Math.random() < dt * 5) particles.emit((Math.random() * 2 - 1) * 4, top + 0.05, 1.2, 1, { color: [0xfff1a6, 0xffd34a], speed: 1.2, up: 2.2, size: 0.12, life: 0.45, g: 4 });   // plops
+  if (Math.random() < dt * 3) particles.emit((Math.random() * 2 - 1) * 4, top + 0.3, 1.0, 1, { color: 0xffffff, speed: 0.4, up: 1.4, size: 0.18, life: 1.2, g: -0.6 });   // steam
+  if (gap < 0.1 && dead <= 0 && !DBG_GOD) { audio.sizzle(); killedBy({ kind: 'fondue', x: B.x - 0.01, y: B.y } as unknown as Hazard); B.vy = 9; }
+}
 /** the next thing up this level (a mini boss or the boss), for levels without level 1's floor names */
 function levelStop(m: number): { m: number; from: number; name: string } | null {
   const at = [...LVL.MINI_M, LVL.LEVEL_M], names = [...LV.minis, LV.bossName];

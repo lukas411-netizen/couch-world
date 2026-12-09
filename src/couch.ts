@@ -7,7 +7,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import type { Platform, PType } from './world';
 import { cracker, type CrackerKind } from './board';
 /** which seats the level climbs on: '' the little couches (level 1), 'cracker' level 2's crackers. main.ts sets it before each climb. */
-export const SEATS = { theme: '' as '' | 'cracker' };
+export const SEATS = { theme: '' as '' | 'cracker', fork: false };
 
 // ---------- fabric ----------
 function canvasTex(size: number, draw: (g: CanvasRenderingContext2D, s: number) => void, repeat = 1) {
@@ -327,11 +327,30 @@ function strap(w: number) {
 // LEVEL 2 (Luke 2026-12-05, "looking good" on the picture): crackers off the party tray. Saltine, round and wheat to stand on,
 // a wheat cracker that slides, a saltine that snaps in three when you land, and a round one with a dollop of red pepper jelly
 // for the spring. Sat a little low so the cracker's top is where Dad lands.
+// level 2's fondue flood (Luke 2026-12-09): the sliding seats are bread cubes on long fondue forks poking in from the side wall
+const BREAD = { crumb: new THREE.MeshStandardMaterial({ color: 0xf2d595, roughness: 0.95 }), crust: new THREE.MeshStandardMaterial({ color: 0xc07f35, roughness: 0.85 }),
+  steel: new THREE.MeshStandardMaterial({ color: 0xd8dde3, metalness: 0.85, roughness: 0.28 }), grip: new THREE.MeshStandardMaterial({ color: 0x2a1d16, roughness: 0.6 }),
+  cheese: new THREE.MeshStandardMaterial({ color: 0xffc531, roughness: 0.35, emissive: 0x6a3a00, emissiveIntensity: 0.25 }) };
+function breadFork(w: number, side: number) {
+  const g = new THREE.Group(), cw = Math.min(w, 1.25), h = 0.62;
+  const cube = new THREE.Mesh(rb(cw, h, 0.8, 0.12), BREAD.crumb); cube.position.y = -h / 2 + 0.06; g.add(cube);
+  const crust = new THREE.Mesh(rb(cw + 0.03, 0.12, 0.83, 0.05), BREAD.crust); crust.position.y = 0.04; g.add(crust);
+  // a lick of cheese down one side, where it was dipped
+  const drip = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.22, 4, 8), BREAD.cheese); drip.position.set(-side * cw * 0.28, -h + 0.08, 0.41); g.add(drip);
+  // the fork: a long thin shaft out to the wall, black handle well off screen
+  const L = 8.5, shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, L, 8), BREAD.steel);
+  shaft.rotation.z = Math.PI / 2; shaft.position.set(side * (cw / 2 + L / 2 - 0.25), -h * 0.45, 0); g.add(shaft);
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.6, 10), BREAD.grip);
+  handle.rotation.z = Math.PI / 2; handle.position.set(side * (cw / 2 + L - 0.2), -h * 0.45, 0); g.add(handle);
+  return g;
+}
 function crackerSeat(type: PType, w: number, group: THREE.Group, p: Platform) {
   const put = (m: THREE.Object3D, x = 0) => { m.position.set(x, TOP - 0.12, 0); group.add(m); return m; };
   if (type === 'crumble') {
     const n = 3, pw = w / n;
     p.pieces = [0, 1, 2].map((i) => { const h = new THREE.Group(); h.add(cracker('saltine', pw - 0.03)); put(h, -w / 2 + pw * (i + 0.5)); h.rotation.z = (i - 1) * 0.05; return { m: h, vx: 0, vy: 0, vr: 0 }; });
+  } else if (type === 'moving' && SEATS.fork) {
+    const m = put(breadFork(w, p.x > 0 ? 1 : -1)); m.position.y = TOP; p.body = m;
   } else if (type === 'spring') {
     const m = put(cracker('jelly', Math.max(w, 1.3))); p.body = m;
   } else {
