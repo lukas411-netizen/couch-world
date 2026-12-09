@@ -4428,7 +4428,7 @@ const miniEnv: import('./minis').MiniEnv = {
   clearAround: (y0, y1) => { for (const h of level.hazards) if (h.alive && h.y > y0 && h.y < y1) { h.alive = false; h.y = -1e6; h.m.visible = false; } },
   stompBounce: () => { B.vy = BOUNCE + 4; refill(); setTeamUi(); bob.kick(9); bob.play('jump', 0.05); },
   kickBack: (dir) => { B.vx = dir * 4; if (B.vy < 6) B.vy = 6; },
-  kill: (id, x, y) => killedBy({ kind: 'life', life: id, x, y, vx: 0, m: new THREE.Group(), alive: true, t: 0, range: [0, 0] } as Hazard),
+  kill: (id, x, y) => B.rush > 0 ? undefined : killedBy({ kind: 'life', life: id, x, y, vx: 0, m: new THREE.Group(), alive: true, t: 0, range: [0, 0] } as Hazard),
   pop: (text, cls, x, y) => pop(text, cls, toScreen(x, y)),
   banner: (text, sub) => PK.banner(text, sub),
   say: (text, secs, delay) => heroSay(text, secs ?? 3, delay ?? 0),
@@ -4629,7 +4629,7 @@ function hazardsAndPowers(dt: number) {
       if (dead > 0 || B.rush > 0) continue;
       const hit = lifeTouch(h); if (hit) { hitHazard(h, hit === 2); continue; }
     } else if (SOLO) {
-      if (dead > 0) continue;
+      if (dead > 0 || B.rush > 0) continue;   // Luke 2026-12-09: riding a kite or plane he was still dying to level 2's flat hassles
       // a stomp counts from a little wider than the creature; a touch has to be a real touch
       const falling = B.vy < 0 && B.y > hazY(h) + STOMP_LOW, ahead = h.armed && Math.sign(B.x - h.x) === (Math.sign(h.vx) || 1);
       const k = h.kind === 'brick' ? 1.5 : h.big ?? 1, gx = (k - 1) * 0.3, gy = (k - 1) * 0.25;   // a bigger creature reaches further
@@ -5505,13 +5505,13 @@ function floodStep(dt: number, m: number) {
   const u = THREE.MathUtils.clamp(m / LVL.LEVEL_M, 0, 1), rate = state === 'play' && dead <= 0 && !outro ? F.slow + (F.fast - F.slow) * u : 0;
   // it waits until he is up and bouncing in the climb proper (not dropping in, not on the start seat)
   if (!FL.go && state === 'play' && dead <= 0 && B.y > run.base + 12 && B.y < run.base + 400) FL.go = true;
-  const top = flood.step(dt, FL.go ? rate : 0, FL.go ? camY - halfH - 6 : -1e9, arena ? arena.y - 2.6 : 1e9, time);
+  const top = flood.step(dt, FL.go ? rate : 0, FL.go ? camY - halfH + 0.9 : -1e9, arena ? arena.y - 2.6 : 1e9, time);
   // a warm glow up the bottom of the screen the closer it gets, so it is never a surprise
   if (!FL.glow) { FL.glow = document.createElement('div'); FL.glow.id = 'floodGlow'; FL.glow.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:22vh;pointer-events:none;z-index:4;opacity:0;background:linear-gradient(transparent,rgba(255,176,40,.32) 55%,rgba(255,120,20,.62));transition:opacity .25s'; document.body.appendChild(FL.glow); }
-  FL.glow.style.opacity = !inRoom && FL.go && state === 'play' ? String(THREE.MathUtils.clamp(1 - (camY - halfH - top) / 4, 0, 1).toFixed(2)) : '0';
+  FL.glow.style.opacity = !inRoom && FL.go && state === 'play' ? String(THREE.MathUtils.clamp(0.35 + (top - (camY - halfH)) / 4, 0, 1).toFixed(2)) : '0';
   if (!FL.go) return;
   if (state !== 'play' || inRoom) return;
-  if (!FL.said && top > camY - halfH - 0.5) { FL.said = true; if (meId() === 'dad') heroSay(F.startLines[Math.floor(Math.random() * F.startLines.length)], 2.8); }
+  if (!FL.said && FL.go) { FL.said = true; pop('THE FONDUE IS RISING!', 'zone twist', { x: VW() / 2, y: window.innerHeight * 0.38 }); audio.blub(1); if (meId() === 'dad') heroSay(F.startLines[Math.floor(Math.random() * F.startLines.length)], 2.8); }
   // close behind him: a line now and then, and the screen edge goes warm
   const gap = B.y - flood.at(B.x, time);
   FL.close -= dt; if (gap < 2.4 && FL.close <= 0 && dead <= 0 && meId() === 'dad' && HS.t <= 0) { FL.close = 7; heroSay(F.closeLines[Math.floor(Math.random() * F.closeLines.length)], 2); }

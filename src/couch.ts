@@ -327,21 +327,31 @@ function strap(w: number) {
 // LEVEL 2 (Luke 2026-12-05, "looking good" on the picture): crackers off the party tray. Saltine, round and wheat to stand on,
 // a wheat cracker that slides, a saltine that snaps in three when you land, and a round one with a dollop of red pepper jelly
 // for the spring. Sat a little low so the cracker's top is where Dad lands.
-// level 2's fondue flood (Luke 2026-12-09): the sliding seats are bread cubes on long fondue forks poking in from the side wall
-const BREAD = { crumb: new THREE.MeshStandardMaterial({ color: 0xf2d595, roughness: 0.95 }), crust: new THREE.MeshStandardMaterial({ color: 0xc07f35, roughness: 0.85 }),
-  steel: new THREE.MeshStandardMaterial({ color: 0xd8dde3, metalness: 0.85, roughness: 0.28 }), grip: new THREE.MeshStandardMaterial({ color: 0x2a1d16, roughness: 0.6 }),
-  cheese: new THREE.MeshStandardMaterial({ color: 0xffc531, roughness: 0.35, emissive: 0x6a3a00, emissiveIntensity: 0.25 }) };
+// level 2's fondue flood (Luke 2026-12-09): the sliding seats are bread cubes on long fondue forks poking in from the side wall.
+// Second pass (Luke: "i cant tell those are bread" on forks): a big toasted cube, its bottom half dipped in gold cheese with
+// drips, a two-pronged fork through it and the fork's red-tipped wooden handle on screen
+const BREAD = { crumb: new THREE.MeshStandardMaterial({ color: 0xeccb85, roughness: 0.95 }), crust: new THREE.MeshStandardMaterial({ color: 0xb8702c, roughness: 0.8 }),
+  steel: new THREE.MeshStandardMaterial({ color: 0xe4e8ee, metalness: 0.9, roughness: 0.22 }), grip: new THREE.MeshStandardMaterial({ color: 0x6b3d1e, roughness: 0.55 }),
+  tip: new THREE.MeshStandardMaterial({ color: 0xc8352f, roughness: 0.45 }),
+  cheese: new THREE.MeshStandardMaterial({ color: 0xffc22e, roughness: 0.3, emissive: 0x7a4300, emissiveIntensity: 0.35 }) };
 function breadFork(w: number, side: number) {
-  const g = new THREE.Group(), cw = Math.min(w, 1.25), h = 0.62;
-  const cube = new THREE.Mesh(rb(cw, h, 0.8, 0.12), BREAD.crumb); cube.position.y = -h / 2 + 0.06; g.add(cube);
-  const crust = new THREE.Mesh(rb(cw + 0.03, 0.12, 0.83, 0.05), BREAD.crust); crust.position.y = 0.04; g.add(crust);
-  // a lick of cheese down one side, where it was dipped
-  const drip = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.22, 4, 8), BREAD.cheese); drip.position.set(-side * cw * 0.28, -h + 0.08, 0.41); g.add(drip);
-  // the fork: a long thin shaft out to the wall, black handle well off screen
-  const L = 8.5, shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, L, 8), BREAD.steel);
-  shaft.rotation.z = Math.PI / 2; shaft.position.set(side * (cw / 2 + L / 2 - 0.25), -h * 0.45, 0); g.add(shaft);
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.6, 10), BREAD.grip);
-  handle.rotation.z = Math.PI / 2; handle.position.set(side * (cw / 2 + L - 0.2), -h * 0.45, 0); g.add(handle);
+  const g = new THREE.Group(), cw = Math.min(Math.max(w, 1.15), 1.4), h = 0.95;
+  // the crust is the cube; the front face shows the pale soft crumb inside
+  const cube = new THREE.Mesh(rb(cw, h, 0.9, 0.16), BREAD.crust); cube.position.y = -h / 2 + 0.05; g.add(cube);
+  const face = new THREE.Mesh(rb(cw - 0.16, h - 0.18, 0.06, 0.06), BREAD.crumb); face.position.set(0, -h / 2 + 0.07, 0.44); g.add(face);
+  // dipped: the bottom half coated in cheese, with drips hanging off
+  const coat = new THREE.Mesh(rb(cw + 0.06, h * 0.46, 0.96, 0.18), BREAD.cheese); coat.position.y = -h + 0.05 + h * 0.23; g.add(coat);
+  for (const [dx, len] of [[-0.32, 0.32], [0.05, 0.5], [0.36, 0.24]] as const) {
+    const d = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, len, 4, 8), BREAD.cheese); d.position.set(dx * cw, -h + 0.05 - len / 2, 0.36); g.add(d);
+  }
+  // the fork: two prongs through the cube, a steel shaft out toward the wall, a wooden handle with a red tip
+  const fy = -h * 0.42;
+  for (const z of [-0.12, 0.12]) { const prong = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, cw + 0.4, 8), BREAD.steel); prong.rotation.z = Math.PI / 2; prong.position.set(-side * 0.15, fy, z); g.add(prong); }
+  const L = 2.6, shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, L, 10), BREAD.steel);
+  shaft.rotation.z = Math.PI / 2; shaft.position.set(side * (cw / 2 + L / 2), fy, 0); g.add(shaft);
+  const HL = 6, handle = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, HL, 12), BREAD.grip);
+  handle.rotation.z = Math.PI / 2; handle.position.set(side * (cw / 2 + L + HL / 2), fy, 0); g.add(handle);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), BREAD.tip); tip.position.set(side * (cw / 2 + L - 0.02), fy, 0); tip.scale.set(0.7, 1, 1); g.add(tip);
   return g;
 }
 function crackerSeat(type: PType, w: number, group: THREE.Group, p: Platform) {
