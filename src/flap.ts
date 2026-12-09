@@ -198,6 +198,11 @@ const DROP: Ov = { ...RIDE, UpperArm_R: [-0.7, 0, -0.45], LowerArm_R: [-0.6, 0, 
 // flat on the board, starfish
 const FLAT: Ov = { UpperArm_L: [0.25, 0, 1.75], UpperArm_R: [0.25, 0, -1.75], LowerArm_L: [0, 0, 0.25], LowerArm_R: [0, 0, -0.25], UpperLeg_L: [0.3, 0, 0.5], UpperLeg_R: [0.3, 0, -0.5], LowerLeg_L: [0.35, 0, 0], LowerLeg_R: [0.35, 0, 0], Foot_L: [0.7, 0, 0], Foot_R: [0.7, 0, 0], Spine: [-0.1, 0, 0], Head: [-0.35, 0, 0.15] };
 
+// flat on his back on the floor, dazed: arms out on the floor, one knee up, head turned to us
+const REST: Ov = { UpperArm_L: [0.1, 0, 1.15], UpperArm_R: [0.1, 0, -1.35], LowerArm_L: [0, 0, 0.35], LowerArm_R: [0, 0, -0.2], UpperLeg_L: [-0.05, 0, 0.12], UpperLeg_R: [-0.75, 0, -0.1], LowerLeg_L: [0.12, 0, 0], LowerLeg_R: [1.25, 0, 0], Foot_L: [0.5, 0, 0], Foot_R: [0.3, 0, 0], Spine: [0, 0, 0], Head: [0, 0.75, 0] };
+// lying down: his head to the left, his face to the ceiling (tipped a little toward us so we see it)
+const REST_Q = (() => { const up = new THREE.Vector3(-1, 0, 0), fw = new THREE.Vector3(0, 0.9, 0.42).normalize(), rt = new THREE.Vector3().crossVectors(up, fw); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(rt, up, fw)); })();
+
 // ------------------------------------------------------------------ the page on top
 const CSS = `
 #fl { position:fixed; inset:0; z-index:40; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; font-family:var(--slab); }
@@ -488,8 +493,10 @@ export class Flap {
       c.vy -= this.feel.g * 0.8 * dt; this.y += c.vy * dt; c.dx += c.vx * dt; this.ang += c.spin * dt;
     } else {
       // settle flat: ease to lying along the floor (the floor check in place() keeps every bit of him above it)
-      const want = Math.PI / 2 + Math.round((this.ang - Math.PI / 2) / Math.PI) * Math.PI;
-      this.ang += (want - this.ang) * Math.min(1, dt * 6); this.y += (FLOOR - 5 - this.y) * Math.min(1, dt * 3);   // sink toward the floor; place() holds him on it
+      // Luke: "that's not how a person looks lying on the floor": on his back on the floor, head one way, feet the other, face up
+      const want = Math.round(this.ang / (Math.PI * 2)) * Math.PI * 2;
+      this.ang += (want - this.ang) * Math.min(1, dt * 7);
+      this.dadHold.quaternion.slerp(REST_Q, Math.min(1, dt * 7)); this.y += (FLOOR - 5 - this.y) * Math.min(1, dt * 3);   // sink toward the floor; place() holds him on it
     }
     if (c.hitT >= 0) {
       const k = this.t - c.hitT;
@@ -512,7 +519,7 @@ export class Flap {
     this.host.audio.flump(); if (c.hits === 1) this.host.audio.squelch();
     this.shake = 0.12 + 0.22 * hard; this.host.vibrate(c.hits === 1 ? 40 : 15); dad.kick(14 * hard + 3);
     c.vy = -c.vy * 0.55; c.spin = -c.spin * 0.5 + (Math.random() - 0.5) * 4; c.vx *= 0.5;
-    if (c.vy < 1.4 || c.hits >= 5) { c.rest = true; c.vy = 0; c.spin = 0; }
+    if (c.vy < 1.4 || c.hits >= 5) { c.rest = true; c.vy = 0; c.spin = 0; this.setPose(REST, 0.3); }
   }
   private gameOver() {
     const nb = this.score > this.save.best; if (nb) { this.save.best = this.score; store(this.save); }
@@ -579,7 +586,7 @@ export class Flap {
     this.rider.position.set(this.x + (down ? this.crash.dx : 0), this.y, RZ);
     this.rider.rotation.z = this.ang;
     // tumbling: he turns toward us so you see him go
-    if (down) this.dadHold.rotation.y += (0.35 - this.dadHold.rotation.y) * Math.min(1, dt * 5);
+    if (down && !this.crash.rest) this.dadHold.rotation.y += (0.35 - this.dadHold.rotation.y) * Math.min(1, dt * 5);
     // ease toward the target pose
     const k = Math.min(1, dt * (this.target === KICK ? 30 : 12));
     const o: Ov = {};
