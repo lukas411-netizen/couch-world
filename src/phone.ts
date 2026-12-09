@@ -27,6 +27,10 @@ const G = 34;                // falling
 const JUMP_Z = 3.6;          // how far off the glass he goes in a jump
 const STEP = 1 / 120;
 const CUP = 0.68;            // the cup's size
+const FLICK = 2.0;           // a flick this long on the glass sends him this many times as far
+const MAXD = 6.2, MIND = 1.3; // the farthest and the least a flick moves the cup
+const TAP_MAX = 0.28;        // less movement than this is a tap: pop straight out and back
+const POP = 0.52;            // how long a pop keeps him off the glass
 
 const LINES = [
   'I’ve been notified.',
@@ -156,6 +160,7 @@ export class PhonePlunge {
   private gauge: THREE.Mesh; private gaugeMat: THREE.MeshBasicMaterial;
   private wall: THREE.Mesh; private grid: THREE.Mesh; private glass: THREE.Mesh;
   private layer = new THREE.Group();
+  private ghost = new THREE.Mesh(new THREE.RingGeometry(CUP * 0.7, CUP * 0.82, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false, toneMapped: false }));
   private things: Thing[] = []; private marks: Mark[] = [];
   private noteT: THREE.Texture[] = []; private iconT: THREE.Texture[] = []; private barT: THREE.Texture | null = null;
   private ringT = ringTex(); private fogT = fogTex();
@@ -164,7 +169,7 @@ export class PhonePlunge {
   private x = 0; private y = 0; private z = 0; private vy = 0; private vx = 0; private tilt = 0;
   private ax = 0; private ay = 0; private th = 0; private w = 0; private grip = 0;
   private jump = { t: 0, dur: 0.3, x0: 0, y0: 0, x1: 0, y1: 0, cx: 0, cy: 0, from: new THREE.Vector3(), fromQ: new THREE.Quaternion(), ok: true };
-  private next: { x: number; y: number } | null = null;
+  private next: { pop: boolean; x: number; y: number } | null = null;
   private squash = 0; private squashV = 0; private peelSq = 0; private smooshT = -1;
   private spawnT = 0; private nNote = 0; private nIcon = 0; private lastSide = 0;
   private gw = 4; private gh = 8;      // half the screen, measured on the glass
@@ -186,7 +191,7 @@ export class PhonePlunge {
     const gT = gridTex(); gT.repeat.set(1, 2);
     this.grid = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: gT, transparent: true, depthWrite: false, toneMapped: false })); this.grid.position.z = -9; this.scene.add(this.grid);
     this.glass = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glassTex(), transparent: true, depthWrite: false, opacity: 0.3, toneMapped: false })); this.glass.position.z = GZ; this.glass.renderOrder = 5; this.scene.add(this.glass);
-    this.scene.add(this.layer);
+    this.scene.add(this.layer); this.ghost.renderOrder = 7; this.ghost.visible = false; this.scene.add(this.ghost);
     this.handle = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1, 12), mat(0xc4945c, 0.6));
     this.scene.add(this.cup, this.handle, this.hold);
     this.gaugeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false });
@@ -196,14 +201,18 @@ export class PhonePlunge {
     el.innerHTML = `<div class="flash"></div><button class="quit" aria-label="Go home">✕</button>
       <div class="score">0</div>
       <div class="ready"><span class="tag">PLUNGER TEST 2</span><h2>SCREEN TIME</h2><div class="mom"><b>MOM</b> Get off your phone.<br><b>DAD</b> I’m trying.</div></div>
-      <div class="hint">TAP WHERE THE PLUNGER GOES</div>
+      <div class="hint">FLICK TO FLY<br>TAP TO POP OUT</div>
       <div class="over"><div class="k">THINGS DODGED</div><div class="n">0</div><div class="b">BEST 0</div><div class="q"><b>DAD</b><span></span></div><div class="t">TAP TO GO AGAIN</div></div>
       <div class="say"></div>`;
     document.documentElement.appendChild(el); this.el = el;
     for (const k of ['flash', 'quit', 'score', 'ready', 'hint', 'over', 'say']) this.ui[k] = el.querySelector('.' + k) as HTMLElement;
     this.ui.quit.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.ui.quit.addEventListener('click', (e) => { e.stopPropagation(); if (this.active) this.finish(); });
-    el.addEventListener('pointerdown', (e) => { if ((e.target as HTMLElement).closest('button')) return; e.preventDefault(); this.tapAt(e.clientX, e.clientY); });
+    // one thumb: a flick sends him that way (a longer flick = farther, up to MAXD), a plain tap pops him straight out of the glass and back
+    el.addEventListener('pointerdown', (e) => { if ((e.target as HTMLElement).closest('button')) return; e.preventDefault(); this.host.audio.unlock(); this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY }; });
+    el.addEventListener('pointermove', (e) => { const d = this.drag; if (!d || d.id !== e.pointerId) return; d.cx = e.clientX; d.cy = e.clientY; if (this.flickLen(d) >= MAXD / FLICK) this.release(); });
+    const up = (e: PointerEvent) => { const d = this.drag; if (!d || d.id !== e.pointerId) return; d.cx = e.clientX; d.cy = e.clientY; this.release(); };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { this.drag = null; });
     window.addEventListener('keydown', (e) => { if (this.active && e.code === 'Escape') this.finish(); }, true);
   }
 
@@ -246,7 +255,34 @@ export class PhonePlunge {
   }
   private go(p: Phase) { this.phase = p; this.t = 0; }
 
-  // ---------------------------------------------------------------- taps
+  // ---------------------------------------------------------------- flicks and taps
+  private drag: { id: number; x: number; y: number; cx: number; cy: number } | null = null;
+  /** the drag so far, measured on the glass */
+  private flickVec(d: { x: number; y: number; cx: number; cy: number }) { const r = this.host.renderer.domElement.getBoundingClientRect(); return { x: (d.cx - d.x) / r.width * 2 * this.gw, y: -(d.cy - d.y) / r.height * 2 * this.gh }; }
+  private flickLen(d: { x: number; y: number; cx: number; cy: number }) { const v = this.flickVec(d); return Math.hypot(v.x, v.y); }
+  /** where a flick would put the cup: from where the cup is now, the way of the flick, farther for a longer one */
+  private aim(v: { x: number; y: number }) {
+    const len = Math.hypot(v.x, v.y), dist = Math.min(MAXD, Math.max(MIND, len * FLICK));
+    const bx = this.phase === 'fall' || this.phase === 'jump' ? this.x : this.ax, by = this.phase === 'fall' || this.phase === 'jump' ? this.y + L : this.ay;
+    return { x: bx + v.x / len * dist, y: by + v.y / len * dist };
+  }
+  private release() {
+    const d = this.drag; this.drag = null; if (!d || !this.active) return;
+    if (this.phase === 'over') { if (this.t > 0.45) { this.host.audio.click(); this.reset(); } return; }
+    const v = this.flickVec(d), len = Math.hypot(v.x, v.y);
+    const act = len < TAP_MAX ? { pop: true, x: 0, y: 0 } : { pop: false, ...this.aim(v) };
+    if (this.phase === 'ready') {
+      this.ui.ready.classList.add('hide'); this.ui.hint.classList.add('hide'); this.ui.score.style.opacity = '1';
+      this.save.plays++; store(this.save); this.time = 0;
+      this.act(act); return;
+    }
+    if ((this.phase === 'hang' && this.t > 0.05) || this.phase === 'fall') { this.act(act); return; }
+    if (this.phase === 'hang' || this.phase === 'jump') this.next = act;   // a flick a moment early still counts
+  }
+  private act(a: { pop: boolean; x: number; y: number }) {
+    if (a.pop) { if (this.phase === 'fall') this.jumpTo(this.x, this.y + L + 0.6); else this.jumpTo(this.ax, this.ay, POP); }
+    else this.jumpTo(a.x, a.y);
+  }
   /** screen point -> the spot on the glass */
   private toGlass(cx: number, cy: number) {
     const r = this.host.renderer.domElement.getBoundingClientRect();
@@ -262,18 +298,17 @@ export class PhonePlunge {
       this.save.plays++; store(this.save); this.time = 0;
       this.jumpTo(p.x, p.y); return;
     }
-    if (this.phase === 'hang' && this.t > 0.05) { this.jumpTo(p.x, p.y); return; }
-    if (this.phase === 'fall') { this.jumpTo(p.x, p.y); return; }
-    if (this.phase === 'hang' || this.phase === 'jump') this.next = p;   // a tap a moment early still counts
+    if ((this.phase === 'hang' && this.t > 0.05) || this.phase === 'fall') { this.jumpTo(p.x, p.y); return; }
+    if (this.phase === 'hang' || this.phase === 'jump') this.next = { pop: false, ...p };
   }
   /** shove off the glass, fly (off it), and bring the cup down on that spot */
-  private jumpTo(tx: number, ty: number) {
+  private jumpTo(tx: number, ty: number, dur = 0) {
     const j = this.jump;
     tx = THREE.MathUtils.clamp(tx, -this.gw + 0.6, this.gw - 0.6); ty = THREE.MathUtils.clamp(ty, -this.gh + L + 1.2, this.gh - 1.4);
     if (this.phase === 'hang' || this.phase === 'ready') { this.host.audio.popOff(true); this.addMark('ring', this.ax, this.ay); }
     j.t = 0; j.x0 = this.x; j.y0 = this.y; j.cx = tx; j.cy = ty; j.x1 = tx; j.y1 = ty - L;
     const d = Math.hypot(j.x1 - j.x0, j.y1 - j.y0);
-    j.dur = 0.24 + Math.min(0.16, d * 0.018);
+    j.dur = dur || 0.26 + Math.min(0.2, d * 0.03);
     j.from.copy(this.cup.position); j.fromQ.copy(this.cup.quaternion);
     this.target = PUSH; this.poseK = 30; this.smooshT = -1; this.next = null;
     this.go('jump');
@@ -290,7 +325,7 @@ export class PhonePlunge {
     this.ax = j.cx; this.ay = j.cy;
     // he swings in under the cup the way he was going
     const dx = j.x1 - j.x0;
-    this.th = THREE.MathUtils.clamp(-dx * 0.09, -0.6, 0.6); this.w = THREE.MathUtils.clamp(dx * 0.9, -5, 5);
+    this.th = THREE.MathUtils.clamp(-dx * 0.16, -0.75, 0.75); this.w = THREE.MathUtils.clamp(dx * 0.8, -5, 5);
     this.grip = 0; this.squash = 1; this.squashV = 0; this.camPunch = 1; this.shake = 0.07; this.peelSq = 0;
     this.host.audio.plungeOn(0.6); this.host.vibrate(18);
     this.addMark('wave', this.ax, this.ay);
@@ -351,7 +386,7 @@ export class PhonePlunge {
         if (u > 0.45) { this.peelSq -= dt; if (this.peelSq <= 0) { this.host.audio.rubberSqueak(u); this.peelSq = THREE.MathUtils.lerp(0.3, 0.08, (u - 0.45) / 0.55); } }
         if (this.t > 0.14 && this.target === SLAM) { this.target = HANG; this.poseK = 10; }
         if (this.hitNow()) { this.wipe(); return; }
-        if (this.next && this.t > 0.05) { const n = this.next; this.jumpTo(n.x, n.y); break; }
+        if (this.next && this.t > 0.05) { const n = this.next; this.next = null; this.act(n); break; }
         if (u >= 1) this.letGo();
         break;
       }
@@ -383,7 +418,7 @@ export class PhonePlunge {
     this.markStep(dt);
   }
   private swing(dt: number, k = 1) {
-    this.w += -(G * 0.8 * k / L) * Math.sin(this.th) * dt; this.w *= 1 - dt * 0.9; this.th += this.w * dt;
+    this.w += -(G * 0.8 * k / L) * Math.sin(this.th) * dt; this.w *= 1 - dt * 0.3; this.th += this.w * dt;
     this.th = THREE.MathUtils.clamp(this.th, -1.2, 1.2);
     this.x = this.ax + L * Math.sin(this.th); this.y = this.ay - L * Math.cos(this.th);
   }
@@ -421,7 +456,8 @@ export class PhonePlunge {
   /** stuck on the glass: does anything touch the cup, his head or his body? (his legs get a pass) */
   private hitNow() {
     const sx = Math.sin(this.th), cy = Math.cos(this.th);
-    const pts: [number, number, number][] = [[this.ax, this.ay, CUP * 0.42], [this.x, this.y, 0.34], [this.ax + sx * L * 0.55, this.ay - cy * L * 0.55, 0.3]];
+    // the cup and his head and chest count; his swinging hips and legs get a pass, so a big swing never feels like a cheap hit
+    const pts: [number, number, number][] = [[this.ax, this.ay, CUP * 0.42], [this.ax + sx * L * 0.6, this.ay - cy * L * 0.6, 0.3]];
     return this.things.some((k) => pts.some(([px, py, r]) => this.overlap(k, px, py, r)));
   }
   private wipe() {
@@ -495,6 +531,9 @@ export class PhonePlunge {
     if (dad.nodes.Hips) { dad.nodes.Hips.getWorldPosition(hp); this.hold.worldToLocal(hp); dad.root.position.sub(hp); }
     this.hold.updateMatrixWorld(true);
     this.placePlunger();
+    // while the thumb is dragging: a ghost ring where the cup would land
+    const dg = this.drag, lv = dg ? this.flickVec(dg) : null;
+    if (dg && lv && Math.hypot(lv.x, lv.y) >= TAP_MAX && this.phase !== 'over' && this.phase !== 'wiped') { const a = this.aim(lv); this.ghost.visible = true; this.ghost.position.set(THREE.MathUtils.clamp(a.x, -this.gw + 0.6, this.gw - 0.6), THREE.MathUtils.clamp(a.y, -this.gh + L + 1.2, this.gh - 1.4), GZ + 0.02); } else this.ghost.visible = false;
     this.placeSay();
   }
   private placePlunger() {
@@ -544,12 +583,14 @@ export class PhonePlunge {
   /** test hooks */
   debug() { return { phase: this.phase, x: +this.x.toFixed(2), y: +this.y.toFixed(2), score: this.score, time: +this.time.toFixed(1), things: this.things.length, gw: +this.gw.toFixed(2), gh: +this.gh.toFixed(2) }; }
   /** tap a spot given on the glass (x -1..1, y -1..1 of the screen) */
+  /** flick by this much, measured on the glass (0,0 = a tap) */
+  flickNow(vx: number, vy: number) { const r = this.host.renderer.domElement.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2; this.drag = { id: -1, x, y, cx: x + vx / (2 * this.gw) * r.width, cy: y - vy / (2 * this.gh) * r.height }; this.release(); }
   tapNow(nx: number, ny: number) { const r = this.host.renderer.domElement.getBoundingClientRect(); this.tapAt(r.left + (nx + 1) / 2 * r.width, r.top + (1 - ny) / 2 * r.height); }
   /** a bot: when something is about to reach him it hops to the clearest spot (for pictures and to check it can be played) */
   auto = false;
   autoStep() {
     if (!this.auto || (this.phase !== 'hang' && this.phase !== 'fall')) return;
-    const danger = (px: number, py: number, look: number) => this.things.some((k) => Math.abs(k.x - px) < k.w / 2 + 0.7 && k.y - k.h / 2 < py + 1.2 + look && k.y + k.h / 2 > py - L - 1);
+    const danger = (px: number, py: number, look: number) => this.things.some((k) => Math.abs(k.x - px) < k.w / 2 + 0.95 && k.y - k.h / 2 < py + 1.2 + look && k.y + k.h / 2 > py - L - 1);
     const u = this.grip / GRIP;
     if (this.phase === 'hang' && !danger(this.ax, this.ay, this.speed() * 0.55) && u < 0.7) return;
     let best: [number, number] | null = null, bs = -1e9;
