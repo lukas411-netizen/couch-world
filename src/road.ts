@@ -45,7 +45,10 @@ const LINES = [
   'Nobody touch the washer fluid.',
   'This is still better than the middle seat.',
 ];
-const WIDE = 4, SMALL = 6;
+const WIDE = 4, SMALL = 5;
+const BUGS = ['fly', 'lady', 'moth', 'beetle', 'mosq'];
+function pic(n: string) { const t = new THREE.TextureLoader().load(`plunge/${n}.png`); t.colorSpace = THREE.SRGBColorSpace; return t; }
+function webTex() { return canvasTex(256, 256, (g) => { g.clearRect(0, 0, 256, 256); g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 4; for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + Math.cos(a) * 124, 128 + Math.sin(a) * 124); g.stroke(); } for (let r = 26; r < 126; r += 22) { g.beginPath(); for (let i = 0; i <= 10; i++) { const a = i / 10 * 6.283, a2 = (i - 0.5) / 10 * 6.283; if (!i) g.moveTo(128 + r, 128); else g.quadraticCurveTo(128 + Math.cos(a2) * r * 0.86, 128 + Math.sin(a2) * r * 0.86, 128 + Math.cos(a) * r, 128 + Math.sin(a) * r); } g.stroke(); } }); }
 /** the family in the car, and what Dad says back through the glass */
 const CHAT: [string, string, string][] = [
   ['KIDS', 'Dad, are you okay?', 'I’ve seen things. Mostly bugs.'],
@@ -77,13 +80,14 @@ const STOP_SAY: [string, string, string][] = [
   ['MOM', 'Don’t tell Grandma.', 'She’s watching from the window.'],
 ];
 const MAXB = 8; const FLYT = 0.8;   // how long a bug takes to come out of the distance and hit the glass   // this many bugs on the glass and nobody can see the road
-interface Level { name: string; need: number; wiper: boolean; tox?: number; sp: [number, number]; hint: string; who: string; q: string; a: string; done: [string, string, string]; tool?: string; secret?: string }
+interface Level { name: string; need: number; wiper: boolean; tox?: number; bee?: number; spider?: number; frog?: boolean; sp: [number, number]; hint: string; who: string; q: string; a: string; done: [string, string, string]; tool?: string; secret?: string }
 /** the stops of the trip: each one is a level with a finish line, and each adds one new thing */
 const LEVELS: Level[] = [
   { name: 'THE DRIVEWAY', need: 16, wiper: false, sp: [1.35, 0.95], hint: 'FLICK ONTO THE BUGS', who: 'MOM', q: 'We haven’t left the driveway.', a: 'I’m warming up.', done: ['KIDS', 'Are we there yet?', 'We’re at the mailbox.'] },
-  { name: 'GAS STATION', need: 30, wiper: true, tox: 0.26, sp: [1.2, 0.7], hint: 'PLUNGE THE BUGS, NOT THE GREEN GOO<br>TAP WHEN THE WIPER COMES', who: 'KIDS', q: 'Are we there yet?', a: 'I’m on the windshield.', done: ['MOM', 'Fill it up. And get down.', 'Nobody buy jerky.'], tool: 'SQUEEGEE', secret: 'WORLD’S BIGGEST FORK' },
+  { name: 'GAS STATION', need: 30, wiper: true, tox: 0.22, bee: 0.16, sp: [1.2, 0.7], hint: 'PLUNGE THE BUGS, NOT THE GREEN GOO<br>GET THE BEE BEFORE IT GETS YOU', who: 'KIDS', q: 'Are we there yet?', a: 'I’m on the windshield.', done: ['MOM', 'Fill it up. And get down.', 'Nobody buy jerky.'], tool: 'SQUEEGEE', secret: 'WORLD’S BIGGEST FORK' },
+  { name: 'THE HIGHWAY', need: 34, wiper: true, tox: 0.16, bee: 0.14, spider: 0.14, frog: true, sp: [1.1, 0.62], hint: 'SPIDERS WEB YOU. FROGS GRAB YOU.<br>PLUNGE THEM FIRST', who: 'KIDS', q: 'Dad, there’s a frog on the car.', a: 'There’s always a frog.', done: ['KIDS', 'Can we stop?', 'We stopped once. In June.'] },
 ];
-const LATER = ['THE HIGHWAY', 'CAR WASH', 'CONSTRUCTION ZONE', 'THE STORM', 'NIGHT DRIVE', 'LOGGING ROAD', 'MOUNTAIN PASS', 'GRANDMA’S'];
+const LATER = ['CAR WASH', 'CONSTRUCTION ZONE', 'THE STORM', 'NIGHT DRIVE', 'LOGGING ROAD', 'MOUNTAIN PASS', 'GRANDMA’S'];
 const BACK: [string, string, string][] = [['KIDS', 'He’s back.', 'I never left.'], ['KIDS', 'Dad fell off.', 'Dad got back on.'], ['MOM', 'How many of those do you have?', 'Fewer.']];
 function toolTex() {
   return canvasTex(160, 160, (g) => {
@@ -291,7 +295,7 @@ html.road #lvSheet { display:none; }
 function ensureCss() { if (document.getElementById('roadCss')) return; const st = document.createElement('style'); st.id = 'roadCss'; st.textContent = CSS; document.head.appendChild(st); }
 
 type Phase = 'ready' | 'hang' | 'jump' | 'fall' | 'wiped' | 'over' | 'out';
-interface Thing { m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox'; fling?: number; born: number; pop?: number; fly?: number; walk?: number }
+interface Thing { m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number }
 interface Mark { m: THREE.Mesh; t: number; life: number; kind: 'ring' | 'fog' | 'wave' | 'smear' }
 
 export class RoadTrip {
@@ -388,7 +392,7 @@ export class RoadTrip {
     this.hold.add(dad.root);
     this.el.classList.remove('off'); document.documentElement.classList.add('road');
     this.save = load();
-    if (!this.wideT.length) { for (let i = 0; i < WIDE; i++) this.wideT.push(wideTex(i)); for (let i = 0; i < SMALL; i++) this.smallT.push(smallTex(i)); }
+    if (!this.wideT.length) { for (let i = 0; i < WIDE; i++) this.wideT.push(wideTex(i)); for (let i = 0; i < SMALL; i++) this.smallT.push(pic(BUGS[i])); for (const n of ['bee', 'spider', 'frog']) this.spT[n] = pic(n); this.toxT = pic('goo'); this.webT = webTex(); }
     this.measure();
     this.lv = Math.min(LEVELS.length - 1, this.save.beaten.length ? Math.max(...this.save.beaten) + 1 : 0);
     this.reset(); this.showMap();
@@ -401,12 +405,12 @@ export class RoadTrip {
     this.host.done();
   }
   private reset() {
-    for (const k of this.things) this.layer.remove(k.m); this.things = [];
+    for (const k of this.things) { this.layer.remove(k.m); if (k.tongue) this.layer.remove(k.tongue); } this.things = [];
     for (const k of this.marks) this.layer.remove(k.m); this.marks = [];
     this.ax = 0; this.ay = -1; this.th = -0.3; this.w = 0; this.grip = 0; this.z = 0; this.vy = 0; this.vx = 0; this.tilt = 0;
     this.wp.phase = 'rest'; this.wp.dir = 1; this.wp.ang = 0.07; this.wp.next = 8; this.wp.t = 0;
     this.ui.warn?.classList.remove('on'); if (this.ui.fx) this.ui.fx.innerHTML = ''; this.barGot = 0;
-    this.lives = 3; this.result = ''; this.toolOut = false; this.signOut = false; this.onMap = false; this.ui.map.classList.remove('on');
+    this.stuckT = 0; this.lives = 3; this.result = ''; this.toolOut = false; this.signOut = false; this.onMap = false; this.ui.map.classList.remove('on');
     { const v = LEVELS[this.lv]; (this.ui.ready.querySelector('.tag') as HTMLElement).textContent = `STOP ${this.lv + 1} OF 10`; (this.ui.ready.querySelector('h2') as HTMLElement).textContent = v.name; (this.ui.ready.querySelector('.mom') as HTMLElement).innerHTML = `<b>${v.who}</b> ${v.q}<br><b>DAD</b> ${v.a}`; this.ui.hint.innerHTML = v.hint; }
     this.ui.hud.classList.remove('on'); this.ui.stop.classList.remove('on');
     this.chain = 0; this.got = 0; this.gripMax = GRIP; this.blind = false; this.chatT = 7; this.ui.car?.classList.remove('on'); this.ui.chain?.classList.remove('on');
@@ -448,6 +452,7 @@ export class RoadTrip {
       this.act(act); return;
     }
     if (this.blind) return;
+    if (this.stuckT > 0 && this.phase === 'hang') { this.shake = 0.12; this.host.audio.rubberSqueak(0.3); this.stuckT -= 0.25; return; }   // caught in the web: every tap pulls him a bit freer
     if ((this.phase === 'hang' && this.t > 0.05) || this.phase === 'fall') { this.act(act); return; }
     if (this.phase === 'hang' || this.phase === 'jump') this.next = act;   // a flick a moment early still counts
   }
@@ -480,7 +485,7 @@ export class RoadTrip {
     tx = THREE.MathUtils.clamp(tx, -this.gw + 0.6, this.gw - 0.6); ty = THREE.MathUtils.clamp(ty, -this.gh + L + 0.6 + this.dashH, this.gh - 1.4);
     this.popJ = dur > 0;
     if (!dur) {   // a bug near where he is headed: the cup goes for it
-      let bd = 1.35; for (const k of this.things) if (k.kind !== 'wide' && (k.kind !== 'tox' || this.sq()) && this.live(k)) { const d = Math.hypot(k.x - tx, k.y - ty); if (d < bd) { bd = d; tx = k.x; ty = k.y; } }
+      let bd = 1.35; for (const k of this.things) if (k.kind !== 'wide' && k.sp !== 'spider' && (k.kind !== 'tox' || this.sq()) && this.live(k)) { const d = Math.hypot(k.x - tx, k.y - ty); if (d < bd) { bd = d; tx = k.x; ty = k.y; } }
     }
     if (this.phase === 'hang' || this.phase === 'ready') { this.host.audio.popOff(true); this.addMark('ring', this.ax, this.ay); }
     j.t = 0; j.x0 = this.x; j.y0 = this.y; j.cx = tx; j.cy = ty; j.x1 = tx; j.y1 = ty - L;
@@ -517,6 +522,7 @@ export class RoadTrip {
       bug.pop = 0; this.chain++; this.score++;
       if (bug.kind === 'small') { this.got += this.chain >= 8 ? 2 : 1; this.addBugCoin(); }
       if (bug.kind === 'tox') { this.host.audio.rubberSqueak(1); this.say('Squeegee.', 0.8); }
+      if (bug.sp) { this.got += 2; this.say(bug.sp === 'bee' ? 'Not today, Gary.' : bug.sp === 'spider' ? 'Eight legs. One plunger.' : 'Frog legs. That’s supper.', 1.5); }
       if (this.chain % 5 === 0) { this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); this.shake = 0.3; }
       this.gripMax = GRIP; this.hitStop = 0.05; this.camPunch = 1.5; this.shake = 0.1 + Math.min(0.14, this.chain * 0.02);
       const c = Math.min(this.chain, 10);
@@ -531,7 +537,9 @@ export class RoadTrip {
       if (this.got >= LEVELS[this.lv].need) { this.target = HANG; this.poseK = 10; this.swing(0); this.win(); return; }
     } else {
       this.host.audio.plungeOn(0.5); this.host.vibrate(12);
-      if (!this.popJ) { if (this.chain >= 6 && Math.random() < 0.3) this.say(['Meant to do that.', 'Glass. Nice.', 'Still counts.', 'Nobody saw that.'][Math.floor(Math.random() * 4)], 1.3); this.chain = 0; this.setChain(); this.gripMax = GRIP * 0.55; }
+      const web = this.popJ ? undefined : this.things.find((k) => k.sp === 'spider' && this.live(k) && Math.hypot(k.x - j.cx, k.y - j.cy) < 1.6);
+      if (web) { this.stuckT = 1.5; this.grip = 0; this.gripMax = GRIP * 1.9; this.chain = 0; this.setChain(); this.say(['Web. Great.', 'I’m in the web.', 'He planned this.'][Math.floor(Math.random() * 3)], 1.4); this.host.audio.rubberSqueak(0.4); this.host.vibrate(40); }
+      else if (!this.popJ) { if (this.chain >= 6 && Math.random() < 0.3) this.say(['Meant to do that.', 'Glass. Nice.', 'Still counts.', 'Nobody saw that.'][Math.floor(Math.random() * 4)], 1.3); this.chain = 0; this.setChain(); this.gripMax = GRIP * 0.55; }
    // bare glass: it barely holds
     }
     if (Math.random() < 0.14) this.smooshT = 0;
@@ -588,16 +596,17 @@ export class RoadTrip {
       if (k.kind !== 'wide') {
         if (k.pop !== undefined) {   // sucked into the cup
           k.pop += dt; const u = Math.min(1, k.pop / 0.16); k.m.position.x = k.x; k.m.scale.setScalar((1 - u) * (1 + 0.5 * Math.sin(u * 3.14))); k.m.rotation.z += dt * 20;
-          if (u >= 1) { this.layer.remove(k.m); this.things.splice(i, 1); continue; }
+          if (u >= 1) { this.layer.remove(k.m); if (k.tongue) this.layer.remove(k.tongue); this.things.splice(i, 1); continue; }
         } else if (k.fly && k.born < k.fly) {
           // out of the distance, straight at the glass
-          const u = k.born / k.fly, e = u * u * u; k.m.position.set(k.x * e, 0.4 + (k.y - 0.4) * e, -46 + (GZ - 0.02 + 46) * e); k.m.rotation.z += dt * 9; k.m.scale.setScalar(1); continue;
+          const u = k.born / k.fly, e = u * u * u; k.m.position.set(k.x * e, 0.4 + (k.y - 0.4) * e, -46 + (GZ - 0.02 + 46) * e); k.m.scale.setScalar(1); continue;
         } else {
           if (k.fly && k.born - dt < k.fly) this.splat(k);
           const u = Math.min(1, (k.born - (k.fly || 0)) / 0.16); k.m.position.x = k.x; k.m.position.z = GZ - 0.02; k.m.scale.setScalar(1 + 0.7 * (1 - u) * Math.cos(u * 4));
           if (k.kind === 'tool' && u >= 1) { k.m.scale.setScalar(1 + 0.1 * Math.sin(k.born * 7)); k.m.rotation.z = 0.15 * Math.sin(k.born * 3); }
           if (k.kind === 'tox') { const b = 1 + 0.9 * (1 - u) * Math.cos(u * 4), w = 0.11 * Math.sin(k.born * 6); k.m.scale.set(b * (1 + w), b * (1 - w) * (1 + 0.04 * Math.sin(k.born * 2.3)), 1); k.m.rotation.z = 0.08 * Math.sin(k.born * 3.1); }
-          if (k.walk && this.phase !== 'ready') { k.x += k.walk * dt; if (Math.abs(k.x) > this.gw - 0.9) k.walk = -k.walk; k.m.rotation.z = (k.walk > 0 ? -1.57 : 1.57) + Math.sin(k.born * 14) * 0.12; }
+          if (k.sp && this.creature(k, dt)) { this.layer.remove(k.m); if (k.tongue) this.layer.remove(k.tongue); this.things.splice(i, 1); continue; }
+          if (k.walk && this.phase !== 'ready') { k.x += k.walk * dt; if (Math.abs(k.x) > this.gw - 0.9) k.walk = -k.walk; k.m.rotation.z = Math.sin(k.born * 14) * 0.12; k.m.scale.x = Math.abs(k.m.scale.x) * (k.walk > 0 ? -1 : 1); }
         }
       }
       if (k.fling) { k.x += k.fling * dt; k.m.rotation.z += k.fling * 0.4 * dt; k.m.position.x = k.x; }   // the wiper got it
@@ -607,7 +616,7 @@ export class RoadTrip {
     switch (this.phase) {
       case 'ready': this.swing(dt, 0.6); if (Math.abs(this.w) < 0.25 && Math.abs(this.th) < 0.1) this.w = 0.7; break;
       case 'hang': {
-        this.swing(dt, 1);
+        this.swing(dt, 1); if (this.stuckT > 0) this.stuckT -= dt;
         this.grip += dt; const u = this.grip / this.gripMax;
         if (u > 0.45) { this.peelSq -= dt; if (this.peelSq <= 0) { this.host.audio.rubberSqueak(u); this.peelSq = THREE.MathUtils.lerp(0.3, 0.08, (u - 0.45) / 0.55); } }
         if (this.t > 0.14 && this.target === SLAM) { this.target = HANG; this.poseK = 10; }
@@ -657,7 +666,39 @@ export class RoadTrip {
     this.things.push({ m, x, y, w: w * 0.92, h: h * 0.72, v: this.speed(), counted: false, kind, born: 0 });
   }
   private bugs() { let n = 0; for (const k of this.things) if (k.kind === 'small' && k.pop === undefined) n++; return n; }
-  private live(k: Thing) { return k.pop === undefined && k.born >= (k.fly || 0); }
+  private live(k: Thing) { return k.pop === undefined && !k.dart && k.born >= (k.fly || 0); }
+  /** he loses his hold and drops (a flick can still save him) */
+  private knock(line: string, vx = 0) {
+    this.host.audio.yelp?.('dad'); this.host.vibrate(50); this.shake = 0.3; this.say(line, 1.2); this.chain = 0; this.setChain(); this.addMark('ring', this.ax, this.ay);
+    this.vy = 2; this.vx = vx; this.target = FLY; this.poseK = 10; this.smooshT = -1; this.stuckT = 0; this.next = null; this.go('fall');
+  }
+  /** the ones with attitude. Returns true when it is gone */
+  private creature(k: Thing, dt: number): boolean {
+    const playing = this.phase === 'hang' || this.phase === 'jump' || this.phase === 'fall'; if (!playing) return false;
+    k.tm = (k.tm || 0) + dt; const t = k.tm, cx = this.ax + Math.sin(this.th) * L * 0.6, cy = this.ay - Math.cos(this.th) * L * 0.6;
+    if (k.sp === 'bee') {
+      if (k.dart) {   // it comes at him, stinger first
+        k.x += k.dart.x * dt; k.y += k.dart.y * dt; k.m.position.x = k.x; k.m.rotation.z = Math.sin(t * 60) * 0.15;
+        if (this.phase === 'hang' && (Math.hypot(k.x - cx, k.y - cy) < 0.75 || Math.hypot(k.x - this.ax, k.y - this.ay) < 0.6)) { this.knock(['OW. Bee.', 'Right in the flannel.', 'He meant that.'][Math.floor(Math.random() * 3)], k.dart.x * 0.3); return true; }
+        return Math.abs(k.x) > this.gw + 2 || Math.abs(k.y) > this.gh + 2;
+      }
+      if (t > 1.8) { k.m.rotation.z = Math.sin(t * 50) * 0.22 * Math.min(1, (t - 1.8) / 0.6); k.m.scale.setScalar(1 + 0.12 * Math.min(1, (t - 1.8))); if (Math.floor(t * 9) !== Math.floor((t - dt) * 9)) this.host.audio.tone('sawtooth', 210, 230, 0.08, 0.05); }
+      if (t > 3 && this.phase === 'hang') { const d = Math.hypot(cx - k.x, cy - k.y) || 1; k.dart = { x: (cx - k.x) / d * 10, y: (cy - k.y) / d * 10 }; this.host.audio.tone('sawtooth', 240, 420, 0.3, 0.12); }
+    } else if (k.sp === 'frog') {
+      const c = t % 3.6, side = k.side || 1, reach = this.gw * 2 - 1.6;
+      if (!k.tongue) { k.tongue = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.3), new THREE.MeshBasicMaterial({ color: 0xff6f91, transparent: true, depthWrite: false, toneMapped: false })); k.tongue.renderOrder = 4; k.tongue.visible = false; this.layer.add(k.tongue); }
+      if (c > 2.2 && c < 3) { k.m.scale.setScalar(1 + 0.16 * Math.abs(Math.sin((c - 2.2) * 12))); if (c - dt <= 2.2) this.host.audio.tone('square', 110, 160, 0.3, 0.14); }
+      const out = c >= 3 && c < 3.5; k.tongue.visible = out;
+      if (out) {
+        const u = (c - 3) / 0.5, len = reach * Math.sin(Math.PI * Math.min(1, u * 1.15));
+        if (c - dt < 3) this.host.audio.tone('sine', 300, 900, 0.14, 0.2);
+        k.tongue.scale.x = Math.max(0.01, len); k.tongue.position.set(k.x - side * (0.5 + len / 2), k.y + 0.1, GZ - 0.015);
+        const tipX = k.x - side * (0.5 + len), inX = (px: number) => side > 0 ? px > tipX - 0.3 && px < k.x : px < tipX + 0.3 && px > k.x;
+        if (this.phase === 'hang' && this.t > 0.05 && ((Math.abs(this.ay - k.y) < 0.6 && inX(this.ax)) || (Math.abs(cy - k.y) < 0.5 && inX(cx)))) { this.knock(['Frog.', 'It licked me.', 'That’s a frog’s mouth now.'][Math.floor(Math.random() * 3)], side * 7); }
+      }
+    }
+    return false;
+  }
   private sq() { return this.save.tools.includes('SQUEEGEE'); }
   /** it hits the glass */
   private splat(k: Thing) {
@@ -666,19 +707,21 @@ export class RoadTrip {
     this.host.vibrate(k.kind === 'tox' ? 20 : 8);
   }
   /** a bug hits the windshield and stays there */
-  private toxT: THREE.Texture | null = null;
+  private toxT: THREE.Texture | null = null; private spT: Record<string, THREE.Texture> = {}; private webT: THREE.Texture | null = null; private stuckT = 0;
   /** a bug (or a blob of goo) comes out of the distance and hits the windshield, and stays there */
-  private addBug(quiet = false, tox = false) {
+  private addBug(quiet = false, tox = false, sp: Thing['sp'] = undefined) {
     const x0 = this.gw - 0.9, yLo = -this.gh + L + 0.9 + this.dashH, yHi = this.gh - 1.9;
     for (let n = 0; n < 16; n++) {
       const x = (Math.random() * 2 - 1) * x0, y = yLo + Math.random() * (yHi - yLo);
       if (Math.hypot(x - this.ax, y - this.ay) < 1.6 || Math.hypot(x - this.x, y - this.y) < 1.2) continue;
       if (this.things.some((k) => (k.kind === 'small' || k.kind === 'tox') && Math.hypot(k.x - x, k.y - y) < 1.8)) continue;
       const pic = this.nIcon++ % SMALL;
-      if (tox) this.addThing('tox', x, 1.7, 1.7, this.toxT ??= toxTex()); else this.addThing('small', x, 1.55, 1.55, this.smallT[pic]);
-      const k = this.things[this.things.length - 1]; k.y = y; k.v = 0; k.m.position.y = y; if (!tox) k.m.rotation.z = (Math.random() - 0.5) * 1.2;
+      if (sp === 'frog') { const side = Math.random() < 0.5 ? -1 : 1; this.addThing('small', side * (this.gw - 0.95), 1.9, 1.9, this.spT.frog); const f = this.things[this.things.length - 1]; f.side = side; f.x = side * (this.gw - 0.95); }
+      else if (tox) this.addThing('tox', x, 1.9, 1.9, this.toxT!); else this.addThing('small', x, sp ? 1.85 : 1.7, sp ? 1.85 : 1.7, sp ? this.spT[sp] : this.smallT[pic]);
+      const k = this.things[this.things.length - 1]; k.y = y; k.v = 0; k.m.position.y = y; if (!tox && !sp) k.m.rotation.z = (Math.random() - 0.5) * 0.7; k.sp = sp; k.tm = 0;
+      if (sp === 'spider') { const w = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 3.5), new THREE.MeshBasicMaterial({ map: this.webT, transparent: true, depthWrite: false, toneMapped: false })); w.position.z = -0.01; w.renderOrder = 3; k.m.add(w); }
       if (quiet) k.born = 1; else { k.fly = FLYT; k.m.position.set(0, 0.4, -46); }
-      if (!tox && pic === 1 && this.lv > 0 && !quiet) k.walk = (Math.random() < 0.5 ? -1 : 1) * 0.9;   // ladybugs live through it and wander off
+      if (!tox && !sp && pic === 1 && this.lv > 0 && !quiet) k.walk = (Math.random() < 0.5 ? -1 : 1) * 0.9;   // ladybugs live through it and wander off
       return;
     }
   }
@@ -769,7 +812,12 @@ export class RoadTrip {
     if (v.tool && !this.toolOut && !this.save.tools.includes(v.tool) && this.got >= 7) { this.addSpecial('tool'); return; }
     if (v.secret && !this.signOut && !this.save.secrets.includes(v.secret) && this.got >= 13) { this.addSpecial('sign'); return; }
     let nt = 0; for (const k of this.things) if (k.kind === 'tox') nt++;
-    this.addBug(false, !!v.tox && nt < 5 && this.time > 4 && Math.random() < v.tox); this.goalText();
+    const cnt = (sp: string) => this.things.filter((k) => k.sp === sp).length, r = Math.random();
+    if (v.frog && !cnt('frog') && this.got >= 5 && r < 0.3) this.addBug(false, false, 'frog');
+    else if (v.spider && !cnt('spider') && this.time > 5 && r < v.spider) this.addBug(false, false, 'spider');
+    else if (v.bee && cnt('bee') < 2 && this.time > 5 && Math.random() < v.bee) this.addBug(false, false, 'bee');
+    else this.addBug(false, !!v.tox && nt < 5 && this.time > 4 && Math.random() < v.tox);
+    this.goalText();
     if (this.bugs() >= MAXB && (this.phase === 'hang' || this.phase === 'jump')) {
       // the whole windshield is bugs
       this.blind = true; this.host.audio.oof(); this.carSay('MOM', 'I CAN’T SEE!', '', 2); this.next = null;
