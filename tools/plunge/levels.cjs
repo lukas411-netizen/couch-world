@@ -17,11 +17,15 @@ const log = async (page, n) => { const d = await dbg(page); console.log(n, JSON.
   for (let i = 0; i < 60; i++) { await page.clock.runFor(200); const d = await dbg(page); if (d.lives < 3) break; }
   await page.clock.runFor(700); await page.screenshot({ path: out + '/6-back-on.png' }); await log(page, 'lost one');
   await page.evaluate(() => { window.__phone.p.auto = true; });
-  let shotTool = false, shotSign = false;
+  let shotTool = false, shotSign = false, shotWarn = false, shotTalk = false, shotTox = false;
   for (let i = 0; i < 120; i++) { await page.clock.runFor(350); const d = await dbg(page);
     const k = await page.evaluate(() => window.__phone.p.things.map((t) => t.kind));
     if (!shotTool && k.includes('tool')) { shotTool = true; await page.screenshot({ path: out + '/7-tool.png' }); }
     if (!shotSign && k.includes('sign')) { await page.clock.runFor(400); shotSign = true; await page.screenshot({ path: out + '/8-sign.png' }); }
+    const st = await page.evaluate(() => [window.__phone.p.wp.phase, document.querySelector('#rd .car').className, window.__phone.p.things.some((t) => t.kind === 'small' && t.fly && t.born < t.fly && t.born > 0.5)]);
+    if (!shotWarn && st[0] === 'warn') { await page.clock.runFor(300); shotWarn = true; await page.screenshot({ path: out + '/7a-warn.png' }); await page.clock.runFor(1250); await page.screenshot({ path: out + '/7b-sweep.png' }); }
+    if (!shotTalk && st[1].includes('two')) { shotTalk = true; await page.screenshot({ path: out + '/7c-talk.png' }); }
+    if (!shotTox && st[2] && k.includes('tox')) { shotTox = true; await page.screenshot({ path: out + '/7d-incoming.png' }); }
     if (i === 30) await page.screenshot({ path: out + '/9-stop2-play.png' });
     if (d.phase === 'over') break; }
   await page.clock.runFor(900); await page.screenshot({ path: out + '/10-stop2-end.png' }); await log(page, 'end2');

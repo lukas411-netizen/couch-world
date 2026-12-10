@@ -21,7 +21,7 @@ export interface RoadHost {
 const GZ = 1.9;              // the glass (Dad hangs at z 0, the handle bridges the gap)
 const VIEW_H = 14.5;           // Dad is about 1.9 tall: small on the screen
 const L = 1.75;              // cup to hips
-const GRIP = 1.5;            // how long the rubber holds
+const GRIP = 1.2;            // how long the rubber holds
 const G = 34;                // falling
 const JUMP_Z = 3.6;          // how far off the glass he goes in a jump
 const STEP = 1 / 120;
@@ -45,25 +45,27 @@ const LINES = [
   'Nobody touch the washer fluid.',
   'This is still better than the middle seat.',
 ];
-const WIDE = 4, SMALL = 8;
+const WIDE = 4, SMALL = 6;
 /** the family in the car, and what Dad says back through the glass */
 const CHAT: [string, string, string][] = [
-  ['KIDS', 'Dad, are you supposed to be out there?', 'This is how my dad did it.'],
+  ['KIDS', 'Dad, are you okay?', 'I’ve seen things. Mostly bugs.'],
   ['KIDS', 'Who’s driving?', 'Don’t worry about it.'],
   ['MOM', 'You missed one.', 'I’m aware.'],
-  ['KIDS', 'Can Dad hear us?', 'Unfortunately.'],
-  ['KIDS', 'Dad, this is embarrassing.', 'This is a memory. You’re welcome.'],
-  ['MOM', 'The wipers work, you know.', 'They work on me.'],
-  ['KIDS', 'Are we having fun yet?', 'We’re having so much fun.'],
-  ['KIDS', 'Dad, I think we passed it.', 'We’re taking the scenic route.'],
+  ['KIDS', 'Dad, people are looking.', 'Good. Wave. We’re the fun family.'],
+  ['KIDS', 'Are we having fun?', 'This is the most fun we’ve ever had. Say it.'],
+  ['MOM', 'You have a licence, right?', 'For the car.'],
+  ['KIDS', 'Dad, I think we passed it.', 'We didn’t pass it. It moved.'],
   ['MOM', 'Did you pack the charger?', 'Not a great time.'],
-  ['KIDS', 'Can we just fly next time?', 'And miss this?'],
-  ['MOM', 'Wave to the nice people.', 'They’re filming.'],
-  ['KIDS', 'I have to pee.', 'So do I. I have bigger problems.'],
-  ['MOM', 'Is this covered by insurance?', 'I’m not asking.'],
+  ['KIDS', 'Can we fly next time?', 'And miss this?'],
+  ['KIDS', 'I have to pee.', 'Hold it. I’m holding everything.'],
   ['KIDS', 'Why a plunger?', 'It’s a plumbing tool. I know that now.'],
-  ['KIDS', 'Dad, you’re blocking the view.', 'I am the view.'],
-  ['MOM', 'Honey, come inside.', 'In a minute. I’ve got a rhythm going.'],
+  ['MOM', 'Honey, come inside.', 'Can’t. I’ve got a rhythm going.'],
+  ['KIDS', 'Dad, a bug went in your mouth.', 'That was a raisin. I’m choosing raisin.'],
+  ['MOM', 'What do I tell your mother?', 'Tell her I’m early.'],
+  ['KIDS', 'Is this what you do at work?', 'No. At work I get a chair.'],
+  ['MOM', 'The Hendersons fly.', 'The Hendersons don’t have stories.'],
+  ['KIDS', 'Was it like this when you were a kid?', 'We didn’t have windshields. We had bugs.'],
+  ['MOM', 'Are you coming back in?', 'Eventually. Leave a window.'],
 ];
 const WIPER_SAY: [string, string][] = [['MOM', 'Sorry! Wrong lever.'], ['KIDS', 'I pressed a button.'], ['KIDS', 'What does this one do?'], ['MOM', 'Was that me?']];
 const STOP_SAY: [string, string, string][] = [
@@ -73,12 +75,12 @@ const STOP_SAY: [string, string, string][] = [
   ['KIDS', 'Can we go in the maze?', 'I’m already lost.'],
   ['MOM', 'Don’t tell Grandma.', 'She’s watching from the window.'],
 ];
-const MAXB = 12;   // this many bugs on the glass and nobody can see the road
-interface Level { name: string; need: number; wiper: boolean; sp: [number, number]; hint: string; who: string; q: string; a: string; done: [string, string, string]; tool?: string; secret?: string }
+const MAXB = 10; const FLYT = 0.8;   // how long a bug takes to come out of the distance and hit the glass   // this many bugs on the glass and nobody can see the road
+interface Level { name: string; need: number; wiper: boolean; tox?: number; sp: [number, number]; hint: string; who: string; q: string; a: string; done: [string, string, string]; tool?: string; secret?: string }
 /** the stops of the trip: each one is a level with a finish line, and each adds one new thing */
 const LEVELS: Level[] = [
-  { name: 'THE DRIVEWAY', need: 18, wiper: false, sp: [1.15, 0.8], hint: 'FLICK ONTO THE BUGS', who: 'MOM', q: 'We haven’t left the driveway.', a: 'I’m warming up.', done: ['KIDS', 'Are we there yet?', 'We’re at the mailbox.'] },
-  { name: 'GAS STATION', need: 34, wiper: true, sp: [0.95, 0.55], hint: 'FLICK ONTO THE BUGS<br>TAP WHEN THE WIPER TWITCHES', who: 'KIDS', q: 'Are we there yet?', a: 'I’m on the windshield.', done: ['MOM', 'Fill it up. And get down.', 'Nobody buy jerky.'], tool: 'SQUEEGEE', secret: 'WORLD’S BIGGEST FORK' },
+  { name: 'THE DRIVEWAY', need: 20, wiper: false, sp: [1.0, 0.62], hint: 'FLICK ONTO THE BUGS', who: 'MOM', q: 'We haven’t left the driveway.', a: 'I’m warming up.', done: ['KIDS', 'Are we there yet?', 'We’re at the mailbox.'] },
+  { name: 'GAS STATION', need: 40, wiper: true, tox: 0.24, sp: [0.85, 0.45], hint: 'PLUNGE THE BUGS, NOT THE PURPLE GOO<br>TAP WHEN THE WIPER COMES', who: 'KIDS', q: 'Are we there yet?', a: 'I’m on the windshield.', done: ['MOM', 'Fill it up. And get down.', 'Nobody buy jerky.'], tool: 'SQUEEGEE', secret: 'WORLD’S BIGGEST FORK' },
 ];
 const LATER = ['THE HIGHWAY', 'CAR WASH', 'CONSTRUCTION ZONE', 'THE STORM', 'NIGHT DRIVE', 'LOGGING ROAD', 'MOUNTAIN PASS', 'GRANDMA’S'];
 const BACK: [string, string, string][] = [['KIDS', 'He’s back.', 'I never left.'], ['KIDS', 'Dad fell off.', 'Dad got back on.'], ['MOM', 'How many of those do you have?', 'Fewer.']];
@@ -168,33 +170,36 @@ function wideTex(i: number) {
 }
 /** small things that hit the glass: bug splats, a ladybug, a bee, a bird's present, a leaf */
 function smallTex(i: number) {
-  const t = canvasTex(160, 160, (g) => {
-    g.clearRect(0, 0, 160, 160);
-    const k = i % SMALL;
-    const splat = (c: string, c2: string) => {
-      g.fillStyle = c; g.beginPath(); for (let a = 0; a < 6.283; a += 0.35) { const r = 44 + Math.sin(a * 5 + k) * 14 + Math.cos(a * 3) * 8; g.lineTo(80 + Math.cos(a) * r, 80 + Math.sin(a) * r); } g.closePath(); g.fill();
-      for (const [a, d, r] of [[0.5, 66, 8], [2.2, 68, 6], [3.9, 64, 9], [5.3, 70, 5]] as [number, number, number][]) { g.beginPath(); g.arc(80 + Math.cos(a + k) * d, 80 + Math.sin(a + k) * d, r, 0, 7); g.fill(); }
-      g.fillStyle = c2; g.beginPath(); g.ellipse(72, 70, 18, 12, -0.5, 0, 7); g.fill();
-    };
-    const wings = () => { g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.ellipse(50, 56, 30, 14, -0.7, 0, 7); g.fill(); g.beginPath(); g.ellipse(110, 56, 30, 14, 0.7, 0, 7); g.fill(); };
-    const eyes = (y: number) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(68, y, 9, 0, 7); g.arc(92, y, 9, 0, 7); g.fill(); g.fillStyle = '#111'; g.beginPath(); g.arc(70, y + 1, 4, 0, 7); g.arc(94, y + 1, 4, 0, 7); g.fill(); };
-    if (k === 0) splat('#9fd03a', '#d6f07a');
-    else if (k === 1) splat('#f0c93a', '#fff0a0');
-    else if (k === 2) { splat('#f4f4ee', '#ffffff'); g.fillStyle = '#6b7b4a'; g.beginPath(); g.arc(88, 92, 10, 0, 7); g.fill(); }   // from a bird
-    else if (k === 3) {   // a ladybug, still walking
-      g.fillStyle = '#111'; g.beginPath(); g.arc(80, 44, 22, 0, 7); g.fill();
-      g.fillStyle = '#d8352f'; g.beginPath(); g.ellipse(80, 92, 46, 52, 0, 0, 7); g.fill(); g.strokeStyle = '#111'; g.lineWidth = 5; g.beginPath(); g.moveTo(80, 44); g.lineTo(80, 144); g.stroke();
-      g.fillStyle = '#111'; for (const [x, y] of [[58, 76], [102, 76], [52, 110], [108, 110], [66, 132], [94, 132]]) { g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill(); } eyes(40);
-    } else if (k === 4) {   // a bee
-      wings(); g.fillStyle = '#f2c23c'; g.beginPath(); g.ellipse(80, 92, 40, 50, 0, 0, 7); g.fill();
-      g.save(); g.beginPath(); g.ellipse(80, 92, 40, 50, 0, 0, 7); g.clip(); g.fillStyle = '#231a1a'; for (let y = 70; y < 150; y += 26) g.fillRect(30, y, 100, 12); g.restore(); eyes(62);
-    } else if (k === 5) {   // a maple leaf
-      g.fillStyle = '#d9722a'; g.beginPath(); for (let a = 0; a < 6.283; a += 0.2) { const r = 50 + Math.sin(a * 5) * 20; g.lineTo(80 + Math.cos(a - 1.57) * r, 78 + Math.sin(a - 1.57) * r); } g.closePath(); g.fill();
-      g.strokeStyle = '#8a4516'; g.lineWidth = 5; g.beginPath(); g.moveTo(80, 60); g.lineTo(80, 152); g.stroke();
-    } else if (k === 6) { wings(); g.fillStyle = '#2b2b30'; g.beginPath(); g.ellipse(80, 92, 30, 42, 0, 0, 7); g.fill(); eyes(66); }   // a fly
-    else splat('#c98a3a', '#e8c080');   // mud
+  const t = canvasTex(192, 192, (g) => {
+    g.clearRect(0, 0, 192, 192); const k = i % SMALL, O = '#14122a';
+    // where it hit: a small pale splat under the bug
+    g.fillStyle = 'rgba(214,240,122,.85)'; g.beginPath(); for (let a = 0; a < 6.283; a += 0.3) { const r = 70 + Math.sin(a * 6 + k * 2) * 14; g.lineTo(96 + Math.cos(a) * r, 100 + Math.sin(a) * r); } g.closePath(); g.fill();
+    g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = O; g.lineWidth = 7;
+    const legs = (y0: number, n = 3) => { g.lineWidth = 6; for (let j = 0; j < n; j++) for (const sx of [-1, 1]) { g.beginPath(); g.moveTo(96 + sx * 34, y0 + j * 24); g.lineTo(96 + sx * 66, y0 - 10 + j * 30); g.lineTo(96 + sx * 76, y0 + 6 + j * 30); g.stroke(); } g.lineWidth = 7; };
+    const wings = (c: string, w = 40, h = 22, y = 84, a = 0.6) => { g.fillStyle = c; for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(96 + sx * 46, y, w, h, sx * a, 0, 7); g.fill(); g.stroke(); } };
+    const body = (c: string, rx: number, ry: number, y = 108) => { g.fillStyle = c; g.beginPath(); g.ellipse(96, y, rx, ry, 0, 0, 7); g.fill(); g.stroke(); };
+    const head = (c: string, y: number, r = 24) => { g.fillStyle = c; g.beginPath(); g.arc(96, y, r, 0, 7); g.fill(); g.stroke(); };
+    const eyes = (y: number, r = 12, d = 15) => { for (const sx of [-1, 1]) { g.fillStyle = '#fff'; g.beginPath(); g.arc(96 + sx * d, y, r, 0, 7); g.fill(); g.lineWidth = 4; g.stroke(); g.lineWidth = 7; g.fillStyle = O; g.beginPath(); g.arc(96 + sx * (d - 2), y + 3, r * 0.45, 0, 7); g.fill(); } };
+    const feelers = (y: number) => { g.lineWidth = 5; for (const sx of [-1, 1]) { g.beginPath(); g.moveTo(96 + sx * 10, y); g.quadraticCurveTo(96 + sx * 22, y - 26, 96 + sx * 36, y - 22); g.stroke(); } g.lineWidth = 7; };
+    if (k === 0) { legs(86); wings('rgba(255,255,255,.9)'); body('#3a3f4a', 34, 44); head('#3a3f4a', 58); g.fillStyle = '#c8352f'; for (const sx of [-1, 1]) { g.beginPath(); g.arc(96 + sx * 15, 54, 14, 0, 7); g.fill(); g.stroke(); } }   // a housefly, big red eyes
+    else if (k === 1) { legs(90); head(O, 56, 22); body('#e0332b', 50, 54, 112); g.beginPath(); g.moveTo(96, 60); g.lineTo(96, 164); g.stroke(); g.fillStyle = O; for (const [x, y] of [[72, 92], [120, 92], [64, 126], [128, 126], [78, 150], [114, 150]]) { g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); } eyes(52, 9, 12); feelers(38); }   // a ladybug
+    else if (k === 2) { wings('rgba(255,255,255,.9)', 38, 20, 80); body('#f6c62e', 42, 52, 112); g.save(); g.beginPath(); g.ellipse(96, 112, 42, 52, 0, 0, 7); g.clip(); g.fillStyle = O; for (let y = 96; y < 170; y += 28) g.fillRect(40, y, 112, 13); g.restore(); head('#f6c62e', 58, 22); eyes(56, 10, 12); feelers(40); }   // a bee
+    else if (k === 3) { legs(92, 3); wings('rgba(220,240,255,.85)', 44, 13, 92, 0.9); body('#8c6a4a', 16, 50, 116); head('#8c6a4a', 60, 18); eyes(58, 8, 10); g.beginPath(); g.moveTo(96, 46); g.lineTo(96, 12); g.stroke(); }   // a mosquito, all nose
+    else if (k === 4) { wings('#d9c7a2', 50, 40, 100, 0.25); g.fillStyle = '#8a6f4a'; for (const sx of [-1, 1]) { g.beginPath(); g.arc(96 + sx * 52, 104, 11, 0, 7); g.fill(); } body('#b59a6e', 18, 46, 106); head('#b59a6e', 58, 18); eyes(56, 8, 10); feelers(42); }   // a moth
+    else { legs(88); head('#1f5a3a', 56, 22); body('#2f8a4f', 46, 54, 112); g.beginPath(); g.moveTo(96, 60); g.lineTo(96, 164); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 6; g.beginPath(); g.arc(96, 112, 34, 3.6, 4.6); g.stroke(); g.strokeStyle = O; g.lineWidth = 7; eyes(52, 9, 12); feelers(38); }   // a June bug
   });
   t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
+}
+/** the stuff a plunger must not touch: purple goo, bubbling. Only the wiper (or a squeegee) gets it off */
+function toxTex() {
+  return canvasTex(192, 192, (g) => {
+    g.clearRect(0, 0, 192, 192); const O = '#2a0f3a';
+    const blob = (r0: number, c: string, st: boolean) => { g.fillStyle = c; g.beginPath(); for (let a = 0; a < 6.283; a += 0.22) { const r = r0 + Math.sin(a * 5) * r0 * 0.2 + Math.cos(a * 3 + 1) * r0 * 0.12; g.lineTo(96 + Math.cos(a) * r, 92 + Math.sin(a) * r); } g.closePath(); g.fill(); if (st) { g.strokeStyle = O; g.lineWidth = 7; g.lineJoin = 'round'; g.stroke(); } };
+    blob(62, '#9a35d6', true); blob(44, '#b95cf0', false);
+    g.fillStyle = '#9a35d6'; g.strokeStyle = O; g.lineWidth = 6; for (const [x, w, h] of [[66, 12, 44], [104, 14, 58], [134, 10, 30]]) { rr(g, x - w / 2, 120, w, h, w / 2); g.fill(); g.stroke(); }
+    g.fillStyle = '#b6ff3c'; for (const [x, y, r] of [[70, 74, 13], [112, 62, 9], [118, 104, 11], [84, 108, 7]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.lineWidth = 4; g.stroke(); }
+    g.strokeStyle = 'rgba(182,255,60,.9)'; g.lineWidth = 5; g.lineCap = 'round'; for (const x of [58, 96, 134]) { g.beginPath(); g.moveTo(x, 26); g.quadraticCurveTo(x - 10, 16, x, 6); g.stroke(); }
+  });
 }
 
 const CSS = `
@@ -230,11 +235,12 @@ html.road #lvSheet { display:none; }
 #rd .over .t.on { opacity:1; animation:rdPulse 0.8s ease-in-out infinite alternate; }
 #rd .say { position:absolute; max-width:min(60vw,220px); background:#fbf8f0; color:#231a1a; border-radius:12px; padding:7px 11px 8px; font:400 15px/1.2 var(--type); box-shadow:0 4px 0 rgba(0,0,0,.25); transform:translate(-50%,-100%); opacity:0; transition:opacity .12s; pointer-events:none; }
 #rd .say.on { opacity:1; }
-#rd .car { position:absolute; left:50%; bottom:calc(74px + env(safe-area-inset-bottom)); max-width:min(90vw,350px); width:max-content; transform:translate(-50%,10px); background:#231a1a; color:#fbf8f0; border:2px solid #fbf8f0; border-radius:12px; padding:8px 13px 9px; font:400 19px/1.3 var(--type); box-shadow:0 4px 0 rgba(0,0,0,.3); opacity:0; transition:opacity .15s, transform .15s; pointer-events:none; }
-#rd .car .re { display:none; margin-top:4px; } #rd .car.two .re { display:block; }
-#rd .car .re b { color:#ff8f86; }
+#rd .car { position:absolute; left:50%; bottom:calc(74px + env(safe-area-inset-bottom)); max-width:min(92vw,360px); width:max-content; transform:translate(-50%,10px); display:flex; align-items:center; gap:10px; background:#fbf8f0; color:#231a1a; border-radius:16px; padding:8px 14px 8px 8px; font:400 19px/1.25 var(--type); box-shadow:0 5px 0 rgba(0,0,0,.3); opacity:0; transition:opacity .15s, transform .15s; pointer-events:none; }
+#rd .car img { width:52px; height:52px; border-radius:50%; background:#e9dfc6; border:3px solid #231a1a; object-fit:cover; flex:none; }
+#rd .car.kids img { width:76px; object-position:center; border-radius:26px; }
+#rd .car .re { display:none; margin-top:5px; padding-top:5px; border-top:2px dashed #d9cfbd; } #rd .car.two .re { display:block; }
 #rd .car.on { opacity:1; transform:translate(-50%,0); }
-#rd .car b { font:800 10px/1 'Nunito',system-ui,sans-serif; letter-spacing:.12em; color:#ffd23c; margin-right:7px; }
+#rd .car b { font:800 10px/1 'Nunito',system-ui,sans-serif; letter-spacing:.12em; color:#c8352f; margin-right:7px; }
 #rd .chain { position:absolute; left:50%; top:calc(108px + env(safe-area-inset-top)); transform:translateX(-50%) rotate(-4deg); font:400 30px/1 var(--slab); color:#ffd23c; -webkit-text-stroke:3px #14122a; paint-order:stroke; pointer-events:none; opacity:0; }
 #rd .chain.on { opacity:1; animation:rdChain .18s ease-out; }
 @keyframes rdChain { from { transform:translateX(-50%) rotate(-4deg) scale(1.7); } to { transform:translateX(-50%) rotate(-4deg) scale(1); } }
@@ -264,6 +270,21 @@ html.road #lvSheet { display:none; }
 #rd .map .st.sec { background:#2f8a4f; color:#fff; min-height:36px; font-size:14px; cursor:default; }
 #rd .map .st.sec em { background:#fff; color:#2f8a4f; width:28px; height:28px; line-height:28px; margin-left:4px; }
 #rd .map .st.sec small { color:#ffe14a; }
+#rd .warn { position:absolute; left:50%; top:30%; transform:translate(-50%,-50%) rotate(-3deg); background:#ffd23c; color:#14122a; border:5px solid #14122a; border-radius:12px; padding:10px 20px 6px; font:400 clamp(34px,11vw,50px)/1 var(--slab); text-align:center; white-space:nowrap; box-shadow:0 6px 0 rgba(0,0,0,.35); opacity:0; pointer-events:none; }
+#rd .warn small { display:block; font:400 15px/1.4 var(--type); letter-spacing:.2em; }
+#rd .warn.on { opacity:1; animation:rdWarn .18s ease-in-out infinite alternate; }
+@keyframes rdWarn { from { transform:translate(-50%,-50%) rotate(-3deg) scale(1); background:#ffd23c; } to { transform:translate(-50%,-50%) rotate(-3deg) scale(1.1); background:#ff7a3c; } }
+#rd .hud .bar.bump { animation:rdBump .16s ease-out; }
+@keyframes rdBump { from { transform:scaleY(1.9); } to { transform:scaleY(1); } }
+#rd .hud .bar.hot { height:22px; box-shadow:0 0 14px 3px rgba(255,150,40,.9); }
+#rd .hud .bar.hot i { background:repeating-linear-gradient(-45deg,#ff7a3c 0 10px,#ffd23c 10px 20px); background-size:28px 28px; animation:rdStripe .35s linear infinite; }
+@keyframes rdStripe { to { background-position:28px 0; } }
+#rd .hud .bar.hot u { animation:rdFlag .2s ease-in-out infinite alternate; }
+@keyframes rdFlag { from { transform:rotate(-12deg) scale(1.2); } to { transform:rotate(12deg) scale(1.2); } }
+#rd .goal.near { font-size:22px; color:#ffd23c; -webkit-text-stroke:3px #14122a; paint-order:stroke; font-family:var(--slab); letter-spacing:.04em; }
+#rd .fx { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+#rd .fx i { position:absolute; left:50%; top:38%; width:12px; height:18px; animation:rdConf 1.5s cubic-bezier(.1,.6,.4,1) forwards; }
+@keyframes rdConf { to { transform:translate(var(--x),var(--y)) rotate(var(--r)); opacity:0; } }
 #rd .flash { position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; }
 #rd .flash.on { animation:rdFlash .2s ease-out; }
 @keyframes rdFlash { from { opacity:.5; } to { opacity:0; } }
@@ -271,7 +292,7 @@ html.road #lvSheet { display:none; }
 function ensureCss() { if (document.getElementById('roadCss')) return; const st = document.createElement('style'); st.id = 'roadCss'; st.textContent = CSS; document.head.appendChild(st); }
 
 type Phase = 'ready' | 'hang' | 'jump' | 'fall' | 'wiped' | 'over' | 'out';
-interface Thing { m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign'; fling?: number; born: number; pop?: number }
+interface Thing { m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox'; fling?: number; born: number; pop?: number; fly?: number; walk?: number }
 interface Mark { m: THREE.Mesh; t: number; life: number; kind: 'ring' | 'fog' | 'wave' | 'smear' }
 
 export class RoadTrip {
@@ -342,9 +363,9 @@ export class RoadTrip {
       <div class="ready"><span class="tag">PLUNGER GAME · TEST 4</span><h2>ROAD TRIP</h2><div class="mom"><b>MOM</b> Why do you have the plunger?<br><b>DAD</b> I’m on the windshield.</div></div>
       <div class="hint">FLICK ONTO THE BUGS<br>TAP TO DODGE THE WIPER</div>
       <div class="over"><div class="k">BUGS PLUNGED</div><div class="n">0</div><div class="b">BEST 0</div><div class="q"><b>DAD</b><span></span></div><div class="t">TAP TO GO AGAIN</div></div>
-      <div class="say"></div><div class="map"></div><div class="car"></div><div class="chain"></div>`;
+      <div class="say"></div><div class="warn"><small>TAP TO POP OFF</small>WIPER!</div><div class="fx"></div><div class="map"></div><div class="car"></div><div class="chain"></div>`;
     document.documentElement.appendChild(el); this.el = el;
-    for (const k of ['flash', 'quit', 'score', 'goal', 'stop', 'ready', 'hint', 'over', 'say', 'car', 'chain', 'hud', 'map']) this.ui[k] = el.querySelector('.' + k) as HTMLElement;
+    for (const k of ['flash', 'quit', 'score', 'goal', 'stop', 'ready', 'hint', 'over', 'say', 'car', 'chain', 'hud', 'map', 'warn', 'fx']) this.ui[k] = el.querySelector('.' + k) as HTMLElement;
     this.ui.quit.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.ui.quit.addEventListener('click', (e) => { e.stopPropagation(); if (!this.active) return; if (this.onMap) this.finish(); else { store(this.save); this.showMap(); } });
     this.ui.map.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('.st.go, .st.ok') as HTMLElement | null; if (b) { this.host.audio.unlock(); this.host.audio.click(); this.startLevel(+b.dataset.i!); } });
@@ -385,6 +406,7 @@ export class RoadTrip {
     for (const k of this.marks) this.layer.remove(k.m); this.marks = [];
     this.ax = 0; this.ay = -1; this.th = -0.3; this.w = 0; this.grip = 0; this.z = 0; this.vy = 0; this.vx = 0; this.tilt = 0;
     this.wp.phase = 'rest'; this.wp.dir = 1; this.wp.ang = 0.07; this.wp.next = 8; this.wp.t = 0;
+    this.ui.warn?.classList.remove('on'); if (this.ui.fx) this.ui.fx.innerHTML = ''; this.barGot = 0;
     this.lives = 3; this.result = ''; this.toolOut = false; this.signOut = false; this.onMap = false; this.ui.map.classList.remove('on');
     { const v = LEVELS[this.lv]; (this.ui.ready.querySelector('.tag') as HTMLElement).textContent = `STOP ${this.lv + 1} OF 10`; (this.ui.ready.querySelector('h2') as HTMLElement).textContent = v.name; (this.ui.ready.querySelector('.mom') as HTMLElement).innerHTML = `<b>${v.who}</b> ${v.q}<br><b>DAD</b> ${v.a}`; this.ui.hint.innerHTML = v.hint; }
     this.ui.hud.classList.remove('on'); this.ui.stop.classList.remove('on');
@@ -459,7 +481,7 @@ export class RoadTrip {
     tx = THREE.MathUtils.clamp(tx, -this.gw + 0.6, this.gw - 0.6); ty = THREE.MathUtils.clamp(ty, -this.gh + L + 0.6 + this.dashH, this.gh - 1.4);
     this.popJ = dur > 0;
     if (!dur) {   // a bug near where he is headed: the cup goes for it
-      let bd = 1.35; for (const k of this.things) if (k.kind !== 'wide' && k.pop === undefined) { const d = Math.hypot(k.x - tx, k.y - ty); if (d < bd) { bd = d; tx = k.x; ty = k.y; } }
+      let bd = 1.35; for (const k of this.things) if (k.kind !== 'wide' && (k.kind !== 'tox' || this.sq()) && this.live(k)) { const d = Math.hypot(k.x - tx, k.y - ty); if (d < bd) { bd = d; tx = k.x; ty = k.y; } }
     }
     if (this.phase === 'hang' || this.phase === 'ready') { this.host.audio.popOff(true); this.addMark('ring', this.ax, this.ay); }
     j.t = 0; j.x0 = this.x; j.y0 = this.y; j.cx = tx; j.cy = ty; j.x1 = tx; j.y1 = ty - L;
@@ -485,11 +507,18 @@ export class RoadTrip {
     this.th = THREE.MathUtils.clamp(-dx * 0.16, -0.75, 0.75); this.w = THREE.MathUtils.clamp(dx * 0.8, -5, 5);
     this.grip = 0; this.squash = 1; this.squashV = 0; this.camPunch = 1; this.shake = 0.07; this.peelSq = 0;
     this.addMark('wave', this.ax, this.ay);
-    const bug = this.things.find((k) => k.kind !== 'wide' && k.pop === undefined && Math.hypot(k.x - j.cx, k.y - j.cy) < 0.75);
+    const bug = this.things.find((k) => k.kind !== 'wide' && this.live(k) && Math.hypot(k.x - j.cx, k.y - j.cy) < (k.kind === 'tox' ? 0.95 : 0.8));
+    if (bug && bug.kind === 'tox' && !this.sq()) {
+      // goo: the cup will not hold on that. He slides off
+      this.host.audio.smoosh(); this.host.vibrate(40); this.shake = 0.2; this.say(['Ew.', 'Nope. Purple.', 'That’s not a bug.', 'Sticky. Wrong sticky.'][Math.floor(Math.random() * 4)], 1.1); this.chain = 0; this.setChain();
+      this.x = j.x1; this.y = j.y1; this.vy = 1; this.vx = (j.x1 - j.x0) * 0.4; this.target = FLY; this.poseK = 10; this.go('fall'); return;
+    }
     if (bug) {
       // got one: the cup sucks it off the glass, the grip is fresh, and the chain goes up
       bug.pop = 0; this.chain++; this.score++;
-      if (bug.kind === 'small') { this.got += this.chain >= 6 ? 2 : 1; this.addBugCoin(); }
+      if (bug.kind === 'small') { this.got += this.chain >= 8 ? 2 : 1; this.addBugCoin(); }
+      if (bug.kind === 'tox') { this.host.audio.rubberSqueak(1); this.say('Squeegee.', 0.8); }
+      if (this.chain % 5 === 0) { this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); this.shake = 0.3; }
       this.gripMax = GRIP; this.hitStop = 0.05; this.camPunch = 1.5; this.shake = 0.1 + Math.min(0.14, this.chain * 0.02);
       const c = Math.min(this.chain, 10);
       this.host.audio.plungeOn(1); this.host.audio.tone('sine', 260 + c * 60, 520 + c * 90, 0.13, 0.22); this.host.vibrate(20 + c * 3);
@@ -498,11 +527,6 @@ export class RoadTrip {
       if (this.chain === 12) this.carSay('KIDS', 'Okay, that was cool.', 'Thank you.');
       else if (this.chain === 25) this.carSay('MOM', '…Fine. That was good.', 'Write that down.');
       if (bug.kind === 'tool') this.pickTool(); else if (bug.kind === 'sign') this.pickSecret();
-      else if (this.chain % 8 === 0 && this.save.tools.includes('SQUEEGEE')) {
-        // he owns the squeegee: a long chain and one swipe clears the glass
-        let n = 0; for (const k of this.things) if (k.kind === 'small' && k.pop === undefined) { k.pop = 0; n++; this.addBugCoin(); } this.got += n;
-        if (n) { this.banner('ONE SWIPE', 'SQUEEGEE!', 1.1); this.host.audio.rubberSqueak(1); }
-      }
       this.goalText();
       if (this.got >= LEVELS[this.lv].need) { this.target = HANG; this.poseK = 10; this.swing(0); this.win(); return; }
     } else {
@@ -565,7 +589,16 @@ export class RoadTrip {
         if (k.pop !== undefined) {   // sucked into the cup
           k.pop += dt; const u = Math.min(1, k.pop / 0.16); k.m.position.x = k.x; k.m.scale.setScalar((1 - u) * (1 + 0.5 * Math.sin(u * 3.14))); k.m.rotation.z += dt * 20;
           if (u >= 1) { this.layer.remove(k.m); this.things.splice(i, 1); continue; }
-        } else { const u = Math.min(1, k.born / 0.14); k.m.scale.setScalar(2.4 - 1.4 * u * (2 - u)); (k.m.material as THREE.MeshBasicMaterial).opacity = u; if (k.kind === 'tool' && u >= 1) { k.m.scale.setScalar(1 + 0.1 * Math.sin(k.born * 7)); k.m.rotation.z = 0.15 * Math.sin(k.born * 3); } }
+        } else if (k.fly && k.born < k.fly) {
+          // out of the distance, straight at the glass
+          const u = k.born / k.fly, e = u * u * u; k.m.position.set(k.x * e, 0.4 + (k.y - 0.4) * e, -46 + (GZ - 0.02 + 46) * e); k.m.rotation.z += dt * 9; k.m.scale.setScalar(1); continue;
+        } else {
+          if (k.fly && k.born - dt < k.fly) this.splat(k);
+          const u = Math.min(1, (k.born - (k.fly || 0)) / 0.16); k.m.position.x = k.x; k.m.position.z = GZ - 0.02; k.m.scale.setScalar(1 + 0.7 * (1 - u) * Math.cos(u * 4));
+          if (k.kind === 'tool' && u >= 1) { k.m.scale.setScalar(1 + 0.1 * Math.sin(k.born * 7)); k.m.rotation.z = 0.15 * Math.sin(k.born * 3); }
+          if (k.kind === 'tox') k.m.scale.setScalar((1 + 0.7 * (1 - u) * Math.cos(u * 4)) * (1 + 0.05 * Math.sin(k.born * 5)));
+          if (k.walk && this.phase !== 'ready') { k.x += k.walk * dt; if (Math.abs(k.x) > this.gw - 0.9) k.walk = -k.walk; k.m.rotation.z = (k.walk > 0 ? -1.57 : 1.57) + Math.sin(k.born * 14) * 0.12; }
+        }
       }
       if (k.fling) { k.x += k.fling * dt; k.m.rotation.z += k.fling * 0.4 * dt; k.m.position.x = k.x; }   // the wiper got it
       k.m.position.y = k.y;
@@ -624,31 +657,48 @@ export class RoadTrip {
     this.things.push({ m, x, y, w: w * 0.92, h: h * 0.72, v: this.speed(), counted: false, kind, born: 0 });
   }
   private bugs() { let n = 0; for (const k of this.things) if (k.kind === 'small' && k.pop === undefined) n++; return n; }
+  private live(k: Thing) { return k.pop === undefined && k.born >= (k.fly || 0); }
+  private sq() { return this.save.tools.includes('SQUEEGEE'); }
+  /** it hits the glass */
+  private splat(k: Thing) {
+    this.addMark('wave', k.x, k.y); this.shake = Math.max(this.shake, k.kind === 'tox' ? 0.12 : 0.06);
+    if (k.kind === 'tox') { this.host.audio.smoosh(); this.host.audio.tone('sawtooth', 120, 60, 0.18, 0.1); } else { this.host.audio.tone('square', 190, 80, 0.05, 0.09); this.host.audio.tone('sine', 520, 160, 0.07, 0.1); }
+    this.host.vibrate(k.kind === 'tox' ? 20 : 8);
+  }
   /** a bug hits the windshield and stays there */
-  private addBug(quiet = false) {
-    const x0 = this.gw - 0.9, yLo = -this.gh + L + 0.9 + this.dashH, yHi = this.gh - 1.7;
+  private toxT: THREE.Texture | null = null;
+  /** a bug (or a blob of goo) comes out of the distance and hits the windshield, and stays there */
+  private addBug(quiet = false, tox = false) {
+    const x0 = this.gw - 0.9, yLo = -this.gh + L + 0.9 + this.dashH, yHi = this.gh - 1.9;
     for (let n = 0; n < 16; n++) {
       const x = (Math.random() * 2 - 1) * x0, y = yLo + Math.random() * (yHi - yLo);
       if (Math.hypot(x - this.ax, y - this.ay) < 1.6 || Math.hypot(x - this.x, y - this.y) < 1.2) continue;
-      if (this.things.some((k) => k.kind === 'small' && Math.hypot(k.x - x, k.y - y) < 1.7)) continue;
-      this.addThing('small', x, 1.4, 1.4, this.smallT[(this.nIcon++ * 3) % SMALL]);
-      const k = this.things[this.things.length - 1]; k.y = y; k.v = 0; k.m.position.y = y; k.m.rotation.z = Math.random() * 6.28; if (quiet) k.born = 1;
-      else { this.host.audio.tone('square', 190, 80, 0.05, 0.07); this.host.audio.tone('sine', 520, 160, 0.07, 0.08); }
+      if (this.things.some((k) => (k.kind === 'small' || k.kind === 'tox') && Math.hypot(k.x - x, k.y - y) < 1.8)) continue;
+      const pic = this.nIcon++ % SMALL;
+      if (tox) this.addThing('tox', x, 1.7, 1.7, this.toxT ??= toxTex()); else this.addThing('small', x, 1.55, 1.55, this.smallT[pic]);
+      const k = this.things[this.things.length - 1]; k.y = y; k.v = 0; k.m.position.y = y; if (!tox) k.m.rotation.z = (Math.random() - 0.5) * 1.2;
+      if (quiet) k.born = 1; else { k.fly = FLYT; k.m.position.set(0, 0.4, -46); }
+      if (!tox && pic === 1 && this.lv > 0 && !quiet) k.walk = (Math.random() < 0.5 ? -1 : 1) * 0.9;   // ladybugs live through it and wander off
       return;
     }
   }
   private goalText() {
     const n = this.bugs(), g = this.ui.goal;
     g.classList.toggle('bad', n >= MAXB - 3);
-    g.textContent = n >= MAXB - 3 ? 'CAN’T SEE THE ROAD!' : LEVELS[this.lv].name;
+    const left = LEVELS[this.lv].need - this.got; g.classList.toggle('near', left <= 5 && left > 0 && n < MAXB - 3);
+    g.textContent = n >= MAXB - 3 ? 'CAN’T SEE THE ROAD!' : left <= 5 && left > 0 ? `${left} TO GO!` : LEVELS[this.lv].name;
     this.hudDraw();
   }
   /** enough bugs off the glass: they pull in somewhere, the glass is clean for a second, then it is faster */
   private hudDraw() {
+    const bar = this.ui.hud.querySelector('.bar') as HTMLElement, pr = this.got / LEVELS[this.lv].need;
+    if (this.got !== this.barGot) { this.barGot = this.got; bar.classList.remove('bump'); void bar.offsetWidth; bar.classList.add('bump'); }
+    bar.classList.toggle('hot', pr >= 0.7);
     const v = LEVELS[this.lv]; (this.ui.hud.querySelector('i') as HTMLElement).style.width = `calc(${Math.min(100, this.got / v.need * 100)}% - 4px)`;
     (this.ui.hud.querySelector('.lives') as HTMLElement).innerHTML = [0, 1, 2].map((i) => `<span class="pl${i < this.lives ? '' : ' gone'}"></span>`).join('') + (this.save.spare ? ` +${this.save.spare}` : '');
     (this.ui.hud.querySelector('.bugs') as HTMLElement).textContent = 'BUGS ' + this.save.bugs;
   }
+  private barGot = 0;
   private banner(small: string, big: string, secs = 1.6) { this.ui.stop.innerHTML = `<small>${small}</small>${big}`; this.ui.stop.classList.add('on'); this.stopT = secs; }
   /** every bug is a coin: a hundred of them buys a spare plunger */
   private addBugCoin() {
@@ -659,7 +709,7 @@ export class RoadTrip {
     const name = LEVELS[this.lv].tool!; if (!this.save.tools.includes(name)) this.save.tools.push(name); store(this.save);
     this.banner('DAD FOUND THE', name + '!', 2.2); this.host.audio.magic(); this.host.vibrate(80); this.hitStop = 0.25; this.camPunch = 2;
     this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on');
-    this.carSay('MOM', 'So we DID own a squeegee.', 'It was on the windshield the whole time.', 3.2);
+    this.carSay('MOM', 'So we DID own a squeegee.', 'Now the purple stuff is mine.', 3.2);
   }
   private pickSecret() {
     const name = LEVELS[this.lv].secret!; if (!this.save.secrets.includes(name)) this.save.secrets.push(name); store(this.save);
@@ -681,6 +731,8 @@ export class RoadTrip {
     this.result = 'win'; if (!this.save.beaten.includes(this.lv)) this.save.beaten.push(this.lv); store(this.save);
     for (const k of this.things) if (k.kind !== 'wide' && k.pop === undefined) k.pop = 0;
     this.host.audio.magic(); this.host.vibrate(60); const q = LEVELS[this.lv].done; this.carSay(q[0], q[1], '', 4); this.line = q[2];
+    { let h = ''; const cs = ['#c8352f', '#ffd23c', '#2f8a4f', '#fbf8f0', '#3f8fd9']; for (let i = 0; i < 36; i++) { const a = Math.random() * 6.28, d = 160 + Math.random() * 260; h += `<i style="background:${cs[i % 5]};--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d + 260}px;--r:${Math.random() * 900 - 450}deg;animation-delay:${Math.random() * 0.15}s"></i>`; } this.ui.fx.innerHTML = h; }
+    this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); this.shake = 0.4; this.ui.warn.classList.remove('on');
     this.wp.phase = 'rest'; this.gripMax = 1e9; this.end();
   }
   /** he fell off or got wiped: that is one plunger gone. Any left and he climbs back on */
@@ -688,7 +740,7 @@ export class RoadTrip {
     this.lives--;
     if (this.lives <= 0 && this.save.spare > 0) { this.save.spare--; this.lives = 1; store(this.save); this.banner('GOOD THING YOU SAVED UP', 'SPARE PLUNGER!', 1.8); }
     if (this.lives <= 0) { this.result = 'lose'; store(this.save); this.end(); return; }
-    this.blind = false; this.chain = 0; this.setChain(); this.next = null;
+    this.blind = false; this.chain = 0; this.setChain(); this.next = null; this.ui.warn.classList.remove('on');
     if (this.dad) { this.dad.eyeShut = null; this.dad.nodes.Head?.scale.setScalar(1); }
     let n = this.bugs(); for (const k of this.things) if (k.kind === 'small' && k.pop === undefined && n > 5) { k.pop = 0; n--; }
     this.hold.rotation.set(0, 0, 0); this.x = 0; this.y = -this.gh - 1; this.z = 0; this.vx = 0; this.vy = 0; this.phase = 'fall';
@@ -716,7 +768,8 @@ export class RoadTrip {
     this.spawnT = THREE.MathUtils.lerp(v.sp[0], v.sp[1], d) * (0.8 + Math.random() * 0.4);
     if (v.tool && !this.toolOut && !this.save.tools.includes(v.tool) && this.got >= 7) { this.addSpecial('tool'); return; }
     if (v.secret && !this.signOut && !this.save.secrets.includes(v.secret) && this.got >= 13) { this.addSpecial('sign'); return; }
-    this.addBug(); this.goalText();
+    let nt = 0; for (const k of this.things) if (k.kind === 'tox') nt++;
+    this.addBug(false, !!v.tox && nt < 5 && this.time > 4 && Math.random() < v.tox); this.goalText();
     if (this.bugs() >= MAXB && (this.phase === 'hang' || this.phase === 'jump')) {
       // the whole windshield is bugs
       this.blind = true; this.host.audio.oof(); this.carSay('MOM', 'I CAN’T SEE!', '', 2); this.next = null;
@@ -744,27 +797,27 @@ export class RoadTrip {
     return g;
   }
   private worldStep(dt: number) {
-    const v = this.phase === 'over' || this.phase === 'ready' ? 26 : 30 + this.speed() * 2.2;   // the faster things come, the faster we drive
+    const v = this.phase === 'over' || this.phase === 'ready' ? 26 : 30 + 55 * Math.min(1, this.got / LEVELS[this.lv].need);   // the faster things come, the faster we drive
     this.roadT.offset.y += v * dt / (700 / 30);
     for (const o of this.props) { o.position.z += v * dt; if (o.position.z > -3) o.position.z -= 240 + Math.random() * 20; }
-    this.world.position.y = Math.sin(this.t * 31) * 0.012 + Math.sin(this.t * 13) * 0.02;   // road rumble
+    { const r = this.phase === 'hang' || this.phase === 'jump' || this.phase === 'fall' ? 1 + 2 * Math.min(1, this.got / LEVELS[this.lv].need) : 1; this.world.position.y = (Math.sin(this.t * 31) * 0.012 + Math.sin(this.t * 13) * 0.02) * r; }   // road rumble
   }
   // ---- the wiper
   private pivot() { return { x: -this.gw * 0.12, y: -this.gh + this.dashH * 0.72 }; }
   private wiperStep(dt: number, playing: boolean) {
     const w = this.wp; w.t += dt;
-    if (w.phase === 'rest') { if (playing && LEVELS[this.lv].wiper && this.time > w.next) { w.phase = 'warn'; w.t = 0; this.host.audio.rubberSqueak(0.2); if (Math.random() < 0.35) { const q = WIPER_SAY[Math.floor(Math.random() * WIPER_SAY.length)]; const t = this.chatT; this.carSay(q[0], q[1], '', 1.8); this.chatT = Math.max(t, 6); } } }
+    if (w.phase === 'rest') { if (playing && LEVELS[this.lv].wiper && this.time > w.next) { w.phase = 'warn'; w.t = 0; this.host.audio.rubberSqueak(0.2); this.ui.warn.classList.add('on'); this.host.vibrate(40); for (let i = 0; i < 4; i++) this.host.audio.tone('square', 880, 880, 0.09, 0.12, i * 0.32); if (Math.random() < 0.35) { const q = WIPER_SAY[Math.floor(Math.random() * WIPER_SAY.length)]; const t = this.chatT; this.carSay(q[0], q[1], '', 1.8); this.chatT = Math.max(t, 6); } } }
     else if (w.phase === 'warn') {
       // it twitches and the glass in its way flashes: about a second to get off
       if (w.t > 0.45 && w.t - dt <= 0.45) this.host.audio.rubberSqueak(0.6);
-      if (w.t > 0.95) { w.phase = 'sweep'; w.t = 0; this.host.audio.tone('sawtooth', 160, 90, 0.5, 0.12); this.host.audio.rubberSqueak(1); }
+      if (w.t > 1.4) { w.phase = 'sweep'; w.t = 0; this.ui.warn.classList.remove('on'); this.host.audio.tone('sawtooth', 160, 90, 0.5, 0.12); this.host.audio.rubberSqueak(1); }
     } else {
-      const u = Math.min(1, w.t / 0.5), e = u * u * (3 - 2 * u), a0 = w.dir > 0 ? 0.07 : Math.PI - 0.07, a1 = w.dir > 0 ? Math.PI - 0.07 : 0.07;
+      const u = Math.min(1, w.t / 0.75), e = u * u * (3 - 2 * u), a0 = w.dir > 0 ? 0.07 : Math.PI - 0.07, a1 = w.dir > 0 ? Math.PI - 0.07 : 0.07;
       w.ang = a0 + (a1 - a0) * e;
       const p = this.pivot(), bx = Math.cos(w.ang), by = Math.sin(w.ang);
       const dist = (px: number, py: number) => { const t = THREE.MathUtils.clamp((px - p.x) * bx + (py - p.y) * by, 0, w.len); return Math.hypot(px - p.x - bx * t, py - p.y - by * t); };
       // it clears the glass: anything it reaches is thrown off sideways
-      for (const k of this.things) if (k.kind === 'wide' && !k.fling && dist(k.x, k.y) < 0.7) { k.fling = (w.dir > 0 ? -1 : 1) * 16; }
+      for (const k of this.things) if ((k.kind === 'wide' || (k.kind === 'tox' && this.live(k))) && !k.fling && dist(k.x, k.y) < 0.8) { k.fling = (w.dir > 0 ? -1 : 1) * 16; }
       if (this.phase === 'hang' && this.t > 0.03) { const sx = Math.sin(this.th), cy = Math.cos(this.th); if (dist(this.ax, this.ay) < 0.42 || dist(this.ax + sx * L * 0.6, this.ay - cy * L * 0.6) < 0.4) { this.wipe(w.dir > 0 ? -1 : 1); } }
       if (u >= 1) { w.phase = 'rest'; w.dir = -w.dir; w.next = this.time + THREE.MathUtils.lerp(7.5, 4.5, Math.min(1, this.time / 55)) + Math.random() * 2; }
     }
@@ -773,7 +826,7 @@ export class RoadTrip {
     const p = this.pivot(); this.wiper.position.set(p.x, p.y, GZ - 0.05); this.wiper.rotation.z = w.ang + tw;
     (this.wiper.userData.blade as THREE.Mesh).scale.x = w.len; (this.wiper.userData.blade as THREE.Mesh).position.x = w.len / 2; (this.wiper.userData.arm as THREE.Mesh).scale.x = w.len * 0.62; (this.wiper.userData.arm as THREE.Mesh).position.x = w.len * 0.31;
     this.fan.position.set(p.x, p.y, GZ - 0.06); this.fan.scale.setScalar(w.len);
-    (this.fan.material as THREE.MeshBasicMaterial).opacity = w.phase === 'warn' ? 0.2 + 0.12 * Math.sin(w.t * 20) : 0;
+    (this.fan.material as THREE.MeshBasicMaterial).opacity = w.phase === 'warn' ? 0.42 + 0.22 * Math.sin(w.t * 22) : 0;
   }
   private overlap(k: Thing, cx: number, cy: number, r: number) {
     const nx = THREE.MathUtils.clamp(cx, k.x - k.w / 2, k.x + k.w / 2), ny = THREE.MathUtils.clamp(cy, k.y - k.h / 2, k.y + k.h / 2);
@@ -803,7 +856,7 @@ export class RoadTrip {
     const b = o.querySelector('.b') as HTMLElement; b.textContent = win ? `BUGS ${this.save.bugs} · STOP ${this.lv + 1} OF 10 BEATEN` : `${Math.max(0, v.need - this.got)} BUGS SHORT`; b.classList.toggle('new', win);
     (o.querySelector('.q span') as HTMLElement).textContent = this.line;
     (o.querySelector('.t') as HTMLElement).textContent = win ? 'TAP FOR THE MAP' : 'TAP TO TRY AGAIN';
-    o.classList.add('on'); this.ui.goal.classList.remove('on'); this.ui.stop.classList.remove('on'); this.ui.chain.classList.remove('on'); this.ui.hud.classList.remove('on');
+    o.classList.add('on'); this.ui.goal.classList.remove('on'); this.ui.stop.classList.remove('on'); this.ui.chain.classList.remove('on'); this.ui.hud.classList.remove('on'); this.ui.warn.classList.remove('on');
     this.go('over');
   }
 
@@ -903,7 +956,7 @@ export class RoadTrip {
   private sayT = 0; private carT = 0; private chatT = 3; private chatN = 0; private chatO: number[] = []; 
   /** somebody in the car says something (a dark bubble down by the dash); Dad may answer a beat later */
   private carSay(who: string, text: string, back = '', secs = 3.8) {
-    const c = this.ui.car; c.innerHTML = `<div><b>${who}</b>${text}</div>` + (back ? `<div class="re"><b>DAD</b>${back}</div>` : ''); c.classList.remove('two'); c.classList.add('on');
+    const c = this.ui.car; c.innerHTML = `<img src="plunge/${who === 'MOM' ? 'mom' : 'kids'}.png" alt=""><div><div><b>${who}</b>${text}</div>` + (back ? `<div class="re"><b>DAD</b>${back}</div>` : '') + '</div>'; c.classList.remove('two'); c.classList.toggle('kids', who !== 'MOM'); c.classList.add('on');
     const my = ++this.carT; setTimeout(() => { if (this.carT === my) c.classList.remove('on'); }, (secs + (back ? 1.4 : 0)) * 1000);
     if (back) setTimeout(() => { if (this.carT === my) c.classList.add('two'); }, 1300);
     this.chatT = 16 + Math.random() * 6;
@@ -935,12 +988,12 @@ export class RoadTrip {
     if (!this.auto || (this.phase !== 'hang' && this.phase !== 'fall')) return;
     const danger = (px: number, py: number, look: number) => this.things.some((k) => k.kind === 'wide' && Math.abs(k.x - px) < k.w / 2 + 0.95 && k.y - k.h / 2 < py + 1.2 + look && k.y + k.h / 2 > py - L - 1);
     const u = this.grip / this.gripMax;
-    if (this.wp.phase === 'warn' && this.wp.t > 0.72 && this.phase === 'hang') { this.jumpTo(this.ax, this.ay, POP); return; }   // the wiper: pop off
+    if (this.wp.phase === 'warn' && this.wp.t > 1.22 && this.phase === 'hang') { this.jumpTo(this.ax, this.ay, POP); return; }   // the wiper: pop off
     if (this.wp.phase !== 'rest') return;
     if (this.phase === 'hang' && this.t < 0.16) return;
     const bx = this.phase === 'hang' ? this.ax : this.x, by = this.phase === 'hang' ? this.ay : this.y + L;
     let best: Thing | null = null, bd = MAXD;
-    for (const k of this.things) if (k.kind !== 'wide' && k.pop === undefined && !danger(k.x, k.y, 4)) { const d = Math.hypot(k.x - bx, k.y - by); if (d < bd && d > 0.3) { bd = d; best = k; } }
+    for (const k of this.things) if (k.kind !== 'wide' && (k.kind !== 'tox' || this.sq()) && this.live(k) && !danger(k.x, k.y, 4)) { const d = Math.hypot(k.x - bx, k.y - by); if (d < bd && d > 0.3) { bd = d; best = k; } }
     if (best) this.jumpTo(best.x, best.y);
     else if (this.phase === 'fall' || u > 0.6 || danger(this.ax, this.ay, 3)) this.jumpTo(-Math.sign(bx || 1) * 1.5, Math.min(by + 2, 2));
   }
