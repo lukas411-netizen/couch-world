@@ -81,14 +81,26 @@ const STOP_SAY: [string, string, string][] = [
   ['MOM', 'Don’t tell Grandma.', 'She’s watching from the window.'],
 ];
 const MAXB = 8; const FLYT = 0.8;   // how long a bug takes to come out of the distance and hit the glass   // this many bugs on the glass and nobody can see the road
-interface Level { name: string; need: number; wiper: boolean; tox?: number; bee?: number; spider?: number; frog?: boolean; swerve?: boolean; sp: [number, number]; hint: string; who: string; q: string; a: string; done: [string, string, string]; tool?: string; secret?: string }
+interface Level { name: string; need: number; wiper: boolean; tox?: number; bee?: number; spider?: number; frog?: boolean; swerve?: boolean; hail?: boolean; open?: boolean; sp: [number, number]; hint: string; who: string; q: string; a: string; done: [string, string, string]; tool?: string; secret?: string }
 /** the stops of the trip: each one is a level with a finish line, and each adds one new thing */
 const LEVELS: Level[] = [
   { name: 'THE DRIVEWAY', need: 16, wiper: false, sp: [1.35, 0.95], hint: 'FLICK ONTO THE BUGS<br>STAY OFF THE SPLATS', who: 'MOM', q: 'We haven’t left the driveway.', a: 'I’m warming up.', done: ['KIDS', 'Are we there yet?', 'We’re at the mailbox.'] },
   { name: 'GAS STATION', need: 30, wiper: true, swerve: true, tox: 0.22, bee: 0.16, sp: [1.2, 0.7], hint: 'A PLUNGED BUG LEAVES A SPLAT. DON’T LAND ON IT<br>THE WIPER CLEANS THEM OFF', who: 'KIDS', q: 'Are we there yet?', a: 'I’m on the windshield.', done: ['MOM', 'Fill it up. And get down.', 'Nobody buy jerky.'], tool: 'SQUEEGEE', secret: 'WORLD’S BIGGEST FORK' },
   { name: 'THE HIGHWAY', need: 34, wiper: true, swerve: true, tox: 0.16, bee: 0.14, spider: 0.14, frog: true, sp: [1.1, 0.62], hint: 'SPIDERS WEB YOU. FROGS GRAB YOU.<br>PLUNGE THEM FIRST', who: 'KIDS', q: 'Dad, there’s a frog on the car.', a: 'There’s always a frog.', done: ['KIDS', 'Can we stop?', 'We stopped once. In June.'] },
+  { name: 'HAILSTORM', need: 4, wiper: false, hail: true, open: true, sp: [9, 9], hint: 'RED DOTS = HAIL IS COMING<br>GET BETWEEN THEM', who: 'KIDS', q: 'Is that hail?', a: 'It’s fine. It’s small.', done: ['MOM', 'Is the car okay?', 'The car’s fine. Ask about me.'] },
 ];
-const LATER = ['CAR WASH', 'CONSTRUCTION ZONE', 'THE STORM', 'NIGHT DRIVE', 'LOGGING ROAD', 'MOUNTAIN PASS', 'GRANDMA’S'];
+/** the hailstorm: each wave is a few volleys of red dots, then the ice comes down on them */
+const HAILW = [{ n: 6, warn: 2.4, vol: 1 }, { n: 9, warn: 2.0, vol: 1 }, { n: 10, warn: 1.7, vol: 2 }, { n: 12, warn: 1.4, vol: 3 }];
+const HR = 0.8;
+interface Hail { m: THREE.Mesh; ring: THREE.Mesh; st: THREE.Mesh; x: number; y: number; at: number }
+function crackTex() {
+  return canvasTex(128, 128, (g) => {
+    g.translate(64, 64); g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineCap = 'round';
+    for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + Math.random() * 0.5, r = 26 + Math.random() * 32; g.lineWidth = 1.5 + Math.random() * 2; g.beginPath(); g.moveTo(0, 0); const mx = Math.cos(a + 0.25) * r * 0.5, my = Math.sin(a + 0.25) * r * 0.5; g.lineTo(mx, my); g.lineTo(Math.cos(a) * r, Math.sin(a) * r); g.stroke(); }
+    const gr = g.createRadialGradient(0, 0, 1, 0, 0, 22); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(220,240,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 22, 0, 6.3); g.fill();
+  });
+}
+const LATER = ['CAR WASH', 'CONSTRUCTION ZONE', 'NIGHT DRIVE', 'LOGGING ROAD', 'MOUNTAIN PASS', 'GRANDMA’S'];
 const BACK: [string, string, string][] = [['KIDS', 'He’s back.', 'I never left.'], ['KIDS', 'Dad fell off.', 'Dad got back on.'], ['MOM', 'How many of those do you have?', 'Fewer.']];
 function toolTex() {
   return canvasTex(160, 160, (g) => {
@@ -274,6 +286,7 @@ html.road #lvSheet { display:none; }
 #rd .map .st.sec { background:#2f8a4f; color:#fff; min-height:36px; font-size:14px; cursor:default; }
 #rd .map .st.sec em { background:#fff; color:#2f8a4f; width:28px; height:28px; line-height:28px; margin-left:4px; }
 #rd .map .st.sec small { color:#ffe14a; }
+#rd.hail { background:linear-gradient(rgba(16,22,40,.5),rgba(30,40,62,.3)); }
 #rd .warn { position:absolute; left:50%; top:30%; transform:translate(-50%,-50%) rotate(-3deg); background:#ffd23c; color:#14122a; border:5px solid #14122a; border-radius:12px; padding:10px 20px 6px; font:400 clamp(34px,11vw,50px)/1 var(--slab); text-align:center; white-space:nowrap; box-shadow:0 6px 0 rgba(0,0,0,.35); opacity:0; pointer-events:none; }
 #rd .warn small { display:block; font:400 15px/1.4 var(--type); letter-spacing:.2em; }
 #rd .warn.on { opacity:1; animation:rdWarn .18s ease-in-out infinite alternate; }
@@ -297,7 +310,7 @@ function ensureCss() { if (document.getElementById('roadCss')) return; const st 
 
 type Phase = 'ready' | 'hang' | 'jump' | 'fall' | 'wiped' | 'over' | 'out';
 interface Thing { m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number }
-interface Mark { m: THREE.Mesh; t: number; life: number; kind: 'ring' | 'fog' | 'wave' | 'smear' }
+interface Mark { m: THREE.Mesh; t: number; life: number; kind: 'ring' | 'fog' | 'wave' | 'smear' | 'crack' }
 
 export class RoadTrip {
   scene = new THREE.Scene();
@@ -425,7 +438,9 @@ export class RoadTrip {
     this.target = HANG; this.cur = { ...HANG };
     this.swing(0);
     this.go('ready');
-    for (let i = 0; i < 3; i++) this.addBug(true);
+    this.hailClear(); this.hl.phase = 'calm'; this.hl.t = 0; this.hl.gap = 1.5; this.hl.wave = 0; this.hl.vol = 0;
+    this.el.classList.toggle('hail', !!LEVELS[this.lv].hail);
+    if (LEVELS[this.lv].hail) this.gripMax = GRIP * 2.4; else for (let i = 0; i < 3; i++) this.addBug(true);
     this.goalText();
   }
   private go(p: Phase) { this.phase = p; this.t = 0; }
@@ -541,7 +556,7 @@ export class RoadTrip {
       this.host.audio.plungeOn(0.5); this.host.vibrate(12);
       const web = this.popJ ? undefined : this.things.find((k) => k.sp === 'spider' && this.live(k) && Math.hypot(k.x - j.cx, k.y - j.cy) < 1.6);
       if (web) { this.stuckT = 1.5; this.grip = 0; this.gripMax = GRIP * 1.9; this.chain = 0; this.setChain(); this.say(['Web. Great.', 'I’m in the web.', 'He planned this.'][Math.floor(Math.random() * 3)], 1.4); this.host.audio.rubberSqueak(0.4); this.host.vibrate(40); }
-      else if (!this.popJ) { if (this.chain >= 6 && Math.random() < 0.3) this.say(['Meant to do that.', 'Glass. Nice.', 'Still counts.', 'Nobody saw that.'][Math.floor(Math.random() * 4)], 1.3); this.chain = 0; this.setChain(); this.gripMax = GRIP * 0.55; }
+      else if (!this.popJ) { if (this.chain >= 6 && Math.random() < 0.3) this.say(['Meant to do that.', 'Glass. Nice.', 'Still counts.', 'Nobody saw that.'][Math.floor(Math.random() * 4)], 1.3); this.chain = 0; this.setChain(); this.gripMax = LEVELS[this.lv].hail ? GRIP * 2.4 : GRIP * 0.55; }
    // bare glass: it barely holds
     }
     if (Math.random() < 0.14) this.smooshT = 0;
@@ -590,7 +605,7 @@ export class RoadTrip {
     if (this.smooshT >= 0) this.smooshT += dt;
     const playing = this.phase === 'hang' || this.phase === 'jump' || this.phase === 'fall';
     if (playing) { this.time += dt; this.spawnStep(dt); this.chatStep(dt); }
-    this.worldStep(dt); this.wiperStep(dt, playing); this.swerveStep(dt, playing);
+    this.worldStep(dt); this.wiperStep(dt, playing); this.swerveStep(dt, playing); this.hailStep(dt, playing);
     // everything on the glass slides down
     for (let i = this.things.length - 1; i >= 0; i--) {
       const k = this.things[i]; if (this.phase !== 'ready') k.y -= k.v * dt;
@@ -802,6 +817,7 @@ export class RoadTrip {
     }
   }
   private goalText() {
+    if (LEVELS[this.lv].hail) { const g = this.ui.goal; g.classList.remove('bad'); g.classList.toggle('near', this.got === 3); g.textContent = this.got >= 4 ? 'HAILSTORM' : `WAVE ${this.got + 1} OF 4`; this.hudDraw(); return; }
     const n = this.bugs(), g = this.ui.goal;
     g.classList.toggle('bad', n >= MAXB - 3);
     const left = LEVELS[this.lv].need - this.got; g.classList.toggle('near', left <= 5 && left > 0 && n < MAXB - 3);
@@ -870,10 +886,10 @@ export class RoadTrip {
   }
   showMap() {
     this.reset(); this.onMap = true; this.ui.ready.classList.add('hide'); this.ui.hint.classList.add('hide'); this.ui.over.classList.remove('on');
-    const s = this.save, open = (i: number) => i === 0 || s.beaten.includes(i - 1);
+    const s = this.save, open = (i: number) => i === 0 || !!LEVELS[i].open || s.beaten.includes(i - 1);
     let h = `<h2>THE ROAD TRIP</h2><div class="tot">BUGS <b>${s.bugs}</b> · SPARE PLUNGERS <b>${s.spare}</b>${s.tools.length ? '<br>TOOLS <b>' + s.tools.join(', ') + '</b>' : ''}<br>NEXT SPARE AT <b>${(Math.floor(s.bugs / 100) + 1) * 100}</b> BUGS</div>`;
     LEVELS.forEach((v, i) => {
-      h += open(i) ? `<button class="st ${s.beaten.includes(i) ? 'ok' : 'go'}" data-i="${i}"><em>${i + 1}</em><span>${v.name}</span><small>${s.beaten.includes(i) ? 'BEATEN ✓' : 'GO'}</small></button>` : `<div class="st no"><em>${i + 1}</em><span>${v.name}</span><small>BEAT STOP ${i} FIRST</small></div>`;
+      h += open(i) ? `<button class="st ${s.beaten.includes(i) ? 'ok' : 'go'}" data-i="${i}"><em>${i + 1}</em><span>${v.name}</span><small>${s.beaten.includes(i) ? 'BEATEN ✓' : v.open ? 'NEW · TRY IT' : 'GO'}</small></button>` : `<div class="st no"><em>${i + 1}</em><span>${v.name}</span><small>BEAT STOP ${i} FIRST</small></div>`;
       if (v.secret && s.secrets.includes(v.secret)) h += `<div class="st sec"><em>?</em><span>${v.secret}</span><small>FOUND · SOON</small></div>`;
     });
     LATER.forEach((n, i) => { h += `<div class="st no"><em>${i + LEVELS.length + 1}</em><span>${n}</span><small>COMING SOON</small></div>`; });
@@ -882,6 +898,7 @@ export class RoadTrip {
   startLevel(i: number) { this.lv = Math.max(0, Math.min(LEVELS.length - 1, i)); this.reset(); }
   private spawnStep(dt: number) {
     if (this.stopT > 0) { this.stopT -= dt; if (this.stopT <= 0) this.ui.stop.classList.remove('on'); }
+    if (LEVELS[this.lv].hail) return;
     this.spawnT -= dt; if (this.spawnT > 0) return;
     const v = LEVELS[this.lv], d = Math.min(1, this.got / v.need);
     this.spawnT = THREE.MathUtils.lerp(v.sp[0], v.sp[1], d) * (0.8 + Math.random() * 0.4);
@@ -962,6 +979,63 @@ export class RoadTrip {
     // the cup and his head and chest count; his swinging hips and legs get a pass, so a big swing never feels like a cheap hit
     const pts: [number, number, number][] = [[this.ax, this.ay, CUP * 0.42], [this.ax + sx * L * 0.6, this.ay - cy * L * 0.6, 0.3]];
     return this.things.some((k) => k.kind === 'wide' && pts.some(([px, py, r]) => this.overlap(k, px, py, r)));
+  }
+  // ---- the hailstorm ----
+  hl = { phase: 'calm' as 'calm' | 'warn', t: 0, gap: 1.5, wave: 0, vol: 0, dots: [] as Hail[], safe: { x: 0, y: 0 } };
+  private crackT: THREE.Texture | null = null;
+  private hailClear() { for (const d of this.hl.dots) { this.layer.remove(d.m); this.layer.remove(d.ring); this.layer.remove(d.st); } this.hl.dots = []; }
+  /** red dots go down all over the glass. One gap is always big enough for him, and it is never where he is now */
+  private hailVolley() {
+    const h = this.hl, W = HAILW[Math.min(h.wave, 3)], gw = this.gw, gh = this.gh;
+    const cx = this.phase === 'hang' ? this.ax : this.x, cy = this.phase === 'hang' ? this.ay : this.y + L;
+    const sy0 = -gh + L + 0.9 + this.dashH, sy1 = gh - 2; let S = { x: 0, y: 0 };
+    for (let i = 0; i < 40; i++) { S = { x: (Math.random() * 2 - 1) * (gw - 1.3), y: sy0 + Math.random() * (sy1 - sy0) }; if (Math.hypot(S.x - cx, S.y - cy) > 2.6) break; }
+    h.safe = S;
+    const ok = (x: number, y: number, pts: { x: number; y: number }[]) => Math.hypot(x - S.x, y - S.y) > HR + 0.62 && Math.hypot(x - S.x, y - (S.y - L * 0.6)) > HR + 0.6 && pts.every((q) => Math.hypot(x - q.x, y - q.y) > 1.5);
+    const pts: { x: number; y: number }[] = [{ x: THREE.MathUtils.clamp(cx, -gw + 0.6, gw - 0.6), y: cy - 0.3 }];   // the first one is always on him: staying put never works
+    for (let n = 1; n < W.n; n++) for (let i = 0; i < 60; i++) { const x = (Math.random() * 2 - 1) * (gw - 0.5), y = -gh + this.dashH + 0.7 + Math.random() * (2 * gh - this.dashH - 2); if (ok(x, y, pts)) { pts.push({ x, y }); break; } }
+    for (const q of pts) {
+      const m = new THREE.Mesh(new THREE.CircleGeometry(HR, 36), new THREE.MeshBasicMaterial({ color: 0xff2a1c, transparent: true, opacity: 0.4, depthWrite: false, depthTest: false, toneMapped: false })); m.position.set(q.x, q.y, GZ + 0.008); m.renderOrder = 5; m.scale.setScalar(0.01);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(HR * 0.9, HR, 44), new THREE.MeshBasicMaterial({ color: 0xff5040, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, toneMapped: false })); ring.position.set(q.x, q.y, GZ + 0.009); ring.renderOrder = 5;
+      const st = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3, 1), new THREE.MeshBasicMaterial({ color: 0xf2f8ff, toneMapped: false })); st.visible = false;
+      this.layer.add(m, ring, st); h.dots.push({ m, ring, st, x: q.x, y: q.y, at: W.warn + Math.random() * 0.45 });
+    }
+    h.phase = 'warn'; h.t = 0; this.host.vibrate(30);
+    for (let i = 0; i < 3; i++) this.host.audio.tone('square', 660, 660, 0.07, 0.1, i * 0.16);
+  }
+  private hailStep(dt: number, playing: boolean) {
+    const h = this.hl; if (!LEVELS[this.lv].hail) return;
+    if (!playing) { if (h.dots.length && this.phase !== 'ready') this.hailClear(); return; }
+    h.t += dt;
+    if (h.phase === 'calm') { if (h.t > h.gap) this.hailVolley(); return; }
+    const W = HAILW[Math.min(h.wave, 3)];
+    for (let i = h.dots.length - 1; i >= 0; i--) {
+      const d = h.dots[i], left = d.at - h.t, u = Math.max(0, 1 - h.t / d.at);
+      d.m.scale.setScalar(Math.min(1, h.t / 0.18)); (d.m.material as THREE.MeshBasicMaterial).opacity = 0.34 + 0.16 * Math.sin(h.t * (8 + 10 * (1 - u))) + 0.25 * (1 - u);
+      d.ring.scale.setScalar(1 + u * 0.6);
+      if (left < 0.32) { const e = 1 - Math.max(0, left) / 0.32; d.st.visible = true; d.st.position.set(d.x * (0.4 + 0.6 * e), d.y + (1 - e) * 5, GZ - (1 - e) * 26); d.st.rotation.x += dt * 9; }
+      if (left > 0) continue;
+      // it lands
+      this.layer.remove(d.m); this.layer.remove(d.ring); this.layer.remove(d.st); h.dots.splice(i, 1);
+      if (!this.crackT) this.crackT = crackTex();
+      const cm = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.crackT, transparent: true, depthWrite: false, toneMapped: false })); cm.scale.setScalar(HR * 2.5); cm.rotation.z = Math.random() * 6.28; cm.position.set(d.x, d.y, GZ + 0.012); cm.renderOrder = 6; this.layer.add(cm); this.marks.push({ m: cm, t: 0, life: 1.5, kind: 'crack' });
+      this.shake = Math.max(this.shake, 0.14); this.host.audio.tone('triangle', 1300 + Math.random() * 700, 260, 0.07, 0.3); this.host.audio.tone('square', 130, 60, 0.05, 0.16); this.host.vibrate(12);
+      const hang = this.phase === 'hang', sx = Math.sin(this.th), cy = Math.cos(this.th);
+      const body: [number, number][] = hang ? [[this.ax, this.ay], [this.ax + sx * L * 0.6, this.ay - cy * L * 0.6]] : [[this.x, this.y + L], [this.x, this.y + L * 0.4]];
+      if (body.some(([px, py]) => Math.hypot(px - d.x, py - d.y) < HR + 0.14)) {
+        this.hailClear(); h.phase = 'calm'; h.t = 0; h.gap = 1.6; h.vol = 0; this.x = hang ? this.ax : this.x; this.y = hang ? this.ay - L : this.y; this.wipe();
+        if (Math.random() < 0.5) { const q = [['KIDS', 'It got Dad.'], ['MOM', 'Was that the roof or him?'], ['KIDS', 'That one was golf ball.']][Math.floor(Math.random() * 3)]; this.carSay(q[0], q[1], '', 1.8); }
+        return;
+      }
+    }
+    if (h.dots.length) return;
+    // that volley missed him
+    h.phase = 'calm'; h.t = 0; h.vol++;
+    if (h.vol < W.vol) { h.gap = 0.4; return; }
+    h.vol = 0; h.wave++; this.got++; this.score++; h.gap = 2.3; this.goalText(); this.host.audio.magic();
+    if (this.got >= 4) { this.target = HANG; this.poseK = 10; this.win(); return; }
+    this.banner(['IT’S GETTING WORSE', 'BIGGER ONES NOW', 'LAST ONE. PROBABLY.'][this.got - 1], `WAVE ${this.got + 1} OF 4`, 1.7);
+    if (this.got === 1) this.carSay('KIDS', 'Dad, is it over?', 'It’s never over.', 3); else if (this.got === 3) this.carSay('MOM', 'Should I pull over?', 'Now you ask.', 3);
   }
   private wipeX = 0;
   private wipe(side = 0) {
