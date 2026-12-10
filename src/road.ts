@@ -67,6 +67,7 @@ const CHAT: [string, string, string][] = [
   ['KIDS', 'Was it like this when you were a kid?', 'We didn’t have windshields. We had bugs.'],
   ['MOM', 'Are you coming back in?', 'Eventually. Leave a window.'],
 ];
+const YUM = ['That’s supper.', 'Protein.', 'Sorry, Gary.', 'Juicy.', 'He had a family. So do I.', 'That one waved.', 'Crunchy.', 'Don’t tell the kids.', 'Smells like chicken.'];
 const WIPER_SAY: [string, string][] = [['MOM', 'Sorry! Wrong lever.'], ['KIDS', 'I pressed a button.'], ['KIDS', 'What does this one do?'], ['MOM', 'Was that me?']];
 const STOP_SAY: [string, string, string][] = [
   ['MOM', 'Fill it up. And get down.', 'Nobody buy jerky.'],
@@ -75,12 +76,12 @@ const STOP_SAY: [string, string, string][] = [
   ['KIDS', 'Can we go in the maze?', 'I’m already lost.'],
   ['MOM', 'Don’t tell Grandma.', 'She’s watching from the window.'],
 ];
-const MAXB = 10; const FLYT = 0.8;   // how long a bug takes to come out of the distance and hit the glass   // this many bugs on the glass and nobody can see the road
+const MAXB = 8; const FLYT = 0.8;   // how long a bug takes to come out of the distance and hit the glass   // this many bugs on the glass and nobody can see the road
 interface Level { name: string; need: number; wiper: boolean; tox?: number; sp: [number, number]; hint: string; who: string; q: string; a: string; done: [string, string, string]; tool?: string; secret?: string }
 /** the stops of the trip: each one is a level with a finish line, and each adds one new thing */
 const LEVELS: Level[] = [
-  { name: 'THE DRIVEWAY', need: 20, wiper: false, sp: [1.0, 0.62], hint: 'FLICK ONTO THE BUGS', who: 'MOM', q: 'We haven’t left the driveway.', a: 'I’m warming up.', done: ['KIDS', 'Are we there yet?', 'We’re at the mailbox.'] },
-  { name: 'GAS STATION', need: 40, wiper: true, tox: 0.24, sp: [0.85, 0.45], hint: 'PLUNGE THE BUGS, NOT THE PURPLE GOO<br>TAP WHEN THE WIPER COMES', who: 'KIDS', q: 'Are we there yet?', a: 'I’m on the windshield.', done: ['MOM', 'Fill it up. And get down.', 'Nobody buy jerky.'], tool: 'SQUEEGEE', secret: 'WORLD’S BIGGEST FORK' },
+  { name: 'THE DRIVEWAY', need: 16, wiper: false, sp: [1.35, 0.95], hint: 'FLICK ONTO THE BUGS', who: 'MOM', q: 'We haven’t left the driveway.', a: 'I’m warming up.', done: ['KIDS', 'Are we there yet?', 'We’re at the mailbox.'] },
+  { name: 'GAS STATION', need: 30, wiper: true, tox: 0.26, sp: [1.2, 0.7], hint: 'PLUNGE THE BUGS, NOT THE GREEN GOO<br>TAP WHEN THE WIPER COMES', who: 'KIDS', q: 'Are we there yet?', a: 'I’m on the windshield.', done: ['MOM', 'Fill it up. And get down.', 'Nobody buy jerky.'], tool: 'SQUEEGEE', secret: 'WORLD’S BIGGEST FORK' },
 ];
 const LATER = ['THE HIGHWAY', 'CAR WASH', 'CONSTRUCTION ZONE', 'THE STORM', 'NIGHT DRIVE', 'LOGGING ROAD', 'MOUNTAIN PASS', 'GRANDMA’S'];
 const BACK: [string, string, string][] = [['KIDS', 'He’s back.', 'I never left.'], ['KIDS', 'Dad fell off.', 'Dad got back on.'], ['MOM', 'How many of those do you have?', 'Fewer.']];
@@ -172,8 +173,6 @@ function wideTex(i: number) {
 function smallTex(i: number) {
   const t = canvasTex(192, 192, (g) => {
     g.clearRect(0, 0, 192, 192); const k = i % SMALL, O = '#14122a';
-    // where it hit: a small pale splat under the bug
-    g.fillStyle = 'rgba(214,240,122,.85)'; g.beginPath(); for (let a = 0; a < 6.283; a += 0.3) { const r = 70 + Math.sin(a * 6 + k * 2) * 14; g.lineTo(96 + Math.cos(a) * r, 100 + Math.sin(a) * r); } g.closePath(); g.fill();
     g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = O; g.lineWidth = 7;
     const legs = (y0: number, n = 3) => { g.lineWidth = 6; for (let j = 0; j < n; j++) for (const sx of [-1, 1]) { g.beginPath(); g.moveTo(96 + sx * 34, y0 + j * 24); g.lineTo(96 + sx * 66, y0 - 10 + j * 30); g.lineTo(96 + sx * 76, y0 + 6 + j * 30); g.stroke(); } g.lineWidth = 7; };
     const wings = (c: string, w = 40, h = 22, y = 84, a = 0.6) => { g.fillStyle = c; for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(96 + sx * 46, y, w, h, sx * a, 0, 7); g.fill(); g.stroke(); } };
@@ -190,14 +189,14 @@ function smallTex(i: number) {
   });
   t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
 }
-/** the stuff a plunger must not touch: purple goo, bubbling. Only the wiper (or a squeegee) gets it off */
+/** the stuff a plunger must not touch: green goo, bubbling. Only the wiper (or a squeegee) gets it off */
 function toxTex() {
   return canvasTex(192, 192, (g) => {
-    g.clearRect(0, 0, 192, 192); const O = '#2a0f3a';
+    g.clearRect(0, 0, 192, 192); const O = '#12300c';
     const blob = (r0: number, c: string, st: boolean) => { g.fillStyle = c; g.beginPath(); for (let a = 0; a < 6.283; a += 0.22) { const r = r0 + Math.sin(a * 5) * r0 * 0.2 + Math.cos(a * 3 + 1) * r0 * 0.12; g.lineTo(96 + Math.cos(a) * r, 92 + Math.sin(a) * r); } g.closePath(); g.fill(); if (st) { g.strokeStyle = O; g.lineWidth = 7; g.lineJoin = 'round'; g.stroke(); } };
-    blob(62, '#9a35d6', true); blob(44, '#b95cf0', false);
-    g.fillStyle = '#9a35d6'; g.strokeStyle = O; g.lineWidth = 6; for (const [x, w, h] of [[66, 12, 44], [104, 14, 58], [134, 10, 30]]) { rr(g, x - w / 2, 120, w, h, w / 2); g.fill(); g.stroke(); }
-    g.fillStyle = '#b6ff3c'; for (const [x, y, r] of [[70, 74, 13], [112, 62, 9], [118, 104, 11], [84, 108, 7]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.lineWidth = 4; g.stroke(); }
+    blob(62, '#58c41f', true); blob(44, '#8fe83a', false);
+    g.fillStyle = '#58c41f'; g.strokeStyle = O; g.lineWidth = 6; for (const [x, w, h] of [[66, 12, 44], [104, 14, 58], [134, 10, 30]]) { rr(g, x - w / 2, 120, w, h, w / 2); g.fill(); g.stroke(); }
+    g.fillStyle = '#eaffb0'; for (const [x, y, r] of [[70, 74, 13], [112, 62, 9], [118, 104, 11], [84, 108, 7]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.lineWidth = 4; g.stroke(); }
     g.strokeStyle = 'rgba(182,255,60,.9)'; g.lineWidth = 5; g.lineCap = 'round'; for (const x of [58, 96, 134]) { g.beginPath(); g.moveTo(x, 26); g.quadraticCurveTo(x - 10, 16, x, 6); g.stroke(); }
   });
 }
@@ -421,7 +420,7 @@ export class RoadTrip {
     this.target = HANG; this.cur = { ...HANG };
     this.swing(0);
     this.go('ready');
-    for (let i = 0; i < 5; i++) this.addBug(true);
+    for (let i = 0; i < 3; i++) this.addBug(true);
     this.goalText();
   }
   private go(p: Phase) { this.phase = p; this.t = 0; }
@@ -510,7 +509,7 @@ export class RoadTrip {
     const bug = this.things.find((k) => k.kind !== 'wide' && this.live(k) && Math.hypot(k.x - j.cx, k.y - j.cy) < (k.kind === 'tox' ? 0.95 : 0.8));
     if (bug && bug.kind === 'tox' && !this.sq()) {
       // goo: the cup will not hold on that. He slides off
-      this.host.audio.smoosh(); this.host.vibrate(40); this.shake = 0.2; this.say(['Ew.', 'Nope. Purple.', 'That’s not a bug.', 'Sticky. Wrong sticky.'][Math.floor(Math.random() * 4)], 1.1); this.chain = 0; this.setChain();
+      this.host.audio.smoosh(); this.host.vibrate(40); this.shake = 0.2; this.say(['Ew.', 'Nope. Green.', 'That’s not a bug.', 'Sticky. Wrong sticky.'][Math.floor(Math.random() * 4)], 1.1); this.chain = 0; this.setChain();
       this.x = j.x1; this.y = j.y1; this.vy = 1; this.vx = (j.x1 - j.x0) * 0.4; this.target = FLY; this.poseK = 10; this.go('fall'); return;
     }
     if (bug) {
@@ -521,7 +520,8 @@ export class RoadTrip {
       if (this.chain % 5 === 0) { this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); this.shake = 0.3; }
       this.gripMax = GRIP; this.hitStop = 0.05; this.camPunch = 1.5; this.shake = 0.1 + Math.min(0.14, this.chain * 0.02);
       const c = Math.min(this.chain, 10);
-      this.host.audio.plungeOn(1); this.host.audio.tone('sine', 260 + c * 60, 520 + c * 90, 0.13, 0.22); this.host.vibrate(20 + c * 3);
+      this.host.audio.plungeOn(0.7); if (bug.kind === 'small') this.host.audio.slurp(1 + c * 0.06); this.host.vibrate(20 + c * 3);
+      if (bug.kind === 'small' && ++this.yumN >= this.yumAt) { this.yumN = 0; this.yumAt = 7 + Math.floor(Math.random() * 6); this.say(YUM[this.yumI++ % YUM.length], 1.5); }
       this.addMark('wave', this.ax, this.ay);
       this.setChain();
       if (this.chain === 12) this.carSay('KIDS', 'Okay, that was cool.', 'Thank you.');
@@ -596,7 +596,7 @@ export class RoadTrip {
           if (k.fly && k.born - dt < k.fly) this.splat(k);
           const u = Math.min(1, (k.born - (k.fly || 0)) / 0.16); k.m.position.x = k.x; k.m.position.z = GZ - 0.02; k.m.scale.setScalar(1 + 0.7 * (1 - u) * Math.cos(u * 4));
           if (k.kind === 'tool' && u >= 1) { k.m.scale.setScalar(1 + 0.1 * Math.sin(k.born * 7)); k.m.rotation.z = 0.15 * Math.sin(k.born * 3); }
-          if (k.kind === 'tox') k.m.scale.setScalar((1 + 0.7 * (1 - u) * Math.cos(u * 4)) * (1 + 0.05 * Math.sin(k.born * 5)));
+          if (k.kind === 'tox') { const b = 1 + 0.9 * (1 - u) * Math.cos(u * 4), w = 0.11 * Math.sin(k.born * 6); k.m.scale.set(b * (1 + w), b * (1 - w) * (1 + 0.04 * Math.sin(k.born * 2.3)), 1); k.m.rotation.z = 0.08 * Math.sin(k.born * 3.1); }
           if (k.walk && this.phase !== 'ready') { k.x += k.walk * dt; if (Math.abs(k.x) > this.gw - 0.9) k.walk = -k.walk; k.m.rotation.z = (k.walk > 0 ? -1.57 : 1.57) + Math.sin(k.born * 14) * 0.12; }
         }
       }
@@ -698,7 +698,7 @@ export class RoadTrip {
     (this.ui.hud.querySelector('.lives') as HTMLElement).innerHTML = [0, 1, 2].map((i) => `<span class="pl${i < this.lives ? '' : ' gone'}"></span>`).join('') + (this.save.spare ? ` +${this.save.spare}` : '');
     (this.ui.hud.querySelector('.bugs') as HTMLElement).textContent = 'BUGS ' + this.save.bugs;
   }
-  private barGot = 0;
+  private barGot = 0; private yumN = 0; private yumAt = 4; private yumI = Math.floor(Math.random() * 9);
   private banner(small: string, big: string, secs = 1.6) { this.ui.stop.innerHTML = `<small>${small}</small>${big}`; this.ui.stop.classList.add('on'); this.stopT = secs; }
   /** every bug is a coin: a hundred of them buys a spare plunger */
   private addBugCoin() {
@@ -709,7 +709,7 @@ export class RoadTrip {
     const name = LEVELS[this.lv].tool!; if (!this.save.tools.includes(name)) this.save.tools.push(name); store(this.save);
     this.banner('DAD FOUND THE', name + '!', 2.2); this.host.audio.magic(); this.host.vibrate(80); this.hitStop = 0.25; this.camPunch = 2;
     this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on');
-    this.carSay('MOM', 'So we DID own a squeegee.', 'Now the purple stuff is mine.', 3.2);
+    this.carSay('MOM', 'So we DID own a squeegee.', 'Now the green stuff is mine.', 3.2);
   }
   private pickSecret() {
     const name = LEVELS[this.lv].secret!; if (!this.save.secrets.includes(name)) this.save.secrets.push(name); store(this.save);
