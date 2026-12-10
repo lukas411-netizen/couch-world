@@ -41,10 +41,54 @@ const LINES = [
   'I had the right of way.',
   'I can see our house from here. I miss it.',
   'Five more miles.',
+  'Of all the tools. I know.',
+  'The plunger held. I didn’t.',
+  'Put it back in the bathroom. Don’t wash it.',
   'Nobody touch the washer fluid.',
   'This is still better than the middle seat.',
 ];
 const WIDE = 4, SMALL = 8;
+/** the family in the car, and what Dad says back through the glass */
+const CHAT: [string, string, string][] = [
+  ['MOM', 'Is that the bathroom plunger?', 'It’s the only plunger.'],
+  ['IRIS', 'Why a plunger?', 'It was by the door.'],
+  ['MOM', 'We own a squeegee.', 'We own a lot of things.'],
+  ['LULU', 'Did you wash it first?', 'Don’t ask me that.'],
+  ['MOM', 'There’s a ladder in the garage.', 'I’ve got a plunger.'],
+  ['IRIS', 'Is that the upstairs one?', 'Downstairs.'],
+  ['LULU', 'Ew.', 'Yeah.'],
+  ['MOM', 'That goes back in the bathroom.', 'It’s seen things. It needs this.'],
+  ['IRIS', 'Other dads have a scraper.', 'Other dads fall off.'],
+  ['MOM', 'I’m buying a new plunger.', 'This one has a job now.'],
+  ['LULU', 'It’s kissing the window.', 'It’s working, Lulu.'],
+  ['MOM', 'People are staring.', 'They’ve never seen it done right.'],
+  ['LULU', 'Dad’s on the car again.', 'I’m on the glass. There’s a difference.'],
+  ['IRIS', 'Who’s driving?', 'Don’t worry about it.'],
+  ['MOM', 'You missed one.', 'I’m aware.'],
+  ['IRIS', 'Can Dad hear us?', 'Unfortunately.'],
+  ['LULU', 'I have to pee.', 'So do I. I have bigger problems.'],
+  ['MOM', 'The wipers work, you know.', 'They work on me.'],
+  ['IRIS', 'Dad, you’re blocking the view.', 'I am the view.'],
+  ['LULU', 'A bug looked at me.', 'It’s looking at all of us.'],
+  ['MOM', 'Did you pack the charger?', 'Not a great time.'],
+  ['IRIS', 'Is this Dad’s job?', 'Apparently.'],
+  ['LULU', 'Can I have a turn?', 'No.'],
+  ['MOM', 'You could have used a rag.', 'I had a plunger.'],
+  ['IRIS', 'Are we there yet?', 'I’m ahead of you. Ask me.'],
+  ['MOM', 'Wave to the nice people.', 'They’re filming.'],
+  ['LULU', 'Dad, what’s that one?', 'It was a moth.'],
+  ['MOM', 'Is this covered by insurance?', 'I’m not asking.'],
+  ['IRIS', 'Mom says five more minutes.', 'That’s my line.'],
+  ['LULU', 'Your shirt’s untucked.', 'Thank you, Lulu.'],
+];
+const WIPER_SAY: [string, string][] = [['MOM', 'Sorry! Wrong lever.'], ['LULU', 'I pressed a button.'], ['IRIS', 'What does this one do?'], ['MOM', 'Was that me?'], ['LULU', 'Again!']];
+const STOP_SAY: [string, string, string][] = [
+  ['MOM', 'Fill it up. And get down.', 'Nobody buy jerky.'],
+  ['IRIS', 'It’s just a fork.', 'It’s the biggest one.'],
+  ['MOM', 'It has a pool.', 'It has a pool-shaped area.'],
+  ['LULU', 'Can we go in the maze?', 'I’m already lost.'],
+  ['MOM', 'Don’t tell Grandma.', 'She’s watching from the window.'],
+];
 const MAXB = 12;   // this many bugs on the glass and nobody can see the road
 const STOPS = ['GAS STATION', 'WORLD’S BIGGEST FORK', 'MOTEL', 'CORN MAZE', 'GRANDMA’S'];   // how many wide things and small things there are pictures for
 
@@ -183,6 +227,12 @@ html.road #lvSheet { display:none; }
 #rd .over .t.on { opacity:1; animation:rdPulse 0.8s ease-in-out infinite alternate; }
 #rd .say { position:absolute; max-width:min(60vw,220px); background:#fbf8f0; color:#231a1a; border-radius:12px; padding:7px 11px 8px; font:400 15px/1.2 var(--type); box-shadow:0 4px 0 rgba(0,0,0,.25); transform:translate(-50%,-100%); opacity:0; transition:opacity .12s; pointer-events:none; }
 #rd .say.on { opacity:1; }
+#rd .car { position:absolute; left:50%; bottom:calc(74px + env(safe-area-inset-bottom)); max-width:min(84vw,330px); width:max-content; transform:translate(-50%,10px); background:#231a1a; color:#fbf8f0; border:2px solid #fbf8f0; border-radius:12px; padding:8px 13px 9px; font:400 16px/1.25 var(--type); box-shadow:0 4px 0 rgba(0,0,0,.3); opacity:0; transition:opacity .15s, transform .15s; pointer-events:none; }
+#rd .car.on { opacity:1; transform:translate(-50%,0); }
+#rd .car b { font:800 10px/1 'Nunito',system-ui,sans-serif; letter-spacing:.12em; color:#ffd23c; margin-right:7px; }
+#rd .chain { position:absolute; left:50%; top:calc(118px + env(safe-area-inset-top)); transform:translateX(-50%) rotate(-4deg); font:400 30px/1 var(--slab); color:#ffd23c; -webkit-text-stroke:3px #14122a; paint-order:stroke; pointer-events:none; opacity:0; }
+#rd .chain.on { opacity:1; animation:rdChain .18s ease-out; }
+@keyframes rdChain { from { transform:translateX(-50%) rotate(-4deg) scale(1.7); } to { transform:translateX(-50%) rotate(-4deg) scale(1); } }
 #rd .flash { position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; }
 #rd .flash.on { animation:rdFlash .2s ease-out; }
 @keyframes rdFlash { from { opacity:.5; } to { opacity:0; } }
@@ -257,12 +307,12 @@ export class RoadTrip {
     const el = document.createElement('div'); el.id = 'rd'; el.className = 'off';
     el.innerHTML = `<div class="flash"></div><button class="quit" aria-label="Go home">✕</button>
       <div class="score">0</div><div class="goal"></div><div class="stop"></div>
-      <div class="ready"><span class="tag">PLUNGER GAME · TEST 4</span><h2>ROAD TRIP</h2><div class="mom"><b>KIDS</b> Are we there yet?<br><b>DAD</b> I’m on the windshield.</div></div>
+      <div class="ready"><span class="tag">PLUNGER GAME · TEST 4</span><h2>ROAD TRIP</h2><div class="mom"><b>MOM</b> Why do you have the plunger?<br><b>DAD</b> I’m on the windshield.</div></div>
       <div class="hint">FLICK ONTO THE BUGS<br>TAP TO DODGE THE WIPER</div>
       <div class="over"><div class="k">BUGS PLUNGED</div><div class="n">0</div><div class="b">BEST 0</div><div class="q"><b>DAD</b><span></span></div><div class="t">TAP TO GO AGAIN</div></div>
-      <div class="say"></div>`;
+      <div class="say"></div><div class="car"></div><div class="chain"></div>`;
     document.documentElement.appendChild(el); this.el = el;
-    for (const k of ['flash', 'quit', 'score', 'goal', 'stop', 'ready', 'hint', 'over', 'say']) this.ui[k] = el.querySelector('.' + k) as HTMLElement;
+    for (const k of ['flash', 'quit', 'score', 'goal', 'stop', 'ready', 'hint', 'over', 'say', 'car', 'chain']) this.ui[k] = el.querySelector('.' + k) as HTMLElement;
     this.ui.quit.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.ui.quit.addEventListener('click', (e) => { e.stopPropagation(); if (this.active) this.finish(); });
     // one thumb: a flick sends him that way (a longer flick = farther, up to MAXD), a plain tap pops him straight out of the glass and back
@@ -300,7 +350,7 @@ export class RoadTrip {
     for (const k of this.marks) this.layer.remove(k.m); this.marks = [];
     this.ax = 0; this.ay = -1; this.th = -0.3; this.w = 0; this.grip = 0; this.z = 0; this.vy = 0; this.vx = 0; this.tilt = 0;
     this.wp.phase = 'rest'; this.wp.dir = 1; this.wp.ang = 0.07; this.wp.next = 8; this.wp.t = 0;
-    this.chain = 0; this.got = 0; this.stop = 0; this.need = 10; this.gripMax = GRIP; this.blind = false;
+    this.chain = 0; this.got = 0; this.stop = 0; this.need = 10; this.gripMax = GRIP; this.blind = false; this.chatT = 3; this.reply = null; this.ui.car?.classList.remove('on'); this.ui.chain?.classList.remove('on');
     this.score = 0; this.time = 0; this.spawnT = 0.8; this.next = null; this.hitStop = 0; this.shake = 0; this.smooshT = -1; this.squash = 0; this.squashV = 0;
     this.ui.score.textContent = '0'; this.ui.score.style.opacity = '0';
     this.ui.ready.classList.remove('hide'); this.ui.hint.classList.remove('hide');
@@ -386,7 +436,7 @@ export class RoadTrip {
     const hit = this.things.find((k) => k.kind === 'wide' && this.overlap(k, j.cx, j.cy, CUP * 0.5));
     this.x = j.x1; this.y = j.y1;
     if (hit) {
-      this.host.audio.thonk(); this.host.vibrate(25); this.shake = 0.15; this.say('Taken.', 0.7); this.chain = 0;
+      this.host.audio.thonk(); this.host.vibrate(25); this.shake = 0.15; this.say('Taken.', 0.7); this.chain = 0; this.setChain();
       this.vy = 1.5; this.vx = (j.x1 - j.x0) * 0.6; this.target = FLY; this.poseK = 10; this.go('fall'); return;
     }
     this.ax = j.cx; this.ay = j.cy;
@@ -403,11 +453,16 @@ export class RoadTrip {
       const c = Math.min(this.chain, 10);
       this.host.audio.plungeOn(1); this.host.audio.tone('sine', 260 + c * 60, 520 + c * 90, 0.13, 0.22); this.host.vibrate(20 + c * 3);
       this.addMark('wave', this.ax, this.ay);
-      if (this.chain >= 2) this.say('x' + this.chain, 0.5);
+      this.setChain();
+      if (this.chain === 5) this.carSay('LULU', 'Do it again!');
+      else if (this.chain === 10) this.carSay('IRIS', 'Okay, that was cool.', 'Thank you.');
+      else if (this.chain === 16) this.carSay('MOM', '…Fine. That was good.', 'Write that down.');
+      else if (this.chain === 24) this.carSay('LULU', 'Dad is a superhero.', 'Dad is tired.');
       if (this.got >= this.need) this.reachStop(); else this.goalText();
     } else {
       this.host.audio.plungeOn(0.5); this.host.vibrate(12);
-      if (!this.popJ) { this.chain = 0; this.gripMax = GRIP * 0.55; }   // bare glass: it barely holds
+      if (!this.popJ) { if (this.chain >= 4 && Math.random() < 0.6) this.say(['Meant to do that.', 'Glass. Nice.', 'Still counts.', 'Nobody saw that.'][Math.floor(Math.random() * 4)], 1.3); this.chain = 0; this.setChain(); this.gripMax = GRIP * 0.55; }
+      else if (this.wp.phase === 'rest' && Math.random() < 0.5) this.say(['Every time.', 'Not today.', 'I saw that, Lulu.'][Math.floor(Math.random() * 3)], 1.3);   // bare glass: it barely holds
     }
     if (Math.random() < 0.14) this.smooshT = 0;
     this.target = SLAM; this.poseK = 30;
@@ -454,7 +509,7 @@ export class RoadTrip {
     this.squashV += (-this.squash * 420 - this.squashV * 16) * dt; this.squash += this.squashV * dt;
     if (this.smooshT >= 0) this.smooshT += dt;
     const playing = this.phase === 'hang' || this.phase === 'jump' || this.phase === 'fall';
-    if (playing) { this.time += dt; this.spawnStep(dt); }
+    if (playing) { this.time += dt; this.spawnStep(dt); this.chatStep(dt); }
     this.worldStep(dt); this.wiperStep(dt, playing);
     // everything on the glass slides down
     for (let i = this.things.length - 1; i >= 0; i--) {
@@ -545,7 +600,7 @@ export class RoadTrip {
   private reachStop() {
     const name = STOPS[this.stop % STOPS.length];
     this.ui.stop.innerHTML = `<small>YOU MADE IT TO</small>${name}`; this.ui.stop.classList.add('on'); this.stopT = 1.6;
-    this.host.audio.magic(); this.host.vibrate(60);
+    this.host.audio.magic(); this.host.vibrate(60); { const q = STOP_SAY[this.stop % STOP_SAY.length]; this.carSay(q[0], q[1], q[2], 3); }
     for (const k of this.things) if (k.kind === 'small' && k.pop === undefined) k.pop = 0; else if (k.kind === 'wide' && !k.fling) k.fling = k.x < 0 ? -16 : 16;
     this.stop++; this.got = 0; this.need += 4; this.spawnT = 1.8; this.gripMax = GRIP * 1.6; this.grip = 0;
     this.wp.next = Math.max(this.wp.next, this.time + 4);
@@ -564,7 +619,7 @@ export class RoadTrip {
     this.addBug(); this.goalText();
     if (this.bugs() >= MAXB && (this.phase === 'hang' || this.phase === 'jump')) {
       // the whole windshield is bugs
-      this.blind = true; this.host.audio.oof(); this.say('MOM: I can’t see!', 1.2); this.next = null;
+      this.blind = true; this.host.audio.oof(); this.carSay('MOM', 'I CAN’T SEE!', '', 2); this.next = null;
       this.vx = 0; this.vy = 2; this.target = FLY; this.poseK = 10; this.go('fall');
     }
   }
@@ -598,7 +653,7 @@ export class RoadTrip {
   private pivot() { return { x: -this.gw * 0.12, y: -this.gh + this.dashH * 0.72 }; }
   private wiperStep(dt: number, playing: boolean) {
     const w = this.wp; w.t += dt;
-    if (w.phase === 'rest') { if (playing && this.time > w.next) { w.phase = 'warn'; w.t = 0; this.host.audio.rubberSqueak(0.2); } }
+    if (w.phase === 'rest') { if (playing && this.time > w.next) { w.phase = 'warn'; w.t = 0; this.host.audio.rubberSqueak(0.2); const q = WIPER_SAY[Math.floor(Math.random() * WIPER_SAY.length)]; this.carSay(q[0], q[1], '', 1.6); } }
     else if (w.phase === 'warn') {
       // it twitches and the glass in its way flashes: about a second to get off
       if (w.t > 0.45 && w.t - dt <= 0.45) this.host.audio.rubberSqueak(0.6);
@@ -646,7 +701,7 @@ export class RoadTrip {
     (this.ui.over.querySelector('.n') as HTMLElement).textContent = String(this.score);
     const b = this.ui.over.querySelector('.b') as HTMLElement; b.textContent = nb && this.score > 0 ? 'NEW BEST!' : `BEST ${this.save.best}`; b.classList.toggle('new', nb && this.score > 0);
     (this.ui.over.querySelector('.q span') as HTMLElement).textContent = this.line;
-    this.ui.over.classList.add('on'); this.ui.score.style.opacity = '0'; this.ui.goal.classList.remove('on'); this.ui.stop.classList.remove('on');
+    this.ui.over.classList.add('on'); this.ui.score.style.opacity = '0'; this.ui.goal.classList.remove('on'); this.ui.stop.classList.remove('on'); this.ui.chain.classList.remove('on');
     if (nb && this.score > 0) this.host.audio.magic();
     this.go('over');
   }
@@ -744,7 +799,21 @@ export class RoadTrip {
     this.handle.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dd.normalize());
     this.handle.scale.set(1, len, 1);
   }
-  private sayT = 0;
+  private sayT = 0; private carT = 0; private chatT = 3; private chatN = 0; private chatO: number[] = []; private reply: { text: string; t: number } | null = null; private quietT = 0;
+  /** somebody in the car says something (a dark bubble down by the dash); Dad may answer a beat later */
+  private carSay(who: string, text: string, back = '', secs = 2.6) {
+    const c = this.ui.car; c.innerHTML = `<b>${who}</b>${text}`; c.classList.add('on'); const my = ++this.carT; setTimeout(() => { if (this.carT === my) c.classList.remove('on'); }, secs * 1000);
+    this.reply = back ? { text: back, t: 1.15 } : null; this.chatT = 7 + Math.random() * 3;
+  }
+  private chatStep(dt: number) {
+    if (this.reply) { this.reply.t -= dt; if (this.reply.t <= 0) { if (this.phase === 'hang' || this.phase === 'jump') this.say(this.reply.text, 2); this.reply = null; } }
+    this.chatT -= dt; if (this.chatT > 0 || this.wp.phase !== 'rest' || this.stopT > 0) return;
+    if (this.bugs() >= MAXB - 3) { this.carSay('MOM', 'I can’t see the road.', 'Neither can I. I’m facing you.'); return; }
+    if (!this.chatO.length) { this.chatO = CHAT.map((_, i) => i); for (let i = this.chatO.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [this.chatO[i], this.chatO[j]] = [this.chatO[j], this.chatO[i]]; } }
+    // the first thing anybody says is about the plunger
+    const c = CHAT[this.chatN++ === 0 ? Math.floor(Math.random() * 12) : this.chatO.pop()!]; this.carSay(c[0], c[1], c[2]);
+  }
+  private setChain() { const c = this.ui.chain; if (this.chain >= 2) { c.textContent = 'x' + this.chain; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); } else c.classList.remove('on'); }
   private say(text: string, secs: number) { const s = this.ui.say; s.textContent = text; s.classList.add('on'); this.placeSay(); const my = ++this.sayT; setTimeout(() => { if (this.sayT === my) s.classList.remove('on'); }, secs * 1000); }
   private placeSay() {
     const s = this.ui.say; if (!s.classList.contains('on')) return;
