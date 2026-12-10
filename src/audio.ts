@@ -245,6 +245,8 @@ export class Audio {
   /** Dad's face squeaks down the window */
   /** a bug goes up the plunger: one long wet schlooop with a pop on the end */
   slurp(k = 1) { this.tone('sine', 150, 520 * k, 0.3, 0.55); this.tone('triangle', 90, 300 * k, 0.3, 0.22); this.hiss(0.32, 0.45, 400, 2400, 0, 2.2, 'bandpass'); this.tone('sine', 700 * k, 180, 0.09, 0.5, 0.3); this.hiss(0.06, 0.4, 1200, 500, 0.3, 1, 'lowpass'); }
+  /** tires */
+  screech(dur = 1, up = true) { this.tone('sawtooth', up ? 700 : 1000, up ? 980 : 620, dur, 0.08); this.hiss(dur, 0.25, up ? 2400 : 3200, up ? 3800 : 1800, 0, 3, 'bandpass'); }
   smoosh() { this.tone('sawtooth', 520, 760, 0.22, 0.06); this.tone('sine', 140, 90, 0.12, 0.35); this.hiss(0.1, 0.2, 500, 250, 0, 1, 'lowpass'); }
   clank(n = 0) { const f = 520 + (n % 3) * 90; this.tone('triangle', f, f * 0.98, 0.18, 0.22); this.tone('sine', f * 2.7, f * 2.6, 0.1, 0.08); }
   pfft() { this.hiss(0.14, 0.22, 3200, 1500, 0, 1.2); this.tone('sine', 300, 180, 0.1, 0.1); }
