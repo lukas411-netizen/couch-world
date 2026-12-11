@@ -81,19 +81,32 @@ const STOP_SAY: [string, string, string][] = [
   ['MOM', 'Don’t tell Grandma.', 'She’s watching from the window.'],
 ];
 const MAXB = 8; const FLYT = 0.8;   // how long a bug takes to come out of the distance and hit the glass   // this many bugs on the glass and nobody can see the road
-interface Level { name: string; need: number; wiper: boolean; tox?: number; bee?: number; spider?: number; frog?: boolean; swerve?: boolean; hail?: boolean; open?: boolean; story?: boolean; sp: [number, number]; hint: string; who: string; q: string; a: string; done: [string, string, string]; tool?: string; secret?: string }
+interface Boss { ci?: number; sp?: string; name: string; hp: number; sc: number; intro: [string, string, string]; slam: string[]; bye: string }
+interface Level { name: string; need: number; wiper: boolean; tox?: number; bee?: number; spider?: number; frog?: boolean; swerve?: boolean; hail?: boolean; open?: boolean; story?: boolean; crit?: number[]; gold?: boolean; boss?: Boss; sp: [number, number]; hint: string; who: string; q: string; a: string; done: [string, string, string]; tool?: string; secret?: string }
 /** the stops of the trip: each one is a level with a finish line, and each adds one new thing */
 const LEVELS: Level[] = [
-  { name: 'THE DRIVEWAY', need: 21, wiper: false, story: true, sp: [1.5, 0.95], hint: 'FLICK DAD ONTO A BUG<br>DON’T BE UNDER ONE WHEN IT LANDS', who: 'MOM', q: 'We haven’t left the driveway.', a: 'I’m warming up.', done: ['KIDS', 'Are we there yet?', 'We’re at the end of our street.'] },
-  { name: 'GAS STATION', need: 30, wiper: true, swerve: true, tox: 0.22, bee: 0.16, sp: [1.2, 0.7], hint: 'A PLUNGED BUG LEAVES A SPLAT. DON’T LAND ON IT<br>THE WIPER CLEANS THEM OFF', who: 'KIDS', q: 'Are we there yet?', a: 'I’m on the windshield.', done: ['MOM', 'Fill it up. And get down.', 'Nobody buy jerky.'], tool: 'SQUEEGEE', secret: 'WORLD’S BIGGEST FORK' },
-  { name: 'THE HIGHWAY', need: 34, wiper: true, swerve: true, tox: 0.16, bee: 0.14, spider: 0.14, frog: true, sp: [1.1, 0.62], hint: 'SPIDERS WEB YOU. FROGS GRAB YOU.<br>PLUNGE THEM FIRST', who: 'KIDS', q: 'Dad, there’s a frog on the car.', a: 'There’s always a frog.', done: ['KIDS', 'Can we stop?', 'We stopped once. In June.'] },
+  { name: 'THE DRIVEWAY', need: 21, wiper: false, story: true, gold: true, crit: [0, 3, 1], boss: { ci: 2, name: 'BIG GARY', hp: 3, sc: 2.15, intro: ['KIDS', 'Dad. Big one.', 'That’s Gary. Gary got big.'], slam: ['Gary.', 'He sat on me.', 'Okay, Gary.'], bye: 'SORRY, GARY' }, sp: [1.5, 0.95], hint: 'FLICK DAD ONTO A BUG<br>DON’T BE UNDER ONE WHEN IT LANDS', who: 'MOM', q: 'We haven’t left the driveway.', a: 'I’m warming up.', done: ['KIDS', 'Are we there yet?', 'We’re at the end of our street.'] },
+  { name: 'GAS STATION', need: 30, gold: true, crit: [0, 3, 1, 4, 6], boss: { sp: 'bee', name: 'BIG BARB', hp: 4, sc: 2.0, intro: ['KIDS', 'Dad, that bee has a jacket.', 'That’s Barb. Don’t look at her.'], slam: ['Barb.', 'Leather. Ow.', 'Okay, Barb.'], bye: 'BYE, BARB' }, wiper: true, swerve: true, tox: 0.22, bee: 0.16, sp: [1.2, 0.7], hint: 'A PLUNGED BUG LEAVES A SPLAT. DON’T LAND ON IT<br>THE WIPER CLEANS THEM OFF', who: 'KIDS', q: 'Are we there yet?', a: 'I’m on the windshield.', done: ['MOM', 'Fill it up. And get down.', 'Nobody buy jerky.'], tool: 'SQUEEGEE', secret: 'WORLD’S BIGGEST FORK' },
+  { name: 'THE HIGHWAY', need: 34, gold: true, crit: [0, 3, 1, 4, 6, 5, 2], boss: { sp: 'frog', name: 'KEVIN', hp: 5, sc: 2.1, intro: ['MOM', 'Is that the same frog?', 'That’s Kevin. He’s why we don’t stop.'], slam: ['Kevin.', 'Damp.', 'He’s heavier than he looks.'], bye: 'LATER, KEVIN' }, wiper: true, swerve: true, tox: 0.16, bee: 0.14, spider: 0.14, frog: true, sp: [1.1, 0.62], hint: 'SPIDERS WEB YOU. FROGS GRAB YOU.<br>PLUNGE THEM FIRST', who: 'KIDS', q: 'Dad, there’s a frog on the car.', a: 'There’s always a frog.', done: ['KIDS', 'Can we stop?', 'We stopped once. In June.'] },
   { name: 'HAILSTORM', need: 22, wiper: false, hail: true, open: true, sp: [1.3, 0.9], hint: 'PLUNGE THE BUGS<br>RED DOTS = HAIL. DON’T BE UNDER ONE', who: 'KIDS', q: 'Is that hail?', a: 'It’s fine. It’s small.', done: ['MOM', 'Is the car okay?', 'The car’s fine. Ask about me.'] },
 ];
 /** the hailstorm: each wave is a few volleys of red dots, then the ice comes down on them */
 const HAILW = [{ n: 6, warn: 2.4, vol: 1 }, { n: 9, warn: 2.0, vol: 1 }, { n: 10, warn: 1.7, vol: 2 }, { n: 12, warn: 1.4, vol: 3 }];
 const HR = 0.8;
-const CRIT = ['grub', 'moth', 'fuzz', 'beetle'];
-const GOO = [0x78d62a, 0xa35cf0, 0xff8a1f, 0x18c9b4];   // what each kind is full of
+const CRIT = ['grub', 'moth', 'fuzz', 'beetle', 'puff', 'spike', 'bean'];
+const WHO = ['Doug', 'Linda', 'Gary', 'Stan', 'Pam', 'Rick', 'Walt'];   // Dad knows them all by name
+// where the eyes [x, y, z, size] and the mouth [x, y, z, half width, half height] are on each sculpt, so the faces can move
+interface FaceLm { eyes: number[][]; mouth: number[] }
+const FACE: Record<string, FaceLm> = {"grub": {"eyes": [[-0.143, 0.277, 0.79, 0.111], [0.233, 0.277, 0.788, 0.111]], "mouth": [0.035, 0.039, 0.817, 0.238, 0.071]}, "moth": {"eyes": [[-0.236, 0.345, 0.382, 0.087], [0.238, 0.384, 0.345, 0.087], [0.009, 0.483, 0.345, 0.071]], "mouth": [0.021, 0.147, 0.455, 0.218, 0.055]}, "fuzz": {"eyes": [[-0.171, 0.606, 0.65, 0.111], [0.137, 0.606, 0.653, 0.111]], "mouth": [-0.021, 0.364, 0.663, 0.297, 0.071]}, "beetle": {"eyes": [[-0.285, 0.741, 0.825, 0.118], [0.286, 0.788, 0.825, 0.118]], "mouth": [-0.009, 0.047, 0.867, 0.394, 0.118]}, "bee3": {"eyes": [[-0.559, 0.377, 0.391, 0.099], [-0.18, 0.408, 0.447, 0.099]], "mouth": [-0.389, 0.263, 0.459, 0.133, 0.038]}, "spider3": {"eyes": [[-0.148, 0.016, 0.785, 0.079], [0.066, 0.049, 0.785, 0.079]], "mouth": [-0.099, -0.166, 0.846, 0.148, 0.04]}, "puff": {"eyes": [[-0.011, 0.344, 0.555, 0.209]], "mouth": [0.016, 0.002, 0.499, 0.304, 0.095]}, "spike": {"eyes": [[-0.182, 0.379, 0.775, 0.152], [0.141, 0.379, 0.743, 0.114]], "mouth": [0.008, 0.006, 0.686, 0.361, 0.133]}, "bean": {"eyes": [[-0.216, 0.293, 0.401, 0.106], [0.229, 0.293, 0.401, 0.106]], "mouth": [0.039, -0.038, 0.441, 0.171, 0.038]}, "frog3": {"eyes": [[-0.274, 0.472, 0.471, 0.114], [0.259, 0.472, 0.471, 0.114]], "mouth": [0.0, 0.267, 0.675, 0.456, 0.046]}};
+interface FaceU { uBlink: { value: THREE.Vector3 }; uBulge: { value: number }; uJaw: { value: number } }
+const FACE_GLSL = `
+for (int i = 0; i < 3; i++) { vec4 e = uE[i]; if (e.w > 0.0) { vec3 d = transformed - e.xyz; float w = exp(-dot(d.xy, d.xy) / (e.w * e.w)) * smoothstep(-e.w * 2.4, -e.w * 0.5, d.z);
+  transformed.y -= d.y * w * 0.94 * uBlink[i]; transformed.xy += d.xy * w * uBulge * 0.5; transformed.z += w * uBulge * e.w * 0.9; } }
+{ vec3 d = transformed - uM.xyz; float w = exp(-(d.x * d.x / (uMR.x * uMR.x) + d.y * d.y / (uMR.y * uMR.y * 7.0))) * smoothstep(-0.55, -0.12, d.z);
+  float s = smoothstep(-uMR.y * 0.5, uMR.y * 0.5, d.y);
+  transformed.y += w * uJaw * uMR.y * mix(-2.8, 0.8, s); transformed.x -= d.x * w * uJaw * 0.14; }
+`;
+const GOO = [0x78d62a, 0xa35cf0, 0xff8a1f, 0x18c9b4, 0xff6fc0, 0xe8362c, 0xdba41c];   // what each kind is full of
 const SPGOO: Record<string, number> = { bee: 0xffd21f, spider: 0x9a4a7a, frog: 0x2f9a4a };
 const OUCH = ['Incoming.', 'Saw it. Didn’t move.', 'Right in the face.', 'He had a helmet.', 'Bug. Yep.', 'That one was aiming.'];   // the 3D creatures. 'fuzz' is Gary
 interface Hail { m: THREE.Mesh; ring: THREE.Mesh; st: THREE.Mesh; x: number; y: number; r: number; at: number }
@@ -120,8 +133,8 @@ function signTex(text: string) {
 }   // how many wide things and small things there are pictures for
 
 const SAVE = 'cw.road.v1';
-interface PSave { best: number; plays: number; bugs: number; spare: number; beaten: number[]; tools: string[]; secrets: string[]; stars: number[]; chains: number[] }
-function load(): PSave { let s: PSave = { best: 0, plays: 0, bugs: 0, spare: 0, beaten: [], tools: [], secrets: [], stars: [], chains: [] }; try { s = { ...s, ...JSON.parse(localStorage.getItem(SAVE) || '{}') }; } catch { /* blocked */ } return s; }
+interface PSave { best: number; plays: number; bugs: number; spare: number; beaten: number[]; tools: string[]; secrets: string[]; stars: number[]; chains: number[]; seen: number[] }
+function load(): PSave { let s: PSave = { best: 0, plays: 0, bugs: 0, spare: 0, beaten: [], tools: [], secrets: [], stars: [], chains: [], seen: [] }; try { s = { ...s, ...JSON.parse(localStorage.getItem(SAVE) || '{}') }; } catch { /* blocked */ } return s; }
 function store(s: PSave) { try { localStorage.setItem(SAVE, JSON.stringify(s)); } catch { /* blocked */ } }
 
 const mat = (c: number, r = 0.8, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, ...extra });
@@ -332,7 +345,7 @@ html.road #lvSheet { display:none; }
 function ensureCss() { if (document.getElementById('roadCss')) return; const st = document.createElement('style'); st.id = 'roadCss'; st.textContent = CSS; document.head.appendChild(st); }
 
 type Phase = 'ready' | 'hang' | 'jump' | 'fall' | 'wiped' | 'over' | 'out';
-interface Thing { m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; col?: number; aim?: boolean; thud?: boolean }
+interface Thing { m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; blT?: number; talkT?: number; col?: number; aim?: boolean; thud?: boolean; nw?: number }
 interface Mark { m: THREE.Mesh; t: number; life: number; kind: 'ring' | 'fog' | 'wave' | 'smear' | 'crack' }
 
 export class RoadTrip {
@@ -560,11 +573,11 @@ export class RoadTrip {
     }
     if (bug) {
       // got one: the cup sucks it off the glass, the grip is fresh, and the chain goes up
-      const story = !!LEVELS[this.lv].story, bossOn = story && this.sy.bossPh !== 'none';
+      const bs = LEVELS[this.lv].boss, story = !!bs, bossOn = story && this.sy.bossPh !== 'none';
       if (!bug.boss) bug.pop = 0; this.chain++; this.score++;
       if (bug.kind === 'small' && !bug.boss) { if (!bossOn) this.got += this.chain >= 8 ? 2 : 1; this.addBugCoin(); }
       if (bug.gold) { this.sy.gold++; if (!bossOn) this.got++; for (let i = 0; i < 4; i++) this.addBugCoin(); this.banner('GOLDEN BUG', `${this.sy.gold} OF 3`, 1.3); this.host.audio.magic(); this.stars(bug.x, bug.y); this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); this.say(['Shiny.', 'That one’s going in the glovebox.', 'All three. Nobody saw. Typical.'][Math.min(2, this.sy.gold - 1)], 1.6); }
-      if (story && !bossOn) this.got = Math.min(this.got, LEVELS[this.lv].need - 3);
+      if (bs && !bossOn) this.got = Math.min(this.got, LEVELS[this.lv].need - bs.hp);
       this.pop(bug.x, bug.y + 0.5, bug.gold ? '+5' : bug.boss ? 'OOF!' : this.chain >= 2 ? 'x' + this.chain : '+1', bug.gold ? 'g' : this.chain >= 2 ? 'c' : '');
       if (bug.kind === 'tox') { this.host.audio.rubberSqueak(1); this.say('Squeegee.', 0.8); }
       if (bug.sp) { this.got += 2; this.say(bug.sp === 'bee' ? 'Not today, Gary.' : bug.sp === 'spider' ? 'Eight legs. One plunger.' : 'Frog legs. That’s supper.', 1.5); }
@@ -648,7 +661,7 @@ export class RoadTrip {
           const u = k.born / k.fly, e = u * u * u; if (k.sh) { k.sh.scale.setScalar(0.35 + 0.65 * u); (k.sh.material as THREE.MeshBasicMaterial).opacity = 0.25 + 0.6 * u; } k.m.position.set(k.x * e, 0.4 + (k.y - 0.4) * e, -46 + (GZ - 0.02 + 46) * e); k.m.scale.setScalar(1); if (k.body) this.bodyStep(k, dt, true); continue;
         } else {
           if (k.sh) { this.layer.remove(k.sh); k.sh = undefined; }
-          if (k.fly && k.born - dt < k.fly) { this.splat(k); if (k.boss && !k.body) this.bossSlam(k); if (!k.boss) this.bugHit(k); }
+          if (k.fly && k.born - dt < k.fly) { this.splat(k); if (k.boss && !k.body) this.bossSlam(k); if (!k.boss) this.bugHit(k); if (k.nw !== undefined) { this.pop(k.x, k.y + 1.1, 'NEW BUG!', 'g'); if (this.phase === 'hang') this.say(`That’s ${WHO[k.nw]}.`, 1.6); k.nw = undefined; } }
           if (k.gold && this.phase !== 'ready') { k.tm = (k.tm ?? 5) - dt; if (k.halo) { k.halo.scale.setScalar(1 + 0.18 * Math.sin(k.born * 9)); k.halo.rotation.z += dt * 1.5; } if (Math.floor(k.born * 5) !== Math.floor((k.born - dt) * 5)) this.twinkle(k.x + (Math.random() - 0.5) * 1.6, k.y + (Math.random() - 0.5) * 1.6); if (k.tm <= 0) { k.pop = 0; this.pop(k.x, k.y, 'GONE', ''); this.host.audio.tone('sine', 900, 300, 0.25, 0.2); } }
           const u = Math.min(1, (k.born - (k.fly || 0)) / 0.16); k.m.position.x = k.x; k.m.position.z = GZ - 0.02; k.m.scale.setScalar(1 + 0.7 * (1 - u) * Math.cos(u * 4));
           if (k.body) { k.m.scale.setScalar(1); this.bodyStep(k, dt, false); }
@@ -815,19 +828,25 @@ export class RoadTrip {
   private goldM = new THREE.MeshStandardMaterial({ color: 0xffc928, metalness: 1, roughness: 0.2, emissive: 0x8a5200, emissiveIntensity: 0.7 });
   private sp3: Record<string, { calm?: THREE.Object3D; hit?: THREE.Object3D }> = {}; private shG: THREE.RingGeometry | null = null;
   private loadGrub() {
-    const all: [string, { calm?: THREE.Object3D; hit?: THREE.Object3D }, boolean][] = []; CRIT.forEach((n, i) => { all.push([n, this.crit[i], false], [n + '-hit', this.crit[i], true]); }); for (const n of ['bee', 'spider', 'frog']) { this.sp3[n] = {}; all.push([n + '3', this.sp3[n], false]); }
+    const all: [string, { calm?: THREE.Object3D; hit?: THREE.Object3D }, boolean][] = []; CRIT.forEach((n, i) => { all.push([n, this.crit[i], false], [n + '-hit', this.crit[i], true]); }); for (const n of ['bee', 'spider', 'frog']) { this.sp3[n] = {}; all.push([n + '3', this.sp3[n], false], [n + '3-hit', this.sp3[n], true]); }
     all.forEach(([file, slot, hit]) => { new GLTFLoader().load(`plunge/${file}.glb`, (g) => {
       const o = g.scene, b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), h = Math.max(b.max.y - b.min.y, (b.max.x - b.min.x) * 0.8);
       o.position.sub(c); const w = new THREE.Group(); w.add(o); w.scale.setScalar(1.75 / h);
       o.traverse((m) => { const mm = (m as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (mm) { mm.metalness = 0; mm.roughness = 0.75; mm.metalnessMap = null; mm.roughnessMap = null; } });
-      const top = new THREE.Group(); top.add(w); if (hit) slot.hit = top; else slot.calm = top;
+      const top = new THREE.Group(); top.add(w); if (hit) slot.hit = top; else { slot.calm = top; top.userData.face = FACE[file]; }
     }, undefined, () => { /* no such model yet: the flat picture stands in */ }); });
   }
   /** swap the flat picture for a live 3D creature */
   private giveBody(k: Thing, c: { calm?: THREE.Object3D; hit?: THREE.Object3D } | undefined, sc = 1, gold = false) {
     if (!c || !c.calm) return false;
     (k.m.material as THREE.Material).visible = false; k.body = new THREE.Group(); k.sc = sc;
-    const a = c.calm.clone(); a.name = 'calm'; k.body.add(a); if (c.hit) { const h = c.hit.clone(); h.name = 'hit'; h.visible = false; k.body.add(h); }
+    const a = c.calm.clone(); a.name = 'calm'; k.body.add(a);
+    const lm = c.calm.userData.face as FaceLm | undefined;
+    if (lm && !gold) {   // this one's own copy of the skin, with eyes and a mouth that move
+      const u = { uE: { value: [0, 1, 2].map((i) => new THREE.Vector4(...(lm.eyes[i] || [0, 0, 0, 0]) as [number, number, number, number])) }, uM: { value: new THREE.Vector3(lm.mouth[0], lm.mouth[1], lm.mouth[2]) }, uMR: { value: new THREE.Vector2(lm.mouth[3], lm.mouth[4]) }, uBlink: { value: new THREE.Vector3() }, uBulge: { value: 0 }, uJaw: { value: 0 } };
+      a.traverse((m) => { const me = m as THREE.Mesh; if (!me.isMesh) return; const mm = (me.material as THREE.Material).clone(); mm.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, u); sh.vertexShader = 'uniform vec4 uE[3]; uniform vec3 uM; uniform vec2 uMR; uniform vec3 uBlink; uniform float uBulge; uniform float uJaw;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + FACE_GLSL); }; mm.customProgramCacheKey = () => 'face'; me.material = mm; });
+      k.face = u; k.blT = 0.6 + Math.random() * 2.5; k.talkT = 2 + Math.random() * 4;
+    } if (c.hit) { const h = c.hit.clone(); h.name = 'hit'; h.visible = false; k.body.add(h); }
     if (gold) k.body.traverse((m) => { if ((m as THREE.Mesh).isMesh) (m as THREE.Mesh).material = this.goldM; });
     k.m.add(k.body); k.m.rotation.z = 0; return true;
   }
@@ -836,6 +855,20 @@ export class RoadTrip {
     const b = k.body!, calm = b.getObjectByName('calm')!, hit = b.getObjectByName('hit');
     const face = (h: boolean) => { if (hit) { hit.visible = h; calm.visible = !h; } };
     const sc = k.sc || 1;
+    if (k.face) {
+      const f = k.face, t0 = k.born - (k.fly || 0), near = this.phase === 'jump' && !this.popJ && Math.hypot(this.jump.cx - k.x, this.jump.cy - k.y) < 1.1;
+      const hailOn = this.hl.phase === 'warn' && this.hl.dots.some((d) => Math.hypot(d.x - k.x, d.y - k.y) < d.r + 0.4), fright = near || hailOn || (k.sp === 'bee' && (k.tm || 0) > 1.8);
+      // eyes: a blink every few seconds, crossed winks while dizzy, wide when scared
+      k.blT = (k.blT ?? 2) - dt; let bl = 0; if (k.blT < 0.14) bl = Math.sin(Math.max(0, k.blT) / 0.14 * Math.PI); if (k.blT <= 0) k.blT = (Math.random() < 0.25 ? 0.32 : 1.6 + Math.random() * 3.4);
+      if (!flying && t0 > 0.95 && t0 < 2.6) f.uBlink.value.set(Math.max(0, Math.sin(t0 * 11)), Math.max(0, -Math.sin(t0 * 11)), Math.max(0, Math.sin(t0 * 7)));
+      else if (k.sp === 'frog' || k.sp === 'bee') f.uBlink.value.setScalar(Math.max(bl, fright ? 0 : 0.25));   // heavy lids
+      else f.uBlink.value.setScalar(fright || flying ? 0 : bl);
+      f.uBulge.value += ((flying ? 0.9 : fright ? 1 : 0.06 * Math.sin(k.born * 2.3)) - f.uBulge.value) * Math.min(1, dt * 14);
+      // mouth: screams on the way in, chatters when the cup is coming, mutters now and then
+      k.talkT = (k.talkT ?? 3) - dt; if (k.talkT < -0.9) k.talkT = 2.5 + Math.random() * 5;
+      const jaw = flying ? 0.85 + 0.25 * Math.sin(k.born * 30) : fright ? 0.3 + 0.9 * Math.abs(Math.sin(k.born * 26)) : k.tongue?.visible ? 1.2 : Math.min(1, Math.abs(k.jv || 0) * 0.12) + (k.talkT < 0 ? 0.75 * Math.abs(Math.sin(k.born * 15)) : 0.12 + 0.1 * Math.sin(k.born * 3.1));
+      f.uJaw.value += (jaw - f.uJaw.value) * Math.min(1, dt * 22);
+    }
     if (flying) { b.rotation.set(-0.85 + Math.sin(k.born * 19) * 0.07, 0, Math.sin(k.born * 13) * 0.12); b.scale.set(sc * 0.92, sc * 1.12, sc); face(false); return; }   // feet first, legs out in front
     const t = k.born - (k.fly || 0);
     if (t - dt <= 0) {
@@ -871,7 +904,7 @@ export class RoadTrip {
   }
   private toxT: THREE.Texture | null = null; private spT: Record<string, THREE.Texture> = {}; private webT: THREE.Texture | null = null; private stuckT = 0;
   /** a bug (or a blob of goo) comes out of the distance and hits the windshield, and stays there */
-  private addBug(quiet = false, tox = false, sp: Thing['sp'] = undefined, o: { at?: { x: number; y: number }; ci?: number; sc?: number; gold?: boolean; aim?: boolean } = {}): Thing | undefined {
+  private addBug(quiet = false, tox = false, sp: Thing['sp'] = undefined, o: { at?: { x: number; y: number }; ci?: number; sc?: number; gold?: boolean; aim?: boolean; slot?: { calm?: THREE.Object3D; hit?: THREE.Object3D }; col?: number } = {}): Thing | undefined {
     if (o.aim && !o.at && this.phase === 'hang') o.at = { x: THREE.MathUtils.clamp(this.ax + (Math.random() - 0.5) * 0.5, -this.gw + 0.9, this.gw - 0.9), y: this.ay - 0.35 };   // this one is coming for him
     const x0 = this.gw - 0.9, yLo = -this.gh + L + 0.9 + this.dashH, yHi = this.gh - 1.9;
     for (let n = 0; n < 16; n++) {
@@ -887,7 +920,12 @@ export class RoadTrip {
         k.fly = o.aim ? FLYT + 0.3 : FLYT; k.aim = o.aim; k.m.position.set(0, 0.4, -46);
         const sh = new THREE.Mesh(this.shG ??= new THREE.RingGeometry(0.62, 0.86, 36), new THREE.MeshBasicMaterial({ color: o.aim ? 0xff3b2a : 0x14122a, transparent: true, opacity: 0.3, depthWrite: false, depthTest: false, toneMapped: false })); sh.position.set(x, y, GZ + 0.004); sh.renderOrder = 3; this.layer.add(sh); k.sh = sh;
       }
-      if (!tox && !sp) { const c0 = o.ci ?? pic % CRIT.length, ci = this.crit[c0].calm ? c0 : 0; k.col = GOO[ci]; if (!this.giveBody(k, this.crit[ci], o.sc ?? 1, o.gold) && o.gold) (k.m.material as THREE.MeshBasicMaterial).color.set(0xffd23c); }
+      if (!tox && !sp && o.slot) { k.col = o.col; this.giveBody(k, o.slot, o.sc ?? 1); }
+      else if (!tox && !sp) {
+        const ros = LEVELS[this.lv].crit ?? [0, 1, 2, 3], c0 = o.ci ?? ros[pic % ros.length], ci = this.crit[c0].calm ? c0 : 0; k.col = GOO[ci];
+        if (!this.giveBody(k, this.crit[ci], o.sc ?? 1, o.gold) && o.gold) (k.m.material as THREE.MeshBasicMaterial).color.set(0xffd23c);
+        if (!quiet && !o.gold && o.sc === undefined && !this.save.seen.includes(ci)) { this.save.seen.push(ci); store(this.save); k.nw = ci; }   // first time this kind has ever shown up
+      }
       else if (sp) { k.col = SPGOO[sp]; if (this.sp3[sp]) this.giveBody(k, this.sp3[sp], sp === 'frog' ? 1.15 : 1.05); }
       return k;
     }
@@ -895,9 +933,9 @@ export class RoadTrip {
   }
   private goalText() {
     const n = this.bugs(), g = this.ui.goal;
-    if (LEVELS[this.lv].story && this.sy.bossPh !== 'none') { g.classList.remove('bad'); g.classList.add('near'); g.textContent = this.sy.bossHp > 0 ? `BIG GARY: ${this.sy.bossHp} TO GO` : 'SORRY, GARY'; this.hudDraw(); return; }
+    if (LEVELS[this.lv].boss && this.sy.bossPh !== 'none') { const bs = LEVELS[this.lv].boss!; g.classList.remove('bad'); g.classList.add('near'); g.textContent = this.sy.bossHp > 0 ? `${bs.name}: ${this.sy.bossHp} TO GO` : bs.bye; this.hudDraw(); return; }
     g.classList.toggle('bad', n >= MAXB - 3);
-    const left = LEVELS[this.lv].need - this.got - (LEVELS[this.lv].story ? 3 : 0); g.classList.toggle('near', left <= 5 && left > 0 && n < MAXB - 3);
+    const left = LEVELS[this.lv].need - this.got - (LEVELS[this.lv].boss?.hp ?? 0); g.classList.toggle('near', left <= 5 && left > 0 && n < MAXB - 3);
     g.textContent = n >= MAXB - 3 ? 'CAN’T SEE THE ROAD!' : left <= 5 && left > 0 ? `${left} TO GO!` : LEVELS[this.lv].name;
     this.hudDraw();
   }
@@ -942,14 +980,14 @@ export class RoadTrip {
   private win() {
     if (this.result === 'win') return;
     this.result = 'win'; if (!this.save.beaten.includes(this.lv)) this.save.beaten.push(this.lv);
-    if (LEVELS[this.lv].story) { const n = 1 + (this.sy.gold >= 3 ? 1 : 0) + (this.sy.lost ? 0 : 1); this.sy.stars = n; this.save.stars[this.lv] = Math.max(this.save.stars[this.lv] || 0, n); this.save.chains[this.lv] = Math.max(this.save.chains[this.lv] || 0, this.sy.best); this.putStopSign(); }
+    if (LEVELS[this.lv].boss) { const n = 1 + (this.sy.gold >= 3 ? 1 : 0) + (this.sy.lost ? 0 : 1); this.sy.stars = n; this.save.stars[this.lv] = Math.max(this.save.stars[this.lv] || 0, n); this.save.chains[this.lv] = Math.max(this.save.chains[this.lv] || 0, this.sy.best); if (LEVELS[this.lv].story) this.putStopSign(); else if (this.lv === 1) this.putGas(); }
     store(this.save);
     for (const k of this.things) if (k.kind !== 'wide' && k.pop === undefined) k.pop = 0;
     this.host.audio.magic(); this.host.vibrate(60); const q = LEVELS[this.lv].done; this.carSay(q[0], q[1], '', 4); this.line = q[2];
     { let h = ''; const cs = ['#c8352f', '#ffd23c', '#2f8a4f', '#fbf8f0', '#3f8fd9']; for (let i = 0; i < 36; i++) { const a = Math.random() * 6.28, d = 160 + Math.random() * 260; h += `<i style="background:${cs[i % 5]};--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d + 260}px;--r:${Math.random() * 900 - 450}deg;animation-delay:${Math.random() * 0.15}s"></i>`; } this.ui.fx.innerHTML = h; }
     this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); this.shake = 0.4; this.ui.warn.classList.remove('on');
     this.wp.phase = 'rest'; this.gripMax = 1e9;
-    if (LEVELS[this.lv].story) { const lv = this.lv; setTimeout(() => { if (this.active && this.result === 'win' && this.lv === lv && this.phase !== 'over') this.end(); }, 950); } else this.end();   // let Gary's last moment land before the card
+    if (LEVELS[this.lv].boss) { const lv = this.lv; setTimeout(() => { if (this.active && this.result === 'win' && this.lv === lv && this.phase !== 'over') this.end(); }, 950); } else this.end();   // let Gary's last moment land before the card
   }
   /** he fell off or got wiped: that is one plunger gone. Any left and he climbs back on */
   private lose() {
@@ -971,7 +1009,7 @@ export class RoadTrip {
     const s = this.save, open = (i: number) => i === 0 || !!LEVELS[i].open || s.beaten.includes(i - 1);
     let h = `<h2>THE ROAD TRIP</h2><div class="tot">BUGS <b>${s.bugs}</b> · SPARE PLUNGERS <b>${s.spare}</b>${s.tools.length ? '<br>TOOLS <b>' + s.tools.join(', ') + '</b>' : ''}<br>NEXT SPARE AT <b>${(Math.floor(s.bugs / 100) + 1) * 100}</b> BUGS</div>`;
     LEVELS.forEach((v, i) => {
-      h += open(i) ? `<button class="st ${s.beaten.includes(i) ? 'ok' : 'go'}" data-i="${i}"><em>${i + 1}</em><span>${v.name}</span>${s.beaten.includes(i) && v.story ? `<small class="sr">${'★'.repeat(s.stars[i] || 1)}${'☆'.repeat(3 - (s.stars[i] || 1))}</small>` : `<small>${s.beaten.includes(i) ? 'BEATEN ✓' : v.open ? 'NEW · TRY IT' : 'GO'}</small>`}</button>` : `<div class="st no"><em>${i + 1}</em><span>${v.name}</span><small>BEAT STOP ${i} FIRST</small></div>`;
+      h += open(i) ? `<button class="st ${s.beaten.includes(i) ? 'ok' : 'go'}" data-i="${i}"><em>${i + 1}</em><span>${v.name}</span>${s.beaten.includes(i) && v.boss ? `<small class="sr">${'★'.repeat(s.stars[i] || 1)}${'☆'.repeat(3 - (s.stars[i] || 1))}</small>` : `<small>${s.beaten.includes(i) ? 'BEATEN ✓' : v.open ? 'NEW · TRY IT' : 'GO'}</small>`}</button>` : `<div class="st no"><em>${i + 1}</em><span>${v.name}</span><small>BEAT STOP ${i} FIRST</small></div>`;
       if (v.secret && s.secrets.includes(v.secret)) h += `<div class="st sec"><em>?</em><span>${v.secret}</span><small>FOUND · SOON</small></div>`;
     });
     LATER.forEach((n, i) => { h += `<div class="st no"><em>${i + LEVELS.length + 1}</em><span>${n}</span><small>COMING SOON</small></div>`; });
@@ -981,9 +1019,12 @@ export class RoadTrip {
   private spawnStep(dt: number) {
     if (this.stopT > 0) { this.stopT -= dt; if (this.stopT <= 0) this.ui.stop.classList.remove('on'); }
     if (LEVELS[this.lv].story) { this.storySpawn(dt); return; }
+    const v = LEVELS[this.lv], cap = v.need - (v.boss?.hp ?? 0), d = Math.min(1, this.got / cap);
+    if (v.boss && this.sy.bossPh === 'none' && this.got >= cap) this.bossStart();
     this.spawnT -= dt; if (this.spawnT > 0) return;
-    const v = LEVELS[this.lv], d = Math.min(1, this.got / v.need);
     this.spawnT = THREE.MathUtils.lerp(v.sp[0], v.sp[1], d) * (0.8 + Math.random() * 0.4);
+    if (this.sy.bossPh !== 'none') { this.spawnT = 2.4; if (this.bugs() < 3) this.addBug(false, false, undefined, { aim: Math.random() < 0.3 }); return; }
+    if (v.gold && this.sy.goldOut < 3 && this.got >= cap * [0.14, 0.42, 0.72][this.sy.goldOut] && !this.things.some((k) => k.gold)) { this.addGold(); return; }
     if (v.tool && !this.toolOut && !this.save.tools.includes(v.tool) && this.got >= 7) { this.addSpecial('tool'); return; }
     if (v.secret && !this.signOut && !this.save.secrets.includes(v.secret) && this.got >= 13) { this.addSpecial('sign'); return; }
     let nt = 0; for (const k of this.things) if (k.kind === 'tox') nt++;
@@ -1042,6 +1083,15 @@ export class RoadTrip {
     const f = new THREE.Mesh(new THREE.CircleGeometry(1.25, 8), new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, (c) => { c.fillStyle = '#d0281e'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#fff'; c.font = '700 40px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('STOP', 64, 66); }), toneMapped: false })); f.rotation.z = Math.PI / 8; f.position.set(0, 5.4, 0.1); g.add(f);
     g.scale.setScalar(1.5); g.position.set(8.4, GY, -36); this.world.add(g); this.stopSign = g;
   }
+  /** the gas station rolls up on the right as stop 2 ends */
+  private putGas() {
+    const g = new THREE.Group(), box = (w: number, h: number, d: number, c: number, x: number, y: number, z: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c, 0.7)); m.position.set(x, y, z); g.add(m); };
+    box(11, 0.6, 7, 0xe0392f, 0, 5.2, 0); box(11, 0.25, 7, 0xfbf8f0, 0, 4.8, 0); for (const x of [-4.6, 4.6]) box(0.5, 4.8, 0.5, 0xd9d4c8, x, 2.4, 0);
+    for (const x of [-2, 2]) { box(1, 2, 0.7, 0xfbf8f0, x, 1, 0); box(0.8, 0.5, 0.72, 0x2a2f36, x, 1.5, 0); }
+    box(7, 3.6, 5, 0xf0e6d2, 0, 1.8, -8); box(2.4, 2.2, 0.1, 0x9ad0e8, 1.5, 1.6, -5.45); box(1.1, 2.3, 0.1, 0x2f5f8a, -1.8, 1.15, -5.45);
+    box(0.3, 8, 0.3, 0x9aa0a6, -7, 4, 3); const f = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2), new THREE.MeshBasicMaterial({ map: canvasTex(170, 100, (c) => { c.fillStyle = '#ffd23c'; c.fillRect(0, 0, 170, 100); c.fillStyle = '#14122a'; c.font = '900 54px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('GAS', 85, 40); c.font = '700 20px sans-serif'; c.fillText('JERKY · BAIT · ICE', 85, 82); }), toneMapped: false })); f.position.set(-7, 7.2, 3.2); g.add(f);
+    g.scale.setScalar(1.35); g.position.set(21, GY, -78); this.world.add(g); this.stopSign = g;
+  }
   private makeProp(i: number) {
     const g = new THREE.Group(), k = i % 5, side = i % 2 ? 1 : -1;
     if (k === 0 || k === 3) {   // a pine
@@ -1063,7 +1113,7 @@ export class RoadTrip {
   }
   private worldStep(dt: number) {
     let v = this.phase === 'over' || this.phase === 'ready' ? 26 : 30 + 55 * Math.min(1, this.got / LEVELS[this.lv].need);   // the faster things come, the faster we drive
-    if (LEVELS[this.lv].story) { const t = this.phase === 'ready' || this.phase === 'over' ? 0 : 10 + 24 * Math.min(1, this.got / LEVELS[this.lv].need); this.carV += (t - this.carV) * Math.min(1, dt * (t ? 0.9 : 2.2)); v = this.carV; } else this.carV = v;
+    if (LEVELS[this.lv].story) { const t = this.phase === 'ready' || this.phase === 'over' ? 0 : 10 + 24 * Math.min(1, this.got / LEVELS[this.lv].need); this.carV += (t - this.carV) * Math.min(1, dt * (t ? 0.9 : 2.2)); v = this.carV; } else if (this.result === 'win') { this.carV += (0 - this.carV) * Math.min(1, dt * 1.6); v = this.carV; } else this.carV = v;   // every stop ends with the car pulling up
     this.roadT.offset.y += v * dt / (700 / 30);
     for (const o of this.props) { o.position.z += v * dt; if (o.position.z > -3) o.position.z -= 240 + Math.random() * 20; }
     if (this.stopSign) this.stopSign.position.z += v * dt;
@@ -1118,7 +1168,7 @@ export class RoadTrip {
   }
   /** a number that jumps out of the spot */
   private pop(x: number, y: number, text: string, cls: string) {
-    const p = this.scr(new THREE.Vector3(x, y, GZ)), r = this.el.getBoundingClientRect(), e = document.createElement('span'); e.className = cls; e.textContent = text; e.style.left = `${p.x - r.left}px`; e.style.top = `${p.y - r.top}px`;
+    const p = this.scr(new THREE.Vector3(x, y, GZ)), r = this.el.getBoundingClientRect(), e = document.createElement('span'); e.className = cls; e.textContent = text; e.style.left = `${Math.max(70, Math.min(r.width - 70, p.x - r.left))}px`; e.style.top = `${Math.max(150, p.y - r.top)}px`;
     this.ui.pops.appendChild(e); setTimeout(() => e.remove(), 800);
   }
   private twinkle(x: number, y: number) {
@@ -1136,8 +1186,8 @@ export class RoadTrip {
     this.ui.tut.style.setProperty('--dx', `${dx / d * 110}px`); this.ui.tut.style.setProperty('--dy', `${-dy / d * 110}px`);
   }
   private storySpawn(dt: number) {
-    const s = this.sy, v = LEVELS[this.lv], cap = v.need - 3;
-    if (s.bossPh === 'none' && this.got >= cap) this.bossStart();
+    const s = this.sy, v = LEVELS[this.lv], cap = v.need - (v.boss?.hp ?? 0);
+    if (v.boss && s.bossPh === 'none' && this.got >= cap) this.bossStart();
     this.spawnT -= dt; if (this.spawnT > 0) return;
     const boss = s.bossPh !== 'none';
     this.spawnT = boss ? 2.6 : THREE.MathUtils.lerp(v.sp[0], v.sp[1], Math.min(1, this.got / cap)) * (0.8 + Math.random() * 0.4);
@@ -1149,7 +1199,7 @@ export class RoadTrip {
   }
   /** a golden one: worth five, and it does not wait around */
   private addGold() {
-    const s = this.sy, k = this.addBug(false, false, undefined, { gold: true, ci: s.goldOut % CRIT.length }); if (!k) return;
+    const s = this.sy, ros = LEVELS[this.lv].crit ?? [0, 1, 2, 3], k = this.addBug(false, false, undefined, { gold: true, ci: ros[s.goldOut % ros.length] }); if (!k) return;
     k.gold = true; k.tm = 5.2; s.goldOut++;
     this.glowT ??= canvasTex(128, 128, (g) => { g.clearRect(0, 0, 128, 128); const gr = g.createRadialGradient(64, 64, 6, 64, 64, 62); gr.addColorStop(0, 'rgba(255,245,170,.95)'); gr.addColorStop(0.5, 'rgba(255,205,50,.45)'); gr.addColorStop(1, 'rgba(255,200,40,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); g.strokeStyle = 'rgba(255,250,200,.7)'; g.lineWidth = 3; for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; g.beginPath(); g.moveTo(64 + Math.cos(a) * 30, 64 + Math.sin(a) * 30); g.lineTo(64 + Math.cos(a) * 60, 64 + Math.sin(a) * 60); g.stroke(); } });
     const h = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.6), new THREE.MeshBasicMaterial({ map: this.glowT, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })); h.position.z = -0.4; h.renderOrder = 3; k.m.add(h); k.halo = h;
@@ -1179,8 +1229,8 @@ export class RoadTrip {
   }
   // Big Gary: three plunges. His shadow shows where he is about to land. Do not be under it
   private bossStart() {
-    const s = this.sy; s.bossPh = 'shadow'; s.bossT = 0; s.bossHp = 3; s.launched = false; this.bossAim(false);
-    this.banner('HERE COMES', 'BIG GARY', 1.9); this.carSay('KIDS', 'Dad. Big one.', 'That’s Gary. Gary got big.', 3.6); this.chatT = Math.max(this.chatT, 12);
+    const s = this.sy, bs = LEVELS[this.lv].boss!; s.bossPh = 'shadow'; s.bossT = 0; s.bossHp = bs.hp; s.launched = false; this.bossAim(false);
+    this.banner('HERE COMES', bs.name, 1.9); this.carSay(bs.intro[0], bs.intro[1], bs.intro[2], 3.6); this.chatT = Math.max(this.chatT, 12);
     this.host.audio.tone('sawtooth', 70, 50, 0.9, 0.3); this.host.vibrate(60); this.goalText();
   }
   private bossAim(near: boolean) {
@@ -1193,7 +1243,7 @@ export class RoadTrip {
     }
   }
   private bossStep(dt: number, playing: boolean) {
-    const s = this.sy; if (s.bossPh === 'none' || s.bossPh === 'dead' || !LEVELS[this.lv].story) return;
+    const s = this.sy, bs = LEVELS[this.lv].boss; if (s.bossPh === 'none' || s.bossPh === 'dead' || !bs) return;
     if (!this.shadowM) { this.shadowM = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ color: 0x14122a, transparent: true, opacity: 0.3, depthWrite: false, depthTest: false, toneMapped: false })); this.shadowM.renderOrder = 3; this.layer.add(this.shadowM); const rg = new THREE.Mesh(new THREE.RingGeometry(1.94, 2.06, 48), new THREE.MeshBasicMaterial({ color: 0xff3b2a, transparent: true, opacity: 0.9, depthWrite: false, depthTest: false, toneMapped: false })); rg.renderOrder = 3; rg.name = 'ring'; this.layer.add(rg); this.shadowR = rg; }
     if (this.shadowR) { this.shadowR.visible = s.bossPh === 'shadow'; this.shadowR.position.set(s.tx, s.ty, GZ + 0.005); this.shadowR.scale.setScalar(1 + 0.04 * Math.sin(s.bossT * 30)); }
     const sh = this.shadowM, k = s.boss;
@@ -1204,11 +1254,11 @@ export class RoadTrip {
     if (!playing) return;
     s.bossT += dt;
     if (s.bossPh === 'shadow') {
-      const T = [0.95, 0.95, 1.1, 1.5][s.bossHp], u = Math.min(1, s.bossT / T);
+      const T = s.bossHp === bs.hp ? 1.5 : Math.max(0.9, 1.15 - (bs.hp - s.bossHp - 1) * 0.07), u = Math.min(1, s.bossT / T);
       sh.visible = true; sh.position.set(s.tx, s.ty, GZ + 0.004); sh.scale.setScalar(0.5 + 1.5 * u); (sh.material as THREE.MeshBasicMaterial).opacity = 0.12 + 0.3 * u;
       if (!s.launched && s.bossT >= T - 0.7) {
         s.launched = true;
-        if (!k) { const b = this.addBug(false, false, undefined, { at: { x: s.tx, y: s.ty }, ci: 2, sc: 2.15 }); if (b) { b.boss = 3; b.fly = 0.7; b.w = 3; b.h = 3; if (!b.body) b.m.scale.setScalar(2.2); s.boss = b; } }
+        if (!k) { const b = this.addBug(false, false, undefined, { at: { x: s.tx, y: s.ty }, ci: bs.ci, slot: bs.sp ? this.sp3[bs.sp] : undefined, col: bs.sp ? SPGOO[bs.sp] : undefined, sc: bs.sc }); if (b) { b.boss = bs.hp; b.fly = 0.7; b.w = 3; b.h = 3; if (!b.body) b.m.scale.setScalar(2.2); s.boss = b; } }
         else { k.off = false; k.x = s.tx; k.y = s.ty; k.born = 0; k.fly = 0.7; k.m.visible = true; k.m.position.set(0, 0.4, -46); if (k.body) k.body.rotation.set(0, 0, 0); }
         this.host.audio.tone('sine', 300, 90, 0.7, 0.25);
       }
@@ -1226,17 +1276,17 @@ export class RoadTrip {
     if (!this.crackT) this.crackT = crackTex();
     const cm = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.crackT, transparent: true, depthWrite: false, toneMapped: false })); cm.scale.setScalar(5.5); cm.position.set(k.x, k.y, GZ + 0.012); cm.renderOrder = 3; this.layer.add(cm); this.marks.push({ m: cm, t: 0, life: 1.6, kind: 'crack' });
     for (const t of this.things) if (t !== k && t.kind !== 'wide' && t.pop === undefined) { if (Math.hypot(t.x - k.x, t.y - k.y) < 1.9 && !t.gold) t.fling = Math.sign(t.x - k.x || 1) * 15; else if (t.body) t.jv = (t.jv || 0) + Math.sign(t.x - k.x || 1) * 9; }   // whatever he lands on is knocked clean off the glass
-    if (this.phase === 'hang' && Math.hypot(this.ax - k.x, this.ay - 0.5 - k.y) < 2.0) this.knock(['Gary.', 'He sat on me.', 'Okay, Gary.'][Math.floor(Math.random() * 3)], Math.sign(this.ax - k.x || 1) * 6);
+    if (this.phase === 'hang' && Math.hypot(this.ax - k.x, this.ay - 0.5 - k.y) < 2.0) this.knock(LEVELS[this.lv].boss!.slam[Math.floor(Math.random() * 3)], Math.sign(this.ax - k.x || 1) * 6);
   }
   private bossHit(k: Thing) {
     const s = this.sy; s.bossHp--; k.boss = s.bossHp; this.got++;
-    this.guts(k.x, k.y, GOO[2], 18); this.hitStop = 0.15; this.shake = 0.45; this.camPunch = 2.2; this.host.audio.squish(1.7); this.host.audio.yelp?.('dad'); this.host.vibrate(70); this.stars(k.x, k.y); k.jv = (k.jv || 0) + 14;
+    const bs = LEVELS[this.lv].boss!, col = k.col ?? GOO[2]; this.guts(k.x, k.y, col, 18); this.hitStop = 0.15; this.shake = 0.45; this.camPunch = 2.2; this.host.audio.squish(1.7); this.host.audio.yelp?.('dad'); this.host.vibrate(70); this.stars(k.x, k.y); k.jv = (k.jv || 0) + 14;
     this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on');
-    if (s.bossHp > 0) { this.say(['', 'Stay down, Gary.', 'That’s one.'][s.bossHp], 1.3); s.bossPh = 'leave'; s.bossT = 0; k.off = true; this.gripMax = GRIP * 1.5; }
+    if (s.bossHp > 0) { this.say(s.bossHp === 1 ? `Stay down, ${bs.name.replace('BIG ', '')[0] + bs.name.replace('BIG ', '').slice(1).toLowerCase()}.` : `That’s ${['one', 'two', 'three', 'four'][bs.hp - s.bossHp - 1]}.`, 1.3); s.bossPh = 'leave'; s.bossT = 0; k.off = true; this.gripMax = GRIP * 1.5; }
     else {
-      s.bossPh = 'dead'; if (this.shadowR) this.shadowR.visible = false; k.pop = 0; this.guts(k.x, k.y, GOO[2], 40); for (let i = 0; i < 4; i++) this.leaveSplat(k.x + Math.cos(i * 1.6) * 1.3, k.y + Math.sin(i * 1.6) * 1.1, GOO[2]); this.hitStop = 0.32; this.host.audio.squish(0.8); this.host.audio.magic();
+      s.bossPh = 'dead'; if (this.shadowR) this.shadowR.visible = false; k.pop = 0; this.guts(k.x, k.y, col, 40); for (let i = 0; i < 4; i++) this.leaveSplat(k.x + Math.cos(i * 1.6) * 1.3, k.y + Math.sin(i * 1.6) * 1.1, col); this.hitStop = 0.32; this.host.audio.squish(0.8); this.host.audio.magic();
       for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283; this.stars(k.x + Math.cos(a) * 1.2, k.y + Math.sin(a) * 1.2); this.addMark('wave', k.x + Math.cos(a) * 0.9, k.y + Math.sin(a) * 0.9); }
-      this.pop(k.x, k.y - 0.6, 'SORRY, GARY', 'g');
+      this.pop(k.x, k.y - 0.6, bs.bye, 'g');
     }
     this.goalText();
   }
@@ -1315,11 +1365,11 @@ export class RoadTrip {
     if (!win) this.line = this.blind ? 'I can’t see the road. So we’re even.' : LINES[Math.floor(Math.random() * LINES.length)];
     (o.querySelector('.k') as HTMLElement).textContent = win ? 'YOU MADE IT TO' : 'OUT OF PLUNGERS AT';
     const n = o.querySelector('.n') as HTMLElement; n.textContent = v.name; n.style.fontSize = '34px'; n.style.lineHeight = '1.1';
-    const b = o.querySelector('.b') as HTMLElement; b.textContent = win ? `BUGS ${this.save.bugs} · STOP ${this.lv + 1} OF 10 BEATEN` : this.sy.bossPh !== 'none' && v.story ? `GARY HAD ${this.sy.bossHp} LEFT` : `${Math.max(0, v.need - this.got - (v.story ? 3 : 0))} BUGS SHORT`; b.classList.toggle('new', win);
-    if (win && v.story) { const st = this.sy.stars, g = this.sy.gold, ok = (y: boolean, t: string) => `<span class="${y ? 'y' : ''}">${y ? '★' : '☆'} ${t}</span><br>`; b.classList.remove('new'); n.style.fontSize = '30px';
-      b.innerHTML = `<div class="stars">${[0, 1, 2].map((i) => `<b class="${i < st ? 'y' : ''}">★</b>`).join('')}</div><div class="why">${ok(true, 'BEAT BIG GARY')}${ok(g >= 3, `ALL 3 GOLDEN BUGS (${g} OF 3)`)}${ok(!this.sy.lost, 'NO PLUNGER LOST')}</div><br>BEST CHAIN x${this.sy.best}`; }
+    const b = o.querySelector('.b') as HTMLElement; b.textContent = win ? `BUGS ${this.save.bugs} · STOP ${this.lv + 1} OF 10 BEATEN` : this.sy.bossPh !== 'none' && v.boss ? `${v.boss.name} HAD ${this.sy.bossHp} LEFT` : `${Math.max(0, v.need - this.got - (v.boss?.hp ?? 0))} BUGS SHORT`; b.classList.toggle('new', win);
+    if (win && v.boss) { const st = this.sy.stars, g = this.sy.gold, ok = (y: boolean, t: string) => `<span class="${y ? 'y' : ''}">${y ? '★' : '☆'} ${t}</span><br>`; b.classList.remove('new'); n.style.fontSize = '30px';
+      b.innerHTML = `<div class="stars">${[0, 1, 2].map((i) => `<b class="${i < st ? 'y' : ''}">★</b>`).join('')}</div><div class="why">${ok(true, 'BEAT ' + v.boss.name)}${ok(g >= 3, `ALL 3 GOLDEN BUGS (${g} OF 3)`)}${ok(!this.sy.lost, 'NO PLUNGER LOST')}</div><br>BEST CHAIN x${this.sy.best}`; }
     (o.querySelector('.q span') as HTMLElement).textContent = this.line;
-    (o.querySelector('.t') as HTMLElement).textContent = win ? (v.story && this.sy.stars < 3 ? 'TAP FOR THE MAP · 3 STARS NEXT TIME?' : 'TAP FOR THE MAP') : 'TAP TO TRY AGAIN';
+    (o.querySelector('.t') as HTMLElement).textContent = win ? (v.boss && this.sy.stars < 3 ? 'TAP FOR THE MAP · 3 STARS NEXT TIME?' : 'TAP FOR THE MAP') : 'TAP TO TRY AGAIN';
     o.classList.add('on'); this.ui.goal.classList.remove('on'); this.ui.stop.classList.remove('on'); this.ui.chain.classList.remove('on'); this.ui.hud.classList.remove('on'); this.ui.warn.classList.remove('on');
     this.go('over');
   }
