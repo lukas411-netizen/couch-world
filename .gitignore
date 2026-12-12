@@ -19,3 +19,14 @@ art/pipeline/minis/meshy/dadGame*.glb
 art/pipeline/minis/meshy/momhandAr.glb
 src/dad_glb.ts
 art/pipeline/minis/meshy/bug*2*r.glb
+# graphics pass: raw Meshy sculpts and prop reference pictures (copies in project files plunge/world-refs)
+art/pipeline/world/meshy/*.glb
+art/pipeline/world/meshy/*.png
+art/pipeline/world/meshy/*.log
+art/pipeline/world/src/*.log
+art/pipeline/world/src/*.png
+!art/pipeline/world/src/asphalt.png
+!art/pipeline/world/src/grass.png
+!art/pipeline/world/src/concrete.png
+!art/pipeline/world/src/sky0.png
+!art/pipeline/world/src/dashB.png

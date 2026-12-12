@@ -6,10 +6,11 @@
 // glass). Hit while stuck on = wiped down the windshield. The cup only holds a moment. One number: things dodged.
 // Same play as phone.ts (the phone-screen test), new setting.
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadStreet, Street, TILE, NOSE, glassArt } from './roadart';
 import * as THREE from 'three';
 import type { CastHero } from './cast';
 import type { Audio } from './audio';
-import { makeCup, HANG, SLAM, PUSH, FLY, STAB, canvasTex, ringTex, fogTex, glassTex, type Ov } from './plunge';
+import { makeCup, HANG, SLAM, PUSH, FLY, STAB, canvasTex, ringTex, fogTex, type Ov } from './plunge';
 
 export interface RoadHost {
   renderer: THREE.WebGLRenderer;
@@ -644,7 +645,7 @@ interface Mark { m: THREE.Mesh; t: number; life: number; kind: 'ring' | 'fog' | 
 
 export class RoadTrip {
   scene = new THREE.Scene();
-  cam = new THREE.PerspectiveCamera(36, 1, 0.1, 420);
+  cam = new THREE.PerspectiveCamera(36, 1, 0.1, 560);
   private hold = new THREE.Group();
   private dad: CastHero | null = null;
   private cup = makeCup();
@@ -655,6 +656,8 @@ export class RoadTrip {
   private wiper = new THREE.Group(); private fan: THREE.Mesh; private wp = { phase: 'rest' as 'rest' | 'warn' | 'sweep', t: 0, ang: 0.07, dir: 1, next: 8, len: 10, cue: false };
   private layer = new THREE.Group(); private ground!: THREE.Mesh; private wld = -1; private hemi!: THREE.HemisphereLight; private keyL!: THREE.DirectionalLight; private roadM!: THREE.MeshStandardMaterial; private hillsM!: THREE.MeshBasicMaterial; private skies: THREE.Texture[] = []; private hillT: THREE.Texture[] = []; private bolt: THREE.Mesh | null = null; private boltT = 4; private carV = 26; private stopSign: THREE.Object3D | null = null;
   private ghost = new THREE.Mesh(new THREE.RingGeometry(CUP * 0.7, CUP * 0.82, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false, toneMapped: false }));
+  private bg = new THREE.Scene(); private bgHemi!: THREE.HemisphereLight; private bgKey!: THREE.DirectionalLight; private hood: THREE.Mesh | null = null;   // the world behind the glass is drawn first, on its own
+  private art: Street | null = null; private artOn = false; private odo = 0; private oldRoad!: THREE.Mesh; private hills!: THREE.Mesh; ready: Promise<void>;
   things: Thing[] = []; private marks: Mark[] = [];
   private wideT: THREE.Texture[] = []; private smallT: THREE.Texture[] = [];
   private ringT = ringTex(); private fogT = fogTex();
@@ -681,7 +684,8 @@ export class RoadTrip {
   constructor(private host: RoadHost) {
     ensureCss();
     this.scene.environment = host.env; this.scene.environmentIntensity = 0.55;
-    this.scene.background = skyTex(); this.scene.fog = new THREE.Fog(0xe2ecdd, 70, 240);
+    this.bg.background = skyTex(); this.scene.fog = this.bg.fog = new THREE.Fog(0xe2ecdd, 70, 240); this.bg.environment = host.env; this.bg.environmentIntensity = 0.55;
+    this.bgHemi = new THREE.HemisphereLight(0xf2f7ff, 0x7a7350, 1.35); this.bgKey = new THREE.DirectionalLight(0xfff1dc, 1.6); this.bgKey.position.set(-4, 8, 10); this.bg.add(this.bgHemi, this.bgKey, this.bgKey.target);
     this.hemi = new THREE.HemisphereLight(0xf2f7ff, 0x7a7350, 1.35); this.scene.add(this.hemi);
     const key = new THREE.DirectionalLight(0xfff1dc, 1.6); key.position.set(-4, 8, 10); this.scene.add(key, key.target); this.keyL = key;
     const fill = new THREE.DirectionalLight(0xbfd0ff, 0.5); fill.position.set(6, -2, 8); this.scene.add(fill, fill.target);
@@ -689,18 +693,22 @@ export class RoadTrip {
     // the road ahead: we sit 3.2 up, in the right-hand lane; everything out there comes at us
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), mat(0xa8b070, 1)); ground.rotation.x = -Math.PI / 2; ground.position.set(0, GY, -352); this.world.add(ground); this.ground = ground;
     this.roadT = asphaltTex(); this.roadT.repeat.set(1, 30);
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(20, 700), mat(0xffffff, 0.9, { map: this.roadT })); road.rotation.x = -Math.PI / 2; road.position.set(-4, GY + 0.02, -352); this.world.add(road); this.roadM = road.material as THREE.MeshStandardMaterial;
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(20, 700), mat(0xffffff, 0.9, { map: this.roadT })); road.rotation.x = -Math.PI / 2; road.position.set(-4, GY + 0.02, -352); this.world.add(road); this.roadM = road.material as THREE.MeshStandardMaterial; this.oldRoad = road;
     const hT = hillsTex(); hT.repeat.set(3, 1);
-    const hills = new THREE.Mesh(new THREE.PlaneGeometry(1100, 46), new THREE.MeshBasicMaterial({ map: hT, transparent: true, fog: false, toneMapped: false })); hills.position.set(0, GY + 22.5, -330); this.world.add(hills); this.hillsM = hills.material as THREE.MeshBasicMaterial;
+    const hills = new THREE.Mesh(new THREE.PlaneGeometry(1100, 46), new THREE.MeshBasicMaterial({ map: hT, transparent: true, fog: false, toneMapped: false })); hills.position.set(0, GY + 22.5, -330); this.world.add(hills); this.hillsM = hills.material as THREE.MeshBasicMaterial; this.hills = hills;
     for (let i = 0; i < 16; i++) { const o = this.makeProp(i); o.position.z = -15 - i * 15; this.world.add(o); this.props.push(o); }
-    this.scene.add(this.world);
+    this.bg.add(this.world);
+    // the studio-look street (roadart.ts) loads beside the old one and takes over the Driveway when it is in
+    this.ready = Promise.race([loadStreet(host.renderer, GY).then((a) => { this.art = a; a.group.visible = false; a.sky.visible = false; this.world.add(a.group); this.bg.add(a.sky); a.grassT.repeat.set(175, 175);
+      { const dm = this.dash.material as THREE.MeshBasicMaterial; dm.map = a.dashT; dm.needsUpdate = true; this.hood = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: a.hoodT, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false })); this.hood.renderOrder = 50; this.bg.add(this.hood); }
+      if (this.wld === 0) { this.wld = -1; this.setWorld(0); } }).catch((e) => { console.warn('street art', e); }), new Promise<void>((r) => setTimeout(r, 9000))]);
     // the wiper: parked along the bottom, it sweeps right across the glass (be off the glass when it does)
     const blade = new THREE.Mesh(new THREE.BoxGeometry(1, 0.34, 0.08), mat(0x141416, 0.6)); blade.position.x = 0.5; this.wiper.add(blade);
     const arm = new THREE.Mesh(new THREE.BoxGeometry(1, 0.13, 0.06), mat(0x8a8e96, 0.4, { metalness: 0.6 })); arm.position.set(0.3, 0.02, 0.07); arm.scale.x = 0.6; this.wiper.add(arm);
     this.wiper.userData.blade = blade; this.wiper.userData.arm = arm; this.scene.add(this.wiper);
     this.fan = new THREE.Mesh(new THREE.CircleGeometry(1, 40, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0xffe14a, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); this.fan.renderOrder = 3; this.scene.add(this.fan);
     this.dash = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: dashTex(), transparent: true, depthWrite: false, toneMapped: false })); this.dash.renderOrder = 9; this.scene.add(this.dash);
-    this.glass = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glassTex(), transparent: true, depthWrite: false, opacity: 0.22, toneMapped: false })); this.glass.position.z = GZ; this.glass.renderOrder = 5; this.scene.add(this.glass);
+    this.glass = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glassArt(), transparent: true, depthWrite: false, toneMapped: false })); this.glass.position.z = GZ; this.glass.renderOrder = 5; this.scene.add(this.glass);
     this.scene.add(this.layer); this.ghost.renderOrder = 7; this.ghost.visible = false; this.scene.add(this.ghost);
     this.handle = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1, 12), mat(0xc4945c, 0.6));
     this.scene.add(this.cup, this.handle, this.hold);
@@ -927,12 +935,18 @@ export class RoadTrip {
     this.cam.position.set(sx, sy, dist - punch); this.cam.lookAt(sx, sy, 0);
     const fit = (m: THREE.Mesh, z: number, k = 1.08) => { const hh = (dist - z) * Math.tan(vf / 2); m.scale.set(hh * a * 2 * k, hh * 2 * k, 1); };
     fit(this.glass, GZ, 1.0);
+    if (this.art) { const z = -430, hh = (dist - z) * Math.tan(vf / 2), hs = Math.max(hh * 1.16, hh * a * 2.3 / (1376 / 768)); this.art.sky.scale.setScalar(hs); this.art.sky.position.set(Math.sin(this.time * 0.013) * hs * 0.1, -hh * 0.055 + hs / 2, z); this.art.sky.rotation.z = this.world.rotation.z; }
     // the hood and dashboard along the bottom of the glass, and the wiper's pivot on it
-    const dw = this.gw * 2 * 1.04; this.dashH = dw * 0.25 * 0.62; this.dash.scale.set(dw, dw * 0.25, 1); this.dash.position.set(0, -this.gh + dw * 0.125 - 0.05, GZ + 0.06);
+    const dw = this.gw * 2 * 1.04;
+    if (this.hood) {   // the painted nose: its bottom edge on the bottom of the screen (on a wide screen it sinks, so it never eats the view)
+      const h = dw / NOSE, sink = Math.max(0, h - this.gh * 0.62), y = -this.gh + h / 2 - sink; this.dashH = Math.max(0.6, h * 0.46 - sink);
+      this.dash.scale.set(dw, h, 1); this.dash.position.set(0, y, GZ + 0.06); this.hood.scale.set(dw, h, 1); this.hood.position.set(0, y, GZ + 0.06); this.hood.rotation.z = this.dash.rotation.z;
+    } else { this.dashH = dw * 0.25 * 0.62; this.dash.scale.set(dw, dw * 0.25, 1); this.dash.position.set(0, -this.gh + dw * 0.125 - 0.05, GZ + 0.06); }
     this.wp.len = Math.hypot(this.gw * 1.3, this.gh * 2) * 1.0;
   }
   render() {
-    this.host.renderer.render(this.scene, this.cam);
+    const r = this.host.renderer; r.autoClear = true; r.render(this.bg, this.cam);          // the world, then the car's hood over it
+    r.autoClear = false; r.clearDepth(); r.render(this.scene, this.cam); r.autoClear = true;   // then the glass and all that is on it
     if (this.snapNow) { this.snapNow = false; this.takeSnap(); }
   }
   /** a holiday snap of the winning plunge, for the card (taken right after the frame is drawn, so the picture is there) */
@@ -1656,14 +1670,20 @@ export class RoadTrip {
   }
   // ---- the road and what stands beside it
   /** our own street for the driveway level: houses, mailboxes, bins, fences */
+  private skyC: THREE.Color | null = null;
   private setWorld(w: number) {
-    w = Math.min(w, WORLDS.length - 1); if (w === this.wld && this.props.length) return; this.wld = w; const W = WORLDS[w];
+    w = Math.min(w, WORLDS.length - 1); if (w === this.wld && (this.props.length || this.artOn)) return; this.wld = w; const W = WORLDS[w];
+    const art = w === 0 ? this.art : null; this.artOn = !!art;
+    if (this.art) { this.art.group.visible = !!art; this.art.sky.visible = !!art; } this.oldRoad.visible = !art; this.hills.visible = !art;
     for (const o of this.props) this.world.remove(o); this.props = [];
-    for (let i = 0; i < 16; i++) { const o = w === 0 ? this.makeStreet(i) : w === 1 ? this.makeTown(i) : w === 2 ? this.makeFarm(i) : this.makeProp(i, true); o.position.z = -15 - i * 15; this.world.add(o); this.props.push(o); }
-    ((this.ground.material as THREE.MeshStandardMaterial).color as THREE.Color).set(W.gnd); this.roadM.color.set(W.road);
-    this.scene.background = this.skies[w] || (this.skies[w] = skyTex(w));
-    const f = this.scene.fog as THREE.Fog; f.color.set(W.fog[0]); f.near = W.fog[1]; f.far = W.fog[2];
+    if (!art) for (let i = 0; i < 16; i++) { const o = w === 0 ? this.makeStreet(i) : w === 1 ? this.makeTown(i) : w === 2 ? this.makeFarm(i) : this.makeProp(i, true); o.position.z = -15 - i * 15; this.world.add(o); this.props.push(o); }
+    { const gm = this.ground.material as THREE.MeshStandardMaterial; gm.map = art ? art.grassT : null; gm.color.set(art ? 0xffffff : W.gnd); gm.needsUpdate = true; } this.roadM.color.set(W.road);
+    this.bg.background = art ? (this.skyC ??= new THREE.Color(0x2f7fd0)) : this.skies[w] || (this.skies[w] = skyTex(w));
+    const f = this.scene.fog as THREE.Fog, fg = art ? art.fog : W.fog; f.color.set(fg[0]); f.near = fg[1]; f.far = fg[2];
     this.hemi.color.set(W.hemi[0]); this.hemi.groundColor.set(W.hemi[1]); this.hemi.intensity = W.hemi[2]; this.keyL.color.set(W.key[0]); this.keyL.intensity = W.key[1];
+    this.bgHemi.color.set(W.hemi[0]); this.bgHemi.groundColor.set(W.hemi[1]); this.bgHemi.intensity = W.hemi[2]; this.bgKey.color.set(W.key[0]); this.bgKey.intensity = W.key[1]; this.bgKey.position.set(-4, 8, 10);
+    if (art) { this.bgKey.position.set(-9, 8, 5); this.bgKey.color.set(0xffe9c4); this.bgKey.intensity = 2.3; this.bgHemi.color.set(0xcfe4ff); this.bgHemi.groundColor.set(0x86955a); this.bgHemi.intensity = 1.05; }   // morning sun from the left, the way the painted shadows fall
+    { const c = [0xffffff, 0xffc7a2, 0xffffff, 0x8794a6][w]; (this.dash.material as THREE.MeshBasicMaterial).color.set(c); if (this.hood) (this.hood.material as THREE.MeshBasicMaterial).color.set(c); }   // the car's nose takes the light of the place
     if (!this.hillT[w]) { this.hillT[w] = hillsTex(w); this.hillT[w].repeat.set(3, 1); } this.hillsM.map = this.hillT[w]; this.hillsM.needsUpdate = true;
     if (this.bolt) this.bolt.visible = false;
   }
@@ -1774,6 +1794,7 @@ export class RoadTrip {
   }
   /** the end of our street: the car pulls up to it */
   private putStopSign() {
+    if (this.artOn) { const g = this.art!.stopSign(); g.rotation.y = -0.25; g.position.set(8.0, GY, -36); this.world.add(g); this.stopSign = g; return; }
     const g = new THREE.Group(); const p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 5, 6), mat(0x9aa0a6, 0.5)); p.position.y = 2.5; g.add(p);
     const f = new THREE.Mesh(new THREE.CircleGeometry(1.25, 8), new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, (c) => { c.fillStyle = '#d0281e'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#fff'; c.font = '700 40px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('STOP', 64, 66); }), toneMapped: false })); f.rotation.z = Math.PI / 8; f.position.set(0, 5.4, 0.1); g.add(f);
     g.scale.setScalar(1.5); g.position.set(8.4, GY, -36); this.world.add(g); this.stopSign = g;
@@ -1810,7 +1831,8 @@ export class RoadTrip {
   private worldStep(dt: number) {
     let v = this.phase === 'over' || this.phase === 'ready' ? 26 : 30 + 55 * Math.min(1, this.got / LEVELS[this.lv].need);   // the faster things come, the faster we drive
     if (LEVELS[this.lv].story) { const t = this.phase === 'ready' || this.phase === 'over' ? 0 : 10 + 24 * Math.min(1, this.got / LEVELS[this.lv].need); this.carV += (t - this.carV) * Math.min(1, dt * (t ? 0.9 : 2.2)); v = this.carV; } else if (this.result === 'win') { this.carV += (0 - this.carV) * Math.min(1, dt * 1.6); v = this.carV; } else this.carV = v;   // every stop ends with the car pulling up
-    this.roadT.offset.y += v * dt / (700 / 30);
+    this.roadT.offset.y += v * dt / (700 / 30); this.odo += v * dt;
+    if (this.artOn) { const a = this.art!; a.streetT.offset.y = (this.odo / TILE) % 1; a.grassT.offset.y = (this.odo / 4) % 1; a.step(this.odo); }
     for (const o of this.props) { o.position.z += v * dt; if (o.position.z > -3) o.position.z -= 240 + Math.random() * 20; }
     if (this.stopSign) this.stopSign.position.z += v * dt;
     if (this.wld === 2) for (const o of this.props) if (o.userData.spin) (o.userData.spin as THREE.Object3D).rotation.z += dt * 1.6;
@@ -1823,7 +1845,7 @@ export class RoadTrip {
         this.bolt.position.set((Math.random() * 2 - 1) * 120, GY + 34, -320); this.bolt.scale.x = Math.random() < 0.5 ? 1 : -1; this.bolt.visible = true; this.bolt.userData.t = 0.22;
         this.host.audio.tone('sawtooth', 62, 30, 1.3, 0.22, 0.35); this.host.audio.tone('square', 90, 40, 0.5, 0.12, 0.3);
       }
-      if (this.bolt?.visible) { const b = this.bolt; b.userData.t -= dt; const on = b.userData.t > 0; (b.material as THREE.MeshBasicMaterial).opacity = on && Math.sin(b.userData.t * 70) > -0.3 ? 1 : 0; this.hemi.intensity = W.hemi[2] * (on ? 2.1 : 1); if (!on) b.visible = false; }
+      if (this.bolt?.visible) { const b = this.bolt; b.userData.t -= dt; const on = b.userData.t > 0; (b.material as THREE.MeshBasicMaterial).opacity = on && Math.sin(b.userData.t * 70) > -0.3 ? 1 : 0; this.hemi.intensity = this.bgHemi.intensity = W.hemi[2] * (on ? 2.1 : 1); if (!on) b.visible = false; }
     }
     { const r = this.phase === 'hang' || this.phase === 'jump' || this.phase === 'fall' ? 1 + 2 * Math.min(1, this.got / LEVELS[this.lv].need) : 1; this.world.position.y = (Math.sin(this.t * 31) * 0.012 + Math.sin(this.t * 13) * 0.02) * r; }   // road rumble
   }
@@ -1850,7 +1872,7 @@ export class RoadTrip {
     if (w.phase === 'rest') w.ang = w.dir > 0 ? 0.07 : Math.PI - 0.07;
     else if (w.cue && this.phase === 'hang' && (w.phase === 'warn' ? w.t - 1.4 : w.t) >= this.wiperAt() - 0.42) { w.cue = false; this.tapCue('wiper'); }
     const tw = w.phase === 'warn' ? Math.sin(w.t * 34) * 0.05 * w.dir + 0.05 * w.dir : 0;
-    const p = this.pivot(); this.wiper.position.set(p.x, p.y, GZ - 0.05); this.wiper.rotation.z = w.ang + tw;
+    const p = this.pivot(); this.wiper.position.set(p.x, p.y, GZ - 0.05); this.wiper.rotation.z = w.ang + tw; this.wiper.visible = !this.hood || w.phase !== 'rest';   // parked, it is the pair painted on the hood
     (this.wiper.userData.blade as THREE.Mesh).scale.x = w.len; (this.wiper.userData.blade as THREE.Mesh).position.x = w.len / 2; (this.wiper.userData.arm as THREE.Mesh).scale.x = w.len * 0.62; (this.wiper.userData.arm as THREE.Mesh).position.x = w.len * 0.31;
     this.fan.position.set(p.x, p.y, GZ - 0.06); this.fan.scale.setScalar(w.len);
     (this.fan.material as THREE.MeshBasicMaterial).opacity = w.phase === 'warn' ? 0.42 + 0.22 * Math.sin(w.t * 22) : 0;

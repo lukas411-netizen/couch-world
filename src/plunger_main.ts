@@ -26,6 +26,7 @@ const vibrate = (ms: number) => { try { navigator.vibrate?.(ms); } catch { /* no
   dad.showRockets = false; dad.root.remove(dad.flameLight);
   for (const [name, o] of Object.entries(dad.nodes)) if (/_(shades|lenses|nozzles|jets|flame_[LR])$/.test(name)) o.visible = false;
   const game = new RoadTrip({ renderer, env, audio, vibrate, done: () => game.start(dad) });
+  await game.ready;   // the street art (or 9 s, whichever comes first)
   game.start(dad);
   document.getElementById('loading')?.remove();
   (window as any).__phone = { get p() { return game; } };
