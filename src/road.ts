@@ -92,15 +92,16 @@ const STOP_SAY: [string, string, string][] = [
   ['KIDS', 'Can we go in the maze?', 'I’m already lost.'],
   ['MOM', 'Don’t tell Grandma.', 'She’s watching from the window.'],
 ];
+const SECRETS = false;   // the secret road sign: off until a detour stop exists (a pickup that leads nowhere only confuses)
 const MAXB = 8; const FLYT = 0.8;   // how long a bug takes to come out of the distance and hit the glass   // this many bugs on the glass and nobody can see the road
 interface Boss { ci?: number; sp?: string; move?: 'track' | 'quake'; tip?: string; name: string; hp: number; sc: number; intro: [string, string, string]; slam: string[]; bye: string }
-interface Level { name: string; to?: string; need: number; puff?: number; pop?: number; gate?: number; wiper: boolean; tox?: number; bee?: number; spider?: number; frog?: boolean; swerve?: boolean; hail?: boolean; open?: boolean; story?: boolean; crit?: number[]; gold?: boolean; boss?: Boss; sp: [number, number]; hint: string; who: string; q: string; a: string; done: [string, string, string]; tool?: string; secret?: string }
+interface Level { name: string; nu: string[]; to?: string; need: number; puff?: number; pop?: number; gate?: number; wiper: boolean; tox?: number; bee?: number; spider?: number; frog?: boolean; swerve?: boolean; hail?: boolean; open?: boolean; story?: boolean; crit?: number[]; gold?: boolean; boss?: Boss; sp: [number, number]; hint: string; who: string; q: string; a: string; done: [string, string, string]; tool?: string; secret?: string }
 /** the stops of the trip: each one is a level with a finish line, and each adds one new thing */
 const LEVELS: Level[] = [
-  { name: 'THE DRIVEWAY', to: 'YOU GOT OUT OF', need: 24, puff: 3, pop: 4, wiper: false, story: true, gold: true, crit: [0, 3, 1], boss: { ci: 2, name: 'BIG GARY', hp: 3, sc: 2.15, intro: ['', '', ''], slam: ['', '', ''], bye: 'SORRY, GARY' }, sp: [1.5, 0.95], hint: 'FLICK DAD ONTO A BUG<br>POP THE PUFFER WHEN IT’S CROWDED', who: '', q: '', a: '', done: ['', '', ''] },
-  { name: 'GAS STATION', need: 34, puff: 4, pop: 5, gold: true, crit: [0, 3, 1, 6, 5], boss: { sp: 'bee', move: 'track', tip: 'MOVE LATE', name: 'BIG BARB', hp: 4, sc: 2.0, intro: ['', '', ''], slam: ['', '', ''], bye: 'BYE, BARB' }, wiper: true, swerve: true, tox: 0.22, bee: 0.16, sp: [1.2, 0.7], hint: 'SPIKY ONES GET MAD. PLUNGE THEM FIRST<br>SPLATS DON’T HOLD. THE WIPER CLEANS THEM', who: 'KIDS', q: 'Are we there yet?', a: 'I’m on the windshield.', done: ['', '', ''], tool: 'SQUEEGEE', secret: 'WORLD’S BIGGEST FORK' },
-  { name: 'THE HIGHWAY', to: 'YOU GOT THROUGH', need: 38, puff: 4, pop: 6, gate: 3, gold: true, crit: [0, 3, 1, 6, 5, 2], boss: { sp: 'frog', move: 'quake', tip: 'TAP WHEN HE LANDS', name: 'KEVIN', hp: 5, sc: 2.1, intro: ['', '', ''], slam: ['', '', ''], bye: 'LATER, KEVIN' }, wiper: true, swerve: true, tox: 0.16, bee: 0.14, spider: 0.14, frog: true, sp: [1.1, 0.62], hint: 'SPIDERS WEB YOU. FROGS GRAB YOU.<br>PLUNGE THEM FIRST', who: '', q: '', a: '', done: ['', '', ''] },
-  { name: 'HAILSTORM', to: 'YOU GOT THROUGH THE', need: 26, puff: 4, pop: 4, gate: 5, wiper: false, hail: true, open: true, sp: [1.3, 0.9], hint: 'PLUNGE THE BUGS<br>RED DOTS = HAIL. DON’T BE UNDER ONE', who: 'KIDS', q: 'Is that hail?', a: 'It’s fine. It’s small.', done: ['', '', ''] },
+  { name: 'THE DRIVEWAY', nu: ['flick', 'tap'], to: 'YOU GOT OUT OF', need: 24, puff: 9, pop: 4, wiper: false, story: true, gold: true, crit: [0, 3, 1], boss: { ci: 2, name: 'BIG GARY', hp: 3, sc: 2.15, intro: ['', '', ''], slam: ['', '', ''], bye: 'SORRY, GARY' }, sp: [1.5, 0.95], hint: 'FLICK DAD ONTO A BUG<br>POP THE PUFFER WHEN IT’S CROWDED', who: '', q: '', a: '', done: ['', '', ''] },
+  { name: 'GAS STATION', nu: ['wiper', 'hot', 'bee'], need: 34, puff: 4, pop: 5, gold: true, crit: [0, 3, 1, 6, 5], boss: { sp: 'bee', move: 'track', tip: 'MOVE LATE', name: 'BIG BARB', hp: 4, sc: 2.0, intro: ['', '', ''], slam: ['', '', ''], bye: 'BYE, BARB' }, wiper: true, swerve: true, tox: 0.22, bee: 0.16, sp: [1.2, 0.7], hint: 'SPIKY ONES GET MAD. PLUNGE THEM FIRST<br>SPLATS DON’T HOLD. THE WIPER CLEANS THEM', who: 'KIDS', q: 'Are we there yet?', a: 'I’m on the windshield.', done: ['', '', ''], tool: 'SQUEEGEE', secret: 'WORLD’S BIGGEST FORK' },
+  { name: 'THE HIGHWAY', nu: ['spider', 'frog'], to: 'YOU GOT THROUGH', need: 38, puff: 4, pop: 6, gate: 3, gold: true, crit: [0, 3, 1, 6, 5, 2], boss: { sp: 'frog', move: 'quake', tip: 'TAP WHEN HE LANDS', name: 'KEVIN', hp: 5, sc: 2.1, intro: ['', '', ''], slam: ['', '', ''], bye: 'LATER, KEVIN' }, wiper: true, swerve: true, tox: 0.16, bee: 0.14, spider: 0.14, frog: true, sp: [1.1, 0.62], hint: 'SPIDERS WEB YOU. FROGS GRAB YOU.<br>PLUNGE THEM FIRST', who: '', q: '', a: '', done: ['', '', ''] },
+  { name: 'HAILSTORM', nu: ['hail'], to: 'YOU GOT THROUGH THE', need: 26, puff: 4, pop: 4, gate: 5, wiper: false, hail: true, sp: [1.3, 0.9], hint: 'PLUNGE THE BUGS<br>RED DOTS = HAIL. DON’T BE UNDER ONE', who: 'KIDS', q: 'Is that hail?', a: 'It’s fine. It’s small.', done: ['', '', ''] },
 ];
 /** the hailstorm: each wave is a few volleys of red dots, then the ice comes down on them */
 const HAILW = [{ n: 6, warn: 2.4, vol: 1 }, { n: 9, warn: 2.0, vol: 1 }, { n: 10, warn: 1.7, vol: 2 }, { n: 12, warn: 1.4, vol: 3 }];
@@ -150,9 +151,87 @@ function signTex(text: string) {
   });
 }   // how many wide things and small things there are pictures for
 
-const SAVE = 'cw.road.v1';
-interface PSave { best: number; plays: number; bugs: number; spare: number; beaten: number[]; tools: string[]; secrets: string[]; stars: number[]; chains: number[]; seen: number[]; chat: number; at: number }
-function load(): PSave { let s: PSave = { best: 0, plays: 0, bugs: 0, spare: 0, beaten: [], tools: [], secrets: [], stars: [], chains: [], seen: [], chat: 0, at: 0 }; try { s = { ...s, ...JSON.parse(localStorage.getItem(SAVE) || '{}') }; } catch { /* blocked */ } return s; }
+// ---- CLARITY (round 8, Luke 2026-12-12: "easy to understand, easy to navigate, easy to connect the dots") ----
+// One table says what every thing is, in a picture and two or three words. The stop card, the first-time tag on the
+// glass, the lose card and the guide all read from it, so a thing is always called the same and shown the same.
+interface Help { ic: string; t: string; s: string }
+const HELP: Record<string, Help> = {
+  flick: { ic: 'flick', t: 'FLICK', s: 'Dad flies that way' },
+  tap: { ic: 'tap', t: 'TAP', s: 'Dad hops off the glass' },
+  bug: { ic: 'c0', t: 'BUGS', s: 'Land on them' },
+  grip: { ic: 'grip', t: 'FLICK AGAIN', s: 'The ring is the cup letting go' },
+  ring: { ic: 'grip', t: 'WHITE RING', s: 'The cup is letting go. Flick again' },
+  splat: { ic: 'splat', t: 'SPLAT', s: 'Slippery. Don’t land on it' },
+  red: { ic: 'red', t: 'RED RING', s: 'It lands on you. Move!' },
+  gold: { ic: 'g0', t: 'GOLDEN BUG', s: 'Quick, before it goes' },
+  puff: { ic: 'c4', t: 'PUFFER', s: 'Plunge her: all in her ring pop' },
+  hot: { ic: 'c5', t: 'HOTHEAD', s: 'Squish his pal and he charges' },
+  coffee: { ic: 'cup', t: 'COFFEE', s: 'Grab it. No slipping' },
+  spr: { ic: 'spr', t: 'SPRINKLER', s: 'Tap as it reaches you' },
+  wiper: { ic: 'wiper', t: 'WIPER', s: 'Tap as it reaches you' },
+  swerve: { ic: 'swerve', t: 'CURVE', s: 'Grip goes fast. Keep moving' },
+  bee: { ic: 'bee', t: 'BEE', s: 'Plunge her before she stings' },
+  spider: { ic: 'spider', t: 'SPIDER', s: 'Sticky web. Land right on her' },
+  frog: { ic: 'frog', t: 'FROG', s: 'Stay out of his row' },
+  sq: { ic: 'sq', t: 'SQUEEGEE', s: 'Grab it. Splats hold after' },
+  hail: { ic: 'hail', t: 'RED DOTS', s: 'Ice lands there. Move' },
+  blind: { ic: 'blind', t: 'TOO MANY BUGS', s: '8 on the glass and Mom can’t see' },
+  boss: { ic: 'red', t: 'THE BIG ONE', s: 'Stay out of the red ring, then plunge' },
+  jar: { ic: 'jar', t: 'BUG JAR', s: '100 bugs = a spare plunger' },
+  bank: { ic: 'jar', t: 'FINISH THE STOP', s: 'or the bugs spill' },
+  star: { ic: 'star', t: 'STARS', s: 'Open the stops down the road' },
+  spare: { ic: 'spare', t: 'SPARE PLUNGER', s: 'One more go when you fall' },
+};
+/** what got him, for the lose card: the picture, what happened, what to do next time */
+const WHY: Record<string, [string, string, string]> = {
+  grip: ['grip', 'THE CUP LET GO', 'Keep flicking, bug to bug'],
+  splat: ['splat', 'SLIPPED ON A SPLAT', 'Splats are slippery. Land on bugs'],
+  bug: ['red', 'A BUG LANDED ON YOU', 'Red ring on you = move'],
+  bee: ['bee', 'THE BEE GOT YOU', 'Plunge her before she darts'],
+  frog: ['frog', 'THE FROG GOT YOU', 'Stay out of his row'],
+  hot: ['c5', 'THE HOTHEAD GOT YOU', 'Plunge him first, or keep moving'],
+  puff: ['c4', 'THE PUFFER BLEW', 'Plunge her before she blows'],
+  spr: ['spr', 'THE SPRINKLER GOT YOU', 'Tap as it reaches you'],
+  wiper: ['wiper', 'THE WIPER GOT YOU', 'Tap as it reaches you'],
+  hail: ['hail', 'THE HAIL GOT YOU', 'Stay off the red dots'],
+  blind: ['blind', 'TOO MANY BUGS', 'Mom can’t see past 8. Plunge faster'],
+  boss: ['red', 'LANDED ON YOU', 'Stay out of the red ring'],
+  swerve: ['swerve', 'THE CURVE THREW YOU', 'Keep moving through a curve'],
+  fall: ['flick', 'DAD FELL OFF', 'Flick onto a bug to hang on'],
+};
+const INK = '#14122a';
+/** little drawn pictures for the things that are not creatures */
+const SVG: Record<string, string> = {
+  flick: `<circle cx="13" cy="36" r="8" fill="#fff" stroke="${INK}" stroke-width="3"/><path d="M21 28 L35 14" stroke="${INK}" stroke-width="8" stroke-linecap="round"/><path d="M21 28 L35 14" stroke="#ffd23c" stroke-width="3.5" stroke-linecap="round"/><path d="M27 7 L42 7 L42 22Z" fill="#ffd23c" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`,
+  tap: `<circle cx="24" cy="24" r="20" fill="none" stroke="#ffd23c" stroke-width="2.5" stroke-dasharray="5 6"/><circle cx="24" cy="24" r="13.5" fill="none" stroke="${INK}" stroke-width="6"/><circle cx="24" cy="24" r="13.5" fill="none" stroke="#ffd23c" stroke-width="3"/><circle cx="24" cy="24" r="6.5" fill="#fff" stroke="${INK}" stroke-width="3"/>`,
+  grip: `<circle cx="24" cy="24" r="9" fill="#c8352f" stroke="${INK}" stroke-width="3"/><path d="M24 5 A19 19 0 1 1 7.5 14.5" fill="none" stroke="${INK}" stroke-width="8" stroke-linecap="round"/><path d="M24 5 A19 19 0 1 1 7.5 14.5" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`,
+  red: `<circle cx="24" cy="24" r="12" fill="rgba(20,18,42,.4)"/><circle cx="24" cy="24" r="18" fill="none" stroke="${INK}" stroke-width="8"/><circle cx="24" cy="24" r="18" fill="none" stroke="#ff3b2a" stroke-width="4.5"/>`,
+  wiper: `<path d="M5 38 A36 36 0 0 1 41 6" fill="none" stroke="#ffd23c" stroke-width="11" opacity=".8"/><path d="M9 42 L39 13" stroke="${INK}" stroke-width="8" stroke-linecap="round"/><path d="M11 40 L37 15" stroke="#9a9ea6" stroke-width="2.5" stroke-linecap="round"/><circle cx="9" cy="42" r="4.5" fill="${INK}"/>`,
+  spr: `<path d="M24 44 V30" stroke="${INK}" stroke-width="7" stroke-linecap="round"/><path d="M24 44 V30" stroke="#8a8e96" stroke-width="3" stroke-linecap="round"/><g fill="#bfe3ff" stroke="${INK}" stroke-width="2.5"><path d="M24 6 q6 8 0 12 q-6 -4 0 -12Z"/><path d="M10 12 q7 6 3 11 q-7 -2 -3 -11Z"/><path d="M38 12 q-7 6 -3 11 q7 -2 3 -11Z"/></g>`,
+  swerve: `<path d="M12 43 C12 22 22 15 36 15" fill="none" stroke="${INK}" stroke-width="9" stroke-linecap="round"/><path d="M12 43 C12 22 22 15 36 15" fill="none" stroke="#ffd23c" stroke-width="4.5" stroke-linecap="round"/><path d="M33 5 L45 15 L33 25Z" fill="#ffd23c" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`,
+  hail: `<circle cx="24" cy="27" r="17" fill="rgba(255,42,28,.5)" stroke="#ff3b2a" stroke-width="3.5"/><circle cx="24" cy="17" r="8" fill="#f2f8ff" stroke="${INK}" stroke-width="3"/>`,
+  jar: `<path d="M13 13 H35 V34 A8 8 0 0 1 27 42 H21 A8 8 0 0 1 13 34Z" fill="#e9f2f4" stroke="${INK}" stroke-width="3"/><path d="M14.5 24 H33.5 V34 A6.5 6.5 0 0 1 27 40.5 H21 A6.5 6.5 0 0 1 14.5 34Z" fill="#7cc23a"/><rect x="11" y="5" width="26" height="8" rx="2" fill="#c8352f" stroke="${INK}" stroke-width="3"/>`,
+  plunger: `<rect x="21.5" y="22" width="5" height="22" rx="2" fill="#c4945c" stroke="${INK}" stroke-width="3"/><path d="M8 25 A16 16 0 0 1 40 25 Z" fill="#c8352f" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`,
+  spare: `<rect x="21.5" y="22" width="5" height="22" rx="2" fill="#c4945c" stroke="${INK}" stroke-width="3"/><path d="M8 25 A16 16 0 0 1 40 25 Z" fill="#f0a800" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`,
+  star: `<path d="M24 4 L30 17 L44 18.5 L33.5 28 L36.5 42 L24 35 L11.5 42 L14.5 28 L4 18.5 L18 17Z" fill="#ffc21c" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`,
+  lock: `<path d="M15 22 V15 A9 9 0 0 1 33 15 V22" fill="none" stroke="${INK}" stroke-width="5"/><rect x="10" y="21" width="28" height="22" rx="4" fill="#b8b0a2" stroke="${INK}" stroke-width="3"/><circle cx="24" cy="31" r="3.5" fill="${INK}"/>`,
+  blind: `<g stroke="${INK}" stroke-width="2.5"><circle cx="13" cy="14" r="8" fill="#78d62a"/><circle cx="33" cy="12" r="7" fill="#a35cf0"/><circle cx="24" cy="26" r="8" fill="#18c9b4"/><circle cx="11" cy="35" r="7" fill="#ff6fc0"/><circle cx="36" cy="34" r="8" fill="#dba41c"/></g>`,
+  splat: `<path d="M24 6 q5 6 11 3 q-1 8 8 10 q-7 5 -3 12 q-8 0 -9 9 q-6 -6 -12 -1 q0 -8 -9 -9 q6 -6 1 -12 q8 0 9 -8 q3 3 4 -4Z" fill="#78d62a" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><circle cx="20" cy="20" r="3" fill="#d9ffb0"/>`,
+};
+/** the bug jar, filled this far (0..1) */
+const jarSvg = (f: number) => `<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><clipPath id="jc"><path d="M14.5 14 H33.5 V34 A6.5 6.5 0 0 1 27 40.5 H21 A6.5 6.5 0 0 1 14.5 34Z"/></clipPath><path d="M13 13 H35 V34 A8 8 0 0 1 27 42 H21 A8 8 0 0 1 13 34Z" fill="#e9f2f4" stroke="${INK}" stroke-width="3"/><rect clip-path="url(#jc)" x="14" y="${40.5 - 26 * f}" width="20" height="${26 * f}" fill="#7cc23a"/><rect x="11" y="5" width="26" height="8" rx="2" fill="#c8352f" stroke="${INK}" stroke-width="3"/></svg>`;
+/** where each thing first turns up, so the guide knows what an old save has already met */
+const MET: Record<string, number> = { gold: 0, puff: 0, coffee: 0, spr: 0, hot: 1, wiper: 1, bee: 1, swerve: 1, sq: 1, spider: 2, frog: 2, hail: 3 };
+const svg = (k: string) => `<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">${SVG[k] ?? ''}</svg>`;
+
+// plunger.html?new plays as a first-time player on a clean slate of its own (the real save is not touched)
+const FRESH = /[?&]new\b/.test(location.search);
+const SAVE = FRESH ? 'cw.road.new' : 'cw.road.v1';
+if (FRESH) try { localStorage.removeItem(SAVE); } catch { /* blocked */ }
+interface PSave { best: number; plays: number; bugs: number; spare: number; beaten: number[]; tools: string[]; secrets: string[]; stars: number[]; chains: number[]; seen: number[]; chat: number; at: number; taught: Record<string, number>; sg: number[] }
+function load(): PSave { let s: PSave = { best: 0, plays: 0, bugs: 0, spare: 0, beaten: [], tools: [], secrets: [], stars: [], chains: [], seen: [], chat: 0, at: 0, taught: {}, sg: [] }; try { s = { ...s, ...JSON.parse(localStorage.getItem(SAVE) || '{}') }; } catch { /* blocked */ }
+  s.stars.forEach((n, i) => { if (s.sg[i] === undefined && n) s.sg[i] = [0, 1, 3, 7][Math.min(3, n)]; });   // saves from before each star was remembered on its own
+  return s; }
 function store(s: PSave) { try { localStorage.setItem(SAVE, JSON.stringify(s)); } catch { /* blocked */ } }
 
 const mat = (c: number, r = 0.8, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, ...extra });
@@ -474,10 +553,93 @@ const CSS2 = `
 #rd .map .auto.park b { animation:rdCar .6s ease-in-out infinite alternate; left:calc(-9px + var(--ox)); top:-15px; }
 @keyframes rdCar { to { transform:rotate(var(--r,0deg)) translateY(-3px); } }
 `;
-function ensureCss() { if (document.getElementById('roadCss')) return; const st = document.createElement('style'); st.id = 'roadCss'; st.textContent = CSS + CSS2; document.head.appendChild(st); }
+/** round 8 (2026-12-12): the clarity pass. One look for every hint: a cream tile with the thing's picture and a few words */
+const CSS3 = `
+#rd .ic { display:inline-block; width:44px; height:44px; flex:none; background:center/contain no-repeat; }
+#rd .ic svg, #rd .ms svg, #rd .pin em svg, #rd .pz svg, #rd .spare svg { width:100%; height:100%; display:block; }
+#rd .chip, #rd .tip, #rd .toast { display:flex; align-items:center; gap:9px; background:#fbf8f0; color:#231a1a; border:3px solid #14122a; border-radius:14px; padding:5px 14px 5px 6px; box-shadow:0 4px 0 rgba(0,0,0,.3); text-align:left; font:800 13px/1.2 'Nunito',system-ui,sans-serif; letter-spacing:0; text-shadow:none; }
+#rd .chip b, #rd .tip b, #rd .toast b { display:block; font:400 17px/1.05 var(--slab); letter-spacing:.01em; margin-bottom:2px; }
+#rd .hint { bottom:calc(70px + env(safe-area-inset-bottom)); animation:none; display:flex; justify-content:center; letter-spacing:0; }
+#rd .hint .nu, #rd .hint .goals { display:flex; flex-direction:column; gap:7px; width:min(80vw,310px); }
+#rd .hint small { font:400 12px/1 var(--type); letter-spacing:.24em; color:#fff; text-shadow:0 1px 3px #000, 0 0 8px rgba(0,0,0,.7); text-align:center; }
+#rd .goals div, #rd .over .why div { display:flex; align-items:center; gap:7px; text-align:left; font:800 13px/1.15 'Nunito',system-ui,sans-serif; color:#8a7f70; }
+#rd .goals div { background:rgba(251,248,240,.93); border:3px solid #14122a; border-radius:12px; padding:3px 12px 3px 8px; box-shadow:0 3px 0 rgba(0,0,0,.3); }
+#rd .goals em, #rd .over .why em { font:400 22px/1 system-ui,sans-serif; font-style:normal; color:#cfc4ad; width:22px; text-align:center; flex:none; }
+#rd .goals .y, #rd .over .why .y { color:#231a1a; } #rd .goals .y em, #rd .over .why .y em { color:#f0a800; -webkit-text-stroke:1px #14122a; }
+#rd .goals .ic, #rd .over .why .ic { width:34px; height:34px; }
+#rd .over .why { display:block; margin:2px auto 0; width:max-content; max-width:100%; letter-spacing:0; }
+#rd .over .why i { font-style:normal; color:#b0a590; font-weight:800; }
+#rd .over .stars b.nu { animation:rdStar .5s .3s cubic-bezier(.2,1.6,.4,1) backwards; }
+#rd .over .got { display:flex; align-items:center; justify-content:center; gap:10px; margin:8px 0 6px; font:800 15px/1.2 'Nunito',system-ui,sans-serif; color:#231a1a; text-align:left; letter-spacing:0; }
+#rd .over .got .ic { width:52px; height:52px; }
+#rd .over .short { font:400 12px/1.3 var(--type); letter-spacing:.14em; color:#7a6a5a; }
+#rd .over .n { font-size:25px; }
+#rd .bigjar .pz { width:30px; height:30px; flex:none; position:relative; margin-left:4px; } #rd .bigjar .pz::before { content:'▸'; position:absolute; left:-13px; top:6px; font:700 14px/1 system-ui,sans-serif; color:#7a6a5a; font-style:normal; }
+#rd .over .spare { display:flex; align-items:center; justify-content:center; gap:6px; } #rd .over .spare svg { width:26px; height:26px; }
+#rd .tip { position:absolute; transform:translate(-50%,-100%); margin-top:-64px; white-space:nowrap; z-index:3; animation:rdTip 2.7s ease-out forwards; }
+#rd .tip::after { content:''; position:absolute; left:calc(50% + var(--ax,0px)); bottom:-14px; margin-left:-10px; border:10px solid transparent; border-top-color:#14122a; border-bottom:0; }
+#rd .tip.dn { transform:translate(-50%,0); margin-top:64px; }
+#rd .tip.flat { transform:translate(-50%,-50%); margin-top:0; } #rd .tip.flat::after { display:none; }
+#rd .goal.bad { font:400 20px/1 var(--slab); color:#ff6a4a; -webkit-text-stroke:3px #14122a; paint-order:stroke; letter-spacing:.04em; text-shadow:none; }
+#rd .tip.dn::after { bottom:auto; top:-14px; border:10px solid transparent; border-bottom-color:#14122a; border-top:0; }
+@keyframes rdTip { 0% { opacity:0; scale:.6; } 6% { opacity:1; scale:1.08; } 10% { scale:1; } 88% { opacity:1; } 100% { opacity:0; } }
+#rd .cue { position:absolute; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; pointer-events:none; animation:rdCue .65s ease-out forwards; z-index:3; }
+#rd .cue .ic { width:96px; height:96px; } #rd .cue b { font:400 34px/1 var(--slab); color:#ffd23c; -webkit-text-stroke:5px #14122a; paint-order:stroke; margin-top:-6px; }
+@keyframes rdCue { 0% { scale:.4; opacity:0; } 15% { scale:1.2; opacity:1; } 30% { scale:1; } 80% { opacity:1; } 100% { opacity:0; scale:1.1; } }
+#rd .warn { display:flex; align-items:center; gap:8px; padding:8px 18px 6px 10px; } #rd .warn .ic { width:50px; height:50px; } #rd .warn small { font:800 11px/1.3 'Nunito',system-ui,sans-serif; letter-spacing:.12em; }
+#rd .stop { top:calc(182px + env(safe-area-inset-top)); font-size:clamp(20px,6vw,28px); padding:9px 16px 8px; }
+#rd .vig { position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .3s; background:radial-gradient(ellipse at center, transparent 48%, rgba(190,30,20,.6) 100%); }
+#rd .vig.on { opacity:.55; } #rd .vig.hi { opacity:1; animation:rdPulse .25s ease-in-out infinite alternate; }
+#rd .pops span.pn { animation:none; opacity:1; font-size:24px; color:#fff; -webkit-text-stroke:4px #14122a; }
+#rd .pops span.pn.big { color:#ffd23c; font-size:30px; } #rd .pops span.pn.bump { animation:rdPn .2s ease-out; }
+@keyframes rdPn { from { scale:1.7; } to { scale:1; } }
+#rd .chain { display:none; }
+#rd .hud .pl { width:24px; height:16px; border-width:3px; border-radius:14px 14px 3px 3px; margin-right:6px; top:-2px; } #rd .hud .pl::after { left:7px; top:13px; width:5px; height:13px; }
+#rd .hud .bar .bz { position:absolute; right:0; top:0; bottom:0; border-left:2px solid #fff; border-radius:0 7px 7px 0; background:repeating-linear-gradient(-45deg,#c8352f 0 6px,#8a1f1a 6px 12px); }
+#rd .hud .bar .bz.on { animation:rdPulse .3s ease-in-out infinite alternate; }
+#rd .hud .bar i { z-index:1; } #rd .hud .bar u { z-index:1; }
+#rd .hud .bar .cr { position:absolute; top:-9px; width:26px; height:15px; margin-left:-15px; background:#3f8fd9; border:3px solid #14122a; border-radius:6px 9px 4px 4px; box-shadow:inset -7px 3px 0 -1px #bfe0f8; text-decoration:none; transition:left .2s; z-index:2; }
+#rd .hud .bar .cr::before, #rd .hud .bar .cr::after { content:''; position:absolute; bottom:-7px; width:7px; height:7px; border-radius:50%; background:#14122a; } #rd .hud .bar .cr::before { left:0; } #rd .hud .bar .cr::after { right:0; }
+#rd .hud .sg { position:absolute; left:50%; transform:translateX(-50%); display:flex; gap:3px; top:26px; } #rd .hud { position:absolute; }
+#rd .hud .sg b { font:400 24px/1 system-ui,sans-serif; color:rgba(20,18,42,.45); -webkit-text-stroke:2px rgba(255,255,255,.75); paint-order:stroke; }
+#rd .hud .sg b.y { color:#ffc21c; -webkit-text-stroke:3px #14122a; } #rd .hud .sg b.nu { animation:rdStar .5s cubic-bezier(.2,1.6,.4,1) backwards; }
+#rd .toast { position:absolute; left:50%; bottom:calc(26px + env(safe-area-inset-bottom)); transform:translate(-50%,140%); width:max-content; max-width:92vw; transition:transform .25s cubic-bezier(.2,1.3,.4,1); pointer-events:none; z-index:6; }
+#rd .toast.on { transform:translate(-50%,0); opacity:1; }
+#rd .toast { opacity:0; }
+#rd .tips { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+#rd .map .ms { justify-content:flex-start; gap:12px; padding:5px 8px 5px 10px; cursor:pointer; }
+#rd .map .ms > span { display:flex; align-items:center; gap:3px; font:400 20px/1 var(--slab); color:#231a1a; }
+#rd .map .ms svg { width:30px; height:30px; } #rd .map .ms .sb { -webkit-text-stroke:0; color:#231a1a; } #rd .map .ms b { font-weight:400; }
+#rd .map .ms .mj i { font:800 12px/1 'Nunito',system-ui,sans-serif; font-style:normal; color:#7a6a5a; } #rd .map .ms .mj u { text-decoration:none; font:700 14px/1 system-ui,sans-serif; color:#7a6a5a; margin:0 1px 0 4px; } #rd .map .ms .mj svg:last-child { width:24px; height:24px; }
+#rd .map .ms .sp { width:auto; } #rd .map .ms .sp b { font-size:16px; } #rd .map .ms .tl .ic { width:30px; height:30px; }
+#rd .map .ms .q { margin-left:auto; width:34px; height:34px; border-radius:50%; background:#ffd23c; border:3px solid #14122a; justify-content:center; font:400 20px/1 var(--slab); box-shadow:0 3px 0 rgba(0,0,0,.3); }
+#rd .map .pin { transform:none; width:0; height:0; display:block; }
+#rd .map .pin em { position:absolute; left:-17px; top:-17px; }
+#rd .map .pin > span { position:absolute; left:23px; top:0; transform:translateY(-50%); }
+#rd .map .pin.l > span { left:auto; right:23px; }
+#rd .map .pin small span { display:inline-block; background:none; box-shadow:none; padding:0; }
+#rd .map .pin.no em, #rd .map .pin.soon em { left:-13px; top:-13px; } #rd .map .pin.no em { width:30px; height:30px; left:-15px; top:-15px; background:#fbf8f0; padding:3px; box-sizing:border-box; }
+#rd .map .pin.soon em { width:16px; height:16px; left:-8px; top:-8px; border-width:2px; } #rd .map .pin.soon > span { background:none; box-shadow:none; padding:0 2px; } #rd .map .pin.soon b { color:#8a8378; font-size:11px; }
+#rd .map .pin.no { cursor:pointer; } #rd .map .pin.no > span { background:rgba(251,248,240,.85); }
+#rd .map .pin small .gob { background:#ffd23c; color:#231a1a; border:2px solid #14122a; border-radius:7px; padding:3px 8px 2px; font:400 14px/1 var(--slab); letter-spacing:.04em; margin-top:2px; }
+#rd .map .pin .need { color:#231a1a; font:800 11px/1 'Nunito',system-ui,sans-serif; letter-spacing:.04em; }
+#rd .map .pin.go b { font-size:14px; }
+#rd .map .pin.shake { animation:rdShake .3s; } @keyframes rdShake { 25% { translate:-5px 0; } 50% { translate:5px 0; } 75% { translate:-3px 0; } }
+#rd .map .pin.hey em { animation:rdPin .35s ease-in-out 6 alternate; }
+#rd .map .more { position:absolute; left:50%; transform:translate(-50%,-50%) rotate(-2deg); background:#231a1a; color:#fbf8f0; font:400 10px/1 var(--type); letter-spacing:.2em; padding:5px 9px 4px; border-radius:4px; white-space:nowrap; z-index:1; }
+#rd .guide { position:absolute; inset:0; z-index:5; background:rgba(20,18,42,.72); display:none; overflow:auto; padding:calc(18px + env(safe-area-inset-top)) 0 calc(18px + env(safe-area-inset-bottom)); -webkit-overflow-scrolling:touch; touch-action:pan-y; }
+#rd .guide.on { display:block; }
+#rd .guide .gc { width:min(92vw,380px); margin:0 auto; background:#fbf8f0; border-radius:14px; padding:12px 12px 14px; box-shadow:0 8px 0 rgba(0,0,0,.3); text-align:center; }
+#rd .guide h2 { display:inline-block; margin:0 0 4px; background:#231a1a; color:#fbf8f0; font:400 26px/1 var(--slab); padding:9px 14px 7px; transform:rotate(-1.5deg); }
+#rd .guide h3 { margin:12px 0 5px; font:400 12px/1 var(--type); letter-spacing:.26em; color:#c8352f; }
+#rd .guide .chip { border:0; box-shadow:none; background:#efe6d2; margin:5px 0; padding:4px 12px 4px 6px; }
+#rd .guide p { margin:8px 0 0; font:800 12px/1.2 'Nunito',system-ui,sans-serif; color:#8a7f70; }
+#rd .guide small { display:block; margin-top:12px; font:400 13px/1 var(--type); letter-spacing:.2em; color:#231a1a; animation:rdPulse .8s ease-in-out infinite alternate; }
+`;
+function ensureCss() { if (document.getElementById('roadCss')) return; const st = document.createElement('style'); st.id = 'roadCss'; st.textContent = CSS + CSS2 + CSS3; document.head.appendChild(st); }
 
 type Phase = 'ready' | 'hang' | 'jump' | 'fall' | 'wiped' | 'over' | 'out';
-interface Thing { m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; blT?: number; talkT?: number; col?: number; aim?: boolean; thud?: boolean; nw?: number }
+interface Thing { m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; col?: number; aim?: boolean; thud?: boolean; nw?: number }
 interface Mark { m: THREE.Mesh; t: number; life: number; kind: 'ring' | 'fog' | 'wave' | 'smear' | 'crack' }
 
 export class RoadTrip {
@@ -490,7 +652,7 @@ export class RoadTrip {
   private gauge: THREE.Mesh; private gaugeMat: THREE.MeshBasicMaterial;
   private glass: THREE.Mesh; private dash: THREE.Mesh; private dashH = 1.5;
   private roadT: THREE.Texture; private world = new THREE.Group(); private props: THREE.Object3D[] = [];
-  private wiper = new THREE.Group(); private fan: THREE.Mesh; private wp = { phase: 'rest' as 'rest' | 'warn' | 'sweep', t: 0, ang: 0.07, dir: 1, next: 8, len: 10 };
+  private wiper = new THREE.Group(); private fan: THREE.Mesh; private wp = { phase: 'rest' as 'rest' | 'warn' | 'sweep', t: 0, ang: 0.07, dir: 1, next: 8, len: 10, cue: false };
   private layer = new THREE.Group(); private ground!: THREE.Mesh; private wld = -1; private hemi!: THREE.HemisphereLight; private keyL!: THREE.DirectionalLight; private roadM!: THREE.MeshStandardMaterial; private hillsM!: THREE.MeshBasicMaterial; private skies: THREE.Texture[] = []; private hillT: THREE.Texture[] = []; private bolt: THREE.Mesh | null = null; private boltT = 4; private carV = 26; private stopSign: THREE.Object3D | null = null;
   private ghost = new THREE.Mesh(new THREE.RingGeometry(CUP * 0.7, CUP * 0.82, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false, toneMapped: false }));
   things: Thing[] = []; private marks: Mark[] = [];
@@ -547,16 +709,17 @@ export class RoadTrip {
 
     const el = document.createElement('div'); el.id = 'rd'; el.className = 'off';
     el.innerHTML = `<div class="flash"></div><button class="quit" aria-label="Go home">✕</button>
-      <div class="score">0</div><div class="hud"><div class="bar"><i></i><u></u></div><div class="row"><span class="lives"></span><span class="jar"><span class="gl"><i></i><u></u></span><em></em></span></div></div><div class="goal"></div><div class="stop"></div>
+      <div class="score">0</div><div class="hud"><div class="bar"><b class="bz"></b><i></i><s class="cr"></s><u></u></div><div class="row"><span class="lives"></span><span class="sg"></span><span class="jar"><span class="gl"><i></i><u></u></span><em></em></span></div></div><div class="goal"></div><div class="stop"></div>
       <div class="ready"><span class="tag">PLUNGER GAME · TEST 4</span><h2>ROAD TRIP</h2><div class="mom"><b>MOM</b> Why do you have the plunger?<br><b>DAD</b> I’m on the windshield.</div></div>
-      <div class="hint">FLICK ONTO THE BUGS<br>TAP TO DODGE THE WIPER</div>
+      <div class="hint"></div>
       <div class="over"><div class="k">BUGS PLUNGED</div><div class="n">0</div><div class="b">BEST 0</div><div class="q"><b>DAD</b><span></span></div><div class="t">TAP TO GO AGAIN</div></div>
-      <div class="say"></div><div class="warn"></div><div class="fx"></div><div class="map"></div><div class="car"></div><div class="chain"></div><div class="tut"><i></i></div><div class="pops"></div>`;
+      <div class="say"></div><div class="warn"></div><div class="fx"></div><div class="map"></div><div class="car"></div><div class="chain"></div><div class="tut"><i></i></div><div class="vig"></div><div class="pops"></div><div class="tips"></div><div class="toast"></div><div class="guide"></div>`;
     document.documentElement.appendChild(el); this.el = el;
-    for (const k of ['flash', 'quit', 'score', 'goal', 'stop', 'ready', 'hint', 'over', 'say', 'car', 'chain', 'hud', 'map', 'warn', 'fx', 'tut', 'pops']) this.ui[k] = el.querySelector('.' + k) as HTMLElement;
+    for (const k of ['flash', 'quit', 'score', 'goal', 'stop', 'ready', 'hint', 'over', 'say', 'car', 'chain', 'hud', 'map', 'warn', 'fx', 'tut', 'pops', 'tips', 'vig', 'toast', 'guide']) this.ui[k] = el.querySelector('.' + k) as HTMLElement;
     this.ui.quit.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.ui.quit.addEventListener('click', (e) => { e.stopPropagation(); if (!this.active) return; if (this.onMap) this.finish(); else { store(this.save); this.showMap(); } });
-    this.ui.map.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('.pin.go, .pin.ok') as HTMLElement | null; if (b) { this.host.audio.unlock(); this.host.audio.click(); this.startLevel(+b.dataset.i!); } });
+    this.ui.map.addEventListener('click', (e) => { const t = e.target as HTMLElement, b = t.closest('.pin.go, .pin.ok') as HTMLElement | null; this.host.audio.unlock(); if (b) { this.host.audio.click(); this.startLevel(+b.dataset.i!); return; } const no = t.closest('.pin.no') as HTMLElement | null; if (no) { this.whyLocked(+no.dataset.i!, no); return; } if (t.closest('.ms')) { this.host.audio.click(); this.showGuide(); } });
+    this.ui.guide.addEventListener('pointerdown', (e) => e.stopPropagation()); this.ui.guide.addEventListener('click', () => { this.host.audio.click(); this.ui.guide.classList.remove('on'); });
     this.ui.map.addEventListener('pointerdown', (e) => e.stopPropagation());
     // one thumb: a flick sends him that way (a longer flick = farther, up to MAXD), a plain tap pops him straight out of the glass and back
     el.addEventListener('pointerdown', (e) => { if ((e.target as HTMLElement).closest('button')) return; e.preventDefault(); this.host.audio.unlock(); this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY }; });
@@ -580,7 +743,7 @@ export class RoadTrip {
     if (!this.wideT.length) { for (let i = 0; i < WIDE; i++) this.wideT.push(wideTex(i)); for (let i = 0; i < SMALL; i++) this.smallT.push(pic(BUGS[i])); for (const n of ['bee', 'spider', 'frog']) this.spT[n] = pic(n); this.toxT = pic('goo'); this.webT = webTex(); this.loadGrub(); }
     this.measure();
     this.lv = Math.min(LEVELS.length - 1, this.save.beaten.length ? Math.max(...this.save.beaten) + 1 : 0);
-    this.reset(); this.showMap();
+    if (!this.save.plays && !this.save.beaten.length) { this.lv = 0; this.reset(); } else { this.reset(); this.showMap(); }
   }
   private finish() {
     if (!this.active) return;
@@ -592,11 +755,11 @@ export class RoadTrip {
   private reset() {
     for (const k of this.things) { this.layer.remove(k.m); if (k.tongue) this.layer.remove(k.tongue); if (k.sh) this.layer.remove(k.sh); } this.things = [];
     for (const k of this.marks) this.layer.remove(k.m); this.marks = [];
-    this.ax = 0; this.ay = -1; this.th = -0.3; this.w = 0; this.grip = 0; this.z = 0; this.vy = 0; this.vx = 0; this.tilt = 0;
+    this.ax = LEVELS[this.lv].story ? -0.9 : 0; this.ay = -0.55; this.th = -0.3; this.w = 0; this.grip = 0; this.z = 0; this.vy = 0; this.vx = 0; this.tilt = 0;
     this.wp.phase = 'rest'; this.wp.dir = 1; this.wp.ang = 0.07; this.wp.next = 8; this.wp.t = 0;
-    this.ui.warn?.classList.remove('on'); if (this.ui.fx) this.ui.fx.innerHTML = ''; this.barGot = 0;
+    this.ui.warn?.classList.remove('on'); if (this.ui.fx) this.ui.fx.innerHTML = ''; this.barGot = 0; this.hush = 0; this.tipT = 0; this.pend = null; this.ui.vig?.classList.remove('on', 'hi'); this.ui.guide?.classList.remove('on'); this.ui.toast?.classList.remove('on');
     this.sw.phase = 'rest'; this.sw.next = 13; this.sw.t = 0; this.stuckT = 0; this.lives = 1; this.result = ''; this.toolOut = false; this.signOut = false; this.onMap = false; this.ui.map.classList.remove('on');
-    { const v = LEVELS[this.lv]; (this.ui.ready.querySelector('.tag') as HTMLElement).textContent = `STOP ${this.lv + 1} OF 10`; (this.ui.ready.querySelector('h2') as HTMLElement).textContent = v.name; (this.ui.ready.querySelector('.mom') as HTMLElement).innerHTML = this.talk(v.q && !this.save.beaten.includes(this.lv) ? [v.who, v.q, v.a] : this.nextChat()); this.ui.hint.innerHTML = v.tool && this.save.tools.includes(v.tool) ? v.hint.replace('SPLATS DON’T HOLD. THE WIPER CLEANS THEM', 'YOUR SQUEEGEE: SPLATS HOLD NOW') : v.hint; }
+    { const v = LEVELS[this.lv]; (this.ui.ready.querySelector('.tag') as HTMLElement).textContent = `STOP ${this.lv + 1} OF 10`; (this.ui.ready.querySelector('h2') as HTMLElement).textContent = v.name; (this.ui.ready.querySelector('.mom') as HTMLElement).innerHTML = this.talk(v.q && !this.save.beaten.includes(this.lv) ? [v.who, v.q, v.a] : this.nextChat()); this.ui.hint.innerHTML = this.hintHTML(); }
     this.ui.hud.classList.remove('on'); this.ui.stop.classList.remove('on'); this.ui.goal?.classList.remove('on'); this.ui.quit.style.display = '';
     this.cause = ''; this.moment = null; this.notes.clear(); this.slow = 0; this.snapAt = -1; this.snapNow = false;
     this.chain = 0; this.got = 0; this.gripMax = GRIP; this.blind = false; this.chatT = 7; this.ui.car?.classList.remove('on'); this.ui.chain?.classList.remove('on');
@@ -613,7 +776,7 @@ export class RoadTrip {
     this.storyReset();
     this.hailClear(); this.hl.phase = 'calm'; this.hl.t = 0; this.hl.gap = 3.2; this.hl.wave = 0; this.hl.vol = 0; this.hl.fin = 0;
     this.el.classList.toggle('hail', !!LEVELS[this.lv].hail);
-    if (LEVELS[this.lv].hail) { for (let i = 0; i < 2; i++) this.addBug(true); } else if (LEVELS[this.lv].story) this.addBug(true, false, undefined, { at: { x: 1.5, y: 1.6 } }); else for (let i = 0; i < 3; i++) this.addBug(true);
+    if (LEVELS[this.lv].hail) { for (let i = 0; i < 2; i++) this.addBug(true); } else if (LEVELS[this.lv].story) this.addBug(true, false, undefined, { at: { x: 1.55, y: -0.3 } }); else for (let i = 0; i < 3; i++) this.addBug(true);
     this.goalText();
   }
   private go(p: Phase) { this.phase = p; this.t = 0; }
@@ -705,16 +868,16 @@ export class RoadTrip {
     if (bug && bug.kind === 'tox' && !this.sq() && !this.popJ) {
       // goo: the cup will not hold on that. He slides off
       this.host.audio.smoosh(); this.host.vibrate(40); this.shake = 0.2; this.chain = 0; this.setChain();
-      this.x = j.x1; this.y = j.y1; this.vy = 1; this.vx = (j.x1 - j.x0) * 0.4; this.target = FLY; this.poseK = 10; this.go('fall'); return;
+      this.x = j.x1; this.y = j.y1; this.vy = 1; this.vx = (j.x1 - j.x0) * 0.4; this.target = FLY; this.poseK = 10; this.go('fall'); this.cause = 'splat'; this.teach('splat', j.cx, j.cy); return;
     }
     if (bug) {
       // got one: the cup sucks it off the glass, the grip is fresh, and the chain goes up
       const bs = LEVELS[this.lv].boss, story = !!bs, bossOn = story && this.sy.bossPh !== 'none';
       if (!bug.boss) bug.pop = 0; this.chain++; this.score++;
-      if (bug.kind === 'small' && !bug.boss) { if (!bossOn) this.got += this.chain >= 8 ? 2 : 1; this.addBugCoin(bug.x, bug.y, bug.gold ? 5 : 1); }
-      if (bug.gold) { this.sy.gold++; if (!bossOn) this.got++; this.banner('GOLDEN BUG', `${this.sy.gold} OF 3`, 1.3); this.host.audio.magic(); this.stars(bug.x, bug.y); this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); this.say(['Shiny.', 'That one’s going in the glovebox.', ''][Math.min(2, this.sy.gold - 1)], 1.6); }
+      if (bug.kind === 'small' && !bug.boss) { if (!bossOn) this.got++; this.addBugCoin(bug.x, bug.y, bug.gold ? 5 : 1); }
+      if (bug.gold) { this.sy.gold++; if (!bossOn) this.got++; this.starCheck(); this.host.audio.magic(); this.stars(bug.x, bug.y); this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); this.say(['Shiny.', 'That one’s going in the glovebox.', ''][Math.min(2, this.sy.gold - 1)], 1.6); }
       if (bs && !bossOn) this.got = Math.min(this.got, LEVELS[this.lv].need - bs.hp);
-      if (bug.kind === 'small') this.pop(bug.x, bug.y + 0.5, bug.gold ? '+5' : bug.boss ? 'OOF!' : this.chain >= 2 ? 'x' + this.chain : '+1', bug.gold ? 'g' : this.chain >= 2 ? 'c' : '');
+      if (bug.kind === 'small') this.pop(bug.x, bug.y + 0.5, bug.gold ? `GOLD ${Math.min(3, this.sy.gold)}/3` : bug.boss ? 'OOF!' : this.chain >= 2 ? 'x' + this.chain : '+1', bug.gold ? 'g' : this.chain >= 2 ? 'c' : '');
       if (bug.kind === 'tox') { this.host.audio.rubberSqueak(1); }
       if (bug.sp) { this.got += 2; if (bug.sp === 'frog') this.say('Frog legs. That’s supper.', 1.5); }
       if (this.chain % 5 === 0) { this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); this.shake = 0.3; }
@@ -787,7 +950,8 @@ export class RoadTrip {
     if (!this.active || !this.dad) return;
     this.shake = Math.max(0, this.shake - dt * 1.6); this.camPunch = Math.max(0, this.camPunch - dt * (this.slow > 0 ? 1.2 : 6));
     if (this.snapAt >= 0) { this.snapAt -= dt; if (this.snapAt < 0) this.snapNow = true; }
-    if (this.slow > 0) { this.slow -= dt; dt *= 0.25; }   // the plunge that makes the stop plays in slow motion
+    if (this.slow > 0) { this.slow -= dt; dt *= 0.25; }
+    else if (this.hush > 0) { this.hush -= dt; dt *= 0.28; }   // a first-time tag is up: a beat to take it in   // the plunge that makes the stop plays in slow motion
     this.measure();
     if (this.hitStop > 0) { this.hitStop -= dt; this.place(0); return; }
     this.acc += Math.min(dt, 0.1);
@@ -810,13 +974,13 @@ export class RoadTrip {
         if (k.pop !== undefined) {   // sucked into the cup
           if (k.sh) { this.layer.remove(k.sh); k.sh = undefined; }
           k.pop += dt; const u = Math.min(1, k.pop / 0.16); k.m.position.x = k.x; k.m.scale.setScalar((1 - u) * (1 + 0.5 * Math.sin(u * 3.14))); k.m.rotation.z += dt * 20;
-          if (u >= 1) { this.layer.remove(k.m); if (k.tongue) this.layer.remove(k.tongue); this.things.splice(i, 1); continue; }
+          if (u >= 1) { this.layer.remove(k.m); if (k.tongue) this.layer.remove(k.tongue); if (k.tag) k.tag.remove(); this.things.splice(i, 1); continue; }
         } else if (k.fly && k.born < k.fly) {
           // out of the distance, straight at the glass. Its shadow on the glass shows where
           const u = k.born / k.fly, e = u * u * u; if (k.sh) { k.sh.scale.setScalar(0.35 + 0.65 * u); (k.sh.material as THREE.MeshBasicMaterial).opacity = 0.25 + 0.6 * u; } k.m.position.set(k.x * e, 0.4 + (k.y - 0.4) * e, -46 + (GZ - 0.02 + 46) * e); k.m.scale.setScalar(1); if (k.body) this.bodyStep(k, dt, true); continue;
         } else {
           if (k.sh) { this.layer.remove(k.sh); k.sh = undefined; }
-          if (k.fly && k.born - dt < k.fly) { this.splat(k); if (k.boss && !k.body) this.bossSlam(k); if (!k.boss) this.bugHit(k); if (k.nw === PUFF) this.banner('PUFFER', 'POP IT IN A CROWD', 1.9); if (k.nw !== undefined) { this.pop(k.x, k.y + 1.1, 'NEW BUG!', 'g'); k.nw = undefined; } if (k.gold) for (const o of this.bodies()) if (o !== k && Math.hypot(o.x - k.x, o.y - k.y) < 3.5) this.feel(o, 'ooh', 1.6, k.x, k.y); }
+          if (k.fly && k.born - dt < k.fly) { this.splat(k); if (k.boss && !k.body) this.bossSlam(k); if (!k.boss) this.bugHit(k); { const key = k.swell !== undefined ? 'puff' : k.sp ? k.sp : k.gold ? 'gold' : ''; if (key && !this.teach(key, k.x, k.y) && (this.save.taught[key] || 0) < 2) this.pend = { key, k }; } if (k.nw !== undefined) { if (this.tipT < performance.now()) this.pop(k.x, k.y + 1.1, 'NEW BUG!', 'g'); k.nw = undefined; } if (k.gold) for (const o of this.bodies()) if (o !== k && Math.hypot(o.x - k.x, o.y - k.y) < 3.5) this.feel(o, 'ooh', 1.6, k.x, k.y); }
           if (k.gold && this.phase !== 'ready') { k.tm = (k.tm ?? 5) - dt; if (k.halo) { k.halo.scale.setScalar(1 + 0.18 * Math.sin(k.born * 9)); k.halo.rotation.z += dt * 1.5; } if (Math.floor(k.born * 5) !== Math.floor((k.born - dt) * 5)) this.twinkle(k.x + (Math.random() - 0.5) * 1.6, k.y + (Math.random() - 0.5) * 1.6); if (k.tm <= 0) { k.pop = 0; this.pop(k.x, k.y, 'GONE', ''); this.host.audio.tone('sine', 900, 300, 0.25, 0.2); } }
           const u = Math.min(1, (k.born - (k.fly || 0)) / 0.16); k.m.position.x = k.x; k.m.position.z = GZ - 0.02; k.m.scale.setScalar(1 + 0.7 * (1 - u) * Math.cos(u * 4));
           if (k.body) { k.m.scale.setScalar(1); this.bodyStep(k, dt, false); }
@@ -838,7 +1002,8 @@ export class RoadTrip {
       case 'ready': this.swing(dt, 0.6); if (Math.abs(this.w) < 0.25 && Math.abs(this.th) < 0.1) this.w = 0.7; break;
       case 'hang': {
         this.swing(dt, 1); if (this.stuckT > 0) this.stuckT -= dt;
-        if (this.joe > 0) this.grip = Math.min(this.grip, this.gripMax * 0.2); else this.grip += dt; const u = this.grip / this.gripMax;
+        if (this.joe > 0) this.grip = Math.min(this.grip, this.gripMax * 0.2); else this.grip += dt * (this.easy() ? 0.35 : 1); const u = this.grip / this.gripMax;
+        if (u > 0.5 && this.lv === 0 && this.t > 0.2 && !this.result && !this.pend && !this.things.some((k) => k.gold)) this.teach('grip', this.ax, this.ay);
         if (u > 0.45) { this.peelSq -= dt; if (this.peelSq <= 0) { this.host.audio.rubberSqueak(u); this.peelSq = THREE.MathUtils.lerp(0.3, 0.08, (u - 0.45) / 0.55); } }
         if (this.t > 0.14 && this.target === SLAM) { this.target = HANG; this.poseK = 10; }
         if (this.hitNow()) { this.wipe(); return; }
@@ -882,7 +1047,7 @@ export class RoadTrip {
     if (s.phase === 'rest') {
       if (playing && LEVELS[this.lv].swerve && this.time > s.next && this.wp.phase === 'rest' && this.wp.next - this.time > 3.2) {
         s.phase = 'warn'; s.t = 0; s.dir = Math.random() < 0.5 ? -1 : 1;
-        this.ui.warn.innerHTML = `<small>HANG ON</small>${s.dir > 0 ? 'CURVE ⮕' : '⬅ CURVE'}`; this.ui.warn.classList.add('on'); this.host.vibrate(40);
+        this.save.taught.swerve ??= 1; this.ui.warn.innerHTML = `<span><small>KEEP MOVING</small>${s.dir > 0 ? 'CURVE ⮕' : '⬅ CURVE'}</span>`; this.ui.warn.classList.add('on'); this.host.vibrate(40);
         this.host.audio.screech(0.9, true);
         if (Math.random() < 0.5) { const q = [['MOM', 'Squirrel!'], ['KIDS', 'Wheee.']][Math.floor(Math.random() * 2)]; const c = this.chatT; this.carSay(q[0], q[1], '', 1.8); this.chatT = Math.max(c, 6); }
       }
@@ -986,14 +1151,14 @@ export class RoadTrip {
   private crit: { calm?: THREE.Object3D; hit?: THREE.Object3D }[] = CRIT.map(() => ({}));
   get grub() { return this.crit[0].calm ?? null; }
   private goldM = new THREE.MeshStandardMaterial({ color: 0xffc928, metalness: 1, roughness: 0.2, emissive: 0x8a5200, emissiveIntensity: 0.7 });
-  private sp3: Record<string, { calm?: THREE.Object3D; hit?: THREE.Object3D }> = {}; private shG: THREE.RingGeometry | null = null;
+  private sp3: Record<string, { calm?: THREE.Object3D; hit?: THREE.Object3D }> = {}; private shG: THREE.RingGeometry | null = null; private shD: THREE.CircleGeometry | null = null;
   private loadGrub() {
     const all: [string, { calm?: THREE.Object3D; hit?: THREE.Object3D }, boolean][] = []; CRIT.forEach((n, i) => { all.push([n, this.crit[i], false], [n + '-hit', this.crit[i], true]); }); for (const n of ['bee', 'spider', 'frog']) { this.sp3[n] = {}; all.push([n + '3', this.sp3[n], false], [n + '3-hit', this.sp3[n], true]); }
     all.forEach(([file, slot, hit]) => { new GLTFLoader().load(`plunge/${file}.glb`, (g) => {
       const o = g.scene, b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), h = Math.max(b.max.y - b.min.y, (b.max.x - b.min.x) * 0.8);
       o.position.sub(c); const w = new THREE.Group(); w.add(o); w.scale.setScalar(1.75 / h);
       o.traverse((m) => { const mm = (m as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (mm) { mm.metalness = 0; mm.roughness = 0.75; mm.metalnessMap = null; mm.roughnessMap = null; } });
-      const top = new THREE.Group(); top.add(w); if (hit) slot.hit = top; else { slot.calm = top; top.userData.face = FACE[file]; }
+      const top = new THREE.Group(); top.add(w); if (hit) slot.hit = top; else { slot.calm = top; top.userData.face = FACE[file]; const ci = CRIT.indexOf(file); this.shoot(ci >= 0 ? 'c' + ci : file.replace('3', ''), top); if (ci === 0) this.shoot('g0', top, true); this.paintIcons(); }
     }, undefined, () => { /* no such model yet: the flat picture stands in */ }); });
   }
   /** swap the flat picture for a live 3D creature */
@@ -1082,7 +1247,7 @@ export class RoadTrip {
     }
   }
   private anger(k: Thing, x: number, y: number) {
-    if (k.mad) return; k.mad = true; k.fuse = 1.6; k.mood = 'mad'; k.moodT = 99; k.lx = x; k.ly = y; this.emote(k, '#@!');
+    if (k.mad) return; k.mad = true; k.fuse = 1.6; k.mood = 'mad'; k.moodT = 99; k.lx = x; k.ly = y; if (!this.teach('hot', k.x, k.y)) this.emote(k, '#@!');
     this.host.audio.tone('sawtooth', 110, 190, 0.4, 0.13); this.host.audio.tone('square', 70, 60, 0.3, 0.08);
     if (!this.sy.hotSaid) { this.sy.hotSaid = true; this.say('He took that personally.', 1.8); }
   }
@@ -1144,20 +1309,30 @@ export class RoadTrip {
   }
   private puffStep(k: Thing, dt: number) {
     const ring = k.ring!, t = k.born - (k.fly || 0), play = this.phase === 'hang' || this.phase === 'jump' || this.phase === 'fall';
-    if (!this.live(k) || t < 0.5) { ring.visible = false; return; }
+    if (!this.live(k) || t < 0.5) { ring.visible = false; this.puffTag(k, false); return; }
     if (play && !this.result) k.swell = Math.min(1, k.swell! + dt / (LEVELS[this.lv].story ? PUFFT + 1.5 : PUFFT));
     const w = k.swell!, r = puffR(w); ring.visible = true; ring.scale.setScalar(r * (1 + 0.025 * Math.sin(k.born * (w > 0.8 ? 30 : 8)))); ring.rotation.z += dt * (0.5 + w);
-    const mt = ring.material as THREE.MeshBasicMaterial; mt.opacity = Math.min(1, (t - 0.5) * 3) * (0.6 + 0.4 * w); mt.color.setRGB(1, 1 - 0.7 * w, 1 - 0.78 * w);
+    const mt = ring.material as THREE.MeshBasicMaterial; mt.opacity = Math.min(1, (t - 0.5) * 3) * (0.7 + 0.3 * w); if (w > 0.8 && Math.sin(k.born * 26) > 0) mt.color.setRGB(1, 0.2, 0.14); else mt.color.setRGB(1, 0.6, 0.86);   // red = about to blow
+    this.puffTag(k, true);
     for (const o of this.bodies()) if (o !== k && !o.mood && Math.hypot(o.x - k.x, o.y - k.y) < r) this.feel(o, 'cower', 0.3, k.x, k.y);   // the ones inside know
     if (w > 0.66 && play) { const per = w > 0.9 ? 0.16 : 0.34; if (Math.floor(k.born / per) !== Math.floor((k.born - dt) / per)) this.host.audio.tone('square', 800 + 600 * w, 800 + 600 * w, 0.04, 0.06); }   // tick tick tick
     if (w >= 1 && play && !this.result) this.puffBlow(k);
+  }
+  /** the number riding on a puffer: how big the pop would be right now (gold once it is big enough for the star) */
+  private puffTag(k: Thing, on: boolean) {
+    const n = on ? this.crowd(k) + 1 : 0;
+    if (n < 2) { if (k.tag) { k.tag.remove(); k.tag = undefined; } return; }
+    if (!k.tag) { k.tag = document.createElement('span'); k.tag.className = 'pn'; this.ui.pops.appendChild(k.tag); }
+    const p = this.scr(new THREE.Vector3(k.x, k.y + 1.25 + 0.5 * (k.swell ?? 0), GZ)), r = this.el.getBoundingClientRect(), big = n >= (LEVELS[this.lv].pop ?? 5), tx = (big ? '★ ' : '') + 'x' + n;
+    if (k.tag.textContent !== tx) { k.tag.textContent = tx; k.tag.classList.toggle('big', big); k.tag.classList.remove('bump'); void k.tag.offsetWidth; k.tag.classList.add('bump'); }
+    k.tag.style.left = `${p.x - r.left}px`; k.tag.style.top = `${p.y - r.top}px`;
   }
   /** how many are inside its ring right now */
   private crowd(k: Thing) { const r = puffR(k.swell ?? 0); let n = 0; for (const o of this.things) if (o !== k && o.kind === 'small' && this.live(o) && Math.hypot(o.x - k.x, o.y - k.y) < r) n++; return n; }
   private bq: { k: Thing; t: number }[] = []; private popN = 0; private popX = 0; private popY = 0;
   /** plunged: it pops, and everything in its ring goes with it, nearest first */
   private puffPop(k: Thing) {
-    const r = puffR(k.swell ?? 0); k.swell = undefined; if (k.ring) k.ring.visible = false; this.puffNext = this.time + 3.5 + Math.random() * 3;
+    const r = puffR(k.swell ?? 0); k.swell = undefined; if (k.ring) k.ring.visible = false; this.puffTag(k, false); this.puffNext = this.time + 3.5 + Math.random() * 3;
     if (!this.popN) { this.popX = k.x; this.popY = k.y; } this.popN++;
     const vs = this.things.filter((o) => o !== k && o.kind === 'small' && this.live(o) && !this.bq.some((q) => q.k === o) && Math.hypot(o.x - k.x, o.y - k.y) < r + 0.25).sort((a, b) => Math.hypot(a.x - k.x, a.y - k.y) - Math.hypot(b.x - k.x, b.y - k.y));
     vs.forEach((o, i) => this.bq.push({ k: o, t: 0.09 + i * 0.075 }));
@@ -1169,7 +1344,7 @@ export class RoadTrip {
   private blastStep(dt: number) {
     for (let i = this.bq.length - 1; i >= 0; i--) { const q = this.bq[i]; q.t -= dt; if (q.t <= 0) { this.bq.splice(i, 1); this.blastHit(q.k); } }
     if (!this.bq.length && this.popN) {
-      const n = this.popN; this.popN = 0; this.sy.big = Math.max(this.sy.big, n);
+      const n = this.popN; this.popN = 0; this.sy.big = Math.max(this.sy.big, n); this.starCheck();
       if (n >= 3) { this.pop(0, this.popY + 1.6, `BIG POP x${n}!`, 'g'); this.host.audio.magic(); if (n >= 4) this.notes.add('pop'); if (n >= 4 && !this.sy.popSaid) { this.sy.popSaid = true; this.say(['Physics.', 'Group rate.', 'Everybody out.'][Math.floor(Math.random() * 3)], 1.6); } }
       this.goalText();
     }
@@ -1182,7 +1357,7 @@ export class RoadTrip {
     o.pop = 0; this.score++; this.popN++; this.addBugCoin(o.x, o.y, o.gold ? 5 : 1); if (!bossOn) this.got++;
     if (o.sp) this.got += 2;
     if (o.mad) this.got++;
-    if (o.gold) { this.sy.gold++; this.banner('GOLDEN BUG', `${this.sy.gold} OF 3`, 1.3); }
+    if (o.gold) { this.sy.gold++; this.starCheck(); this.pop(o.x, o.y + 1.2, `GOLD ${Math.min(3, this.sy.gold)}/3`, 'g'); }
     if (v.boss && !bossOn) this.got = Math.min(this.got, v.need - v.boss.hp);
     if (o.swell !== undefined) this.puffPop(o);   // another puffer in the ring goes too
     else this.leaveSplat(o.x, o.y, o.col);
@@ -1193,7 +1368,7 @@ export class RoadTrip {
   }
   /** nobody plunged it in time: it blows on its own. Goo everywhere, no points, and if he is inside the ring he goes too */
   private puffBlow(k: Thing) {
-    const r = puffR(1); k.swell = undefined; if (k.ring) k.ring.visible = false; k.pop = 0; this.puffNext = this.time + 4 + Math.random() * 3;
+    const r = puffR(1); k.swell = undefined; if (k.ring) k.ring.visible = false; this.puffTag(k, false); k.pop = 0; this.puffNext = this.time + 4 + Math.random() * 3;
     this.guts(k.x, k.y, k.col ?? GOO[PUFF], 34); this.shake = 0.5; this.camPunch = 1.6; this.host.audio.tone('sine', 110, 34, 0.6, 0.85); this.host.audio.smoosh(); this.host.audio.pop(); this.host.vibrate(70);
     this.leaveSplat(k.x, k.y, k.col); for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + Math.random(); this.leaveSplat(THREE.MathUtils.clamp(k.x + Math.cos(a) * r * 0.55, -this.gw + 0.8, this.gw - 0.8), k.y + Math.sin(a) * r * 0.5, k.col); }
     for (const o of this.bodies()) if (Math.hypot(o.x - k.x, o.y - k.y) < r) { if (PERS[o.ci ?? 0] === 'hot') this.anger(o, k.x, k.y); else this.feel(o, 'slimed', 2.2); }
@@ -1246,7 +1421,8 @@ export class RoadTrip {
       if (sp === 'spider') { const w = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 3.5), new THREE.MeshBasicMaterial({ map: this.webT, transparent: true, depthWrite: false, toneMapped: false })); w.position.z = -0.01; w.renderOrder = 3; k.m.add(w); }
       if (quiet) k.born = 1; else {
         k.fly = o.aim ? FLYT + 0.3 : FLYT; k.aim = o.aim; k.m.position.set(0, 0.4, -46);
-        const sh = new THREE.Mesh(this.shG ??= new THREE.RingGeometry(0.62, 0.86, 36), new THREE.MeshBasicMaterial({ color: o.aim ? 0xff3b2a : 0x14122a, transparent: true, opacity: 0.3, depthWrite: false, depthTest: false, toneMapped: false })); sh.position.set(x, y, GZ + 0.004); sh.renderOrder = 3; this.layer.add(sh); k.sh = sh;
+        const sh = o.aim ? new THREE.Mesh(this.shG ??= new THREE.RingGeometry(0.66, 0.92, 36), new THREE.MeshBasicMaterial({ color: 0xff3b2a, transparent: true, opacity: 0.3, depthWrite: false, depthTest: false, toneMapped: false })) : new THREE.Mesh(this.shD ??= new THREE.CircleGeometry(0.95, 28), new THREE.MeshBasicMaterial({ map: this.fogT, color: 0x14122a, transparent: true, opacity: 0.3, depthWrite: false, depthTest: false, toneMapped: false })); sh.position.set(x, y, GZ + 0.004); sh.renderOrder = 3; this.layer.add(sh); k.sh = sh;
+        if (o.aim && !this.teach('red', x, y + 0.5) && (this.save.taught.red || 0) < 2 && !this.pend) this.pend = { key: 'red', k };
       }
       if (!tox && !sp && o.slot) { k.col = o.col; this.giveBody(k, o.slot, o.sc ?? 1); }
       else if (!tox && !sp) {
@@ -1262,11 +1438,12 @@ export class RoadTrip {
   }
   private goalText() {
     const n = this.bugs(), g = this.ui.goal;
-    if (LEVELS[this.lv].boss && this.sy.bossPh !== 'none') { const bs = LEVELS[this.lv].boss!; g.classList.remove('bad'); g.classList.add('near'); g.textContent = this.sy.bossHp > 0 ? `${bs.name}: ${this.sy.bossHp} TO GO` : bs.bye; this.hudDraw(); return; }
+    if (LEVELS[this.lv].boss && this.sy.bossPh !== 'none') { const bs = LEVELS[this.lv].boss!; this.ui.vig.classList.remove('on', 'hi'); g.classList.remove('bad'); g.classList.add('near'); g.textContent = this.sy.bossHp > 0 ? `${bs.name}: ${this.sy.bossHp} TO GO` : bs.bye; this.hudDraw(); return; }
     if (this.joe > 0) { g.classList.remove('bad'); g.classList.add('near'); g.textContent = `COFFEE! ${Math.ceil(this.joe)}`; this.hudDraw(); return; }
     g.classList.toggle('bad', n >= MAXB - 3);
     const left = LEVELS[this.lv].need - this.got - (LEVELS[this.lv].boss?.hp ?? 0); g.classList.toggle('near', left <= 5 && left > 0 && n < MAXB - 3);
-    g.textContent = n >= MAXB - 3 ? 'CAN’T SEE THE ROAD!' : left <= 5 && left > 0 ? `${left} TO GO!` : LEVELS[this.lv].name;
+    g.textContent = n >= MAXB - 3 ? 'TOO MANY BUGS!' : left <= 5 && left > 0 ? `${left} TO GO!` : '';
+    this.ui.vig.classList.toggle('on', n >= MAXB - 3 && !this.result); this.ui.vig.classList.toggle('hi', n >= MAXB - 1); if (n >= MAXB - 3 && !this.result && this.phase !== 'ready') this.teach('blind', 0, this.gh - 2.9, false, true);
     this.hudDraw();
   }
   /** enough bugs off the glass: they pull in somewhere, the glass is clean for a second, then it is faster */
@@ -1274,7 +1451,9 @@ export class RoadTrip {
     const bar = this.ui.hud.querySelector('.bar') as HTMLElement, pr = this.got / LEVELS[this.lv].need;
     if (this.got !== this.barGot) { this.barGot = this.got; bar.classList.remove('bump'); void bar.offsetWidth; bar.classList.add('bump'); }
     bar.classList.toggle('hot', pr >= 0.7);
-    const v = LEVELS[this.lv]; (this.ui.hud.querySelector('i') as HTMLElement).style.width = `calc(${Math.min(100, this.got / v.need * 100)}% - 4px)`;
+    const v = LEVELS[this.lv], pc = Math.min(100, this.got / v.need * 100); (this.ui.hud.querySelector('i') as HTMLElement).style.width = `calc(${pc}% - 4px)`;
+    (this.ui.hud.querySelector('.cr') as HTMLElement).style.left = `${pc}%`; { const bz = this.ui.hud.querySelector('.bz') as HTMLElement; bz.style.width = v.boss ? `${v.boss.hp / v.need * 100}%` : '0'; bz.classList.toggle('on', this.sy.bossPh !== 'none'); }
+    this.sgDraw();
     (this.ui.hud.querySelector('.lives') as HTMLElement).innerHTML = `<span class="pl${this.lives > 0 ? '' : ' gone'}"></span>` + '<span class="pl sp"></span>'.repeat(Math.min(3, this.save.spare)) + (this.save.spare > 3 ? ` +${this.save.spare - 3}` : '');
     { const jar = this.ui.hud.querySelector('.jar') as HTMLElement, lo = Math.floor(this.save.bugs / 100) * 100, f = (this.save.bugs - lo) / 100, a = Math.min(1 - f, this.run / 100);
       (jar.querySelector('i') as HTMLElement).style.height = `${f * 100}%`; const u = jar.querySelector('u') as HTMLElement; u.style.height = `${a * 100}%`; u.style.bottom = `${f * 100}%`;
@@ -1297,7 +1476,7 @@ export class RoadTrip {
   /** the jar in a card: how full it is on the way to the next spare plunger */
   private jarHTML(bugs: number, add: number, spilled = false) {
     const lo = Math.floor(bugs / 100) * 100, f = (bugs - lo) / 100, a = spilled ? 0 : Math.min(f, add / 100);
-    return `<div class="bigjar${spilled ? ' spill' : ''}"><div class="gl"><i style="height:${Math.round((f - a) * 100)}%"></i><u style="height:${Math.round(a * 100)}%;bottom:${Math.round((f - a) * 100)}%"></u></div><div class="tx"><b>${spilled ? `${add} BUGS SPILLED` : add ? `+${add} BUGS IN THE JAR` : 'THE BUG JAR'}</b><small>${spilled ? 'ONLY A FINISHED STOP FILLS THE JAR' : `${bugs - lo} OF 100 · 100 BUGS = A SPARE PLUNGER`}</small></div></div>`;
+    return `<div class="bigjar${spilled ? ' spill' : ''}"><div class="gl"><i style="height:${Math.round((f - a) * 100)}%"></i><u style="height:${Math.round(a * 100)}%;bottom:${Math.round((f - a) * 100)}%"></u></div><div class="tx"><b>${spilled ? `${add} BUGS SPILLED` : add ? `+${add} IN THE JAR` : 'THE BUG JAR'}</b><small>${spilled ? 'FINISH THE STOP TO KEEP THEM' : `${bugs - lo} OF 100 FOR A SPARE`}</small></div>${spilled ? '' : `<i class="pz">${svg('spare')}</i>`}</div>`;
   }
   private run = 0; private runSp = 0;
   /** made it: the bugs from this run go in the jar. Every hundred buys a spare plunger */
@@ -1308,10 +1487,9 @@ export class RoadTrip {
     if (!this.sy.puffSaid) { this.sy.puffSaid = true; if (this.lv === 0 || k.nw !== undefined) { this.carSay('KIDS', 'That one’s swelling.', 'Let it.', 3); this.chatT = Math.max(this.chatT, 9); } }
   }
   // ---- coffee: Mom slides it out under the wiper once a stop. Plunge it and for 8 seconds the cup never slips ----
-  private cupCan(v: Level) { const cap = v.need - (v.boss?.hp ?? 0); return !this.sy.cupOut && this.got >= cap * 0.4 && this.sy.bossPh === 'none' && !this.joe; }
-  private addCup() {
-    this.sy.cupOut = true;
-    this.cupT ??= canvasTex(192, 192, (g) => {
+  private cupCan(v: Level) { const cap = v.need - (v.boss?.hp ?? 0); return !this.sy.cupOut && this.got >= cap * (v.story ? 0.62 : 0.4) && this.sy.bossPh === 'none' && !this.joe; }
+  private cupTex() {
+    return this.cupT ??= canvasTex(192, 192, (g) => {
       const gr = g.createRadialGradient(96, 100, 10, 96, 100, 94); gr.addColorStop(0, 'rgba(255,240,170,.95)'); gr.addColorStop(0.55, 'rgba(255,200,60,.55)'); gr.addColorStop(1, 'rgba(255,190,40,0)'); g.fillStyle = gr; g.fillRect(0, 0, 192, 192);
       g.lineJoin = 'round'; g.lineWidth = 7; g.strokeStyle = '#14122a';
       g.beginPath(); g.moveTo(58, 62); g.lineTo(134, 62); g.lineTo(126, 150); g.quadraticCurveTo(96, 160, 66, 150); g.closePath(); g.fillStyle = '#fbf8f0'; g.fill(); g.stroke();   // the paper cup
@@ -1320,13 +1498,17 @@ export class RoadTrip {
       g.fillStyle = '#6b4a32'; g.beginPath(); g.ellipse(96, 60, 42, 10, 0, 0, 6.3); g.fill(); g.stroke();   // the lid
       g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 5; for (const x of [80, 100, 118]) { g.beginPath(); g.moveTo(x, 44); g.bezierCurveTo(x - 10, 34, x + 10, 24, x, 12); g.stroke(); }   // steam
     });
+  }
+  private addCup() {
+    this.sy.cupOut = true;
+    this.cupTex();
     const x = (Math.random() < 0.5 ? -1 : 1) * (this.gw * 0.45);
-    this.addThing('cup', x, 2.1, 2.1, this.cupT); const k = this.things[this.things.length - 1]; k.v = 1.25; k.w = 1.6; k.h = 1.6;
-    this.host.audio.magic(); this.pop(x, this.gh - 1.6, 'COFFEE!', 'g');
+    this.addThing('cup', x, 2.1, 2.1, this.cupT!); const k = this.things[this.things.length - 1]; k.v = 1.25; k.w = 1.6; k.h = 1.6;
+    this.host.audio.magic(); if (!this.teach('coffee', x, this.gh - 2.2, false)) this.pop(x, this.gh - 1.6, 'COFFEE!', 'g');
   }
   private drink() {
     this.joe = 8; this.notes.add('coffee'); this.grip = 0; this.gripMax = GRIP;
-    this.banner('COFFEE!', 'NO SLIPPING', 1.6); this.host.audio.slurp(1.2); this.host.audio.magic(); this.host.vibrate(60); this.hitStop = 0.18; this.camPunch = 2;
+    this.host.audio.slurp(1.2); this.host.audio.magic(); this.host.vibrate(60); this.hitStop = 0.18; this.camPunch = 2;
     this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); this.say('Coffee.', 1.2); this.goalText();
   }
   private pickTool() {
@@ -1343,7 +1525,7 @@ export class RoadTrip {
     if (kind === 'tool') {
       this.toolT ??= toolTex();
       const x = (Math.random() < 0.5 ? -1 : 1) * (this.gw - 1.4), y = this.gh * 0.25;
-      this.addThing('tool', x, 1.9, 1.9, this.toolT); const k = this.things[this.things.length - 1]; k.y = y; k.v = 0; k.m.position.y = y; this.toolOut = true;
+      this.addThing('tool', x, 1.9, 1.9, this.toolT); const k = this.things[this.things.length - 1]; k.y = y; k.v = 0; k.m.position.y = y; this.toolOut = true; this.teach('sq', x, y);
       this.host.audio.magic();
     } else {
       this.addThing('sign', -(this.gw - 1.5), 2.6, 1.6, signTex(v.secret!)); this.things[this.things.length - 1].v = 2.4; this.signOut = true;
@@ -1353,7 +1535,7 @@ export class RoadTrip {
     if (this.result === 'win') return;
     this.result = 'win'; if (!this.save.beaten.includes(this.lv)) this.save.beaten.push(this.lv); this.bank();
     this.joe = 0; this.slow = 1.25; this.snapAt = 0.1; this.snap = ''; this.camPunch = 2.6; this.hitStop = 0;
-    { const n = this.starList().filter((q) => q[0]).length; this.sy.stars = n; this.save.stars[this.lv] = Math.max(this.save.stars[this.lv] || 0, n); this.save.chains[this.lv] = Math.max(this.save.chains[this.lv] || 0, this.sy.best); this.arrive(); }
+    { let m = this.save.sg[this.lv] || 0; this.sy.had = m; this.starList().forEach((q, i) => { if (q[0]) m |= 1 << i; }); this.save.sg[this.lv] = m; const n = (m & 1) + (m >> 1 & 1) + (m >> 2 & 1); this.sy.stars = n; this.save.stars[this.lv] = n; this.save.chains[this.lv] = Math.max(this.save.chains[this.lv] || 0, this.sy.best); this.arrive(); }
     store(this.save);
     for (const k of this.things) if (k.kind !== 'wide' && k.pop === undefined) k.pop = 0;
     this.host.audio.magic(); this.host.vibrate(60);
@@ -1364,9 +1546,26 @@ export class RoadTrip {
   }
   /** the three stars of a stop: what you did for each */
   private starList(): [boolean, string][] {
-    const v = LEVELS[this.lv], pop = v.pop ?? 5, big: [boolean, string] = [this.sy.big >= pop, `A BIG POP OF ${pop} (BEST ${this.sy.big})`];
-    if (v.boss) return [[true, 'BEAT ' + v.boss.name], [this.sy.gold >= 3, `ALL 3 GOLDEN BUGS (${this.sy.gold} OF 3)`], big];
-    return [[true, 'GOT THROUGH THE STORM'], big, [!this.sy.hailHit, 'NEVER HIT BY HAIL']];
+    const v = LEVELS[this.lv], pop = v.pop ?? 5, won = this.result === 'win', big: [boolean, string] = [this.sy.big >= pop, `(BEST x${this.sy.big})`];
+    if (v.boss) return [[won, ''], [this.sy.gold >= 3, `(${Math.min(3, this.sy.gold)} OF 3)`], big];
+    return [[won, ''], big, [won && !this.sy.hailHit, '']];
+  }
+  /** the same three, as a picture and a few words (the stop card on a replay, the win card) */
+  private starGoals(): [string, string][] {
+    const v = LEVELS[this.lv], pop = v.pop ?? 5, big: [string, string] = ['c4', `POP ${pop} AT ONCE`];
+    if (v.boss) return [[v.boss.sp ?? 'c' + (v.boss.ci ?? 2), 'BEAT ' + v.boss.name], ['g0', '3 GOLDEN BUGS'], big];
+    return [['hail', 'GET THROUGH'], big, ['hail', 'NEVER GET HIT']];
+  }
+  /** a star earned in the middle of a run lights up in the corner right then */
+  private starCheck() {
+    const l = this.starList(); let m = 0; l.forEach((q, i) => { if (q[0]) m |= 1 << i; });
+    const nu = m & ~this.sy.lit & ~(this.save.sg[this.lv] || 0); this.sy.lit |= m;
+    if (nu && this.result !== 'win') { this.host.audio.magic(); this.pop(0, this.gh - 2.6, '★ ' + this.starGoals()[nu & 2 ? 1 : 2][1] + '!', 'g'); }
+    this.sgDraw(nu);
+  }
+  private sgDraw(nu = 0) {
+    const e = this.ui.hud.querySelector('.sg') as HTMLElement, have = (this.save.sg[this.lv] || 0) | this.sy.lit, key = have + ':' + nu; if (e.dataset.k === key && !nu) return; e.dataset.k = key;
+    e.innerHTML = [0, 1, 2].map((i) => `<b class="${have >> i & 1 ? 'y' : ''}${nu >> i & 1 ? ' nu' : ''}">★</b>`).join('');
   }
   /** he fell off or got wiped: that is one plunger gone. Any left and he climbs back on */
   private lose() {
@@ -1386,7 +1585,7 @@ export class RoadTrip {
   /** the road trip as a real map: a road winding from home to Grandma's, a pin per stop, the family car where you are */
   showMap(from = -1) {
     this.reset(); this.onMap = true; this.ui.ready.classList.add('hide'); this.ui.hint.classList.add('hide'); this.ui.over.classList.remove('on');
-    const s = this.save, tot = s.stars.reduce((a, b) => a + (b || 0), 0), all = /[?&]all\b/.test(location.search), starsOk = (i: number) => tot >= (LEVELS[i].gate ?? 0), open = (i: number) => i < LEVELS.length && (i === 0 || all || s.beaten.includes(i) || ((!!LEVELS[i].open || s.beaten.includes(i - 1)) && starsOk(i)));
+    const s = this.save, tot = s.stars.reduce((a, b) => a + (b || 0), 0), all = /[?&]all\b/.test(location.search), starsOk = (i: number) => tot >= (LEVELS[i].gate ?? 0), open = (i: number) => i < LEVELS.length && (i === 0 || all || s.beaten.includes(i) || (s.beaten.includes(i - 1) && starsOk(i)));   // in order, one stop after the other
     const names = [...LEVELS.map((v) => v.name), ...LATER], N = names.length, W = 360, H = 640;
     const P: [number, number][] = [[78, 600], [258, 552], [104, 492], [262, 432], [100, 372], [258, 312], [96, 250], [256, 190], [112, 128], [232, 62]];
     // a smooth road through the pins (Catmull-Rom as curves)
@@ -1405,14 +1604,18 @@ export class RoadTrip {
     let pins = '';
     names.forEach((nm, i) => {
       const [x, y] = P[i], lv = LEVELS[i], ok = s.beaten.includes(i), op = open(i), soon = i >= LEVELS.length, st = s.stars[i] || 0, left = x > W / 2;
-      const sub = soon ? 'SOON' : ok ? `<span class="sr">${'★'.repeat(st)}<i>${'★'.repeat(3 - st)}</i></span>` : op ? (lv.open && !s.beaten.includes(i - 1) ? 'BONUS · GO' : 'GO') : lv.gate && (lv.open || s.beaten.includes(i - 1)) ? `NEED ${lv.gate} ★` : `AFTER STOP ${i}`;
-      pins += `<${op ? 'button' : 'div'} class="pin ${soon ? 'soon' : ok ? 'ok' : op ? 'go' : 'no'}${left ? ' l' : ''}" data-i="${i}" style="left:${x / W * 100}%;top:${y / H * 100}%"><em>${i + 1}</em><span><b>${nm}</b><small>${sub}</small></span></${op ? 'button' : 'div'}>`;
-      if (!soon && lv.secret && s.secrets.includes(lv.secret)) pins += `<div class="sec" style="left:${(x + (left ? -64 : 64)) / W * 100}%;top:${(y + 22) / H * 100}%">SECRET FOUND:<br>${lv.secret}</div>`;
+      const gated = !soon && !op && !!lv.gate && tot < lv.gate && s.beaten.includes(i - 1);
+      const sub = soon ? '' : ok ? `<span class="sr">${'★'.repeat(st)}<i>${'★'.repeat(3 - st)}</i></span>` : op ? '<span class="gob">GO ▸</span>' : gated ? `<span class="need">★ ${tot} OF ${lv.gate}</span>` : '';
+      pins += `<${op ? 'button' : 'div'} class="pin ${soon ? 'soon' : ok ? 'ok' : op ? 'go' : 'no'}${left ? ' l' : ''}" data-i="${i}" style="left:${x / W * 100}%;top:${y / H * 100}%"><em>${soon ? '' : op ? i + 1 : svg('lock')}</em><span><b>${nm}</b>${sub ? `<small>${sub}</small>` : ''}</span></${op ? 'button' : 'div'}>`;
     });
+    if (LATER.length) pins += `<div class="more" style="top:${(P[LEVELS.length][1] + P[LEVELS.length - 1][1]) / 2 / H * 100}%">MORE STOPS COMING</div>`;
     let at = LEVELS.findIndex((_, i) => open(i) && !s.beaten.includes(i)); if (at < 0) at = s.beaten.length ? Math.max(...s.beaten) : 0;   // the car waits at the next stop to play
-    const h = `<div class="mh"><h2>THE ROAD TRIP</h2><div class="ms"><span class="sb">★ ${tot}</span>${this.jarHTML(s.bugs, 0)}<span class="sp">${'<i></i>'.repeat(Math.min(5, s.spare))}${s.spare ? `${s.spare} SPARE` : 'NO SPARES YET'}</span></div></div>`
-      + `<div class="mb"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${deco}<path d="${d}" fill="none" stroke="#5a5a62" stroke-width="16" stroke-linecap="round"/><path class="rd" d="${d}" fill="none" stroke="#ffd23c" stroke-width="2.5" stroke-dasharray="8 9"/></svg>${pins}<div class="auto"><b></b></div></div>`;
-    this.ui.map.innerHTML = h; this.ui.map.classList.add('on'); this.ui.quit.style.display = 'none';
+    const jf = (s.bugs % 100) / 100;
+    const h = `<div class="mh"><h2>THE ROAD TRIP</h2><div class="ms"><span class="sb">${svg('star')}<b>${tot}</b></span>`
+      + (s.bugs || s.beaten.length ? `<span class="mj">${jarSvg(jf)}<b>${s.bugs % 100}<i>/100</i></b><u>▸</u>${svg('spare')}</span>` : '')
+      + (s.spare ? `<span class="sp">${svg('spare')}<b>×${s.spare}</b></span>` : '') + (s.tools.includes('SQUEEGEE') ? `<span class="tl">${this.ic('sq')}</span>` : '') + `<span class="q">?</span></div></div>`
+      + `<div class="mb"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${deco}<path d="${d}" fill="none" stroke="#5a5a62" stroke-width="16" stroke-linecap="round"/><path class="rd" d="${d}" fill="none" stroke="#ffd23c" stroke-width="2.5" stroke-dasharray="8 9"/>${LATER.length ? `<rect width="${W}" height="${(P[LEVELS.length][1] + P[LEVELS.length - 1][1]) / 2}" fill="#e9e0c4" opacity=".5"/>` : ''}</svg>${pins}<div class="auto"><b></b></div></div>`;
+    this.ui.map.innerHTML = h; this.ui.map.classList.add('on'); this.ui.quit.style.display = 'none'; this.paintIcons();
     // the car: parked at the stop you are on, or driving there from the one you just made
     const car = this.ui.map.querySelector('.auto') as HTMLElement, path = this.ui.map.querySelector('path.rd') as SVGPathElement, Lp = path.getTotalLength();
     const lenAt = (i: number) => { let best = 0, bd = 1e9; for (let l = 0; l <= Lp; l += 2) { const q = path.getPointAtLength(l), dd = (q.x - P[i][0]) ** 2 + (q.y - P[i][1]) ** 2; if (dd < bd) { bd = dd; best = l; } } return best; };
@@ -1420,12 +1623,13 @@ export class RoadTrip {
     const l1 = lenAt(at);
     if (from >= 0 && from !== at) { const l0 = lenAt(from), t0 = performance.now(), go = (now: number) => { const u = Math.min(1, (now - t0) / 1600), e = u * u * (3 - 2 * u); put(l0 + (l1 - l0) * e); if (u < 1 && this.onMap) requestAnimationFrame(go); else car.classList.add('park'); }; put(l0); setTimeout(() => requestAnimationFrame(go), 350); this.host.audio.tone('square', 220, 330, 0.25, 0.05, 0.35); }
     else { put(l1); car.classList.add('park'); }
-    car.style.setProperty('--ox', `${P[at][0] > W / 2 ? 40 : -40}px`);   // parked beside the pin, away from its name
+    car.style.setProperty('--ox', `${P[at][0] > W / 2 ? 34 : -34}px`);   // parked beside the pin, away from its name
     const mb = this.ui.map.querySelector('.mb') as HTMLElement; setTimeout(() => { const r = mb.getBoundingClientRect(), y = r.top + r.height * P[at][1] / H; this.ui.map.scrollTop += y - window.innerHeight * 0.55; }, 30);
   }
   startLevel(i: number) { this.lv = Math.max(0, Math.min(LEVELS.length - 1, i)); this.reset(); }
   private spawnStep(dt: number) {
     if (this.stopT > 0) { this.stopT -= dt; if (this.stopT <= 0) this.ui.stop.classList.remove('on'); }
+    if (this.pend) { const q = this.pend; if (!this.things.includes(q.k) || (q.key === 'red' && q.k.born > (q.k.fly || 0) - 0.3)) this.pend = null; else if (this.teach(q.key, q.k.x, q.k.y + (q.key === 'red' ? 0.5 : 0))) this.pend = null; }
     if (LEVELS[this.lv].story) { this.storySpawn(dt); return; }
     const v = LEVELS[this.lv], cap = v.need - (v.boss?.hp ?? 0), d = Math.min(1, this.got / cap);
     if (v.boss && this.sy.bossPh === 'none' && this.got >= cap) this.bossStart();
@@ -1436,7 +1640,7 @@ export class RoadTrip {
     if (v.gold && this.sy.goldOut < 3 && this.got >= cap * [0.14, 0.42, 0.72][this.sy.goldOut] && !this.things.some((k) => k.gold)) { this.addGold(); return; }
     if (this.cupCan(v)) { this.addCup(); return; }
     if (v.tool && !this.toolOut && !this.save.tools.includes(v.tool) && this.got >= 7) { this.addSpecial('tool'); return; }
-    if (v.secret && !this.signOut && !this.save.secrets.includes(v.secret) && this.got >= 13) { this.addSpecial('sign'); return; }
+    if (SECRETS && v.secret && !this.signOut && !this.save.secrets.includes(v.secret) && this.got >= 13) { this.addSpecial('sign'); return; }
     let nt = 0; for (const k of this.things) if (k.kind === 'tox') nt++;
     const cnt = (sp: string) => this.things.filter((k) => k.sp === sp).length, r = Math.random();
     if (v.frog && !cnt('frog') && this.got >= 5 && r < 0.3) this.addBug(false, false, 'frog');
@@ -1627,7 +1831,7 @@ export class RoadTrip {
   private pivot() { return { x: -this.gw * 0.12, y: -this.gh + this.dashH * 0.72 }; }
   private wiperStep(dt: number, playing: boolean) {
     const w = this.wp; w.t += dt;
-    if (w.phase === 'rest') { if (playing && LEVELS[this.lv].wiper && this.time > w.next && this.sw.phase === 'rest') { w.phase = 'warn'; w.t = 0; this.host.audio.rubberSqueak(0.2); { const p = this.pivot(); for (const k of this.bodies()) this.feel(k, 'cower', 1.6, p.x, p.y + 2); } this.ui.warn.innerHTML = '<small>TAP TO POP OFF</small>WIPER!'; this.ui.warn.classList.add('on'); this.host.vibrate(40); for (let i = 0; i < 4; i++) this.host.audio.tone('square', 880, 880, 0.09, 0.12, i * 0.32); if (Math.random() < 0.35) { const q = WIPER_SAY[Math.floor(Math.random() * WIPER_SAY.length)]; const t = this.chatT; this.carSay(q[0], q[1], '', 1.8); this.chatT = Math.max(t, 6); } } }
+    if (w.phase === 'rest') { if (playing && LEVELS[this.lv].wiper && this.time > w.next && this.sw.phase === 'rest') { w.phase = 'warn'; w.t = 0; this.host.audio.rubberSqueak(0.2); { const p = this.pivot(); for (const k of this.bodies()) this.feel(k, 'cower', 1.6, p.x, p.y + 2); } w.cue = (this.save.taught.wiper || 0) < 3; this.ui.warn.innerHTML = `${this.ic('wiper')}<span><small>TAP AS IT REACHES YOU</small>WIPER!</span>`; this.ui.warn.classList.add('on'); this.host.vibrate(40); for (let i = 0; i < 4; i++) this.host.audio.tone('square', 880, 880, 0.09, 0.12, i * 0.32); if (Math.random() < 0.35) { const q = WIPER_SAY[Math.floor(Math.random() * WIPER_SAY.length)]; const t = this.chatT; this.carSay(q[0], q[1], '', 1.8); this.chatT = Math.max(t, 6); } } }
     else if (w.phase === 'warn') {
       // it twitches and the glass in its way flashes: about a second to get off
       if (w.t > 0.45 && w.t - dt <= 0.45) this.host.audio.rubberSqueak(0.6);
@@ -1644,11 +1848,26 @@ export class RoadTrip {
       if (u >= 1) { w.phase = 'rest'; w.dir = -w.dir; w.next = this.time + THREE.MathUtils.lerp(7.5, 4.5, Math.min(1, this.time / 55)) + Math.random() * 2; }
     }
     if (w.phase === 'rest') w.ang = w.dir > 0 ? 0.07 : Math.PI - 0.07;
+    else if (w.cue && this.phase === 'hang' && (w.phase === 'warn' ? w.t - 1.4 : w.t) >= this.wiperAt() - 0.42) { w.cue = false; this.tapCue('wiper'); }
     const tw = w.phase === 'warn' ? Math.sin(w.t * 34) * 0.05 * w.dir + 0.05 * w.dir : 0;
     const p = this.pivot(); this.wiper.position.set(p.x, p.y, GZ - 0.05); this.wiper.rotation.z = w.ang + tw;
     (this.wiper.userData.blade as THREE.Mesh).scale.x = w.len; (this.wiper.userData.blade as THREE.Mesh).position.x = w.len / 2; (this.wiper.userData.arm as THREE.Mesh).scale.x = w.len * 0.62; (this.wiper.userData.arm as THREE.Mesh).position.x = w.len * 0.31;
     this.fan.position.set(p.x, p.y, GZ - 0.06); this.fan.scale.setScalar(w.len);
     (this.fan.material as THREE.MeshBasicMaterial).opacity = w.phase === 'warn' ? 0.42 + 0.22 * Math.sin(w.t * 22) : 0;
+  }
+  /** how long after the sweep starts the blade gets to him */
+  private wiperAt() {
+    const w = this.wp, p = this.pivot(), a0 = w.dir > 0 ? 0.07 : Math.PI - 0.07, a1 = w.dir > 0 ? Math.PI - 0.07 : 0.07;
+    const ad = THREE.MathUtils.clamp(Math.atan2(this.ay - L * 0.3 - p.y, this.ax - p.x), 0.07, Math.PI - 0.07), f = (ad - a0) / (a1 - a0);
+    let lo = 0, hi = 1; for (let i = 0; i < 14; i++) { const u = (lo + hi) / 2; if (u * u * (3 - 2 * u) < f) lo = u; else hi = u; }
+    return lo * 0.75 - 0.04;
+  }
+  /** TAP! right by him, at the moment to do it (the first few wipers and sprinklers only: after that it is his timing) */
+  private tapCue(key: string) {
+    this.save.taught[key] = (this.save.taught[key] || 0) + 1; store(this.save);
+    const p = this.scr(new THREE.Vector3(this.ax, this.ay - L * 0.5, GZ)), r = this.el.getBoundingClientRect(), e = document.createElement('div');
+    e.className = 'cue'; e.innerHTML = `${this.ic('tap')}<b>TAP!</b>`; e.style.left = `${THREE.MathUtils.clamp(p.x - r.left, 70, r.width - 70)}px`; e.style.top = `${p.y - r.top}px`;
+    this.ui.tips.appendChild(e); setTimeout(() => e.remove(), 650); this.host.audio.tone('square', 1320, 1320, 0.07, 0.14);
   }
   private overlap(k: Thing, cx: number, cy: number, r: number) {
     const nx = THREE.MathUtils.clamp(cx, k.x - k.w / 2, k.x + k.w / 2), ny = THREE.MathUtils.clamp(cy, k.y - k.h / 2, k.y + k.h / 2);
@@ -1662,13 +1881,13 @@ export class RoadTrip {
     return this.things.some((k) => k.kind === 'wide' && pts.some(([px, py, r]) => this.overlap(k, px, py, r)));
   }
   // ---- level one's story: tutorial flick, golden bugs, the sprinkler, Big Gary ----
-  private sy = { gold: 0, goldOut: 0, lost: false, best: 0, stars: 0, spr: { phase: 'rest' as 'rest' | 'warn' | 'go', t: 0, next: 13, dir: -1, said: false }, boss: null as Thing | null, bossPh: 'none' as 'none' | 'shadow' | 'on' | 'leave' | 'dead', bossT: 0, bossHp: 3, tx: 0, ty: 0, launched: false, big: 0, hailHit: false, cupOut: false, hotSaid: false, blewSaid: false, popSaid: false, puffSaid: false };
+  private sy = { gold: 0, goldOut: 0, lost: false, best: 0, stars: 0, spr: { phase: 'rest' as 'rest' | 'warn' | 'go', t: 0, next: 13, dir: -1, said: false, cue: false }, boss: null as Thing | null, bossPh: 'none' as 'none' | 'shadow' | 'on' | 'leave' | 'dead', bossT: 0, bossHp: 3, tx: 0, ty: 0, launched: false, big: 0, lit: 0, had: 0, hailHit: false, cupOut: false, hotSaid: false, blewSaid: false, popSaid: false, puffSaid: false };
   private sprM: THREE.Mesh | null = null; private shadowM: THREE.Mesh | null = null; private shadowR: THREE.Mesh | null = null; private glowT: THREE.Texture | null = null;
   private storyReset() {
-    const s = this.sy; s.gold = 0; s.goldOut = 0; s.lost = false; s.best = 0; s.stars = 0; s.big = 0; s.hailHit = false; s.cupOut = false; this.joe = 0; s.hotSaid = false; s.blewSaid = false; s.popSaid = false; s.puffSaid = false; this.bq = []; this.popN = 0; this.puffNext = 0; this.run = 0; s.spr.phase = 'rest'; s.spr.t = 0; s.spr.next = 13; s.boss = null; s.bossPh = 'none'; s.bossT = 0; s.bossHp = 3; s.launched = false;
+    const s = this.sy; s.gold = 0; s.goldOut = 0; s.lost = false; s.best = 0; s.stars = 0; s.big = 0; s.lit = 0; s.had = 0; s.hailHit = false; s.cupOut = false; this.joe = 0; s.hotSaid = false; s.blewSaid = false; s.popSaid = false; s.puffSaid = false; this.bq = []; this.popN = 0; this.puffNext = 0; this.run = 0; s.spr.phase = 'rest'; s.spr.t = 0; s.spr.next = 13; s.boss = null; s.bossPh = 'none'; s.bossT = 0; s.bossHp = 3; s.launched = false;
     if (this.sprM) this.sprM.visible = false; if (this.shadowM) this.shadowM.visible = false; if (this.shadowR) this.shadowR.visible = false;
     if (this.stopSign) { this.world.remove(this.stopSign); this.stopSign = null; }
-    if (this.ui.pops) this.ui.pops.innerHTML = '';
+    if (this.ui.pops) this.ui.pops.innerHTML = ''; if (this.ui.tips) this.ui.tips.innerHTML = '';
     this.setWorld(this.lv); if (LEVELS[this.lv].story) this.carV = 0;
   }
   /** a number that jumps out of the spot */
@@ -1683,7 +1902,7 @@ export class RoadTrip {
   /** the first screen shows a thumb flicking toward the bug */
   private tutOn = false;
   private tutStep() {
-    const on = this.phase === 'ready' && !!LEVELS[this.lv].story && !this.onMap && this.active;
+    const on = this.phase === 'ready' && !!LEVELS[this.lv].story && !this.save.beaten.includes(this.lv) && !this.onMap && this.active;
     if (on !== this.tutOn) { this.tutOn = on; this.ui.tut.classList.toggle('on', on); }
     if (!on) return;
     const k = this.things.find((t) => t.kind === 'small'); if (!k) return;
@@ -1699,8 +1918,8 @@ export class RoadTrip {
     if (boss) { if (this.puffCan(v, true)) this.addPuff(); else if (this.bugs() < 3) this.addBug(false, false, undefined, { aim: Math.random() < 0.3 }); return; }
     if (this.puffCan(v)) { this.addPuff(); return; }
     if (this.cupCan(v)) { this.addCup(); return; }
-    if (s.goldOut < 3 && this.got >= [3, 8, 13][s.goldOut] && !this.things.some((k) => k.gold)) { this.addGold(); return; }
-    const k = this.addBug(false, false, undefined, { aim: this.got >= 4 && Math.random() < 0.3 }); if (k && !k.aim && this.got >= 7 && Math.random() < 0.3) k.walk = (Math.random() < 0.5 ? -1 : 1) * 0.55;   // later ones do not sit still
+    if (s.goldOut < 3 && this.got >= [4, 10, 16][s.goldOut] && !this.things.some((k) => k.gold)) { this.addGold(); return; }
+    const k = this.addBug(false, false, undefined, { aim: this.got >= 6 && Math.random() < 0.3 }); if (k && !k.aim && this.got >= 11 && Math.random() < 0.3) k.walk = (Math.random() < 0.5 ? -1 : 1) * 0.55;   // later ones do not sit still
     this.goalText();
     if (this.bugs() >= MAXB && (this.phase === 'hang' || this.phase === 'jump')) { this.blind = true; this.host.audio.oof(); this.cause = 'blind'; this.next = null; this.vx = 0; this.vy = 2; this.target = FLY; this.poseK = 10; this.go('fall'); }
   }
@@ -1717,13 +1936,14 @@ export class RoadTrip {
   private sprStep(dt: number, playing: boolean) {
     const p = this.sy.spr; if (!LEVELS[this.lv].story) return;
     if (p.phase === 'rest') {
-      if (playing && this.time > p.next && this.got >= 5 && this.sy.bossPh === 'none') {
-        p.phase = 'warn'; p.t = 0; p.dir = -p.dir; this.ui.warn.innerHTML = '<small>TAP TO POP OFF THE GLASS</small>SPRINKLER!'; this.ui.warn.classList.add('on'); this.host.vibrate(40); this.host.audio.spray();
+      if (playing && this.time > p.next && this.got >= 14 && this.sy.bossPh === 'none') {
+        p.phase = 'warn'; p.t = 0; p.dir = -p.dir; p.cue = (this.save.taught.spr || 0) < 3; this.ui.warn.innerHTML = `${this.ic('spr')}<span><small>TAP AS IT REACHES YOU</small>SPRINKLER!</span>`; this.ui.warn.classList.add('on'); this.host.vibrate(40); this.host.audio.spray();
       }
       return;
     }
     if (!playing && p.phase === 'warn') return;
     p.t += dt;
+    if (p.cue && this.phase === 'hang' && (p.phase === 'warn' ? p.t - 1.35 : p.t) >= (p.dir * this.ax + this.gw + 2 - 0.85) / (2 * this.gw + 4) * 1.15 - 0.4) { p.cue = false; this.tapCue('spr'); }
     if (p.phase === 'warn') { if (p.t > 1.35) { p.phase = 'go'; p.t = 0; this.ui.warn.classList.remove('on'); this.host.audio.gush(); } return; }
     if (!this.sprM) { this.sprM = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: canvasTex(128, 256, (g) => { g.clearRect(0, 0, 128, 256); const gr = g.createLinearGradient(0, 0, 128, 0); gr.addColorStop(0, 'rgba(190,225,255,0)'); gr.addColorStop(0.5, 'rgba(215,238,255,.8)'); gr.addColorStop(1, 'rgba(190,225,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 256); g.fillStyle = 'rgba(255,255,255,.95)'; for (let i = 0; i < 120; i++) { const x = 20 + Math.random() * 88, y = Math.random() * 256; g.beginPath(); g.ellipse(x, y, 1.5 + Math.random() * 2.5, 4 + Math.random() * 9, 0.3, 0, 6.3); g.fill(); } }), transparent: true, depthWrite: false, depthTest: false, toneMapped: false })); this.sprM.renderOrder = 7; this.layer.add(this.sprM); }
     const u = p.t / 1.15, x = p.dir * (-(this.gw + 2) + u * (2 * this.gw + 4)), m = this.sprM;
@@ -1819,7 +2039,7 @@ export class RoadTrip {
     const big = pr > 0.45 || h.vol >= 4;   // later the first one, the one on him, is golf ball size
     const ok = (x: number, y: number, pts: { x: number; y: number; r: number }[]) => Math.hypot(x - S.x, y - S.y) > HR + 0.62 && Math.hypot(x - S.x, y - (S.y - L * 0.6)) > HR + 0.6 && pts.every((q) => Math.hypot(x - q.x, y - q.y) > q.r + 0.7);
     const pts: { x: number; y: number; r: number }[] = [fin ? { x: 0, y: this.dashH / 2, r: Math.min(gw * 0.94, (gh - this.dashH / 2) * 0.8) } : { x: THREE.MathUtils.clamp(cx, -gw + 0.6, gw - 0.6), y: cy - 0.3, r: big ? 1.35 : HR }];
-    if (fin) this.banner('THE BIG ONE', 'TAP TO POP OFF', 2.2);   // the first one is always on him: staying put never works
+    if (fin) this.banner('THE BIG ONE', 'TAP AS IT LANDS', 2.2);   // the first one is always on him: staying put never works
     for (let k = 1; k < n; k++) for (let i = 0; i < 60; i++) { const x = (Math.random() * 2 - 1) * (gw - 0.5), y = -gh + this.dashH + 0.7 + Math.random() * (2 * gh - this.dashH - 2); if (ok(x, y, pts)) { pts.push({ x, y, r: HR }); break; } }
     for (const q of pts) {
       const m = new THREE.Mesh(new THREE.CircleGeometry(q.r, 36), new THREE.MeshBasicMaterial({ color: 0xff2a1c, transparent: true, opacity: 0.4, depthWrite: false, depthTest: false, toneMapped: false })); m.position.set(q.x, q.y, GZ + 0.008); m.renderOrder = 5; m.scale.setScalar(0.01);
@@ -1827,7 +2047,7 @@ export class RoadTrip {
       const st = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3 * q.r / HR, 1), new THREE.MeshBasicMaterial({ color: 0xf2f8ff, toneMapped: false })); st.visible = false;
       this.layer.add(m, ring, st); h.dots.push({ m, ring, st, x: q.x, y: q.y, r: q.r, at: warn + (fin ? 0 : Math.random() * 0.45) });
     }
-    h.phase = 'warn'; h.t = 0; this.host.vibrate(30);
+    h.phase = 'warn'; h.t = 0; this.host.vibrate(30); if (!fin) this.teach('hail', pts[0].x, pts[0].y);
     for (let i = 0; i < 3; i++) this.host.audio.tone('square', 660, 660, 0.07, 0.1, i * 0.16);
     if (big && !fin && !h.wave) { h.wave = 1; this.banner('IT’S GETTING WORSE', 'GOLF BALL SIZE', 1.6); this.carSay('MOM', 'Should I pull over?', 'Now you ask.', 3); this.chatT = Math.max(this.chatT, 9); }
   }
@@ -1881,20 +2101,23 @@ export class RoadTrip {
     if (win && this.sy.gold >= 3) this.notes.add('gold');
     const nk = [...this.notes], tk: [string, string, string] = win ? (nk.length ? AFTER[nk[Math.floor(Math.random() * nk.length)]] : v.story ? AFTER.street : this.moment ?? this.nextChat())
       : (AFTER[this.cause] ?? this.moment ?? ['', '', ((l) => l[Math.floor(Math.random() * l.length)])(LINES.filter((x) => v.wiper || !/wiper|washer/i.test(x)))]);
-    (o.querySelector('.k') as HTMLElement).textContent = win ? (v.to ?? 'YOU MADE IT TO') : 'OUT OF PLUNGERS AT';
-    const n = o.querySelector('.n') as HTMLElement; n.textContent = v.name; n.style.fontSize = win ? '30px' : '34px'; n.style.lineHeight = '1.1';
+    const why = WHY[this.cause] ?? WHY.fall;
+    (o.querySelector('.k') as HTMLElement).textContent = win ? (v.to ?? 'YOU MADE IT TO') : v.name;
+    const n = o.querySelector('.n') as HTMLElement; n.textContent = win ? v.name : this.cause === 'boss' && v.boss ? `${v.boss.name} ${why[1]}` : why[1]; n.style.fontSize = win ? '30px' : '25px'; n.style.lineHeight = '1.1';
     const b = o.querySelector('.b') as HTMLElement; b.classList.remove('new');
     if (win) {
-      const st = this.sy.stars, ok = (y: boolean, t: string) => `<span class="${y ? 'y' : ''}">${y ? '★' : '☆'} ${t}</span><br>`;
+      const m = this.save.sg[this.lv] || 0, had = this.sy.had, l = this.starList(), g = this.starGoals();
       b.innerHTML = (this.snap ? `<div class="snap"><img src="${this.snap}" alt=""><small>${v.name.replace('THE ', '')}. ${['NICE.', 'WE WERE THERE.', 'NO FILTER.', 'DAD’S IN THIS ONE.'][this.lv % 4]}</small></div>` : '')
-        + `<div class="stars">${[0, 1, 2].map((i) => `<b class="${i < st ? 'y' : ''}">★</b>`).join('')}</div><div class="why">${this.starList().map(([y, t]) => ok(y, t)).join('')}</div>`
-        + this.jarHTML(this.save.bugs, this.run) + (this.runSp ? '<div class="spare">+1 SPARE PLUNGER!</div>' : '');
+        + `<div class="stars">${[0, 1, 2].map((i) => `<b class="${m >> i & 1 ? 'y' : ''}${(m & ~had) >> i & 1 ? ' nu' : ''}">★</b>`).join('')}</div>`
+        + `<div class="why">${g.map(([ic, t], i) => `<div class="${m >> i & 1 ? 'y' : ''}"><em>${m >> i & 1 ? '★' : '☆'}</em>${this.ic(ic)}<span>${t}${m >> i & 1 ? '' : ' <i>' + l[i][1] + '</i>'}</span></div>`).join('')}</div>`
+        + this.jarHTML(this.save.bugs, this.run) + (this.runSp ? `<div class="spare">${svg('spare')}+1 SPARE PLUNGER!</div>` : '');
     } else {
-      b.textContent = this.sy.bossPh !== 'none' && v.boss ? `${v.boss.name} HAD ${this.sy.bossHp} LEFT` : `${Math.max(0, v.need - this.got - (v.boss?.hp ?? 0))} SHORT OF THE STOP`;
-      if (this.run) b.innerHTML += this.jarHTML(this.save.bugs, this.run, true);
+      b.innerHTML = `<div class="got">${this.ic(why[0])}<span>${why[2]}</span></div>`
+        + `<div class="short">${this.sy.bossPh !== 'none' && v.boss ? `${v.boss.name} HAD ${this.sy.bossHp} LEFT` : `${Math.max(0, v.need - this.got - (v.boss?.hp ?? 0))} BUGS SHORT OF THE STOP`}</div>`
+        + (this.run ? this.jarHTML(this.save.bugs, this.run, true) : '');
     }
     (o.querySelector('.q') as HTMLElement).innerHTML = this.talk(tk);
-    (o.querySelector('.t') as HTMLElement).textContent = win ? (this.sy.stars < 3 ? 'TAP FOR THE MAP · 3 STARS NEXT TIME?' : 'TAP FOR THE MAP') : 'TAP TO TRY AGAIN';
+    (o.querySelector('.t') as HTMLElement).textContent = win ? 'TAP FOR THE MAP' : 'TAP TO TRY AGAIN'; this.paintIcons();
     o.classList.toggle('pic', win && !!this.snap); o.classList.add('on'); this.ui.goal.classList.remove('on'); this.ui.stop.classList.remove('on'); this.ui.chain.classList.remove('on'); this.ui.hud.classList.remove('on'); this.ui.warn.classList.remove('on');
     this.go('over');
   }
@@ -1903,13 +2126,13 @@ export class RoadTrip {
     const mm = new THREE.MeshBasicMaterial({ map: kind === 'fog' || kind === 'smear' ? this.fogT : this.ringT, transparent: true, depthWrite: false, toneMapped: false, opacity: 0.6 });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mm);
     m.scale.setScalar(kind === 'ring' ? CUP * 1.35 : kind === 'smear' ? 0.9 : 0.9); m.position.set(x, y, GZ + 0.012); m.renderOrder = 6; this.layer.add(m);
-    this.marks.push({ m, t: 0, life: kind === 'ring' ? 3.5 : kind === 'wave' ? 0.28 : kind === 'smear' ? 2.2 : 2.2, kind });
+    this.marks.push({ m, t: 0, life: kind === 'ring' ? 0.9 : kind === 'wave' ? 0.28 : kind === 'smear' ? 2.2 : 2.2, kind });
   }
   private markStep(dt: number) {
     for (let i = this.marks.length - 1; i >= 0; i--) {
       const k = this.marks[i]; k.t += dt; const u = k.t / k.life; const mm = k.m.material as THREE.MeshBasicMaterial;
       if (k.kind === 'wave') { k.m.scale.setScalar(CUP * (1.3 + u * 2.4)); mm.opacity = 0.9 * (1 - u); }
-      else mm.opacity = (k.kind === 'ring' ? 0.5 : 0.7) * Math.max(0, 1 - u * u);
+      else mm.opacity = (k.kind === 'ring' ? 0.3 : 0.7) * Math.max(0, 1 - u * u);
       if (u >= 1) { this.layer.remove(k.m); this.marks.splice(i, 1); }
     }
   }
@@ -1954,7 +2177,11 @@ export class RoadTrip {
     this.placePlunger();
     // while the thumb is dragging: a ghost ring where the cup would land
     const dg = this.drag, lv = dg ? this.flickVec(dg) : null;
-    if (dg && lv && Math.hypot(lv.x, lv.y) >= TAP_MAX && this.phase !== 'over' && this.phase !== 'wiped') { const a = this.aim(lv); this.ghost.visible = true; this.ghost.position.set(THREE.MathUtils.clamp(a.x, -this.gw + 0.6, this.gw - 0.6), THREE.MathUtils.clamp(a.y, -this.gh + L + 0.6 + this.dashH, this.gh - 1.4), GZ + 0.02); } else this.ghost.visible = false;
+    if (dg && lv && Math.hypot(lv.x, lv.y) >= TAP_MAX && this.phase !== 'over' && this.phase !== 'wiped') { const a = this.aim(lv); this.ghost.visible = true; let gx = THREE.MathUtils.clamp(a.x, -this.gw + 0.6, this.gw - 0.6), gy = THREE.MathUtils.clamp(a.y, -this.gh + L + 0.6 + this.dashH, this.gh - 1.4), col = 0xffffff;
+      // yellow = it will lock onto that bug, red = a splat, it will slip, white = bare glass
+      { let bd = this.joe > 0 ? 2.1 : 1.35, hit: Thing | undefined; for (const k of this.things) if (k.kind !== 'wide' && k.sp !== 'spider' && (k.kind !== 'tox' || this.sq()) && this.live(k)) { const d = Math.hypot(k.x - gx, k.y - gy); if (d < bd) { bd = d; hit = k; } }
+        if (hit) { gx = hit.x; gy = hit.y; col = 0xffd23c; } else if (!this.sq() && this.things.some((k) => k.kind === 'tox' && this.live(k) && Math.hypot(k.x - gx, k.y - gy) < 0.7)) col = 0xff3b2a; }
+      (this.ghost.material as THREE.MeshBasicMaterial).color.setHex(col); this.ghost.scale.setScalar(col === 0xffffff ? 1 : 1.25); this.ghost.position.set(gx, gy, GZ + 0.02); } else this.ghost.visible = false;
     this.placeSay();
   }
   private placePlunger() {
@@ -2027,6 +2254,70 @@ export class RoadTrip {
     s.style.left = THREE.MathUtils.clamp(p.x + 50, r.left + w / 2 + 8, r.right - w / 2 - 8) + 'px'; s.style.top = Math.max(r.top + 110, p.y) + 'px';
   }
 
+  // ---------------------------------------------------------------- clarity: pictures, first-time tags, the guide
+  private hush = 0; private tipT = 0; private pend: { key: string; k: Thing } | null = null; private icons: Record<string, string> = {};
+  private icoRT: THREE.WebGLRenderTarget | null = null; private icoSc: THREE.Scene | null = null; private icoCam: THREE.OrthographicCamera | null = null;
+  /** the very first bugs of the very first stop: the cup holds much longer, so there is time to get it */
+  private easy() { return this.lv === 0 && !this.save.beaten.includes(0) && this.got < 4; }
+  /** a thing's picture for cards and tags: a drawn one, or a portrait of the real creature */
+  private ic(k: string) {
+    if (SVG[k]) return `<i class="ic">${svg(k)}</i>`;
+    try { if (k === 'cup' && !this.icons.cup) this.icons.cup = (this.cupTex().image as HTMLCanvasElement).toDataURL(); if (k === 'sq' && !this.icons.sq) this.icons.sq = ((this.toolT ??= toolTex()).image as HTMLCanvasElement).toDataURL(); } catch { /* no picture, the words still say it */ }
+    const u = this.icons[k]; return `<i class="ic pt" data-ic="${k}"${u ? ` style="background-image:url(${u})"` : ''}></i>`;
+  }
+  /** portraits that were not ready when a card was written get filled in once the model is in */
+  private paintIcons() { this.el.querySelectorAll<HTMLElement>('i.ic[data-ic]').forEach((e) => { const u = this.icons[e.dataset.ic!]; if (u && !e.style.backgroundImage) e.style.backgroundImage = `url(${u})`; }); }
+  /** take a creature's portrait off its real 3D model (so the cards always show the bug you meet on the glass) */
+  private shoot(key: string, o: THREE.Object3D, gold = false) {
+    if (this.icons[key]) return;
+    try {
+      const S = 160, r = this.host.renderer, rt = (this.icoRT ??= new THREE.WebGLRenderTarget(S, S));
+      if (!this.icoSc) { const sc = new THREE.Scene(); sc.environment = this.host.env; sc.environmentIntensity = 0.5; sc.add(new THREE.HemisphereLight(0xffffff, 0x9a8f80, 1.5)); const d = new THREE.DirectionalLight(0xffffff, 1.5); d.position.set(-3, 5, 8); sc.add(d); this.icoSc = sc; this.icoCam = new THREE.OrthographicCamera(-1.16, 1.16, 1.16, -1.16, 0.1, 30); this.icoCam.position.set(0, 0, 10); this.icoCam.lookAt(0, 0, 0); }
+      const c = o.clone(); if (gold) c.traverse((m) => { if ((m as THREE.Mesh).isMesh) (m as THREE.Mesh).material = this.goldM; }); this.icoSc.add(c);
+      const old = r.getRenderTarget(), cc = new THREE.Color(), ca = r.getClearAlpha(); r.getClearColor(cc);
+      r.setRenderTarget(rt); r.setClearColor(0x000000, 0); r.clear(); r.render(this.icoSc, this.icoCam!);
+      const px = new Uint8Array(S * S * 4); r.readRenderTargetPixels(rt, 0, 0, S, S, px); r.setRenderTarget(old); r.setClearColor(cc, ca); this.icoSc.remove(c);
+      const cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d')!, im = g.createImageData(S, S), lut = new Uint8Array(256); for (let i = 0; i < 256; i++) lut[i] = Math.round(255 * Math.pow(i / 255, 1 / 2.2));
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const a = ((S - 1 - y) * S + x) * 4, b = (y * S + x) * 4; im.data[b] = lut[px[a]]; im.data[b + 1] = lut[px[a + 1]]; im.data[b + 2] = lut[px[a + 2]]; im.data[b + 3] = px[a + 3]; }
+      g.putImageData(im, 0, 0); this.icons[key] = cv.toDataURL('image/png');
+    } catch { /* no portrait: the card still has the words */ }
+  }
+  /** one of the tiles that say what a thing is */
+  private chip(k: string) { const h = HELP[k]; return `<div class="chip">${this.ic(h.ic)}<span><b>${h.t}</b>${h.s}</span></div>`; }
+  /** the bottom of the stop card. First time at a stop: what is new here, as pictures. After that: the stars still to get */
+  private hintHTML() {
+    const v = LEVELS[this.lv];
+    if (this.save.beaten.includes(this.lv)) { const m = this.save.sg[this.lv] || 0; return `<div class="goals">${this.starGoals().map(([ic, t], i) => `<div class="${m >> i & 1 ? 'y' : ''}"><em>${m >> i & 1 ? '★' : '☆'}</em>${this.ic(ic)}<span>${t}</span></div>`).join('')}</div>`; }
+    return `<div class="nu">${this.lv ? '<small>NEW AT THIS STOP</small>' : ''}${v.nu.map((k) => this.chip(k)).join('')}</div>`;
+  }
+  /** the first couple of times a thing turns up, time slows for a beat and a tag points at it: its picture and a few words */
+  private teach(key: string, x: number, y: number, slow = true, flat = false) {
+    const n = this.save.taught[key] || 0, h = HELP[key]; if (n >= 2 || !h || (this.auto && !this.autoTips) || this.result || performance.now() < this.tipT || this.stopT > 0 || this.ui.warn.classList.contains('on')) return false;
+    this.save.taught[key] = n + 1; store(this.save);
+    const p = this.scr(new THREE.Vector3(x, y, GZ)), r = this.el.getBoundingClientRect(), px = p.x - r.left, py = p.y - r.top, e = document.createElement('div'), dn = py < 250;
+    e.className = 'tip' + (flat ? ' flat' : dn ? ' dn' : ''); e.innerHTML = `${this.ic(h.ic)}<span><b>${h.t}</b>${h.s}</span>`; e.style.top = `${py}px`; this.ui.tips.appendChild(e);
+    const hw = e.offsetWidth / 2 + 6, cx = THREE.MathUtils.clamp(px, hw, Math.max(hw, r.width - hw)); e.style.left = `${cx}px`; e.style.setProperty('--ax', `${THREE.MathUtils.clamp(px - cx, -hw + 26, hw - 26)}px`); setTimeout(() => e.remove(), 2700); this.tipT = performance.now() + 2700;
+    if (slow) this.hush = 1.0; this.host.audio.tone('triangle', 880, 1320, 0.12, 0.12);
+    return true;
+  }
+  private toastT = 0;
+  private toast(html: string, secs = 2.8) { const t = this.ui.toast; t.innerHTML = html; t.classList.add('on'); const my = ++this.toastT; setTimeout(() => { if (this.toastT === my) t.classList.remove('on'); }, secs * 1000); }
+  /** a locked stop says what it is waiting for, and the stops that still have stars to give light up */
+  private whyLocked(i: number, el: HTMLElement) {
+    const s = this.save, lv = LEVELS[i]; if (!lv) return; const tot = s.stars.reduce((a, b) => a + (b || 0), 0);
+    el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); this.host.audio.thonk();
+    if (!s.beaten.includes(i - 1)) { this.toast(`<i class="ic">${svg('lock')}</i><span><b>${LEVELS[i - 1].name} FIRST</b>One stop after the other</span>`); return; }
+    this.toast(`<i class="ic">${svg('star')}</i><span><b>NEEDS ${lv.gate} STARS</b>You have ${tot}. Go back for the ones you missed</span>`, 3.4);
+    this.ui.map.querySelectorAll<HTMLElement>('.pin.ok').forEach((p) => { if ((s.stars[+p.dataset.i!] || 0) < 3) { p.classList.remove('hey'); void p.offsetWidth; p.classList.add('hey'); } });
+  }
+  /** the guide: every thing you have met so far, its picture and what to do about it. One tap away from the map */
+  private showGuide() {
+    const s = this.save, met = (k: string) => (s.taught[k] || 0) > 0 || s.beaten.includes(MET[k]) || (k === 'sq' && s.tools.includes('SQUEEGEE'));
+    const all = Object.keys(MET), seen = all.filter(met), sec = (t: string, ks: string[]) => ks.length ? `<h3>${t}</h3>${ks.map((k) => this.chip(k)).join('')}` : '';
+    this.ui.guide.innerHTML = `<div class="gc"><h2>HOW IT WORKS</h2>${sec('DAD', ['flick', 'tap', 'ring', 'splat', 'red'])}${sec('ON THE ROAD', seen)}${all.length > seen.length ? `<p>+ ${all.length - seen.length} more to meet down the road</p>` : ''}${sec('THE TRIP', ['jar', 'bank', 'spare', 'star'])}<small>TAP TO CLOSE</small></div>`;
+    this.ui.guide.classList.add('on'); this.ui.guide.scrollTop = 0; this.paintIcons();
+  }
+
   /** test hooks */
   debug() { return { chain: this.chain, lv: this.lv, lives: this.lives, result: this.result, map: this.onMap, save: this.save, got: this.got, bugs: this.bugs(), phase: this.phase, x: +this.x.toFixed(2), y: +this.y.toFixed(2), score: this.score, time: +this.time.toFixed(1), things: this.things.length, gw: +this.gw.toFixed(2), gh: +this.gh.toFixed(2) }; }
   /** tap a spot given on the glass (x -1..1, y -1..1 of the screen) */
@@ -2034,7 +2325,7 @@ export class RoadTrip {
   flickNow(vx: number, vy: number) { const r = this.host.renderer.domElement.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2; this.drag = { id: -1, x, y, cx: x + vx / (2 * this.gw) * r.width, cy: y - vy / (2 * this.gh) * r.height }; this.release(); }
   tapNow(nx: number, ny: number) { const r = this.host.renderer.domElement.getBoundingClientRect(); this.tapAt(r.left + (nx + 1) / 2 * r.width, r.top + (1 - ny) / 2 * r.height); }
   /** a bot: when something is about to reach him it hops to the clearest spot (for pictures and to check it can be played) */
-  auto = false;
+  auto = false; autoTips = false;
   autoStep() {
     if (!this.auto || (this.phase !== 'hang' && this.phase !== 'fall')) return;
     const danger = (px: number, py: number, look: number) => this.things.some((k) => k.kind === 'wide' && Math.abs(k.x - px) < k.w / 2 + 0.95 && k.y - k.h / 2 < py + 1.2 + look && k.y + k.h / 2 > py - L - 1);
