@@ -10,7 +10,7 @@ import { loadStreet, loadNose, Street, TILE, NOSE, glassArt } from './roadart';
 import * as THREE from 'three';
 import type { CastHero } from './cast';
 import type { Audio } from './audio';
-import { ID, ID0, LAND, heart, cysts, splatTex, GOO_UNI, GOO_V, GOO_FU, GOO_COL, GOO_EM, GOO_WET, type BugId } from './bugfx';
+import { bellyMat, ID, ID0, LAND, heart, cysts, splatTex, GOO_UNI, GOO_V, GOO_FU, GOO_COL, GOO_EM, GOO_WET, type BugId } from './bugfx';
 import { Fx } from './vfx';
 import { DadLife } from './dadlife';
 import { CarFolk } from './carfolk';
@@ -325,8 +325,9 @@ function rimLit(sh: { uniforms: Record<string, THREE.IUniform>; fragmentShader: 
 }
 /** give everything in `o` that edge light */
 /** where a kind's goo blisters sit: found once by shooting rays at the sculpt from a belly, a shoulder and up the back (each kind always the same, clear of the face) */
+const BELLY_R: Record<string, number> = { grub: 0.4, moth: 0.32, fuzz: 0.36, beetle: 0.36, puff: 0.38, spike: 0.32, bean: 0.36, bee3: 0.36, spider3: 0.3, frog3: 0.36 };
 const BOILS = false;   // tiny blisters read as nothing (Luke): the whole body throbs instead
-const BOIL_AT: Record<string, number[][]> = { grub: [[0.3, -0.45, 0.85], [0.85, 0.15, 0.4], [-0.6, 0.6, 0.2]], moth: [[-0.3, -0.5, 0.8], [0.75, -0.15, 0.5]], fuzz: [[0.35, -0.4, 0.85], [-0.8, 0.2, 0.5], [0.6, 0.55, 0.3]], beetle: [[-0.35, -0.55, 0.75], [0.85, -0.1, 0.4]], puff: [[0.4, -0.45, 0.8], [-0.75, -0.1, 0.6], [0.55, 0.65, 0.4]], spike: [[-0.35, -0.5, 0.8], [0.7, 0.35, 0.55]], bean: [[0.5, -0.75, 0.45], [-0.9, -0.25, 0.3], [0.75, 0.55, 0.05]], bee3: [[0.3, -0.5, 0.8], [-0.7, 0.0, 0.6]], spider3: [[-0.3, 0.45, 0.85], [0.6, 0.6, 0.5]], frog3: [[0.35, -0.45, 0.8], [-0.6, -0.4, 0.7]] };
+const BOIL_AT: Record<string, number[][]> = { grub: [[0, -0.45, 0.9], [0.85, 0.15, 0.4], [-0.6, 0.6, 0.2]], moth: [[0, -0.55, 0.85], [0.75, -0.15, 0.5]], fuzz: [[0, -0.5, 0.85], [-0.8, 0.2, 0.5], [0.6, 0.55, 0.3]], beetle: [[0, -0.6, 0.8], [0.85, -0.1, 0.4]], puff: [[0, -0.55, 0.85], [-0.75, -0.1, 0.6], [0.55, 0.65, 0.4]], spike: [[0, -0.6, 0.8], [0.7, 0.35, 0.55]], bean: [[0, -0.75, 0.66], [-0.9, -0.25, 0.3], [0.75, 0.55, 0.05]], bee3: [[0, -0.45, 0.9], [-0.7, 0.0, 0.6]], spider3: [[0, 0.5, 0.85], [0.6, 0.6, 0.5]], frog3: [[0, -0.45, 0.9], [-0.6, -0.4, 0.7]] };
 function boilSpots(top: THREE.Object3D, key: string) {
   const at = BOIL_AT[key]; if (!at) return undefined;
   top.updateMatrixWorld(true); const rc = new THREE.Raycaster(), out: { p: THREE.Vector3; n: THREE.Vector3; r: number }[] = [];
@@ -1037,7 +1038,7 @@ const CSS7 = `
 function ensureCss() { if (document.getElementById('roadCss')) return; const st = document.createElement('style'); st.id = 'roadCss'; st.textContent = CSS + CSS2 + CSS3 + CSS5 + CSS6 + CSS7; document.head.appendChild(st); }
 
 type Phase = 'ready' | 'hang' | 'jump' | 'fall' | 'wiped' | 'over' | 'out';
-interface Thing { m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; id?: BugId; beatP?: number; press?: number; evT?: number; evS?: number; seal?: THREE.Mesh; trailT?: number; boils?: THREE.Mesh[]; ioff?: number[]; fp?: number[]; col?: number; aim?: boolean; thud?: boolean; nw?: number; cring?: THREE.Mesh }
+interface Thing { m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; id?: BugId; beatP?: number; press?: number; evT?: number; evS?: number; seal?: THREE.Mesh; trailT?: number; belly?: THREE.Mesh; boils?: THREE.Mesh[]; ioff?: number[]; fp?: number[]; col?: number; aim?: boolean; thud?: boolean; nw?: number; cring?: THREE.Mesh }
 interface Mark { m: THREE.Mesh; t: number; life: number; kind: 'ring' | 'fog' | 'wave' | 'smear' | 'crack' | 'pow' | 'slime' | 'drip'; s?: number }
 
 export class RoadTrip {
@@ -1453,7 +1454,7 @@ export class RoadTrip {
           k.pop += dt; const D = k.body ? 0.2 : 0.16, u = Math.min(1, k.pop / D); k.m.position.x = k.x;
           if (k.body && k.kind === 'small') {   // it swells up past bursting, shakes, and goes
             const a = Math.min(1, u / 0.4), sw = u < 0.4 ? 1 + 0.5 * a * a : Math.max(0, 1.5 * (1 - (u - 0.4) / 0.6) ** 2);
-            k.m.scale.set(sw * (1 + 0.08 * Math.sin(k.pop * 120)), sw * (1 - 0.08 * Math.sin(k.pop * 120)), sw); if (k.face) { k.face.uBeat.value = 2.5 * a; k.face.uGlow.value = 2.5 * a; k.face.uBulge.value = 1.4; k.face.uJaw.value = 1.1; }
+            k.m.scale.set(sw * (1 + 0.08 * Math.sin(k.pop * 120)), sw * (1 - 0.08 * Math.sin(k.pop * 120)), sw); if (k.belly) { const bu = (k.belly.material as THREE.ShaderMaterial).uniforms; bu.uBeat.value = 1 + 3 * a; bu.uT.value += dt * 8; } if (k.face) { k.face.uBeat.value = 2.5 * a; k.face.uGlow.value = 2.5 * a; k.face.uBulge.value = 1.4; k.face.uJaw.value = 1.1; }
             if (k.seal) k.seal.scale.multiplyScalar(1 + dt * 6);
           } else { k.m.scale.setScalar((1 - u) * (1 + 0.5 * Math.sin(u * 3.14))); k.m.rotation.z += dt * 20; }
           if (u >= 1) { this.layer.remove(k.m); if (k.tongue) this.layer.remove(k.tongue); if (k.tag) k.tag.remove(); this.things.splice(i, 1); continue; }
@@ -1698,6 +1699,7 @@ export class RoadTrip {
       k.face = u; k.blT = 0.6 + Math.random() * 2.5; k.talkT = 2 + Math.random() * 4;
     } if (c.hit) { const h = c.hit.clone(); h.name = 'hit'; h.visible = false; k.body.add(h); }
     const spots = c.calm.userData.boils as { p: THREE.Vector3; n: THREE.Vector3; r: number }[] | undefined;
+    if (spots?.[0] && !gold && k.col !== undefined && k.boss === undefined) { const q = spots[0], r = BELLY_R[c.calm.userData.key as string] ?? 0.34, m = new THREE.Mesh(this.boilG ??= new THREE.SphereGeometry(1, 18, 12), bellyMat(k.col)); m.position.copy(q.p).addScaledVector(q.n, -r * 0.42); m.scale.set(r, r * 0.88, r * 0.75); m.lookAt(m.position.clone().add(q.n)); m.renderOrder = 5; m.userData.r = r; k.body!.add(m); k.belly = m; }   // the see-through belly: goo swirling in there, ready to go
     if (spots && !gold && k.col !== undefined && BOILS) { const mt = this.boilMat(k.col); k.boils = spots.map((q) => { const m = new THREE.Mesh(this.boilG ??= new THREE.SphereGeometry(1, 18, 12), mt); m.position.copy(q.p).addScaledVector(q.n, -q.r * 0.3); m.scale.setScalar(q.r); m.userData.r = q.r; m.userData.n = q.n; k.body!.add(m); return m; }); }   // goo blisters, fit to burst
     { const ct = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({ map: this.fogT, color: 0x0c1022, transparent: true, opacity: 0.46, depthWrite: false, toneMapped: false })); ct.name = 'contact'; ct.visible = false; (ct.material as THREE.MeshBasicMaterial).opacity = 0.34; ct.position.z = 0.02; ct.renderOrder = 3; k.m.add(ct); }   // where it touches the glass: a soft dark print, so it sits on it
     if (gold) k.body.traverse((m) => { if ((m as THREE.Mesh).isMesh) (m as THREE.Mesh).material = this.goldM; });
@@ -1759,10 +1761,11 @@ export class RoadTrip {
     if (feet) { const u = t / LD.feet, q = Math.sin(u * Math.PI); b.scale.set(sc * (1 + 0.38 * q), sc * (1 - 0.42 * q), sc); b.rotation.set(-0.85 * (1 - u) + 0.3 * u, 0, 0); b.position.y -= 0.36 * q * sc; }   // the legs take it first   // the big one sits behind Dad, so Dad is seen on his face
     // the goo inside: a heartbeat that gets faster and harder the longer it sits there. A ticking time bomb, begging to be popped
     if (k.boss === undefined && !k.gold) {
-      k.press = Math.min(1, (k.press ?? 0) + dt / 7); const p = k.press, fr = scared ? 2.2 : 1;
+      k.press = 0.5; const p = k.press, fr = scared ? 2.2 : 1;   // the same from the moment it lands (Luke: not a build-up)
       k.beatP = (k.beatP ?? 0) + dt * id.beat * (1 + 1.4 * p) * fr; const hb = heart(k.beatP) * (0.55 + 0.7 * p) * (scared ? 1.5 : 1);
       { const sw = (0.09 + 0.16 * p) * hb, fat = 1 + 0.1 * p; b.scale.x *= fat * (1 + sw * 1.15); b.scale.y *= fat * (1 + sw * 0.8); b.scale.z *= fat * (1 + sw); }   // the whole body swells on every beat, fatter and harder the longer it sits
       if (p > 0.4 && !k.off) { const q = (p - 0.4) / 0.6; b.position.x += Math.sin(k.born * 71) * 0.03 * q; b.position.y += Math.sin(k.born * 83) * 0.022 * q; b.rotation.z += Math.sin(k.born * 59) * 0.04 * q; }   // so full it shakes
+      if (k.belly) { const u = (k.belly.material as THREE.ShaderMaterial).uniforms, r = k.belly.userData.r as number; u.uT.value += dt * (scared ? 2.5 : 1); u.uBeat.value = Math.min(1.5, hb); k.belly.scale.set(r * (1 + 0.12 * hb), r * 0.88 * (1 + 0.1 * hb), r * 0.75 * (1 + 0.15 * hb)); }
       if (k.boils) k.boils.forEach((m, i) => { const r = m.userData.r as number, q = heart(k.beatP! - i * 0.11) * (0.6 + 0.8 * p), w = 0.08 * Math.sin(k.born * (1.7 + i * 0.6) + i * 2); m.scale.set(r * (0.62 + 0.4 * p + 0.28 * q + w), r * (0.62 + 0.4 * p + 0.28 * q - w), r * (0.6 + 0.4 * p + 0.32 * q)); (m.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.2 + 0.3 * Math.max(p, q * 0.7); });
       if (k.face) { const f = k.face; f.uBeat.value = hb; f.uGT.value += dt * (1 + p * 1.5); f.uGlow.value = id.glow * (0.4 + 0.5 * p); f.uLump.value = 0.4 + 0.9 * p; }
     }
