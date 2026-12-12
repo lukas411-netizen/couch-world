@@ -1,0 +1,3 @@
+#!/bin/sh
+# opt.sh <name> <texture px> <keep ratio>: meshy/<name>.glb -> public/plunge/world/<name>.glb (thinned hard: these stand far off; texture resized, webp)
+cd "$(dirname "$0")/../../.." && npx gltf-transform weld art/pipeline/world/meshy/$1.glb /tmp/w-$1.glb >/dev/null 2>&1 && npx gltf-transform simplify /tmp/w-$1.glb /tmp/w-$1.glb --ratio $3 --error 0.06 >/dev/null 2>&1 && npx gltf-transform resize /tmp/w-$1.glb /tmp/w-$1.glb --width $2 --height $2 >/dev/null 2>&1 && npx gltf-transform webp /tmp/w-$1.glb public/plunge/world/$1.glb --quality 80 >/dev/null 2>&1 && echo "$1 $(npx gltf-transform inspect public/plunge/world/$1.glb 2>/dev/null | grep TRIANGLES | awk -F'│' '{print $6}') tris $(ls -la public/plunge/world/$1.glb | awk '{print $5}') bytes"
