@@ -6,7 +6,7 @@
 // glass). Hit while stuck on = wiped down the windshield. The cup only holds a moment. One number: things dodged.
 // Same play as phone.ts (the phone-screen test), new setting.
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { loadStreet, Street, TILE, NOSE, glassArt } from './roadart';
+import { loadStreet, loadNose, Street, TILE, NOSE, glassArt } from './roadart';
 import * as THREE from 'three';
 import type { CastHero } from './cast';
 import type { Audio } from './audio';
@@ -657,7 +657,7 @@ export class RoadTrip {
   private layer = new THREE.Group(); private ground!: THREE.Mesh; private wld = -1; private hemi!: THREE.HemisphereLight; private keyL!: THREE.DirectionalLight; private roadM!: THREE.MeshStandardMaterial; private hillsM!: THREE.MeshBasicMaterial; private skies: THREE.Texture[] = []; private hillT: THREE.Texture[] = []; private bolt: THREE.Mesh | null = null; private boltT = 4; private carV = 26; private stopSign: THREE.Object3D | null = null;
   private ghost = new THREE.Mesh(new THREE.RingGeometry(CUP * 0.7, CUP * 0.82, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false, toneMapped: false }));
   private bg = new THREE.Scene(); private bgHemi!: THREE.HemisphereLight; private bgKey!: THREE.DirectionalLight; private hood: THREE.Mesh | null = null;   // the world behind the glass is drawn first, on its own
-  private art: Street | null = null; private artOn = false; private odo = 0; private oldRoad!: THREE.Mesh; private hills!: THREE.Mesh; ready: Promise<void>;
+  private art: Street | null = null; private arts: (Street | undefined)[] = []; private artP: (Promise<void> | undefined)[] = []; private artOn = false; private odo = 0; private oldRoad!: THREE.Mesh; private hills!: THREE.Mesh; ready: Promise<void>;
   things: Thing[] = []; private marks: Mark[] = [];
   private wideT: THREE.Texture[] = []; private smallT: THREE.Texture[] = [];
   private ringT = ringTex(); private fogT = fogTex();
@@ -699,9 +699,8 @@ export class RoadTrip {
     for (let i = 0; i < 16; i++) { const o = this.makeProp(i); o.position.z = -15 - i * 15; this.world.add(o); this.props.push(o); }
     this.bg.add(this.world);
     // the studio-look street (roadart.ts) loads beside the old one and takes over the Driveway when it is in
-    this.ready = Promise.race([loadStreet(host.renderer, GY).then((a) => { this.art = a; a.group.visible = false; a.sky.visible = false; this.world.add(a.group); this.bg.add(a.sky); a.grassT.repeat.set(175, 175);
-      { const dm = this.dash.material as THREE.MeshBasicMaterial; dm.map = a.dashT; dm.needsUpdate = true; this.hood = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: a.hoodT, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false })); this.hood.renderOrder = 50; this.bg.add(this.hood); }
-      if (this.wld === 0) { this.wld = -1; this.setWorld(0); } }).catch((e) => { console.warn('street art', e); }), new Promise<void>((r) => setTimeout(r, 9000))]);
+    const nose = loadNose().then((n) => { const dm = this.dash.material as THREE.MeshBasicMaterial; dm.map = n.dashT; dm.needsUpdate = true; this.hood = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: n.hoodT, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false })); this.hood.renderOrder = 50; this.bg.add(this.hood); this.setWorld(Math.max(0, this.wld), true); }).catch((e) => { console.warn('nose art', e); });
+    this.ready = Promise.race([Promise.all([nose, this.loadArt(Math.max(0, Math.min(WORLDS.length - 1, LEVELS.findIndex((_, i) => !this.save.beaten.includes(i)))))]).then(() => { }), new Promise<void>((r) => setTimeout(r, 9000))]);
     // the wiper: parked along the bottom, it sweeps right across the glass (be off the glass when it does)
     const blade = new THREE.Mesh(new THREE.BoxGeometry(1, 0.34, 0.08), mat(0x141416, 0.6)); blade.position.x = 0.5; this.wiper.add(blade);
     const arm = new THREE.Mesh(new THREE.BoxGeometry(1, 0.13, 0.06), mat(0x8a8e96, 0.4, { metalness: 0.6 })); arm.position.set(0.3, 0.02, 0.07); arm.scale.x = 0.6; this.wiper.add(arm);
@@ -1546,6 +1545,7 @@ export class RoadTrip {
     }
   }
   private win() {
+    void this.loadArt(Math.min(this.lv + 1, WORLDS.length - 1));   // the next stop's world starts loading while the card is up
     if (this.result === 'win') return;
     this.result = 'win'; if (!this.save.beaten.includes(this.lv)) this.save.beaten.push(this.lv); this.bank();
     this.joe = 0; this.slow = 1.25; this.snapAt = 0.1; this.snap = ''; this.camPunch = 2.6; this.hitStop = 0;
@@ -1671,18 +1671,23 @@ export class RoadTrip {
   // ---- the road and what stands beside it
   /** our own street for the driveway level: houses, mailboxes, bins, fences */
   private skyC: THREE.Color | null = null;
-  private setWorld(w: number) {
-    w = Math.min(w, WORLDS.length - 1); if (w === this.wld && (this.props.length || this.artOn)) return; this.wld = w; const W = WORLDS[w];
-    const art = w === 0 ? this.art : null; this.artOn = !!art;
-    if (this.art) { this.art.group.visible = !!art; this.art.sky.visible = !!art; } this.oldRoad.visible = !art; this.hills.visible = !art;
+  /** the studio-look world for a stop (roadart.ts) loads the first time the stop comes up, and takes over from the plain one when it is in */
+  private loadArt(w: number) {
+    return this.artP[w] ??= loadStreet(this.host.renderer, GY, w).then((a) => { this.arts[w] = a; a.group.visible = false; a.sky.visible = false; this.world.add(a.group); this.bg.add(a.sky); a.groundT.repeat.set(700 / a.gu, 700 / a.gu); if (this.wld === w) this.setWorld(w, true); }).catch((e) => { console.warn('world art', w, e); });
+  }
+  private setWorld(w: number, again = false) {
+    w = Math.min(w, WORLDS.length - 1); if (w === this.wld && !again && (this.props.length || this.artOn)) return; this.wld = w; const W = WORLDS[w];
+    void this.loadArt(w);
+    const art = this.arts[w] ?? null; if (this.art && this.art !== art) { this.art.group.visible = false; this.art.sky.visible = false; this.art.sleep(); } this.art = art; this.artOn = !!art;
+    if (art) { art.group.visible = true; art.sky.visible = true; } this.oldRoad.visible = !art; this.hills.visible = !art;
     for (const o of this.props) this.world.remove(o); this.props = [];
     if (!art) for (let i = 0; i < 16; i++) { const o = w === 0 ? this.makeStreet(i) : w === 1 ? this.makeTown(i) : w === 2 ? this.makeFarm(i) : this.makeProp(i, true); o.position.z = -15 - i * 15; this.world.add(o); this.props.push(o); }
-    { const gm = this.ground.material as THREE.MeshStandardMaterial; gm.map = art ? art.grassT : null; gm.color.set(art ? 0xffffff : W.gnd); gm.needsUpdate = true; } this.roadM.color.set(W.road);
-    this.bg.background = art ? (this.skyC ??= new THREE.Color(0x2f7fd0)) : this.skies[w] || (this.skies[w] = skyTex(w));
+    { const gm = this.ground.material as THREE.MeshStandardMaterial; gm.map = art ? art.groundT : null; gm.color.set(art ? 0xffffff : W.gnd); gm.needsUpdate = true; } this.roadM.color.set(W.road);
+    this.bg.background = art ? (this.skyC ??= new THREE.Color()).set(art.bgc) : this.skies[w] || (this.skies[w] = skyTex(w));
     const f = this.scene.fog as THREE.Fog, fg = art ? art.fog : W.fog; f.color.set(fg[0]); f.near = fg[1]; f.far = fg[2];
     this.hemi.color.set(W.hemi[0]); this.hemi.groundColor.set(W.hemi[1]); this.hemi.intensity = W.hemi[2]; this.keyL.color.set(W.key[0]); this.keyL.intensity = W.key[1];
     this.bgHemi.color.set(W.hemi[0]); this.bgHemi.groundColor.set(W.hemi[1]); this.bgHemi.intensity = W.hemi[2]; this.bgKey.color.set(W.key[0]); this.bgKey.intensity = W.key[1]; this.bgKey.position.set(-4, 8, 10);
-    if (art) { this.bgKey.position.set(-9, 8, 5); this.bgKey.color.set(0xffe9c4); this.bgKey.intensity = 2.3; this.bgHemi.color.set(0xcfe4ff); this.bgHemi.groundColor.set(0x86955a); this.bgHemi.intensity = 1.05; }   // morning sun from the left, the way the painted shadows fall
+    if (art) { this.bgKey.position.set(art.key[2], art.key[3], art.key[4]); this.bgKey.color.set(art.key[0]); this.bgKey.intensity = art.key[1]; this.bgHemi.color.set(art.hemi[0]); this.bgHemi.groundColor.set(art.hemi[1]); this.bgHemi.intensity = art.hemi[2]; }   // morning sun from the left, the way the painted shadows fall
     { const c = [0xffffff, 0xffc7a2, 0xffffff, 0x8794a6][w]; (this.dash.material as THREE.MeshBasicMaterial).color.set(c); if (this.hood) (this.hood.material as THREE.MeshBasicMaterial).color.set(c); }   // the car's nose takes the light of the place
     if (!this.hillT[w]) { this.hillT[w] = hillsTex(w); this.hillT[w].repeat.set(3, 1); } this.hillsM.map = this.hillT[w]; this.hillsM.needsUpdate = true;
     if (this.bolt) this.bolt.visible = false;
@@ -1788,13 +1793,13 @@ export class RoadTrip {
   }
   /** every stop ends somewhere: the car pulls up to it */
   private arrive() {
+    if (this.artOn) { const g = this.art!.arrival(); this.world.add(g); this.stopSign = g; return; }
     if (LEVELS[this.lv].story) { this.putStopSign(); return; } if (this.lv === 1) { this.putGas(); return; }
     const g = this.lv === 2 ? this.board(['REST AREA', 'CLEAN-ISH WASHROOMS'], '#2f7a4c', '#fbf8f0') : this.board(['MOTEL', 'POOL-SHAPED AREA'], '#1c1830', '#ff6a8a');
     g.rotation.y = -0.3; g.scale.setScalar(1.6); g.position.set(16, GY, -60); this.world.add(g); this.stopSign = g;
   }
   /** the end of our street: the car pulls up to it */
   private putStopSign() {
-    if (this.artOn) { const g = this.art!.stopSign(); g.rotation.y = -0.25; g.position.set(8.0, GY, -36); this.world.add(g); this.stopSign = g; return; }
     const g = new THREE.Group(); const p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 5, 6), mat(0x9aa0a6, 0.5)); p.position.y = 2.5; g.add(p);
     const f = new THREE.Mesh(new THREE.CircleGeometry(1.25, 8), new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, (c) => { c.fillStyle = '#d0281e'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#fff'; c.font = '700 40px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('STOP', 64, 66); }), toneMapped: false })); f.rotation.z = Math.PI / 8; f.position.set(0, 5.4, 0.1); g.add(f);
     g.scale.setScalar(1.5); g.position.set(8.4, GY, -36); this.world.add(g); this.stopSign = g;
@@ -1832,7 +1837,7 @@ export class RoadTrip {
     let v = this.phase === 'over' || this.phase === 'ready' ? 26 : 30 + 55 * Math.min(1, this.got / LEVELS[this.lv].need);   // the faster things come, the faster we drive
     if (LEVELS[this.lv].story) { const t = this.phase === 'ready' || this.phase === 'over' ? 0 : 10 + 24 * Math.min(1, this.got / LEVELS[this.lv].need); this.carV += (t - this.carV) * Math.min(1, dt * (t ? 0.9 : 2.2)); v = this.carV; } else if (this.result === 'win') { this.carV += (0 - this.carV) * Math.min(1, dt * 1.6); v = this.carV; } else this.carV = v;   // every stop ends with the car pulling up
     this.roadT.offset.y += v * dt / (700 / 30); this.odo += v * dt;
-    if (this.artOn) { const a = this.art!; a.streetT.offset.y = (this.odo / TILE) % 1; a.grassT.offset.y = (this.odo / 4) % 1; a.step(this.odo); }
+    if (this.artOn) { const a = this.art!; a.streetT.offset.y = (this.odo / TILE) % 1; a.groundT.offset.y = (this.odo / a.gu) % 1; a.step(this.odo, this.t); }
     for (const o of this.props) { o.position.z += v * dt; if (o.position.z > -3) o.position.z -= 240 + Math.random() * 20; }
     if (this.stopSign) this.stopSign.position.z += v * dt;
     if (this.wld === 2) for (const o of this.props) if (o.userData.spin) (o.userData.spin as THREE.Object3D).rotation.z += dt * 1.6;
@@ -1845,7 +1850,7 @@ export class RoadTrip {
         this.bolt.position.set((Math.random() * 2 - 1) * 120, GY + 34, -320); this.bolt.scale.x = Math.random() < 0.5 ? 1 : -1; this.bolt.visible = true; this.bolt.userData.t = 0.22;
         this.host.audio.tone('sawtooth', 62, 30, 1.3, 0.22, 0.35); this.host.audio.tone('square', 90, 40, 0.5, 0.12, 0.3);
       }
-      if (this.bolt?.visible) { const b = this.bolt; b.userData.t -= dt; const on = b.userData.t > 0; (b.material as THREE.MeshBasicMaterial).opacity = on && Math.sin(b.userData.t * 70) > -0.3 ? 1 : 0; this.hemi.intensity = this.bgHemi.intensity = W.hemi[2] * (on ? 2.1 : 1); if (!on) b.visible = false; }
+      if (this.bolt?.visible) { const b = this.bolt; b.userData.t -= dt; const on = b.userData.t > 0; (b.material as THREE.MeshBasicMaterial).opacity = on && Math.sin(b.userData.t * 70) > -0.3 ? 1 : 0; this.hemi.intensity = W.hemi[2] * (on ? 2.1 : 1); this.bgHemi.intensity = (this.art ? this.art.hemi[2] : W.hemi[2]) * (on ? 2.6 : 1); this.art?.flash(on ? 1 : 0); if (!on) b.visible = false; }
     }
     { const r = this.phase === 'hang' || this.phase === 'jump' || this.phase === 'fall' ? 1 + 2 * Math.min(1, this.got / LEVELS[this.lv].need) : 1; this.world.position.y = (Math.sin(this.t * 31) * 0.012 + Math.sin(this.t * 13) * 0.02) * r; }   // road rumble
   }

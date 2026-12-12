@@ -30,3 +30,9 @@ art/pipeline/world/src/*.png
 !art/pipeline/world/src/concrete.png
 !art/pipeline/world/src/sky0.png
 !art/pipeline/world/src/dashB.png
+!art/pipeline/world/src/gravel.png
+!art/pipeline/world/src/wheat.png
+!art/pipeline/world/src/forest.png
+!art/pipeline/world/src/sky1.png
+!art/pipeline/world/src/sky2.png
+!art/pipeline/world/src/sky3.png
