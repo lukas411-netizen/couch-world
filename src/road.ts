@@ -950,8 +950,8 @@ export class RoadTrip {
     if (!this.active || !this.dad) return;
     this.shake = Math.max(0, this.shake - dt * 1.6); this.camPunch = Math.max(0, this.camPunch - dt * (this.slow > 0 ? 1.2 : 6));
     if (this.snapAt >= 0) { this.snapAt -= dt; if (this.snapAt < 0) this.snapNow = true; }
-    if (this.slow > 0) { this.slow -= dt; dt *= 0.25; }
-    else if (this.hush > 0) { this.hush -= dt; dt *= 0.28; }   // a first-time tag is up: a beat to take it in   // the plunge that makes the stop plays in slow motion
+    if (this.slow > 0) { this.slow -= dt; dt *= 0.25; }   // the plunge that makes the stop plays in slow motion
+    this.hush = 0;   // no slow motion on a first-time tag: Luke 2026-12-11 felt it as lag
     this.measure();
     if (this.hitStop > 0) { this.hitStop -= dt; this.place(0); return; }
     this.acc += Math.min(dt, 0.1);
@@ -2298,7 +2298,7 @@ export class RoadTrip {
     const p = this.scr(new THREE.Vector3(x, y, GZ)), r = this.el.getBoundingClientRect(), px = p.x - r.left, py = p.y - r.top, e = document.createElement('div'), dn = py < 250;
     e.className = 'tip' + (flat ? ' flat' : dn ? ' dn' : ''); e.innerHTML = `${this.ic(h.ic)}<span><b>${h.t}</b>${h.s}</span>`; e.style.top = `${py}px`; this.ui.tips.appendChild(e);
     const hw = e.offsetWidth / 2 + 6, cx = THREE.MathUtils.clamp(px, hw, Math.max(hw, r.width - hw)); e.style.left = `${cx}px`; e.style.setProperty('--ax', `${THREE.MathUtils.clamp(px - cx, -hw + 26, hw - 26)}px`); setTimeout(() => e.remove(), 2700); this.tipT = performance.now() + 2700;
-    if (slow) this.hush = 1.0; this.host.audio.tone('triangle', 880, 1320, 0.12, 0.12);
+    void slow; this.host.audio.tone('triangle', 880, 1320, 0.12, 0.12);
     return true;
   }
   private toastT = 0;
