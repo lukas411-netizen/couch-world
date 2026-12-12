@@ -53,6 +53,8 @@ export class RoadSfx {
   private duck?: GainNode;
   private loading = false;
   ready = false;
+  /** a hero sound starts: the music (roadmusic.ts) steps back for it too */
+  onHero?: (at: number, k: number) => void;
   constructor(private audio: Audio) {}
 
   /** on the first touch: make the buses and load every take (about 1.7 MB) */
@@ -115,7 +117,7 @@ export class RoadSfx {
     const v = { src, g }; vs.push(v);
     src.onended = () => { const i = vs.indexOf(v); if (i >= 0) vs.splice(i, 1); try { out.disconnect(); } catch { /* gone */ } };
     src.start(when, t.off);
-    if (def.bus === 'hero') this.duckOthers(when, (o.vol ?? 1) * def.vol);
+    if (def.bus === 'hero') { this.duckOthers(when, (o.vol ?? 1) * def.vol); this.onHero?.(when, (o.vol ?? 1) * def.vol); }
     return true;
   }
 

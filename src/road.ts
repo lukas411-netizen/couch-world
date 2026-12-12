@@ -14,6 +14,7 @@ import { bellyMat, ID, ID0, LAND, heart, cysts, splatTex, GOO_UNI, GOO_V, GOO_FU
 import { Fx } from './vfx';
 import { DadLife } from './dadlife';
 import { CarFolk } from './carfolk';
+import { RoadMusic, type Track } from './roadmusic';
 import { RoadSfx } from './roadsfx';
 import { makeCup, HANG, SLAM, PUSH, FLY, STAB, canvasTex, ringTex, fogTex, type Ov } from './plunge';
 
@@ -715,6 +716,13 @@ const CSS3 = `
 #rd .map .ms svg { width:30px; height:30px; } #rd .map .ms .sb { -webkit-text-stroke:0; color:#231a1a; } #rd .map .ms b { font-weight:400; }
 #rd .map .ms .mj i { font:800 12px/1 'Nunito',system-ui,sans-serif; font-style:normal; color:#7a6a5a; } #rd .map .ms .mj u { text-decoration:none; font:700 14px/1 system-ui,sans-serif; color:#7a6a5a; margin:0 1px 0 4px; } #rd .map .ms .mj svg:last-child { width:24px; height:24px; }
 #rd .map .ms .sp { width:auto; } #rd .map .ms .sp b { font-size:16px; } #rd .map .ms .tl .ic { width:30px; height:30px; }
+#rd .map .ms .mm { margin-left:auto; width:34px; height:34px; border-radius:50%; background:#fbf8f0; border:3px solid #14122a; justify-content:center; font:400 20px/1 system-ui; box-shadow:0 3px 0 rgba(0,0,0,.3); }
+#rd .map .ms .mm.no, #rd .mus.no { text-decoration:line-through; opacity:.6; }
+#rd .map .ms .mm + .q { margin-left:0; }
+#rd .mus { all:unset; cursor:pointer; position:absolute; left:16px; top:calc(66px + env(safe-area-inset-top)); width:36px; height:36px; display:flex; align-items:center; justify-content:center; color:#fff; font:400 18px/1 system-ui; background:rgba(16,14,36,.45); border:2px solid rgba(255,255,255,.6); box-sizing:border-box; border-radius:18px; z-index:2; }
+#rd .mvol { position:absolute; left:12px; top:calc(108px + env(safe-area-inset-top)); z-index:30; display:none; align-items:center; gap:10px; padding:10px 14px; background:#fbf8f0; border:3px solid #14122a; border-radius:14px; box-shadow:0 4px 0 rgba(0,0,0,.3); font:400 14px/1 var(--slab); color:#231a1a; }
+#rd .mvol.on { display:flex; } #rd .mvol.m { left:auto; right:14px; top:calc(132px + env(safe-area-inset-top)); }
+#rd .mvol input { width:150px; height:28px; accent-color:#e8412c; touch-action:auto; }
 #rd .map .ms .q { margin-left:auto; width:34px; height:34px; border-radius:50%; background:#ffd23c; border:3px solid #14122a; justify-content:center; font:400 20px/1 var(--slab); box-shadow:0 3px 0 rgba(0,0,0,.3); }
 #rd .map .pin { transform:none; width:0; height:0; display:block; }
 #rd .map .pin em { position:absolute; left:-17px; top:-17px; }
@@ -1067,7 +1075,18 @@ export class RoadTrip {
   private jump = { t: 0, dur: 0.3, x0: 0, y0: 0, x1: 0, y1: 0, cx: 0, cy: 0, from: new THREE.Vector3(), fromQ: new THREE.Quaternion(), ok: true };
   private next: { pop: boolean; x: number; y: number } | null = null;
   private life = new DadLife(); private folk = new CarFolk(); private nearW = false;
-  private sx!: RoadSfx;
+  private sx!: RoadSfx; private mu!: RoadMusic;
+  /** open or close the music slider (by the ♪ on the glass, or the ♪ on the map) */
+  private musPanel(open = !this.ui.mvol.classList.contains('on')) {
+    this.host.audio.unlock(); this.sx.init(); this.mu.init();
+    (this.ui.mvol.querySelector('input') as HTMLInputElement).value = String(Math.round(this.mu.level * 100));
+    this.ui.mvol.classList.toggle('m', this.onMap); this.ui.mvol.classList.toggle('on', open);
+    if (open) { clearTimeout(this.musTm); this.musTm = window.setTimeout(() => this.ui.mvol.classList.remove('on'), 5000); }
+  }
+  private musTm = 0; private musOnMap: boolean | null = null;
+  private musMark() { const no = this.mu.level <= 0; this.ui.mus.classList.toggle('no', no); this.ui.map.querySelector('.mm')?.classList.toggle('no', no); clearTimeout(this.musTm); this.musTm = window.setTimeout(() => this.ui.mvol.classList.remove('on'), 2500); }
+  /** the theme for a stop: its own world's tune */
+  private tune(): Track { return (['driveway', 'gas', 'highway', 'hail'] as Track[])[Math.min(3, this.lv)]; }
   /** a foley sound, or the old synth one until the files are in */
   private snd(name: string, fb?: () => void, o?: import('./roadsfx').PlayOpts) { if (!this.sx.play(name, o) && fb) fb(); }
   private panX(x: number) { return THREE.MathUtils.clamp(x / (this.gw || 1), -1, 1) * 0.55; }
@@ -1087,7 +1106,7 @@ export class RoadTrip {
   active = false;
 
   constructor(private host: RoadHost) {
-    this.sx = new RoadSfx(host.audio);
+    this.sx = new RoadSfx(host.audio); this.mu = new RoadMusic(host.audio); this.sx.onHero = (at, k) => this.mu.duck(at, k);
     ensureCss();
     this.scene.environment = host.env; this.scene.environmentIntensity = 0.55;
     this.bg.background = skyTex(); this.scene.fog = this.bg.fog = new THREE.Fog(0xe2ecdd, 70, 240); this.bg.environment = host.env; this.bg.environmentIntensity = 0.55;
@@ -1150,22 +1169,30 @@ export class RoadTrip {
 
     const el = document.createElement('div'); el.id = 'rd'; el.className = 'off';
     el.innerHTML = `<div class="flash"></div><button class="quit" aria-label="Go home">✕</button>
-      <div class="score">0</div><div class="hud"><div class="bar"><b class="bz"></b><i></i><s class="cr"></s><u></u></div><div class="row"><span class="lives"></span><span class="joe"><i></i><b></b></span><span class="sg"></span><span class="jar"><span class="gl"></span><em></em></span></div></div><div class="goal"></div><div class="pts"></div><div class="pwo"><i></i><b>POWER<br>PLUNGE!</b></div><div class="stop"></div>
+      <div class="score">0</div><div class="hud"><div class="bar"><b class="bz"></b><i></i><s class="cr"></s><u></u></div><div class="row"><span class="lives"></span><span class="joe"><i></i><b></b></span><span class="sg"></span><span class="jar"><span class="gl"></span><em></em></span></div></div><div class="goal"></div><div class="pts"></div><div class="pwo"><i></i><b>POWER<br>PLUNGE!</b></div><button class="mus" aria-label="Music">♪</button><div class="mvol"><b>♪ MUSIC</b><input type="range" min="0" max="100" step="1" aria-label="Music volume"></div><div class="stop"></div>
       <div class="ready"><span class="tag">PLUNGER GAME · TEST 4</span><h2>ROAD TRIP</h2><div class="mom"><b>MOM</b> Why do you have the plunger?<br><b>DAD</b> I’m on the windshield.</div></div>
       <div class="hint"></div>
       <div class="wedge"></div><div class="cele"><i class="ry"></i><i class="gl"></i><div class="cf"></div></div>
       <div class="over"><div class="rp"><img alt=""><small>INSTANT REPLAY</small></div><div class="ft"></div><div class="k">BUGS PLUNGED</div><div class="n">0</div><div class="b">BEST 0</div><div class="q"><b>DAD</b><span></span></div><div class="t">TAP TO GO AGAIN</div></div>
       <div class="say"></div><div class="warn"></div><div class="fx"></div><div class="map"></div><div class="car"></div><div class="chain"></div><div class="tut"><i></i></div><div class="vig"></div><div class="fevg"></div><div class="pops"></div><div class="tips"></div><div class="toast"></div><div class="guide"></div><button class="pw" aria-label="Power plunge"><span>${svg('power')}</span><b>POWER</b></button>`;
     document.documentElement.appendChild(el); this.el = el;
-    for (const k of ['flash', 'quit', 'score', 'goal', 'stop', 'ready', 'hint', 'over', 'say', 'car', 'chain', 'hud', 'map', 'warn', 'fx', 'tut', 'pops', 'tips', 'vig', 'toast', 'guide', 'pw', 'cele', 'wedge', 'pts', 'pwo']) this.ui[k] = el.querySelector('.' + k) as HTMLElement;
+    for (const k of ['flash', 'quit', 'score', 'goal', 'stop', 'ready', 'hint', 'over', 'say', 'car', 'chain', 'hud', 'map', 'warn', 'fx', 'tut', 'pops', 'tips', 'vig', 'toast', 'guide', 'pw', 'cele', 'wedge', 'pts', 'pwo', 'mus', 'mvol']) this.ui[k] = el.querySelector('.' + k) as HTMLElement;
     this.ui.quit.addEventListener('pointerdown', (e) => e.stopPropagation());
-    this.ui.pw.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.host.audio.unlock(); this.sx.init(); this.power(); });
+    { // the ♪ button: a slider for the music (all the way left = off), kept on the phone
+      const inp = this.ui.mvol.querySelector('input') as HTMLInputElement;
+      this.ui.mus.addEventListener('pointerdown', (e) => e.stopPropagation());
+      this.ui.mus.addEventListener('click', (e) => { e.stopPropagation(); this.musPanel(); });
+      for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'click']) this.ui.mvol.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+      inp.addEventListener('input', () => { this.host.audio.unlock(); this.mu.init(); this.mu.setLevel(+inp.value / 100); this.musMark(); });
+      this.musMark();
+    }
+    this.ui.pw.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.host.audio.unlock(); this.sx.init(); this.mu.init(); this.power(); });
     this.ui.quit.addEventListener('click', (e) => { e.stopPropagation(); if (!this.active) return; if (this.onMap) this.finish(); else { store(this.save); this.showMap(); } });
-    this.ui.map.addEventListener('click', (e) => { const t = e.target as HTMLElement, b = t.closest('.pin.go, .pin.ok') as HTMLElement | null; this.host.audio.unlock(); this.sx.init(); if (b) { this.snd('click', () => this.host.audio.click()); this.startLevel(+b.dataset.i!); return; } const no = t.closest('.pin.no') as HTMLElement | null; if (no) { this.whyLocked(+no.dataset.i!, no); return; } if (t.closest('.ms')) { this.snd('click', () => this.host.audio.click()); this.showGuide(); } });
+    this.ui.map.addEventListener('click', (e) => { const t = e.target as HTMLElement, b = t.closest('.pin.go, .pin.ok') as HTMLElement | null; this.host.audio.unlock(); this.sx.init(); this.mu.init(); if (t.closest('.mm')) { this.musPanel(); return; } if (b) { this.snd('click', () => this.host.audio.click()); this.startLevel(+b.dataset.i!); return; } const no = t.closest('.pin.no') as HTMLElement | null; if (no) { this.whyLocked(+no.dataset.i!, no); return; } if (t.closest('.ms')) { this.snd('click', () => this.host.audio.click()); this.showGuide(); } });
     this.ui.guide.addEventListener('pointerdown', (e) => e.stopPropagation()); this.ui.guide.addEventListener('click', () => { this.snd('click', () => this.host.audio.click()); this.ui.guide.classList.remove('on'); });
     this.ui.map.addEventListener('pointerdown', (e) => e.stopPropagation());
     // one thumb: a flick sends him that way (a longer flick = farther, up to MAXD), a plain tap pops him straight out of the glass and back
-    el.addEventListener('pointerdown', (e) => { if ((e.target as HTMLElement).closest('button')) return; e.preventDefault(); this.host.audio.unlock(); this.sx.init(); this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, t0: performance.now() }; });
+    el.addEventListener('pointerdown', (e) => { if ((e.target as HTMLElement).closest('button')) return; e.preventDefault(); this.host.audio.unlock(); this.sx.init(); this.mu.init(); this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, t0: performance.now() }; });
     el.addEventListener('pointermove', (e) => { const d = this.drag; if (!d || d.id !== e.pointerId) return; d.cx = e.clientX; d.cy = e.clientY; if (this.flickLen(d) >= MAXD / FLICK) this.release(); });
     const up = (e: PointerEvent) => { const d = this.drag; if (!d || d.id !== e.pointerId) return; d.cx = e.clientX; d.cy = e.clientY; this.release(); };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { this.drag = null; });
@@ -1190,7 +1217,7 @@ export class RoadTrip {
   }
   private finish() {
     if (!this.active) return;
-    this.active = false; this.phase = 'out';
+    this.active = false; this.phase = 'out'; this.mu.stop(0.8); this.mu.muffle(false);
     const dad = this.dad!; dad.ov = null; dad.ovW = 1; dad.eyeShut = null; dad.nodes.Head?.scale.setScalar(1); if (dad.can) dad.can.visible = true;
     this.el.classList.add('off'); document.documentElement.classList.remove('road');
     this.host.done();
@@ -1273,7 +1300,7 @@ export class RoadTrip {
   }
   private tapAt(cx: number, cy: number) {
     if (!this.active) return;
-    this.host.audio.unlock(); this.sx.init();
+    this.host.audio.unlock(); this.sx.init(); this.mu.init();
     if (this.onMap) return;
     if (this.phase === 'over') { this.overTap(); return; }
     const p = this.toGlass(cx, cy);
@@ -1421,6 +1448,11 @@ export class RoadTrip {
 
   update(dt: number) {
     if (!this.active || !this.dad) return;
+    { // MUSIC: the map's waltz on the map, the stop's own theme while you play (a stinger takes over at the end card); the lift rides on top in fever, the power plunge and a boss
+      if (this.onMap) this.mu.play('map'); else if (!this.result) this.mu.play(this.tune());
+      if (this.musOnMap !== this.onMap) { this.musOnMap = this.onMap; this.ui.mus.style.display = this.onMap ? 'none' : ''; this.ui.mvol.classList.remove('on'); }
+      this.mu.lift(!this.onMap && !this.result && (this.fev > 0 || !!this.pwr || this.sy.bossPh === 'shadow' || this.sy.bossPh === 'on' || this.sy.bossPh === 'leave' || this.hl.fin > 0));
+    }
     this.shake = Math.max(0, this.shake - dt * 1.6); this.camPunch = Math.max(0, this.camPunch - dt * (this.slow > 0 ? 1.2 : 6));
     if (this.snapAt >= 0) { this.snapAt -= dt; if (this.snapAt < 0) this.snapNow = true; }
     this.rpStep(dt);
@@ -2005,7 +2037,7 @@ export class RoadTrip {
       this.camPunch = Math.max(this.camPunch, 0.55 + 0.25 * k);
       if (was < PW_A) {
         this.el.classList.add('pwo'); this.ui.pwo.classList.remove('on'); void this.ui.pwo.offsetWidth; this.ui.pwo.classList.add('on');
-        this.snd('power_freeze', () => { this.host.audio.tone('sine', 420, 70, 0.3, 0.3); this.host.audio.tone('sawtooth', 90, 520, (PW_B - PW_A) * PW_T, 0.06, 0.05); this.host.audio.tone('square', 180, 1040, (PW_B - PW_A) * PW_T, 0.03, 0.05); }); this.host.vibrate(30);
+        this.mu.muffle(true); this.snd('power_freeze', () => { this.host.audio.tone('sine', 420, 70, 0.3, 0.3); this.host.audio.tone('sawtooth', 90, 520, (PW_B - PW_A) * PW_T, 0.06, 0.05); this.host.audio.tone('square', 180, 1040, (PW_B - PW_A) * PW_T, 0.03, 0.05); }); this.host.vibrate(30);
       }
     } else {   // BAM
       const e = ((u - PW_B) / (1 - PW_B)) ** 2; this.x = p.x1; this.y = mix(wy + 0.25, p.y1, e); this.z = mix(wz - 0.9, 0, e); this.diveA = mix(-1.2, 0.85, Math.min(1, e * 1.4));
@@ -2016,7 +2048,7 @@ export class RoadTrip {
   /** BAM: head first into the glass, the whole screen shakes, and everything on the glass goes, nearest first */
   private powerHit() {
     this.folk.react('gasp');
-    const p = this.pwr!; this.pwr = null; this.popJ = false; this.z = 0;   // diveA settles on its own: his body swings down under the cup
+    const p = this.pwr!; this.pwr = null; this.popJ = false; this.z = 0; this.mu.muffle(false);   // diveA settles on its own: his body swings down under the cup
     this.x = p.x1; this.y = p.y1; this.ax = p.cx; this.ay = p.cy; this.cause = ''; this.th = 0; this.w = 0;
     this.grip = 0; this.gripMax = GRIP * 1.6; this.squash = 1; this.squashV = 0; this.peelSq = 0;
     this.camPunch = 3; this.shake = 1.4; this.hitStop = 0.11; this.smooshT = 0; this.smQuiet = true;
@@ -2319,7 +2351,7 @@ export class RoadTrip {
       // SELL THE FAILURE (Luke 2026-12-12): one card that plays in order: the big title slams in with the instant replay, a beat, the family's line, Dad's answer, then what got you and the try again
       this.result = 'lose'; store(this.save); this.failLine = next('a.' + (this.cause || 'grip'), AFTER[this.cause] ?? AFTER.grip);
       this.ui.warn.classList.remove('on'); this.ui.say.classList.remove('on'); this.ui.car.classList.remove('on'); this.fev = 0; this.el.classList.remove('fever');
-      this.snd('lose', () => { this.host.audio.tone('sawtooth', 300, 70, 0.7, 0.12); this.host.audio.tone('square', 196, 196, 0.16, 0.06, 0.05); this.host.audio.tone('square', 185, 185, 0.16, 0.06, 0.22); this.host.audio.tone('square', 174, 160, 0.5, 0.06, 0.39); });   // the wah-wah
+      this.mu.sting('lose', 1.0); this.snd('lose', () => { this.host.audio.tone('sawtooth', 300, 70, 0.7, 0.12); this.host.audio.tone('square', 196, 196, 0.16, 0.06, 0.05); this.host.audio.tone('square', 185, 185, 0.16, 0.06, 0.22); this.host.audio.tone('square', 174, 160, 0.5, 0.06, 0.39); });   // the wah-wah
       const lv = this.lv; this.failTm = window.setTimeout(() => { if (this.active && this.result === 'lose' && this.lv === lv && this.phase !== 'over') this.end(); }, 250); return;
     }
     this.blind = false; this.chain = 0; this.setChain(); this.next = null; this.ui.warn.classList.remove('on');
@@ -2358,7 +2390,7 @@ export class RoadTrip {
     const jf = (s.bugs % 100) / 100;
     const h = `<div class="mh"><h2>THE ROAD TRIP</h2><div class="ms"><span class="sb">${svg('star')}<b>${tot}</b></span>`
       + (s.bugs || s.beaten.length ? `<span class="mj">${jarSvg(jf)}<b>${s.bugs % 100}<i>/100</i></b><u>▸</u>${svg('spare')}</span>` : '')
-      + (s.spare ? `<span class="sp">${svg('spare')}<b>×${s.spare}</b></span>` : '') + (s.tools.includes('SQUEEGEE') ? `<span class="tl">${this.ic('sq')}</span>` : '') + `<span class="q">?</span></div></div>`
+      + (s.spare ? `<span class="sp">${svg('spare')}<b>×${s.spare}</b></span>` : '') + (s.tools.includes('SQUEEGEE') ? `<span class="tl">${this.ic('sq')}</span>` : '') + `<span class="mm${this.mu.level > 0 ? '' : ' no'}">♪</span><span class="q">?</span></div></div>`
       + `<div class="mb"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${deco}<path d="${d}" fill="none" stroke="#2a2118" stroke-opacity=".28" stroke-width="19" stroke-linecap="round" transform="translate(0,3)"/><path d="${d}" fill="none" stroke="#f6ecd2" stroke-width="16" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#4d4f5a" stroke-width="12" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#6b6e7a" stroke-width="12" stroke-linecap="round" stroke-dasharray="1 7" opacity=".35"/><path class="rd" d="${d}" fill="none" stroke="#ffd23c" stroke-width="2" stroke-dasharray="7 8"/>${LATER.length ? `<rect width="${W}" height="${veil + 22}" fill="url(#mpv)"/>` : ''}</svg>${pins}<div class="auto"><b></b></div></div>`;
     this.ui.map.innerHTML = h; this.ui.map.classList.add('on'); this.ui.quit.style.display = 'none'; this.paintIcons();
     // the car: parked at the stop you are on, or driving there from the one you just made
@@ -2903,7 +2935,7 @@ export class RoadTrip {
     let h = ''; for (let i = 0; i < 46; i++) { const x = Math.random() * 100, d = Math.random() * 0.9, t = 2.2 + Math.random() * 1.6, w = 6 + Math.random() * 7, r = Math.random() * 720 - 360, sx = (Math.random() - 0.5) * 120; h += `<i style="left:${x.toFixed(1)}%;width:${w.toFixed(0)}px;height:${(w * (0.4 + Math.random() * 0.5)).toFixed(0)}px;background:${cols[i % cols.length]};animation-delay:${d.toFixed(2)}s;animation-duration:${t.toFixed(2)}s;--r:${r.toFixed(0)}deg;--sx:${sx.toFixed(0)}px;--fx:${Math.round((3 + Math.random() * 7) * 360)}deg"></i>`; }
     cf.innerHTML = h; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on');
     const m = this.save.sg[this.lv] || 0; let k = 0; for (let i = 0; i < 3; i++) if (m >> i & 1) { const f = 660 * Math.pow(2, k * 4 / 12), kk = k; this.snd('star', () => { this.host.audio.tone('triangle', f, f * 1.5, 0.18, 0.16, 0.45 + i * 0.32); this.host.audio.tone('sine', f * 2, f * 2, 0.3, 0.06, 0.45 + i * 0.32); }, { take: kk, at: 0.45 + i * 0.32 }); k++; }
-    this.snd('win', () => { this.host.audio.tone('square', 392, 392, 0.1, 0.05, 0.1); this.host.audio.tone('square', 523, 523, 0.1, 0.05, 0.2); this.host.audio.tone('square', 784, 784, 0.25, 0.06, 0.3); });
+    this.mu.sting('win', 0.55); this.snd('win', () => { this.host.audio.tone('square', 392, 392, 0.1, 0.05, 0.1); this.host.audio.tone('square', 523, 523, 0.1, 0.05, 0.2); this.host.audio.tone('square', 784, 784, 0.25, 0.06, 0.3); });
     if (this.runSp) setTimeout(() => { if (this.result === 'win' && this.ui.over.classList.contains('on')) this.reward(svg('spare'), this.runSp > 1 ? `+${this.runSp} SPARE PLUNGERS!` : 'SPARE PLUNGER!', 'FROM THE BUG JAR'); }, 1700);
   }
   /** a reward shown big in the middle on a dimmed screen, with sparkle and one short line. Tap (or wait) and it goes */
