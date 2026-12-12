@@ -1,0 +1,2055 @@
+// PLUNGER GAME: ROAD TRIP (Luke 2026-12-09: "I say we go all in on the windshield. Wherever the car is is the setting ...
+// Day night rain thunder snow hot cold bugs ... But maybe it's just a family vacation.")
+// We are in the family car looking out through the windshield. Dad is out on the glass with a toilet plunger while the
+// road rushes at us. Flick = he flies that way and plunges on (swings under the cup); tap = he pops straight out off the
+// glass and back. Bugs, bird droppings and vacation junk slide down the glass; the wiper sweeps right across (be off the
+// glass). Hit while stuck on = wiped down the windshield. The cup only holds a moment. One number: things dodged.
+// Same play as phone.ts (the phone-screen test), new setting.
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import * as THREE from 'three';
+import type { CastHero } from './cast';
+import type { Audio } from './audio';
+import { makeCup, HANG, SLAM, PUSH, FLY, STAB, canvasTex, ringTex, fogTex, glassTex, type Ov } from './plunge';
+
+export interface RoadHost {
+  renderer: THREE.WebGLRenderer;
+  env: THREE.Texture | null;
+  audio: Audio;
+  vibrate(ms: number): void;
+  done(): void;
+}
+
+const GZ = 1.9;              // the glass (Dad hangs at z 0, the handle bridges the gap)
+const VIEW_H = 14.5;           // Dad is about 1.9 tall: small on the screen
+const L = 1.75;              // cup to hips
+const GRIP = 1.2;            // how long the rubber holds
+const G = 34;                // falling
+const JUMP_Z = 3.6;          // how far off the glass he goes in a jump
+const STEP = 1 / 120;
+const GY = -7.2;             // the road, far enough down that its near edge hides behind the dashboard
+const CUP = 0.68;            // the cup's size
+const FLICK = 2.0;           // a flick this long on the glass sends him this many times as far
+const MAXD = 6.2, MIND = 1.3; // the farthest and the least a flick moves the cup
+const TAP_MAX = 0.28;        // less movement than this is a tap: pop straight out and back
+const POP = 0.52;            // how long a pop keeps him off the glass
+
+const LINES = [
+  'The wipers work.',
+  'Are we there yet?',
+  'Next rest stop. Please.',
+  'That was a June bug. It’s July.',
+  'Tell your mother to pull over.',
+  'Five more miles.',
+  'It’s a plumbing tool. I know that now.',
+  'Nobody touch the washer fluid.',
+  'This is still better than the middle seat.',
+];
+const WIDE = 4, SMALL = 5;
+const BUGS = ['fly', 'lady', 'moth', 'beetle', 'mosq'];
+function pic(n: string) { const t = new THREE.TextureLoader().load(`plunge/${n}.png`); t.colorSpace = THREE.SRGBColorSpace; return t; }
+function webTex() { return canvasTex(256, 256, (g) => { g.clearRect(0, 0, 256, 256); g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 4; for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + Math.cos(a) * 124, 128 + Math.sin(a) * 124); g.stroke(); } for (let r = 26; r < 126; r += 22) { g.beginPath(); for (let i = 0; i <= 10; i++) { const a = i / 10 * 6.283, a2 = (i - 0.5) / 10 * 6.283; if (!i) g.moveTo(128 + r, 128); else g.quadraticCurveTo(128 + Math.cos(a2) * r * 0.86, 128 + Math.sin(a2) * r * 0.86, 128 + Math.cos(a) * r, 128 + Math.sin(a) * r); } g.stroke(); } }); }
+/** the family in the car, and what Dad says back through the glass */
+const CHAT: [string, string, string][] = [
+  ['KIDS', 'Dad, people are looking.', 'Good. Wave. We’re the fun family.'],
+  ['KIDS', 'Are we having fun?', 'This is the most fun we’ve ever had. Say it.'],
+  ['KIDS', 'Why a plunger?', 'It’s a plumbing tool. I know that now.'],
+  ['MOM', 'Honey, come inside.', 'Can’t. I’ve got a rhythm going.'],
+  ['KIDS', 'Dad, what’s the plan?', 'This is the plan.'],
+  ['MOM', 'Do you want your coffee?', 'Slide it under the wiper.'],
+  ['KIDS', 'Can you see the map from there?', 'I’m on the map.'],
+  ['MOM', 'Your phone’s ringing.', 'Tell them I’m outside.'],
+  ['MOM', 'We should have flown.', 'I am flying.'],
+  ['KIDS', 'What’s for supper?', 'I’ve eaten.'],
+  ['KIDS', 'Can I try?', 'When you’re forty.'],
+  ['MOM', 'The neighbours are filming.', 'Good. Somebody should.'],
+  ['KIDS', 'Dad, you’re blocking the view.', 'I am the view.'],
+];
+/** after a run the family says what everybody saw (Luke 2026-12-12: no time to read in the frenzy, so the talk is before and after) */
+const AFTER: Record<string, [string, string, string]> = {
+  wiper: ['MOM', 'Was that me?', 'It was you.'],
+  grip: ['KIDS', 'Dad fell off.', 'I got off.'],
+  bug: ['KIDS', 'Dad, are you okay?', 'I’ve seen things. Mostly bugs.'],
+  bee: ['KIDS', 'Did the bee get you?', 'Right in the flannel.'],
+  frog: ['KIDS', 'Dad. The frog.', 'It licked me.'],
+  hot: ['KIDS', 'Why was that one so mad?', 'He took that personally.'],
+  puff: ['MOM', 'Is this covered by insurance?', 'I’m covered in something.'],
+  spr: ['MOM', 'You’re soaking wet.', 'I showered already.'],
+  hail: ['KIDS', 'It got Dad.', 'Ice. Sure. Why not.'],
+  blind: ['MOM', 'I can’t see the road.', 'Neither can I. I’m facing you.'],
+  boss: ['KIDS', 'Dad. Big one.', 'I noticed.'],
+  swerve: ['MOM', 'Squirrel!', 'I saw it. Up close.'],
+  pop: ['KIDS', 'Okay, that was cool.', 'Thank you.'],
+  gold: ['KIDS', 'Dad! A gold one!', 'That one’s going in the glovebox.'],
+  coffee: ['MOM', 'Was that my coffee?', 'It was our coffee.'],
+  street: ['KIDS', 'Are we there yet?', 'We’re at the end of our street.'],
+};
+const YUM = ['That’s supper.', 'Protein.', 'Juicy.', 'That one waved.', 'Crunchy.'];
+const WIPER_SAY: [string, string][] = [['MOM', 'Sorry! Wrong lever.'], ['MOM', 'Was that me?']];
+const STOP_SAY: [string, string, string][] = [
+  ['MOM', 'Fill it up. And get down.', 'Nobody buy jerky.'],
+  ['KIDS', 'It’s just a fork.', 'It’s the biggest one.'],
+  ['MOM', 'It has a pool.', 'It has a pool-shaped area.'],
+  ['KIDS', 'Can we go in the maze?', 'I’m already lost.'],
+  ['MOM', 'Don’t tell Grandma.', 'She’s watching from the window.'],
+];
+const MAXB = 8; const FLYT = 0.8;   // how long a bug takes to come out of the distance and hit the glass   // this many bugs on the glass and nobody can see the road
+interface Boss { ci?: number; sp?: string; move?: 'track' | 'quake'; tip?: string; name: string; hp: number; sc: number; intro: [string, string, string]; slam: string[]; bye: string }
+interface Level { name: string; to?: string; need: number; puff?: number; pop?: number; gate?: number; wiper: boolean; tox?: number; bee?: number; spider?: number; frog?: boolean; swerve?: boolean; hail?: boolean; open?: boolean; story?: boolean; crit?: number[]; gold?: boolean; boss?: Boss; sp: [number, number]; hint: string; who: string; q: string; a: string; done: [string, string, string]; tool?: string; secret?: string }
+/** the stops of the trip: each one is a level with a finish line, and each adds one new thing */
+const LEVELS: Level[] = [
+  { name: 'THE DRIVEWAY', to: 'YOU GOT OUT OF', need: 24, puff: 3, pop: 4, wiper: false, story: true, gold: true, crit: [0, 3, 1], boss: { ci: 2, name: 'BIG GARY', hp: 3, sc: 2.15, intro: ['', '', ''], slam: ['', '', ''], bye: 'SORRY, GARY' }, sp: [1.5, 0.95], hint: 'FLICK DAD ONTO A BUG<br>POP THE PUFFER WHEN IT’S CROWDED', who: '', q: '', a: '', done: ['', '', ''] },
+  { name: 'GAS STATION', need: 34, puff: 4, pop: 5, gold: true, crit: [0, 3, 1, 6, 5], boss: { sp: 'bee', move: 'track', tip: 'MOVE LATE', name: 'BIG BARB', hp: 4, sc: 2.0, intro: ['', '', ''], slam: ['', '', ''], bye: 'BYE, BARB' }, wiper: true, swerve: true, tox: 0.22, bee: 0.16, sp: [1.2, 0.7], hint: 'SPIKY ONES GET MAD. PLUNGE THEM FIRST<br>SPLATS DON’T HOLD. THE WIPER CLEANS THEM', who: 'KIDS', q: 'Are we there yet?', a: 'I’m on the windshield.', done: ['', '', ''], tool: 'SQUEEGEE', secret: 'WORLD’S BIGGEST FORK' },
+  { name: 'THE HIGHWAY', to: 'YOU GOT THROUGH', need: 38, puff: 4, pop: 6, gate: 3, gold: true, crit: [0, 3, 1, 6, 5, 2], boss: { sp: 'frog', move: 'quake', tip: 'TAP WHEN HE LANDS', name: 'KEVIN', hp: 5, sc: 2.1, intro: ['', '', ''], slam: ['', '', ''], bye: 'LATER, KEVIN' }, wiper: true, swerve: true, tox: 0.16, bee: 0.14, spider: 0.14, frog: true, sp: [1.1, 0.62], hint: 'SPIDERS WEB YOU. FROGS GRAB YOU.<br>PLUNGE THEM FIRST', who: '', q: '', a: '', done: ['', '', ''] },
+  { name: 'HAILSTORM', to: 'YOU GOT THROUGH THE', need: 26, puff: 4, pop: 4, gate: 5, wiper: false, hail: true, open: true, sp: [1.3, 0.9], hint: 'PLUNGE THE BUGS<br>RED DOTS = HAIL. DON’T BE UNDER ONE', who: 'KIDS', q: 'Is that hail?', a: 'It’s fine. It’s small.', done: ['', '', ''] },
+];
+/** the hailstorm: each wave is a few volleys of red dots, then the ice comes down on them */
+const HAILW = [{ n: 6, warn: 2.4, vol: 1 }, { n: 9, warn: 2.0, vol: 1 }, { n: 10, warn: 1.7, vol: 2 }, { n: 12, warn: 1.4, vol: 3 }];
+const HR = 0.8;
+const CRIT = ['grub', 'moth', 'fuzz', 'beetle', 'puff', 'spike', 'bean'];
+/** who each kind is, and how it takes it when the one next to it gets plunged */
+type Mood = 'gasp' | 'mad' | 'laugh' | 'cower' | 'ooh' | 'slimed';
+const PERS = ['shy', 'flit', 'goof', 'tough', 'puffer', 'hot', 'goof'];
+const PUFF = 4, HOT = 5;          // the puffer (pop it in a crowd) and the hothead (squish his neighbour and he comes for you)
+const PUFFT = 8.5;                // how long a puffer takes to blow on its own
+const puffR = (sw: number) => 1.6 + 1.1 * sw;   // how far its pop reaches: the longer you wait, the bigger
+const WHO = ['Doug', 'Linda', 'Gary', 'Stan', 'Pam', 'Rick', 'Walt'];   // Dad knows them all by name
+// where the eyes [x, y, z, size] and the mouth [x, y, z, half width, half height] are on each sculpt, so the faces can move
+interface FaceLm { eyes: number[][]; mouth: number[] }
+const FACE: Record<string, FaceLm> = {"grub": {"eyes": [[-0.143, 0.277, 0.79, 0.111], [0.233, 0.277, 0.788, 0.111]], "mouth": [0.035, 0.039, 0.817, 0.238, 0.071]}, "moth": {"eyes": [[-0.236, 0.345, 0.382, 0.087], [0.238, 0.384, 0.345, 0.087], [0.009, 0.483, 0.345, 0.071]], "mouth": [0.021, 0.147, 0.455, 0.218, 0.055]}, "fuzz": {"eyes": [[-0.171, 0.606, 0.65, 0.111], [0.137, 0.606, 0.653, 0.111]], "mouth": [-0.021, 0.364, 0.663, 0.297, 0.071]}, "beetle": {"eyes": [[-0.285, 0.741, 0.825, 0.118], [0.286, 0.788, 0.825, 0.118]], "mouth": [-0.009, 0.047, 0.867, 0.394, 0.118]}, "bee3": {"eyes": [[-0.248, 0.282, 0.454, 0.091], [0.229, 0.282, 0.462, 0.091]], "mouth": [-0.011, 0.141, 0.522, 0.114, 0.03]}, "spider3": {"eyes": [[-0.148, 0.016, 0.785, 0.079], [0.066, 0.049, 0.785, 0.079]], "mouth": [-0.099, -0.166, 0.846, 0.148, 0.04]}, "puff": {"eyes": [[-0.011, 0.344, 0.555, 0.209]], "mouth": [0.016, 0.002, 0.499, 0.304, 0.095]}, "spike": {"eyes": [[-0.182, 0.379, 0.775, 0.152], [0.141, 0.379, 0.743, 0.114]], "mouth": [0.008, 0.006, 0.686, 0.361, 0.133]}, "bean": {"eyes": [[-0.216, 0.293, 0.401, 0.106], [0.229, 0.293, 0.401, 0.106]], "mouth": [0.039, -0.038, 0.441, 0.171, 0.038]}, "frog3": {"eyes": [[-0.183, 0.458, 0.221, 0.084], [0.189, 0.458, 0.22, 0.084]], "mouth": [-0.008, 0.329, 0.381, 0.266, 0.038]}};
+interface FaceU { uBlink: { value: THREE.Vector3 }; uBulge: { value: number }; uJaw: { value: number } }
+const FACE_GLSL = `
+for (int i = 0; i < 3; i++) { vec4 e = uE[i]; if (e.w > 0.0) { vec3 d = transformed - e.xyz; float w = exp(-dot(d.xy, d.xy) / (e.w * e.w)) * smoothstep(-e.w * 2.4, -e.w * 0.5, d.z);
+  transformed.y -= d.y * w * 0.94 * uBlink[i]; transformed.xy += d.xy * w * uBulge * 0.5; transformed.z += w * uBulge * e.w * 0.9; } }
+{ vec3 d = transformed - uM.xyz; float w = exp(-(d.x * d.x / (uMR.x * uMR.x) + d.y * d.y / (uMR.y * uMR.y * 7.0))) * smoothstep(-0.55, -0.12, d.z);
+  float s = smoothstep(-uMR.y * 0.5, uMR.y * 0.5, d.y);
+  transformed.y += w * uJaw * uMR.y * mix(-2.8, 0.8, s); transformed.x -= d.x * w * uJaw * 0.14; }
+`;
+const GOO = [0x78d62a, 0xa35cf0, 0xff8a1f, 0x18c9b4, 0xff6fc0, 0xe8362c, 0xdba41c];   // what each kind is full of
+const SPGOO: Record<string, number> = { bee: 0xffd21f, spider: 0x9a4a7a, frog: 0x2f9a4a };
+const OUCH = ['Right in the flannel.', ''];   // the 3D creatures. 'fuzz' is Gary
+interface Hail { m: THREE.Mesh; ring: THREE.Mesh; st: THREE.Mesh; x: number; y: number; r: number; at: number }
+function crackTex() {
+  return canvasTex(128, 128, (g) => {
+    g.translate(64, 64); g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineCap = 'round';
+    for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + Math.random() * 0.5, r = 26 + Math.random() * 32; g.lineWidth = 1.5 + Math.random() * 2; g.beginPath(); g.moveTo(0, 0); const mx = Math.cos(a + 0.25) * r * 0.5, my = Math.sin(a + 0.25) * r * 0.5; g.lineTo(mx, my); g.lineTo(Math.cos(a) * r, Math.sin(a) * r); g.stroke(); }
+    const gr = g.createRadialGradient(0, 0, 1, 0, 0, 22); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(220,240,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 22, 0, 6.3); g.fill();
+  });
+}
+const LATER = ['CAR WASH', 'CONSTRUCTION ZONE', 'NIGHT DRIVE', 'LOGGING ROAD', 'MOUNTAIN PASS', 'GRANDMA’S'];
+const BACK: [string, string, string][] = [['KIDS', 'He’s back.', 'I never left.']];
+function toolTex() {
+  return canvasTex(160, 160, (g) => {
+    const gr = g.createRadialGradient(80, 80, 8, 80, 80, 78); gr.addColorStop(0, '#fff'); gr.addColorStop(0.45, '#ffe14a'); gr.addColorStop(0.8, 'rgba(255,200,40,.55)'); gr.addColorStop(1, 'rgba(255,200,40,0)'); g.fillStyle = gr; g.fillRect(0, 0, 160, 160);
+    g.save(); g.translate(80, 80); g.rotate(-0.6); g.fillStyle = '#c8352f'; g.fillRect(-7, -6, 14, 56); g.fillStyle = '#8a8e96'; g.fillRect(-42, -22, 84, 16); g.fillStyle = '#14122a'; g.fillRect(-44, -30, 88, 9); g.restore();
+  });
+}
+function signTex(text: string) {
+  return canvasTex(256, 160, (g) => {
+    g.fillStyle = '#8a8e96'; g.fillRect(122, 100, 12, 60); g.fillStyle = '#fff'; rr(g, 6, 6, 244, 104, 12); g.fill(); g.fillStyle = '#2f8a4f'; rr(g, 12, 12, 232, 92, 8); g.fill();
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '700 26px system-ui, sans-serif'; const w = text.split(' '), h = Math.ceil(w.length / 2); g.fillText(w.slice(0, h).join(' '), 128, 44); g.fillText(w.slice(h).join(' '), 128, 72); g.font = '700 15px system-ui, sans-serif'; g.fillStyle = '#ffe14a'; g.fillText('NEXT LEFT', 128, 94);
+  });
+}   // how many wide things and small things there are pictures for
+
+const SAVE = 'cw.road.v1';
+interface PSave { best: number; plays: number; bugs: number; spare: number; beaten: number[]; tools: string[]; secrets: string[]; stars: number[]; chains: number[]; seen: number[]; chat: number; at: number }
+function load(): PSave { let s: PSave = { best: 0, plays: 0, bugs: 0, spare: 0, beaten: [], tools: [], secrets: [], stars: [], chains: [], seen: [], chat: 0, at: 0 }; try { s = { ...s, ...JSON.parse(localStorage.getItem(SAVE) || '{}') }; } catch { /* blocked */ } return s; }
+function store(s: PSave) { try { localStorage.setItem(SAVE, JSON.stringify(s)); } catch { /* blocked */ } }
+
+const mat = (c: number, r = 0.8, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, ...extra });
+function rr(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+/** each stop is its own world behind the glass: the sky, the light, the ground, the haze */
+interface World { sky: [number, string][]; gnd: number; fog: [number, number, number]; hemi: [number, number, number]; key: [number, number]; road: number }
+const WORLDS: World[] = [
+  { sky: [[0, '#3f8fd9'], [0.36, '#8ec6ee'], [0.5, '#e9f1e4']], gnd: 0x86b85e, fog: [0xe2ecdd, 70, 240], hemi: [0xf2f7ff, 0x7a7350, 1.35], key: [0xfff1dc, 1.6], road: 0xffffff },          // our street, morning
+  { sky: [[0, '#2b2a6b'], [0.22, '#9a478c'], [0.39, '#ff8a48'], [0.5, '#ffdc90']], gnd: 0xc09a62, fog: [0xffc98a, 110, 340], hemi: [0xffcfa8, 0x6a4a5a, 1.25], key: [0xffb06a, 1.75], road: 0xffdcc0 },   // the edge of town, sunset
+  { sky: [[0, '#1560c8'], [0.38, '#6ab4f2'], [0.5, '#f4f8f0']], gnd: 0xdcb646, fog: [0xf2f4e2, 150, 440], hemi: [0xf4f8ff, 0xa8923c, 1.45], key: [0xfff6e0, 1.8], road: 0xffffff },          // wheat country, noon
+  { sky: [[0, '#12181e'], [0.3, '#313e48'], [0.44, '#5a675e'], [0.5, '#98a26e']], gnd: 0x3c4a3a, fog: [0x7c8870, 45, 200], hemi: [0xb0c0c8, 0x3a4038, 1.15], key: [0xd4dee8, 1.2], road: 0x8f96a0 },   // the storm
+];
+function skyTex(w = 0) {
+  // the sky fills the top half of the windshield; the horizon sits in the middle
+  const W = WORLDS[w], gc = '#' + W.fog[0].toString(16).padStart(6, '0');
+  const t = canvasTex(256, 512, (g) => {
+    const gr = g.createLinearGradient(0, 0, 0, 512); for (const [a, c] of W.sky) gr.addColorStop(a, c); gr.addColorStop(0.505, gc); gr.addColorStop(1, gc); g.fillStyle = gr; g.fillRect(0, 0, 256, 512);
+    const cloud = (x: number, y: number, sw: number, sh: number, c: string) => { g.fillStyle = c; for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(x + (i - 2.5) * sw * 0.3, y - Math.sin(i * 1.3 + x) * sh * 0.3 - (i === 2 || i === 3 ? sh * 0.35 : 0), sw * 0.3, sh * (0.5 + 0.2 * Math.sin(i * 2.1 + x)), 0, 0, 6.3); g.fill(); } g.fillRect(x - sw * 0.9, y, sw * 1.8, sh * 0.3); };
+    if (w === 0) { cloud(60, 70, 44, 14, 'rgba(255,255,255,.85)'); cloud(200, 130, 36, 11, 'rgba(255,255,255,.75)'); }
+    if (w === 1) {
+      const s = g.createRadialGradient(84, 250, 4, 84, 250, 130); s.addColorStop(0, 'rgba(255,250,215,1)'); s.addColorStop(0.12, 'rgba(255,236,160,.95)'); s.addColorStop(0.4, 'rgba(255,170,90,.4)'); s.addColorStop(1, 'rgba(255,150,80,0)'); g.fillStyle = s; g.fillRect(0, 100, 256, 156);
+      for (const [x, y, sw] of [[190, 120, 70], [40, 150, 60], [150, 185, 90], [230, 215, 50], [20, 60, 50]]) { g.fillStyle = 'rgba(92,44,110,.55)'; g.beginPath(); g.ellipse(x, y, sw, 5, 0, 0, 6.3); g.fill(); g.fillStyle = 'rgba(255,150,110,.5)'; g.beginPath(); g.ellipse(x, y + 4, sw * 0.8, 2.5, 0, 0, 6.3); g.fill(); }
+    }
+    if (w === 2) { for (const [x, y, sw] of [[50, 50, 60], [190, 95, 70], [90, 150, 50], [230, 185, 44], [20, 205, 36], [150, 222, 30]]) { cloud(x, y + 3, sw, sw * 0.3, 'rgba(180,200,225,.8)'); cloud(x, y, sw, sw * 0.3, '#ffffff'); } }
+    if (w === 3) { for (let i = 0; i < 14; i++) cloud((i * 67) % 256, 14 + (i * 41) % 190, 70, 24, i % 3 ? 'rgba(12,16,20,.55)' : 'rgba(70,84,90,.45)'); g.fillStyle = 'rgba(190,200,140,.25)'; g.fillRect(0, 232, 256, 24); }
+  });
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
+}
+function asphaltTex() {
+  return canvasTex(256, 256, (g) => {
+    g.fillStyle = '#4a4c52'; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 900; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.08)'; g.fillRect((i * 97) % 256, (i * 61 + (i >> 2) * 7) % 256, 2, 2); }
+    g.fillStyle = '#f4f1e6'; g.fillRect(10, 0, 8, 256); g.fillRect(238, 0, 8, 256);      // the edge lines
+    g.fillStyle = '#f2c23c'; g.fillRect(123, 0, 10, 130);                                  // the centre dashes
+  });
+}
+function hillsTex(w = 0) {
+  const t = canvasTex(1024, 128, (g) => {
+    g.clearRect(0, 0, 1024, 128);
+    const ridge = (c: string, base: number, amp: number, f: number, flat = 0, jag = 0) => {
+      g.fillStyle = c; g.beginPath(); g.moveTo(0, 128);
+      for (let x = 0; x <= 1024; x += 4) { let v = Math.sin(x * f) + Math.sin(x * f * 2.7 + 1) * 0.4; if (flat) v = Math.max(-flat, Math.min(flat, v * 2.2)) / flat; g.lineTo(x, base - v * amp - (jag ? Math.abs(Math.sin(x * 0.19)) * jag + Math.abs(Math.sin(x * 0.071 + 2)) * jag : 0)); }
+      g.lineTo(1024, 128); g.fill();
+    };
+    if (w === 0) { ridge('#8fa8c4', 60, 34, 0.011); ridge('#7c9a72', 88, 22, 0.023); }
+    if (w === 1) {
+      ridge('#8a5a96', 66, 26, 0.0123, 0.5); ridge('#6d4585', 92, 12, 0.0245);   // mesas, then the town against the sunset
+      g.fillStyle = '#43305c'; for (let i = 0; i < 46; i++) { const x = (i * 131) % 1024, bw = 14 + (i * 7) % 22, bh = 10 + (i * 13) % 30; g.fillRect(x, 128 - bh - 8, bw, bh + 8); }
+      for (const x of [140, 652]) { g.fillRect(x - 2, 62, 4, 60); g.fillRect(x + 16, 62, 4, 60); g.beginPath(); g.ellipse(x + 9, 58, 20, 13, 0, 0, 6.3); g.fill(); }   // water towers
+      g.fillStyle = '#ffd98a'; for (let i = 0; i < 90; i++) g.fillRect((i * 53) % 1024, 100 + (i * 17) % 22, 2, 2);
+    }
+    if (w === 2) {
+      ridge('#b4cbe0', 106, 5, 0.0061); ridge('#c9b85a', 118, 3, 0.0184);
+      g.fillStyle = '#93abc2'; for (const x of [120, 470, 810]) { g.fillRect(x, 78, 16, 34); g.fillRect(x + 16, 90, 22, 22); g.beginPath(); g.moveTo(x - 2, 78); g.lineTo(x + 8, 68); g.lineTo(x + 18, 78); g.fill(); }   // grain elevators, far off
+    }
+    if (w === 3) { ridge('#2c373d', 54, 26, 0.0123, 0, 9); ridge('#1b2325', 92, 16, 0.0245, 0, 5); }
+  });
+  t.wrapT = THREE.ClampToEdgeWrapping; return t;
+}
+function dashTex() {
+  // the bottom of the windshield from inside: the wood-panel wagon's hood past the glass, then the dashboard
+  const t = canvasTex(512, 128, (g) => {
+    g.clearRect(0, 0, 512, 128);
+    g.fillStyle = '#8a3b2a'; g.beginPath(); g.moveTo(0, 128); g.lineTo(0, 52); g.quadraticCurveTo(256, 14, 512, 52); g.lineTo(512, 128); g.fill();
+    const hl = g.createLinearGradient(0, 20, 0, 80); hl.addColorStop(0, 'rgba(255,255,255,.28)'); hl.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = hl; g.beginPath(); g.moveTo(0, 60); g.lineTo(0, 52); g.quadraticCurveTo(256, 14, 512, 52); g.lineTo(512, 60); g.quadraticCurveTo(256, 24, 0, 60); g.fill();
+    g.fillStyle = '#1b1a1d'; g.beginPath(); g.moveTo(0, 128); g.lineTo(0, 92); g.quadraticCurveTo(256, 70, 512, 92); g.lineTo(512, 128); g.fill();
+    g.fillStyle = '#2b2a2f'; g.beginPath(); g.moveTo(0, 100); g.lineTo(0, 92); g.quadraticCurveTo(256, 70, 512, 92); g.lineTo(512, 100); g.quadraticCurveTo(256, 78, 0, 100); g.fill();
+  });
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
+}
+/** wide things off the roof rack and out of the windows: a road map, a beach towel, a burger wrapper, a newspaper */
+function wideTex(i: number) {
+  const t = canvasTex(640, 160, (g) => {
+    g.clearRect(0, 0, 640, 160);
+    g.shadowColor = 'rgba(0,0,0,.4)'; g.shadowBlur = 10; g.shadowOffsetY = 5;
+    const k = i % WIDE;
+    if (k === 0) {   // the road map, half unfolded
+      g.fillStyle = '#f3ecd6'; rr(g, 10, 12, 620, 132, 6); g.fill(); g.shadowColor = 'transparent';
+      g.strokeStyle = 'rgba(0,0,0,.12)'; g.lineWidth = 2; for (let x = 165; x < 630; x += 155) { g.beginPath(); g.moveTo(x, 12); g.lineTo(x, 144); g.stroke(); }
+      g.fillStyle = '#bfe0c4'; g.beginPath(); g.ellipse(180, 70, 90, 40, 0.2, 0, 7); g.fill(); g.fillStyle = '#b9daf0'; g.beginPath(); g.ellipse(470, 96, 110, 30, -0.1, 0, 7); g.fill();
+      g.strokeStyle = '#d8453a'; g.lineWidth = 6; g.beginPath(); g.moveTo(30, 110); g.bezierCurveTo(160, 20, 300, 150, 420, 60); g.lineTo(610, 40); g.stroke();
+      g.strokeStyle = '#e0a030'; g.lineWidth = 4; g.beginPath(); g.moveTo(60, 30); g.bezierCurveTo(240, 120, 380, 20, 600, 120); g.stroke();
+      g.fillStyle = '#d8453a'; g.beginPath(); g.arc(420, 60, 9, 0, 7); g.fill();
+    } else if (k === 1) {   // a striped beach towel
+      g.fillStyle = '#fbf8f0'; rr(g, 10, 14, 620, 128, 14); g.fill(); g.shadowColor = 'transparent';
+      g.save(); rr(g, 10, 14, 620, 128, 14); g.clip(); const cs = ['#f2a33a', '#fbf8f0', '#3a9bd8', '#fbf8f0', '#e0569a', '#fbf8f0']; for (let x = 0; x < 640; x += 44) { g.fillStyle = cs[(x / 44) % cs.length]; g.fillRect(x, 0, 44, 160); } g.restore();
+      g.fillStyle = 'rgba(255,255,255,.7)'; for (let y = 22; y < 140; y += 10) { g.fillRect(4, y, 10, 4); g.fillRect(626, y, 10, 4); }
+    } else if (k === 2) {   // a burger wrapper
+      g.fillStyle = '#f6efe0'; g.beginPath(); g.moveTo(20, 30); g.lineTo(200, 12); g.lineTo(420, 28); g.lineTo(624, 16); g.lineTo(610, 140); g.lineTo(380, 126); g.lineTo(180, 146); g.lineTo(14, 128); g.closePath(); g.fill(); g.shadowColor = 'transparent';
+      g.fillStyle = '#d8453a'; for (let x = 40; x < 600; x += 90) for (let y = 34; y < 130; y += 44) { g.beginPath(); g.arc(x + (y % 88 ? 45 : 0), y, 13, 0, 7); g.fill(); }
+      g.fillStyle = '#f2c23c'; g.font = '900 54px Nunito, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('BIG BURGER', 320, 82);
+    } else {   // yesterday's newspaper
+      g.fillStyle = '#e9e6dc'; rr(g, 10, 12, 620, 132, 4); g.fill(); g.shadowColor = 'transparent';
+      g.fillStyle = '#231a1a'; g.font = '900 40px Nunito, system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('LOCAL DAD STILL LOST', 28, 44);
+      g.fillStyle = 'rgba(0,0,0,.35)'; for (let y = 76; y < 136; y += 12) { g.fillRect(28, y, 280, 5); g.fillRect(330, y, 180, 5); } g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(530, 70, 84, 62);
+    }
+  });
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
+}
+/** small things that hit the glass: bug splats, a ladybug, a bee, a bird's present, a leaf */
+function smallTex(i: number) {
+  const t = canvasTex(192, 192, (g) => {
+    g.clearRect(0, 0, 192, 192); const k = i % SMALL, O = '#14122a';
+    g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = O; g.lineWidth = 7;
+    const legs = (y0: number, n = 3) => { g.lineWidth = 6; for (let j = 0; j < n; j++) for (const sx of [-1, 1]) { g.beginPath(); g.moveTo(96 + sx * 34, y0 + j * 24); g.lineTo(96 + sx * 66, y0 - 10 + j * 30); g.lineTo(96 + sx * 76, y0 + 6 + j * 30); g.stroke(); } g.lineWidth = 7; };
+    const wings = (c: string, w = 40, h = 22, y = 84, a = 0.6) => { g.fillStyle = c; for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(96 + sx * 46, y, w, h, sx * a, 0, 7); g.fill(); g.stroke(); } };
+    const body = (c: string, rx: number, ry: number, y = 108) => { g.fillStyle = c; g.beginPath(); g.ellipse(96, y, rx, ry, 0, 0, 7); g.fill(); g.stroke(); };
+    const head = (c: string, y: number, r = 24) => { g.fillStyle = c; g.beginPath(); g.arc(96, y, r, 0, 7); g.fill(); g.stroke(); };
+    const eyes = (y: number, r = 12, d = 15) => { for (const sx of [-1, 1]) { g.fillStyle = '#fff'; g.beginPath(); g.arc(96 + sx * d, y, r, 0, 7); g.fill(); g.lineWidth = 4; g.stroke(); g.lineWidth = 7; g.fillStyle = O; g.beginPath(); g.arc(96 + sx * (d - 2), y + 3, r * 0.45, 0, 7); g.fill(); } };
+    const feelers = (y: number) => { g.lineWidth = 5; for (const sx of [-1, 1]) { g.beginPath(); g.moveTo(96 + sx * 10, y); g.quadraticCurveTo(96 + sx * 22, y - 26, 96 + sx * 36, y - 22); g.stroke(); } g.lineWidth = 7; };
+    if (k === 0) { legs(86); wings('rgba(255,255,255,.9)'); body('#3a3f4a', 34, 44); head('#3a3f4a', 58); g.fillStyle = '#c8352f'; for (const sx of [-1, 1]) { g.beginPath(); g.arc(96 + sx * 15, 54, 14, 0, 7); g.fill(); g.stroke(); } }   // a housefly, big red eyes
+    else if (k === 1) { legs(90); head(O, 56, 22); body('#e0332b', 50, 54, 112); g.beginPath(); g.moveTo(96, 60); g.lineTo(96, 164); g.stroke(); g.fillStyle = O; for (const [x, y] of [[72, 92], [120, 92], [64, 126], [128, 126], [78, 150], [114, 150]]) { g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); } eyes(52, 9, 12); feelers(38); }   // a ladybug
+    else if (k === 2) { wings('rgba(255,255,255,.9)', 38, 20, 80); body('#f6c62e', 42, 52, 112); g.save(); g.beginPath(); g.ellipse(96, 112, 42, 52, 0, 0, 7); g.clip(); g.fillStyle = O; for (let y = 96; y < 170; y += 28) g.fillRect(40, y, 112, 13); g.restore(); head('#f6c62e', 58, 22); eyes(56, 10, 12); feelers(40); }   // a bee
+    else if (k === 3) { legs(92, 3); wings('rgba(220,240,255,.85)', 44, 13, 92, 0.9); body('#8c6a4a', 16, 50, 116); head('#8c6a4a', 60, 18); eyes(58, 8, 10); g.beginPath(); g.moveTo(96, 46); g.lineTo(96, 12); g.stroke(); }   // a mosquito, all nose
+    else if (k === 4) { wings('#d9c7a2', 50, 40, 100, 0.25); g.fillStyle = '#8a6f4a'; for (const sx of [-1, 1]) { g.beginPath(); g.arc(96 + sx * 52, 104, 11, 0, 7); g.fill(); } body('#b59a6e', 18, 46, 106); head('#b59a6e', 58, 18); eyes(56, 8, 10); feelers(42); }   // a moth
+    else { legs(88); head('#1f5a3a', 56, 22); body('#2f8a4f', 46, 54, 112); g.beginPath(); g.moveTo(96, 60); g.lineTo(96, 164); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 6; g.beginPath(); g.arc(96, 112, 34, 3.6, 4.6); g.stroke(); g.strokeStyle = O; g.lineWidth = 7; eyes(52, 9, 12); feelers(38); }   // a June bug
+  });
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
+}
+/** the stuff a plunger must not touch: green goo, bubbling. Only the wiper (or a squeegee) gets it off */
+function toxTex() {
+  return canvasTex(192, 192, (g) => {
+    g.clearRect(0, 0, 192, 192); const O = '#12300c';
+    const blob = (r0: number, c: string, st: boolean) => { g.fillStyle = c; g.beginPath(); for (let a = 0; a < 6.283; a += 0.22) { const r = r0 + Math.sin(a * 5) * r0 * 0.2 + Math.cos(a * 3 + 1) * r0 * 0.12; g.lineTo(96 + Math.cos(a) * r, 92 + Math.sin(a) * r); } g.closePath(); g.fill(); if (st) { g.strokeStyle = O; g.lineWidth = 7; g.lineJoin = 'round'; g.stroke(); } };
+    blob(62, '#58c41f', true); blob(44, '#8fe83a', false);
+    g.fillStyle = '#58c41f'; g.strokeStyle = O; g.lineWidth = 6; for (const [x, w, h] of [[66, 12, 44], [104, 14, 58], [134, 10, 30]]) { rr(g, x - w / 2, 120, w, h, w / 2); g.fill(); g.stroke(); }
+    g.fillStyle = '#eaffb0'; for (const [x, y, r] of [[70, 74, 13], [112, 62, 9], [118, 104, 11], [84, 108, 7]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.lineWidth = 4; g.stroke(); }
+    g.strokeStyle = 'rgba(182,255,60,.9)'; g.lineWidth = 5; g.lineCap = 'round'; for (const x of [58, 96, 134]) { g.beginPath(); g.moveTo(x, 26); g.quadraticCurveTo(x - 10, 16, x, 6); g.stroke(); }
+  });
+}
+
+const CSS = `
+#rd { position:fixed; inset:0; z-index:40; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; font-family:var(--slab); }
+#rd.off { display:none; }
+html.road #lvSheet { display:none; }
+#rd .score { position:absolute; left:0; right:0; top:calc(16px + env(safe-area-inset-top)); text-align:center; font:400 clamp(48px,14vw,72px)/1 var(--slab); color:#fff; -webkit-text-stroke:4px #14122a; paint-order:stroke; text-shadow:0 5px 0 #14122a; pointer-events:none; }
+#rd .goal { position:absolute; left:0; right:0; top:calc(84px + env(safe-area-inset-top)); text-align:center; font:700 13px/1 var(--type); letter-spacing:.16em; color:#fff; text-shadow:0 1px 3px #000,0 0 7px rgba(0,0,0,.75); pointer-events:none; opacity:0; transition:opacity .2s; }
+#rd .goal.on { opacity:1; }
+#rd .goal.bad { color:#ffd23c; animation:rdPulse .25s ease-in-out infinite alternate; }
+#rd .stop { position:absolute; left:50%; top:34%; transform:translate(-50%,-50%) rotate(-3deg) scale(0); background:#2f8a4f; color:#fff; border:4px solid #fff; border-radius:10px; padding:12px 18px 10px; font:400 clamp(22px,7vw,32px)/1.05 var(--slab); text-align:center; width:max-content; max-width:84vw; box-shadow:0 6px 0 rgba(0,0,0,.3); transition:transform .25s cubic-bezier(.2,1.5,.4,1); pointer-events:none; }
+#rd .stop.on { transform:translate(-50%,-50%) rotate(-3deg) scale(1); }
+#rd .stop small { display:block; font:400 12px/1 var(--type); letter-spacing:.2em; margin-bottom:6px; opacity:.85; }
+#rd .quit { all:unset; cursor:pointer; position:absolute; left:12px; top:calc(12px + env(safe-area-inset-top)); width:44px; height:44px; display:flex; align-items:center; justify-content:center; color:#fff; font:400 22px/1 system-ui; background:rgba(0,0,0,.3); border-radius:22px; z-index:2; }
+#rd .ready { position:absolute; left:50%; top:calc(84px + env(safe-area-inset-top)); transform:translateX(-50%); text-align:center; width:min(90vw,420px); pointer-events:none; transition:opacity .2s; }
+#rd .ready.hide { opacity:0; }
+#rd .ready .tag { display:inline-block; background:#c8352f; color:#fff; font:400 13px/1 var(--type); letter-spacing:.26em; padding:6px 10px 5px 13px; transform:rotate(-2deg) translateY(10px); position:relative; z-index:1; }
+#rd .ready h2 { margin:0; background:#231a1a; color:#fbf8f0; font:400 clamp(30px,9vw,44px)/1.02 var(--slab); padding:16px 16px 13px; border:3px solid #fbf8f0; box-shadow:0 6px 0 rgba(0,0,0,.3); transform:rotate(-1.5deg); }
+#rd .ready .mom { display:inline-block; margin:14px 0 0; background:#fbf8f0; color:#231a1a; border-radius:10px; padding:8px 12px; font:400 15px/1.35 var(--type); text-align:left; box-shadow:0 3px 0 rgba(0,0,0,.25); }
+#rd .ready .mom b { font:800 10px/1 'Nunito',system-ui,sans-serif; letter-spacing:.12em; color:#c8352f; margin-right:6px; }
+#rd .hint { position:absolute; left:0; right:0; bottom:calc(60px + env(safe-area-inset-bottom)); text-align:center; color:#fff; font:400 17px/1.3 var(--type); letter-spacing:.14em; text-shadow:0 1px 3px rgba(0,0,0,.9); animation:rdPulse 1s ease-in-out infinite alternate; pointer-events:none; transition:opacity .2s; }
+#rd .hint.hide { opacity:0; animation:none; }
+@keyframes rdPulse { to { opacity:.45; } }
+#rd .over { position:absolute; left:50%; top:20%; width:min(82vw,330px); transform:translate(-50%,0) rotate(-2deg) scale(0); background:#fbf8f0; border-radius:12px; padding:14px 16px 14px; text-align:center; box-shadow:0 10px 0 rgba(0,0,0,.25), 0 14px 40px rgba(0,0,0,.4); transition:transform .3s cubic-bezier(.2,1.4,.4,1); pointer-events:none; }
+#rd .over.on { transform:translate(-50%,0) rotate(-2deg) scale(1); }
+#rd .over .k { font:400 12px/1 var(--type); color:#c8352f; letter-spacing:.22em; }
+#rd .over .n { font:400 72px/1 var(--slab); color:#231a1a; margin:6px 0 0; }
+#rd .over .b { font:400 15px/1 var(--type); color:#7a6a5a; letter-spacing:.12em; margin-top:4px; }
+#rd .over .b.new { color:#2f8a4f; }
+#rd .over .q { margin-top:12px; font:400 17px/1.25 var(--type); color:#231a1a; border-top:2px dashed #d9cfbd; padding-top:10px; }
+#rd .over .q b { display:block; font:800 10px/1 'Nunito',system-ui,sans-serif; letter-spacing:.12em; color:#c8352f; margin-bottom:4px; }
+#rd .over .t { margin-top:12px; font:400 16px/1 var(--type); letter-spacing:.18em; color:#231a1a; opacity:0; transition:opacity .2s; }
+#rd .over .t.on { opacity:1; animation:rdPulse 0.8s ease-in-out infinite alternate; }
+#rd .say { position:absolute; max-width:min(60vw,220px); background:#fbf8f0; color:#231a1a; border-radius:12px; padding:7px 11px 8px; font:400 15px/1.2 var(--type); box-shadow:0 4px 0 rgba(0,0,0,.25); transform:translate(-50%,-100%); opacity:0; transition:opacity .12s; pointer-events:none; }
+#rd .say.on { opacity:1; }
+#rd .car { position:absolute; left:50%; bottom:calc(74px + env(safe-area-inset-bottom)); max-width:min(92vw,360px); width:max-content; transform:translate(-50%,10px); display:flex; align-items:center; gap:10px; background:#fbf8f0; color:#231a1a; border-radius:16px; padding:8px 14px 8px 8px; font:400 19px/1.25 var(--type); box-shadow:0 5px 0 rgba(0,0,0,.3); opacity:0; transition:opacity .15s, transform .15s; pointer-events:none; }
+#rd .car img { width:52px; height:52px; border-radius:50%; background:#e9dfc6; border:3px solid #231a1a; object-fit:cover; flex:none; }
+#rd .car.kids img { width:76px; object-position:center; border-radius:26px; }
+#rd .car .re { display:none; margin-top:5px; padding-top:5px; border-top:2px dashed #d9cfbd; } #rd .car.two .re { display:block; }
+#rd .car.on { opacity:1; transform:translate(-50%,0); }
+#rd .car b { font:800 10px/1 'Nunito',system-ui,sans-serif; letter-spacing:.12em; color:#c8352f; margin-right:7px; }
+#rd .chain { position:absolute; left:50%; top:calc(108px + env(safe-area-inset-top)); transform:translateX(-50%) rotate(-4deg); font:400 30px/1 var(--slab); color:#ffd23c; -webkit-text-stroke:3px #14122a; paint-order:stroke; pointer-events:none; opacity:0; }
+#rd .chain.on { opacity:1; animation:rdChain .18s ease-out; }
+@keyframes rdChain { from { transform:translateX(-50%) rotate(-4deg) scale(1.7); } to { transform:translateX(-50%) rotate(-4deg) scale(1); } }
+#rd .score { display:none; }
+#rd .hud { position:absolute; left:64px; right:14px; top:calc(14px + env(safe-area-inset-top)); pointer-events:none; opacity:0; transition:opacity .2s; }
+#rd .hud.on { opacity:1; }
+#rd .hud .bar { height:16px; background:#14122a; border-radius:9px; border:2px solid #fff; position:relative; margin-right:22px; }
+#rd .hud .bar i { position:absolute; left:2px; top:2px; bottom:2px; width:0; background:#ffd23c; border-radius:6px; transition:width .2s; }
+#rd .hud .bar u { position:absolute; right:-24px; top:-9px; width:22px; height:28px; background:conic-gradient(#fff 25%,#14122a 0 50%,#fff 0 75%,#14122a 0) 0 0/11px 11px; border:2px solid #14122a; text-decoration:none; }
+#rd .hud .row { display:flex; justify-content:space-between; margin-top:9px; font:400 22px/1 var(--slab); color:#fff; -webkit-text-stroke:3px #14122a; paint-order:stroke; }
+#rd .hud .pl { display:inline-block; width:18px; height:13px; background:#c8352f; border:2px solid #14122a; border-radius:11px 11px 3px 3px; margin-right:7px; position:relative; top:-6px; }
+#rd .hud .pl::after { content:''; position:absolute; left:6px; top:11px; width:4px; height:13px; background:#c4945c; border:2px solid #14122a; border-top:0; }
+#rd .hud .pl.gone { opacity:.25; }
+#rd .map { position:absolute; inset:0; background:rgba(20,18,42,.62); display:none; flex-direction:column; align-items:center; padding:calc(62px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); overflow:auto; }
+#rd .map.on { display:flex; }
+#rd .map h2 { margin:0 0 8px; background:#231a1a; color:#fbf8f0; font:400 clamp(28px,8.5vw,40px)/1 var(--slab); padding:12px 16px 9px; border:3px solid #fbf8f0; transform:rotate(-1.5deg); }
+#rd .map .tot { color:#fff; font:400 14px/1.4 var(--type); letter-spacing:.1em; text-align:center; margin-bottom:8px; }
+#rd .map .tot b { color:#ffd23c; font-weight:400; }
+#rd .map .st { all:unset; box-sizing:border-box; display:flex; align-items:center; gap:10px; width:min(92vw,360px); min-height:46px; margin:3px 0; padding:5px 12px 5px 6px; background:#fbf8f0; color:#231a1a; border-radius:24px; font:400 17px/1.1 var(--slab); box-shadow:0 3px 0 rgba(0,0,0,.3); cursor:pointer; }
+#rd .map .st em { font:400 16px/36px var(--slab); width:36px; height:36px; border-radius:50%; background:#c8352f; color:#fff; text-align:center; flex:none; }
+#rd .map .st span { flex:1; }
+#rd .map .st small { font:400 11px/1 var(--type); letter-spacing:.12em; color:#2f8a4f; }
+#rd .map .st.go small { background:#ffd23c; color:#231a1a; padding:7px 9px 5px; border-radius:6px; font-size:13px; }
+#rd .map .st.no { background:rgba(251,248,240,.35); color:#fff; box-shadow:none; cursor:default; min-height:36px; font-size:14px; }
+#rd .map .st.no em { background:#6b6257; width:28px; height:28px; line-height:28px; font-size:13px; margin-left:4px; }
+#rd .map .st.no small { color:#fff; opacity:.8; }
+#rd .map .st.sec { background:#2f8a4f; color:#fff; min-height:36px; font-size:14px; cursor:default; }
+#rd .map .st.sec em { background:#fff; color:#2f8a4f; width:28px; height:28px; line-height:28px; margin-left:4px; }
+#rd .map .st.sec small { color:#ffe14a; }
+#rd.hail { background:linear-gradient(rgba(16,22,40,.5),rgba(30,40,62,.3)); overflow:hidden; }
+#rd.hail::before { content:''; position:absolute; left:-50%; top:-50%; width:200%; height:200%; background:repeating-linear-gradient(102deg,transparent 0 26px,rgba(255,255,255,.13) 26px 28px,transparent 28px 61px,rgba(255,255,255,.08) 61px 62px); animation:rdRain .5s linear infinite; pointer-events:none; }
+@keyframes rdRain { from { transform:translate(0,-124px); } to { transform:translate(-26px,0); } }
+#rd .tut { position:absolute; left:50%; top:66%; pointer-events:none; display:none; }
+#rd .tut.on { display:block; }
+#rd .tut i { position:absolute; width:46px; height:46px; margin:-23px; border-radius:50%; background:rgba(255,255,255,.88); border:4px solid #14122a; box-shadow:0 4px 0 rgba(0,0,0,.3); animation:rdTut 1.25s ease-in-out infinite; }
+@keyframes rdTut { 0% { transform:translate(0,0) scale(1.2); opacity:0; } 14% { opacity:1; transform:translate(0,0) scale(1); } 62% { transform:translate(var(--dx),var(--dy)) scale(.92); opacity:1; } 100% { transform:translate(var(--dx),var(--dy)) scale(.92); opacity:0; } }
+#rd .pops { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+#rd .pops span { position:absolute; transform:translate(-50%,-50%); font:400 30px/1 var(--slab); color:#fff; -webkit-text-stroke:4px #14122a; paint-order:stroke; white-space:nowrap; animation:rdPop .75s ease-out forwards; }
+#rd .pops span.g { color:#ffd23c; font-size:40px; }
+#rd .pops span.c { color:#ffd23c; }
+#rd .pops span.e { font-size:26px; color:#fff; -webkit-text-stroke:5px #14122a; animation:rdEmo .8s ease-out forwards; }
+#rd .pops span.e.r { color:#ff5a3c; }
+@keyframes rdEmo { 0% { transform:translate(-50%,-30%) scale(.3); opacity:0; } 18% { transform:translate(-50%,-60%) scale(1.25); opacity:1; } 70% { transform:translate(-50%,-80%) scale(1); opacity:1; } 100% { transform:translate(-50%,-110%) scale(1); opacity:0; } }
+#rd .over .lost { margin-top:8px; color:#c8352f; font:400 20px/1.1 var(--slab); letter-spacing:.02em; }
+#rd .over .lost small { display:block; font:400 11px/1.3 var(--type); letter-spacing:.1em; color:#7a6a5a; margin-top:3px; }
+#rd .hud .bugs b { color:#ffd23c; font-weight:inherit; }
+@keyframes rdPop { 0% { transform:translate(-50%,-50%) scale(.3); opacity:0; } 18% { transform:translate(-50%,-70%) scale(1.25); opacity:1; } 70% { opacity:1; } 100% { transform:translate(-50%,-190%) scale(1); opacity:0; } }
+#rd .over .stars { display:flex; justify-content:center; gap:6px; margin:8px 0 4px; }
+#rd .over .stars b { font:400 46px/1 var(--slab); color:#d9cfbd; }
+#rd .over .stars b.y { color:#ffc21c; -webkit-text-stroke:3px #14122a; paint-order:stroke; animation:rdStar .4s cubic-bezier(.2,1.6,.4,1) backwards; }
+#rd .over .stars b.y:nth-child(2) { animation-delay:.25s; } #rd .over .stars b.y:nth-child(3) { animation-delay:.5s; }
+@keyframes rdStar { from { transform:scale(3) rotate(-40deg); opacity:0; } to { transform:none; opacity:1; } }
+#rd .over .why { font:400 13px/1.55 var(--type); letter-spacing:.08em; color:#7a6a5a; text-align:left; display:inline-block; }
+#rd .over .why .y { color:#2f8a4f; }
+#rd .map .st small.sr { color:#f0a800; font:700 22px/1 system-ui,sans-serif; letter-spacing:.06em; background:none; opacity:1; }
+#rd .warn { position:absolute; left:50%; top:30%; transform:translate(-50%,-50%) rotate(-3deg); background:#ffd23c; color:#14122a; border:5px solid #14122a; border-radius:12px; padding:10px 20px 6px; font:400 clamp(34px,11vw,50px)/1 var(--slab); text-align:center; white-space:nowrap; box-shadow:0 6px 0 rgba(0,0,0,.35); opacity:0; pointer-events:none; }
+#rd .warn small { display:block; font:400 15px/1.4 var(--type); letter-spacing:.2em; }
+#rd .warn.on { opacity:1; animation:rdWarn .18s ease-in-out infinite alternate; }
+@keyframes rdWarn { from { transform:translate(-50%,-50%) rotate(-3deg) scale(1); background:#ffd23c; } to { transform:translate(-50%,-50%) rotate(-3deg) scale(1.1); background:#ff7a3c; } }
+#rd .hud .bar.bump { animation:rdBump .16s ease-out; }
+@keyframes rdBump { from { transform:scaleY(1.9); } to { transform:scaleY(1); } }
+#rd .hud .bar.hot { height:22px; box-shadow:0 0 14px 3px rgba(255,150,40,.9); }
+#rd .hud .bar.hot i { background:repeating-linear-gradient(-45deg,#ff7a3c 0 10px,#ffd23c 10px 20px); background-size:28px 28px; animation:rdStripe .35s linear infinite; }
+@keyframes rdStripe { to { background-position:28px 0; } }
+#rd .hud .bar.hot u { animation:rdFlag .2s ease-in-out infinite alternate; }
+@keyframes rdFlag { from { transform:rotate(-12deg) scale(1.2); } to { transform:rotate(12deg) scale(1.2); } }
+#rd .goal.near { font-size:22px; color:#ffd23c; -webkit-text-stroke:3px #14122a; paint-order:stroke; font-family:var(--slab); letter-spacing:.04em; }
+#rd .fx { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+#rd .fx i { position:absolute; left:50%; top:38%; width:12px; height:18px; animation:rdConf 1.5s cubic-bezier(.1,.6,.4,1) forwards; }
+@keyframes rdConf { to { transform:translate(var(--x),var(--y)) rotate(var(--r)); opacity:0; } }
+#rd .flash { position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; }
+#rd .flash.on { animation:rdFlash .2s ease-out; }
+@keyframes rdFlash { from { opacity:.5; } to { opacity:0; } }
+`;
+/** round 7 (2026-12-12): the talk before and after, the bug jar, the holiday snap, the map, coffee */
+const CSS2 = `
+#rd .ready .mom { display:block; background:none; box-shadow:none; padding:0; margin:14px auto 0; width:min(86vw,360px); }
+#rd .tk { display:flex; align-items:flex-end; gap:8px; margin:8px 0 0; text-align:left; }
+#rd .tk img { width:46px; height:46px; border-radius:50%; background:#e9dfc6; border:3px solid #231a1a; object-fit:cover; flex:none; }
+#rd .tk img.kd { width:64px; border-radius:23px; }
+#rd .tk p { margin:0; background:#fbf8f0; color:#231a1a; border-radius:14px 14px 14px 4px; padding:8px 12px 9px; font:400 17px/1.25 var(--type); box-shadow:0 4px 0 rgba(0,0,0,.25); }
+#rd .tk p b { display:block; font:800 10px/1 'Nunito',system-ui,sans-serif; letter-spacing:.12em; color:#c8352f; margin-bottom:3px; }
+#rd .tk.me { justify-content:flex-end; }
+#rd .tk.me p { background:#ffe9a8; border-radius:14px 14px 4px 14px; }
+#rd .over .q { border-top:2px dashed #d9cfbd; margin-top:10px; padding-top:2px; }
+#rd .over .q .tk p { box-shadow:0 3px 0 rgba(0,0,0,.12); background:#efe6d2; font-size:16px; }
+#rd .over .q .tk.me p { background:#ffe9a8; }
+#rd .over { top:calc(120px + env(safe-area-inset-top)); }
+#rd .over.pic { top:calc(168px + env(safe-area-inset-top)); }
+#rd .hud .row { align-items:flex-start; }
+#rd .hud .pl.sp { background:#f0a800; margin-left:-2px; }
+#rd .hud .jar { display:flex; align-items:center; gap:6px; flex-direction:row-reverse; }
+#rd .hud .jar .gl { position:relative; width:30px; height:36px; border:3px solid #fff; border-top-width:2px; border-radius:7px 7px 11px 11px; background:rgba(20,18,42,.45); overflow:hidden; box-shadow:0 0 0 2px #14122a; margin-top:6px; }
+#rd .hud .jar .gl::before { content:''; position:absolute; left:4px; top:3px; width:4px; height:20px; border-radius:2px; background:rgba(255,255,255,.45); z-index:2; }
+#rd .hud .jar::after { content:''; position:absolute; right:-3px; top:-1px; width:36px; height:8px; background:#c8352f; border:2px solid #14122a; border-radius:3px; }
+#rd .hud .jar { position:relative; }
+#rd .hud .jar i, #rd .hud .jar u { position:absolute; left:0; right:0; bottom:0; transition:height .25s; text-decoration:none; }
+#rd .hud .jar i { background:#5aa02c; }
+#rd .hud .jar u { background:#b6f04a; }
+#rd .hud .jar em { font:400 22px/1 var(--slab); font-style:normal; color:#b6f04a; -webkit-text-stroke:3px #14122a; paint-order:stroke; }
+#rd .hud .jar.gulp .gl { animation:rdGulp .22s ease-out; }
+@keyframes rdGulp { 0% { transform:scale(1.25,.85); } 60% { transform:scale(.92,1.1); } 100% { transform:none; } }
+#rd .pops i.jb { position:absolute; width:14px; height:14px; margin:-7px; border-radius:50%; background:#b6f04a; border:3px solid #14122a; animation:rdJar .55s cubic-bezier(.5,0,.8,.4) forwards; }
+@keyframes rdJar { 0% { transform:translate(0,0) scale(1.3); } 30% { transform:translate(calc(var(--dx) * .2), calc(var(--dy) * .2 - 40px)) scale(1.2); } 100% { transform:translate(var(--dx),var(--dy)) scale(.6); } }
+#rd .bigjar { display:flex; align-items:center; gap:10px; margin:10px auto 0; text-align:left; width:max-content; max-width:100%; }
+#rd .bigjar .gl { position:relative; width:40px; height:50px; border:3px solid #231a1a; border-top:9px solid #c8352f; border-radius:6px 6px 14px 14px; background:#e9f2f4; overflow:hidden; flex:none; }
+#rd .bigjar .gl i, #rd .bigjar .gl u { position:absolute; left:0; right:0; bottom:0; text-decoration:none; }
+#rd .bigjar .gl i { background:#5aa02c; } #rd .bigjar .gl u { background:#b6f04a; animation:rdFill .9s .4s ease-out backwards; }
+@keyframes rdFill { from { height:0; } }
+#rd .bigjar.spill .gl { transform:rotate(-70deg); border-top-color:#8a8e96; }
+#rd .bigjar .tx b { display:block; font:400 17px/1.1 var(--slab); color:#2f8a4f; letter-spacing:.01em; }
+#rd .bigjar.spill .tx b { color:#c8352f; }
+#rd .bigjar .tx small { display:block; font:400 11px/1.3 var(--type); letter-spacing:.08em; color:#7a6a5a; margin-top:3px; }
+#rd .over .spare { margin-top:6px; font:400 18px/1 var(--slab); color:#f0a800; -webkit-text-stroke:1px #14122a; animation:rdStar .5s .9s cubic-bezier(.2,1.6,.4,1) backwards; }
+#rd .over .snap { position:absolute; right:-8px; top:-150px; width:118px; background:#fff; padding:7px 7px 6px; box-shadow:0 6px 18px rgba(0,0,0,.35); transform:rotate(6deg); animation:rdSnap .5s cubic-bezier(.2,1.3,.4,1) backwards; }
+#rd .over .snap img { display:block; width:104px; height:104px; object-fit:cover; background:#ccc; }
+#rd .over .snap small { display:block; font:400 10px/1.2 var(--type); color:#231a1a; letter-spacing:.06em; margin-top:4px; text-align:center; }
+@keyframes rdSnap { from { transform:rotate(-30deg) translateY(-60px) scale(1.4); opacity:0; } }
+#rd .map { background:#3d6b8f; padding:calc(14px + env(safe-area-inset-top)) 10px calc(18px + env(safe-area-inset-bottom)); display:none; flex-direction:column; align-items:center; }
+#rd .map.on { display:flex; }
+#rd .map .mh { width:min(94vw,390px); text-align:center; }
+#rd .map .mh h2 { display:inline-block; margin:0 0 8px; }
+#rd .map .ms { display:flex; align-items:center; justify-content:space-between; gap:6px; background:#fbf8f0; border-radius:14px; padding:6px 10px; box-shadow:0 4px 0 rgba(0,0,0,.3); margin-bottom:10px; }
+#rd .map .ms .bigjar { margin:0; } #rd .map .ms .bigjar .gl { width:28px; height:36px; border-top-width:7px; } #rd .map .ms .bigjar .tx b { font-size:14px; } #rd .map .ms .bigjar .tx small { font-size:9px; max-width:150px; }
+#rd .map .ms .sb { font:400 20px/1 var(--slab); color:#f0a800; -webkit-text-stroke:1px #14122a; white-space:nowrap; }
+#rd .map .ms .sp { font:400 9px/1.2 var(--type); letter-spacing:.06em; color:#7a6a5a; width:52px; text-align:center; }
+#rd .map .ms .sp i { display:inline-block; width:10px; height:8px; background:#f0a800; border:2px solid #14122a; border-radius:6px 6px 2px 2px; margin:0 1px 3px; }
+#rd .map .mb { position:relative; width:min(94vw,390px); aspect-ratio:360/640; flex:none; border:4px solid #fbf8f0; border-radius:10px; box-shadow:0 8px 0 rgba(0,0,0,.3); overflow:hidden; }
+#rd .map .mb svg { position:absolute; inset:0; width:100%; height:100%; }
+#rd .map .pin { all:unset; position:absolute; transform:translate(-50%,-50%); display:flex; align-items:center; gap:6px; cursor:pointer; z-index:2; }
+#rd .map .pin.l { flex-direction:row-reverse; }
+#rd .map .pin em { font:400 17px/34px var(--slab); font-style:normal; width:34px; height:34px; border-radius:50%; background:#c8352f; color:#fff; text-align:center; border:3px solid #fbf8f0; box-shadow:0 3px 0 rgba(0,0,0,.35); flex:none; }
+#rd .map .pin span { display:block; background:#fbf8f0; border-radius:8px; padding:4px 7px 4px; box-shadow:0 2px 0 rgba(0,0,0,.25); white-space:nowrap; }
+#rd .map .pin.l span { text-align:right; }
+#rd .map .pin b { display:block; font:400 12px/1.1 var(--slab); color:#231a1a; font-weight:400; }
+#rd .map .pin small { display:block; font:400 10px/1.2 var(--type); letter-spacing:.08em; color:#2f8a4f; }
+#rd .map .pin .sr { color:#f0a800; font:700 14px/1 system-ui,sans-serif; letter-spacing:.04em; } #rd .map .pin .sr i { color:#cfc4ad; font-style:normal; }
+#rd .map .pin.go em { background:#ffd23c; color:#231a1a; animation:rdPin .7s ease-in-out infinite alternate; }
+#rd .map .pin.go small { color:#c8352f; font-weight:700; }
+@keyframes rdPin { to { transform:scale(1.15); box-shadow:0 0 0 6px rgba(255,210,60,.5), 0 3px 0 rgba(0,0,0,.35); } }
+#rd .map .pin.no, #rd .map .pin.soon { cursor:default; }
+#rd .map .pin.no em, #rd .map .pin.soon em { background:#8a8378; width:26px; height:26px; line-height:26px; font-size:13px; }
+#rd .map .pin.no span, #rd .map .pin.soon span { background:rgba(251,248,240,.75); }
+#rd .map .pin.no b, #rd .map .pin.soon b { color:#6b6257; }
+#rd .map .pin.no small, #rd .map .pin.soon small { color:#8a8378; }
+#rd .map .sec { position:absolute; transform:translate(-50%,-50%) rotate(-4deg); background:#2f8a4f; color:#fff; font:400 8px/1.2 var(--type); letter-spacing:.06em; padding:3px 6px; border-radius:4px; text-align:center; z-index:1; }
+#rd .map .auto { position:absolute; width:0; height:0; z-index:3; pointer-events:none; }
+#rd .map .auto b { position:absolute; left:-9px; top:-15px; width:18px; height:30px; background:#3f8fd9; border:3px solid #14122a; border-radius:7px 7px 5px 5px; transform:rotate(var(--r,0deg)); box-shadow:inset 0 7px 0 #bfe0f8, 0 3px 0 rgba(0,0,0,.3); }
+#rd .map .auto.park b { animation:rdCar .6s ease-in-out infinite alternate; left:calc(-9px + var(--ox)); top:-15px; }
+@keyframes rdCar { to { transform:rotate(var(--r,0deg)) translateY(-3px); } }
+`;
+function ensureCss() { if (document.getElementById('roadCss')) return; const st = document.createElement('style'); st.id = 'roadCss'; st.textContent = CSS + CSS2; document.head.appendChild(st); }
+
+type Phase = 'ready' | 'hang' | 'jump' | 'fall' | 'wiped' | 'over' | 'out';
+interface Thing { m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; blT?: number; talkT?: number; col?: number; aim?: boolean; thud?: boolean; nw?: number }
+interface Mark { m: THREE.Mesh; t: number; life: number; kind: 'ring' | 'fog' | 'wave' | 'smear' | 'crack' }
+
+export class RoadTrip {
+  scene = new THREE.Scene();
+  cam = new THREE.PerspectiveCamera(36, 1, 0.1, 420);
+  private hold = new THREE.Group();
+  private dad: CastHero | null = null;
+  private cup = makeCup();
+  private handle: THREE.Mesh;
+  private gauge: THREE.Mesh; private gaugeMat: THREE.MeshBasicMaterial;
+  private glass: THREE.Mesh; private dash: THREE.Mesh; private dashH = 1.5;
+  private roadT: THREE.Texture; private world = new THREE.Group(); private props: THREE.Object3D[] = [];
+  private wiper = new THREE.Group(); private fan: THREE.Mesh; private wp = { phase: 'rest' as 'rest' | 'warn' | 'sweep', t: 0, ang: 0.07, dir: 1, next: 8, len: 10 };
+  private layer = new THREE.Group(); private ground!: THREE.Mesh; private wld = -1; private hemi!: THREE.HemisphereLight; private keyL!: THREE.DirectionalLight; private roadM!: THREE.MeshStandardMaterial; private hillsM!: THREE.MeshBasicMaterial; private skies: THREE.Texture[] = []; private hillT: THREE.Texture[] = []; private bolt: THREE.Mesh | null = null; private boltT = 4; private carV = 26; private stopSign: THREE.Object3D | null = null;
+  private ghost = new THREE.Mesh(new THREE.RingGeometry(CUP * 0.7, CUP * 0.82, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false, toneMapped: false }));
+  things: Thing[] = []; private marks: Mark[] = [];
+  private wideT: THREE.Texture[] = []; private smallT: THREE.Texture[] = [];
+  private ringT = ringTex(); private fogT = fogTex();
+  private el: HTMLElement; private ui: Record<string, HTMLElement> = {};
+  private phase: Phase = 'out'; private t = 0; private acc = 0; private time = 0;
+  private x = 0; private y = 0; private z = 0; private vy = 0; private vx = 0; private tilt = 0;
+  private ax = 0; private ay = 0; private th = 0; private w = 0; private grip = 0;
+  private jump = { t: 0, dur: 0.3, x0: 0, y0: 0, x1: 0, y1: 0, cx: 0, cy: 0, from: new THREE.Vector3(), fromQ: new THREE.Quaternion(), ok: true };
+  private next: { pop: boolean; x: number; y: number } | null = null;
+  private squash = 0; private squashV = 0; private peelSq = 0; private smooshT = -1;
+  private spawnT = 0; private nNote = 0; private nIcon = 0; private lastSide = 0;
+  private gw = 4; private gh = 8;      // half the screen, measured on the glass
+  private camPunch = 0; private shake = 0; private hitStop = 0;
+  private score = 0; private save = load(); private line = '';
+  private wipeV = 0; private smearT = 0;
+  private lv = 0; private lives = 3; private result: '' | 'win' | 'lose' = ''; private onMap = false; private toolOut = false; private signOut = false; private toolT: THREE.Texture | null = null;
+  private joe = 0; private cupT: THREE.Texture | null = null;   // coffee: for a few seconds the cup never slips
+  private slow = 0; private snap = ''; private snapAt = -1; private snapNow = false;
+  private cause = ''; private moment: [string, string, string] | null = null; private notes = new Set<string>();
+  private chain = 0; private got = 0; private gripMax = GRIP; private blind = false; private stopT = 0;
+  private cur: Ov = {}; private target: Ov = HANG; private poseK = 12;
+  active = false;
+
+  constructor(private host: RoadHost) {
+    ensureCss();
+    this.scene.environment = host.env; this.scene.environmentIntensity = 0.55;
+    this.scene.background = skyTex(); this.scene.fog = new THREE.Fog(0xe2ecdd, 70, 240);
+    this.hemi = new THREE.HemisphereLight(0xf2f7ff, 0x7a7350, 1.35); this.scene.add(this.hemi);
+    const key = new THREE.DirectionalLight(0xfff1dc, 1.6); key.position.set(-4, 8, 10); this.scene.add(key, key.target); this.keyL = key;
+    const fill = new THREE.DirectionalLight(0xbfd0ff, 0.5); fill.position.set(6, -2, 8); this.scene.add(fill, fill.target);
+    this.cam.layers.enableAll();
+    // the road ahead: we sit 3.2 up, in the right-hand lane; everything out there comes at us
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), mat(0xa8b070, 1)); ground.rotation.x = -Math.PI / 2; ground.position.set(0, GY, -352); this.world.add(ground); this.ground = ground;
+    this.roadT = asphaltTex(); this.roadT.repeat.set(1, 30);
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(20, 700), mat(0xffffff, 0.9, { map: this.roadT })); road.rotation.x = -Math.PI / 2; road.position.set(-4, GY + 0.02, -352); this.world.add(road); this.roadM = road.material as THREE.MeshStandardMaterial;
+    const hT = hillsTex(); hT.repeat.set(3, 1);
+    const hills = new THREE.Mesh(new THREE.PlaneGeometry(1100, 46), new THREE.MeshBasicMaterial({ map: hT, transparent: true, fog: false, toneMapped: false })); hills.position.set(0, GY + 22.5, -330); this.world.add(hills); this.hillsM = hills.material as THREE.MeshBasicMaterial;
+    for (let i = 0; i < 16; i++) { const o = this.makeProp(i); o.position.z = -15 - i * 15; this.world.add(o); this.props.push(o); }
+    this.scene.add(this.world);
+    // the wiper: parked along the bottom, it sweeps right across the glass (be off the glass when it does)
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(1, 0.34, 0.08), mat(0x141416, 0.6)); blade.position.x = 0.5; this.wiper.add(blade);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(1, 0.13, 0.06), mat(0x8a8e96, 0.4, { metalness: 0.6 })); arm.position.set(0.3, 0.02, 0.07); arm.scale.x = 0.6; this.wiper.add(arm);
+    this.wiper.userData.blade = blade; this.wiper.userData.arm = arm; this.scene.add(this.wiper);
+    this.fan = new THREE.Mesh(new THREE.CircleGeometry(1, 40, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0xffe14a, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); this.fan.renderOrder = 3; this.scene.add(this.fan);
+    this.dash = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: dashTex(), transparent: true, depthWrite: false, toneMapped: false })); this.dash.renderOrder = 9; this.scene.add(this.dash);
+    this.glass = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glassTex(), transparent: true, depthWrite: false, opacity: 0.22, toneMapped: false })); this.glass.position.z = GZ; this.glass.renderOrder = 5; this.scene.add(this.glass);
+    this.scene.add(this.layer); this.ghost.renderOrder = 7; this.ghost.visible = false; this.scene.add(this.ghost);
+    this.handle = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1, 12), mat(0xc4945c, 0.6));
+    this.scene.add(this.cup, this.handle, this.hold);
+    this.gaugeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false });
+    this.gauge = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.7, 40), this.gaugeMat); this.gauge.renderOrder = 7; this.scene.add(this.gauge);
+
+    const el = document.createElement('div'); el.id = 'rd'; el.className = 'off';
+    el.innerHTML = `<div class="flash"></div><button class="quit" aria-label="Go home">✕</button>
+      <div class="score">0</div><div class="hud"><div class="bar"><i></i><u></u></div><div class="row"><span class="lives"></span><span class="jar"><span class="gl"><i></i><u></u></span><em></em></span></div></div><div class="goal"></div><div class="stop"></div>
+      <div class="ready"><span class="tag">PLUNGER GAME · TEST 4</span><h2>ROAD TRIP</h2><div class="mom"><b>MOM</b> Why do you have the plunger?<br><b>DAD</b> I’m on the windshield.</div></div>
+      <div class="hint">FLICK ONTO THE BUGS<br>TAP TO DODGE THE WIPER</div>
+      <div class="over"><div class="k">BUGS PLUNGED</div><div class="n">0</div><div class="b">BEST 0</div><div class="q"><b>DAD</b><span></span></div><div class="t">TAP TO GO AGAIN</div></div>
+      <div class="say"></div><div class="warn"></div><div class="fx"></div><div class="map"></div><div class="car"></div><div class="chain"></div><div class="tut"><i></i></div><div class="pops"></div>`;
+    document.documentElement.appendChild(el); this.el = el;
+    for (const k of ['flash', 'quit', 'score', 'goal', 'stop', 'ready', 'hint', 'over', 'say', 'car', 'chain', 'hud', 'map', 'warn', 'fx', 'tut', 'pops']) this.ui[k] = el.querySelector('.' + k) as HTMLElement;
+    this.ui.quit.addEventListener('pointerdown', (e) => e.stopPropagation());
+    this.ui.quit.addEventListener('click', (e) => { e.stopPropagation(); if (!this.active) return; if (this.onMap) this.finish(); else { store(this.save); this.showMap(); } });
+    this.ui.map.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('.pin.go, .pin.ok') as HTMLElement | null; if (b) { this.host.audio.unlock(); this.host.audio.click(); this.startLevel(+b.dataset.i!); } });
+    this.ui.map.addEventListener('pointerdown', (e) => e.stopPropagation());
+    // one thumb: a flick sends him that way (a longer flick = farther, up to MAXD), a plain tap pops him straight out of the glass and back
+    el.addEventListener('pointerdown', (e) => { if ((e.target as HTMLElement).closest('button')) return; e.preventDefault(); this.host.audio.unlock(); this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY }; });
+    el.addEventListener('pointermove', (e) => { const d = this.drag; if (!d || d.id !== e.pointerId) return; d.cx = e.clientX; d.cy = e.clientY; if (this.flickLen(d) >= MAXD / FLICK) this.release(); });
+    const up = (e: PointerEvent) => { const d = this.drag; if (!d || d.id !== e.pointerId) return; d.cx = e.clientX; d.cy = e.clientY; this.release(); };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { this.drag = null; });
+    window.addEventListener('keydown', (e) => { if (this.active && e.code === 'Escape') this.finish(); }, true);
+  }
+
+  // ---------------------------------------------------------------- start and stop
+  start(dad: CastHero) {
+    this.dad = dad; this.active = true;
+    dad.root.position.set(0, 0, 0); dad.root.rotation.set(0, 0, 0); dad.root.scale.setScalar(1); dad.root.visible = true;
+    dad.ov = null; dad.ovW = 1; dad.tip = 0; dad.flop = 0; dad.tuck = 0; dad.dangle = 0; dad.seat = ''; dad.spin = 0; dad.twirl = 0; dad.lean = 0;
+    dad.airVy = null; dad.soft = false; dad.crouchOv = null; dad.idle = true; dad.eyeShut = null; dad.squashOv = null; dad.sip = 0; dad.hang = 0;
+    dad.play('idle', 0);
+    if (dad.can) dad.can.visible = false;
+    this.hold.add(dad.root);
+    this.el.classList.remove('off'); document.documentElement.classList.add('road');
+    this.save = load();
+    if (!this.wideT.length) { for (let i = 0; i < WIDE; i++) this.wideT.push(wideTex(i)); for (let i = 0; i < SMALL; i++) this.smallT.push(pic(BUGS[i])); for (const n of ['bee', 'spider', 'frog']) this.spT[n] = pic(n); this.toxT = pic('goo'); this.webT = webTex(); this.loadGrub(); }
+    this.measure();
+    this.lv = Math.min(LEVELS.length - 1, this.save.beaten.length ? Math.max(...this.save.beaten) + 1 : 0);
+    this.reset(); this.showMap();
+  }
+  private finish() {
+    if (!this.active) return;
+    this.active = false; this.phase = 'out';
+    const dad = this.dad!; dad.ov = null; dad.ovW = 1; dad.eyeShut = null; dad.nodes.Head?.scale.setScalar(1); if (dad.can) dad.can.visible = true;
+    this.el.classList.add('off'); document.documentElement.classList.remove('road');
+    this.host.done();
+  }
+  private reset() {
+    for (const k of this.things) { this.layer.remove(k.m); if (k.tongue) this.layer.remove(k.tongue); if (k.sh) this.layer.remove(k.sh); } this.things = [];
+    for (const k of this.marks) this.layer.remove(k.m); this.marks = [];
+    this.ax = 0; this.ay = -1; this.th = -0.3; this.w = 0; this.grip = 0; this.z = 0; this.vy = 0; this.vx = 0; this.tilt = 0;
+    this.wp.phase = 'rest'; this.wp.dir = 1; this.wp.ang = 0.07; this.wp.next = 8; this.wp.t = 0;
+    this.ui.warn?.classList.remove('on'); if (this.ui.fx) this.ui.fx.innerHTML = ''; this.barGot = 0;
+    this.sw.phase = 'rest'; this.sw.next = 13; this.sw.t = 0; this.stuckT = 0; this.lives = 1; this.result = ''; this.toolOut = false; this.signOut = false; this.onMap = false; this.ui.map.classList.remove('on');
+    { const v = LEVELS[this.lv]; (this.ui.ready.querySelector('.tag') as HTMLElement).textContent = `STOP ${this.lv + 1} OF 10`; (this.ui.ready.querySelector('h2') as HTMLElement).textContent = v.name; (this.ui.ready.querySelector('.mom') as HTMLElement).innerHTML = this.talk(v.q && !this.save.beaten.includes(this.lv) ? [v.who, v.q, v.a] : this.nextChat()); this.ui.hint.innerHTML = v.tool && this.save.tools.includes(v.tool) ? v.hint.replace('SPLATS DON’T HOLD. THE WIPER CLEANS THEM', 'YOUR SQUEEGEE: SPLATS HOLD NOW') : v.hint; }
+    this.ui.hud.classList.remove('on'); this.ui.stop.classList.remove('on'); this.ui.goal?.classList.remove('on'); this.ui.quit.style.display = '';
+    this.cause = ''; this.moment = null; this.notes.clear(); this.slow = 0; this.snapAt = -1; this.snapNow = false;
+    this.chain = 0; this.got = 0; this.gripMax = GRIP; this.blind = false; this.chatT = 7; this.ui.car?.classList.remove('on'); this.ui.chain?.classList.remove('on');
+    this.score = 0; this.time = 0; this.spawnT = 0.8; this.next = null; this.hitStop = 0; this.shake = 0; this.smooshT = -1; this.squash = 0; this.squashV = 0;
+    this.ui.score.textContent = '0'; this.ui.score.style.opacity = '0';
+    this.ui.ready.classList.remove('hide'); this.ui.hint.classList.remove('hide');
+    this.ui.over.classList.remove('on'); (this.ui.over.querySelector('.t') as HTMLElement).classList.remove('on');
+    this.ui.say.classList.remove('on');
+    if (this.dad) { this.dad.eyeShut = null; this.dad.nodes.Head?.scale.setScalar(1); }
+    this.hold.rotation.set(0, 0, 0);
+    this.target = HANG; this.cur = { ...HANG };
+    this.swing(0);
+    this.go('ready');
+    this.storyReset();
+    this.hailClear(); this.hl.phase = 'calm'; this.hl.t = 0; this.hl.gap = 3.2; this.hl.wave = 0; this.hl.vol = 0; this.hl.fin = 0;
+    this.el.classList.toggle('hail', !!LEVELS[this.lv].hail);
+    if (LEVELS[this.lv].hail) { for (let i = 0; i < 2; i++) this.addBug(true); } else if (LEVELS[this.lv].story) this.addBug(true, false, undefined, { at: { x: 1.5, y: 1.6 } }); else for (let i = 0; i < 3; i++) this.addBug(true);
+    this.goalText();
+  }
+  private go(p: Phase) { this.phase = p; this.t = 0; }
+
+  // ---------------------------------------------------------------- flicks and taps
+  private drag: { id: number; x: number; y: number; cx: number; cy: number } | null = null;
+  /** the drag so far, measured on the glass */
+  private flickVec(d: { x: number; y: number; cx: number; cy: number }) { const r = this.host.renderer.domElement.getBoundingClientRect(); return { x: (d.cx - d.x) / r.width * 2 * this.gw, y: -(d.cy - d.y) / r.height * 2 * this.gh }; }
+  private flickLen(d: { x: number; y: number; cx: number; cy: number }) { const v = this.flickVec(d); return Math.hypot(v.x, v.y); }
+  /** where a flick would put the cup: from where the cup is now, the way of the flick, farther for a longer one */
+  private aim(v: { x: number; y: number }) {
+    const len = Math.hypot(v.x, v.y), dist = Math.min(MAXD, Math.max(MIND, len * FLICK));
+    const bx = this.phase === 'fall' || this.phase === 'jump' ? this.x : this.ax, by = this.phase === 'fall' || this.phase === 'jump' ? this.y + L : this.ay;
+    return { x: bx + v.x / len * dist, y: by + v.y / len * dist };
+  }
+  private release() {
+    const d = this.drag; this.drag = null; if (!d || !this.active) return;
+    if (this.onMap) return;
+    if (this.phase === 'over') { if (this.t > 0.45) { this.host.audio.click(); if (this.result === 'win') this.showMap(this.lv); else this.reset(); } return; }
+    const v = this.flickVec(d), len = Math.hypot(v.x, v.y);
+    const act = len < TAP_MAX ? { pop: true, x: 0, y: 0 } : { pop: false, ...this.aim(v) };
+    if (this.phase === 'ready') {
+      this.ui.ready.classList.add('hide'); this.ui.hint.classList.add('hide'); this.ui.score.style.opacity = '1'; this.ui.goal.classList.add('on'); this.ui.hud.classList.add('on'); this.hudDraw();
+      this.save.plays++; store(this.save); this.time = 0;
+      this.act(act); return;
+    }
+    if (this.blind) return;
+    if (this.stuckT > 0 && this.phase === 'hang') { this.shake = 0.12; this.host.audio.rubberSqueak(0.3); this.stuckT -= 0.25; return; }   // caught in the web: every tap pulls him a bit freer
+    if ((this.phase === 'hang' && this.t > 0.05) || this.phase === 'fall') { this.act(act); return; }
+    if (this.phase === 'hang' || this.phase === 'jump') this.next = act;   // a flick a moment early still counts
+  }
+  private act(a: { pop: boolean; x: number; y: number }) {
+    if (a.pop) { if (this.phase === 'fall') this.jumpTo(this.x, this.y + L + 0.6); else this.jumpTo(this.ax, this.ay, POP); }
+    else this.jumpTo(a.x, a.y);
+  }
+  /** screen point -> the spot on the glass */
+  private toGlass(cx: number, cy: number) {
+    const r = this.host.renderer.domElement.getBoundingClientRect();
+    return { x: ((cx - r.left) / r.width * 2 - 1) * this.gw, y: -((cy - r.top) / r.height * 2 - 1) * this.gh };
+  }
+  private tapAt(cx: number, cy: number) {
+    if (!this.active) return;
+    this.host.audio.unlock();
+    if (this.onMap) return;
+    if (this.phase === 'over') { if (this.t > 0.45) { this.host.audio.click(); if (this.result === 'win') this.showMap(this.lv); else this.reset(); } return; }
+    const p = this.toGlass(cx, cy);
+    if (this.phase === 'ready') {
+      this.ui.ready.classList.add('hide'); this.ui.hint.classList.add('hide'); this.ui.score.style.opacity = '1'; this.ui.goal.classList.add('on'); this.ui.hud.classList.add('on'); this.hudDraw();
+      this.save.plays++; store(this.save); this.time = 0;
+      this.jumpTo(p.x, p.y); return;
+    }
+    if ((this.phase === 'hang' && this.t > 0.05) || this.phase === 'fall') { this.jumpTo(p.x, p.y); return; }
+    if (this.phase === 'hang' || this.phase === 'jump') this.next = { pop: false, ...p };
+  }
+  /** shove off the glass, fly (off it), and bring the cup down on that spot */
+  private jumpTo(tx: number, ty: number, dur = 0) {
+    const j = this.jump;
+    tx = THREE.MathUtils.clamp(tx, -this.gw + 0.6, this.gw - 0.6); ty = THREE.MathUtils.clamp(ty, -this.gh + L + 0.6 + this.dashH, this.gh - 1.4);
+    this.popJ = dur > 0;
+    if (!dur) {   // a bug near where he is headed: the cup goes for it
+      let bd = this.joe > 0 ? 2.1 : 1.35; for (const k of this.things) if (k.kind !== 'wide' && k.sp !== 'spider' && (k.kind !== 'tox' || this.sq()) && this.live(k)) { const d = Math.hypot(k.x - tx, k.y - ty); if (d < bd) { bd = d; tx = k.x; ty = k.y; } }
+    }
+    if (this.phase === 'hang' || this.phase === 'ready') { this.host.audio.popOff(true); this.addMark('ring', this.ax, this.ay); }
+    j.t = 0; j.x0 = this.x; j.y0 = this.y; j.cx = tx; j.cy = ty; j.x1 = tx; j.y1 = ty - L;
+    const d = Math.hypot(j.x1 - j.x0, j.y1 - j.y0);
+    j.dur = dur || 0.26 + Math.min(0.2, d * 0.03);
+    j.from.copy(this.cup.position); j.fromQ.copy(this.cup.quaternion);
+    this.target = PUSH; this.poseK = 30; this.smooshT = -1; this.next = null;
+    this.go('jump');
+  }
+  private popJ = false;
+  private land() {
+    const j = this.jump;
+    // the spot is taken: the cup bounces off whatever is there and he drops
+    const hit = this.things.find((k) => k.kind === 'wide' && this.overlap(k, j.cx, j.cy, CUP * 0.5));
+    this.x = j.x1; this.y = j.y1;
+    if (hit) {
+      this.host.audio.thonk(); this.host.vibrate(25); this.shake = 0.15; this.chain = 0; this.setChain();
+      this.vy = 1.5; this.vx = (j.x1 - j.x0) * 0.6; this.target = FLY; this.poseK = 10; this.go('fall'); return;
+    }
+    this.ax = j.cx; this.ay = j.cy; this.cause = '';
+    // he swings in under the cup the way he was going
+    const dx = j.x1 - j.x0;
+    this.th = THREE.MathUtils.clamp(-dx * 0.16, -0.75, 0.75); this.w = THREE.MathUtils.clamp(dx * 0.8, -5, 5);
+    this.grip = 0; this.squash = 1; this.squashV = 0; this.camPunch = 1; this.shake = 0.07; this.peelSq = 0;
+    this.addMark('wave', this.ax, this.ay);
+    for (const k of this.things) if (k.body) { const d = Math.hypot(k.x - this.ax, k.y - this.ay); if (d < 3 && d > 0.8) k.jv = (k.jv || 0) + Math.sign(k.x - this.ax || 1) * (3 - d) * 4; if (d < 1.8 && d > 0.8 && k.kind === 'small' && k.boss === undefined && !k.mood) this.feel(k, 'gasp', 0.45, this.ax, this.ay); }
+    let bug: Thing | undefined, bn = 1; for (const k of this.things) if (k.kind !== 'wide' && (k.kind !== 'tox' || !this.popJ) && this.live(k)) { const n = Math.hypot(k.x - j.cx, k.y - j.cy) / (k.boss ? 1.5 : k.kind === 'tox' ? 0.7 : 0.8) + (k.boss ? 0.25 : 0); if (n < bn || (n < 1 && !bug)) { bn = Math.min(n, 1); bug = k; } }
+    if (bug && bug.kind === 'tox' && !this.sq() && !this.popJ) {
+      // goo: the cup will not hold on that. He slides off
+      this.host.audio.smoosh(); this.host.vibrate(40); this.shake = 0.2; this.chain = 0; this.setChain();
+      this.x = j.x1; this.y = j.y1; this.vy = 1; this.vx = (j.x1 - j.x0) * 0.4; this.target = FLY; this.poseK = 10; this.go('fall'); return;
+    }
+    if (bug) {
+      // got one: the cup sucks it off the glass, the grip is fresh, and the chain goes up
+      const bs = LEVELS[this.lv].boss, story = !!bs, bossOn = story && this.sy.bossPh !== 'none';
+      if (!bug.boss) bug.pop = 0; this.chain++; this.score++;
+      if (bug.kind === 'small' && !bug.boss) { if (!bossOn) this.got += this.chain >= 8 ? 2 : 1; this.addBugCoin(bug.x, bug.y, bug.gold ? 5 : 1); }
+      if (bug.gold) { this.sy.gold++; if (!bossOn) this.got++; this.banner('GOLDEN BUG', `${this.sy.gold} OF 3`, 1.3); this.host.audio.magic(); this.stars(bug.x, bug.y); this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); this.say(['Shiny.', 'That one’s going in the glovebox.', ''][Math.min(2, this.sy.gold - 1)], 1.6); }
+      if (bs && !bossOn) this.got = Math.min(this.got, LEVELS[this.lv].need - bs.hp);
+      if (bug.kind === 'small') this.pop(bug.x, bug.y + 0.5, bug.gold ? '+5' : bug.boss ? 'OOF!' : this.chain >= 2 ? 'x' + this.chain : '+1', bug.gold ? 'g' : this.chain >= 2 ? 'c' : '');
+      if (bug.kind === 'tox') { this.host.audio.rubberSqueak(1); }
+      if (bug.sp) { this.got += 2; if (bug.sp === 'frog') this.say('Frog legs. That’s supper.', 1.5); }
+      if (this.chain % 5 === 0) { this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); this.shake = 0.3; }
+      this.gripMax = GRIP; this.hitStop = bug.gold ? 0.16 : 0.05; this.camPunch = 1.5; this.shake = 0.1 + Math.min(0.14, this.chain * 0.02);
+      const c = Math.min(this.chain, 10);
+      this.host.audio.plungeOn(0.7); if (bug.boss) this.bossHit(bug); else if (bug.kind === 'small') { this.host.audio.squish(1 + c * 0.05); if (!bug.gold) this.leaveSplat(bug.x, bug.y, bug.col); else this.guts(bug.x, bug.y, 0xffd23c, 16); } this.host.vibrate(20 + c * 3);
+      if (bug.kind === 'small' && !bug.boss && !bug.gold && ++this.yumN >= this.yumAt) { this.yumN = 0; this.yumAt = 7 + Math.floor(Math.random() * 6); this.say(YUM[this.yumI++ % YUM.length], 1.5); }
+      if (bug.mad && !bug.boss) { this.got++; this.pop(bug.x, bug.y + 1.3, 'HOTHEAD +2', 'c'); }
+      if (bug.swell !== undefined) this.puffPop(bug); else if (bug.kind === 'small' && bug.boss === undefined) this.witness(bug.x, bug.y);
+      this.addMark('wave', this.ax, this.ay);
+      this.setChain();
+      if (this.chain === 12) this.carSay('KIDS', 'Okay, that was cool.', 'Thank you.');
+      
+      if (bug.kind === 'tool') this.pickTool(); else if (bug.kind === 'sign') this.pickSecret(); else if (bug.kind === 'cup') this.drink();
+      this.goalText();
+      if (this.got >= LEVELS[this.lv].need && LEVELS[this.lv].hail) {   // the storm has one more for him
+        const h = this.hl; if (!h.fin) { h.fin = 1; if (h.phase === 'calm') { h.t = 0; h.gap = 0.9; } }
+      } else if (this.got >= LEVELS[this.lv].need) { this.target = HANG; this.poseK = 10; this.swing(0); this.win(); return; }
+    } else {
+      this.host.audio.plungeOn(0.5); this.host.vibrate(12);
+      const web = this.popJ ? undefined : this.things.find((k) => k.sp === 'spider' && this.live(k) && Math.hypot(k.x - j.cx, k.y - j.cy) < 1.6);
+      if (web) { this.stuckT = 1.5; this.grip = 0; this.gripMax = GRIP * 1.9; this.chain = 0; this.setChain(); this.say('I’m in the web.', 1.4); this.host.audio.rubberSqueak(0.4); this.host.vibrate(40); }
+      else if (!this.popJ && this.joe > 0) { /* coffee: bare glass holds fine and the chain lives */ }
+      else if (!this.popJ) { if (this.chain >= 6 && Math.random() < 0.3) this.say(['Meant to do that.', 'Still counts.', 'Nobody saw that.'][Math.floor(Math.random() * 3)], 1.3); this.chain = 0; this.setChain(); this.gripMax = GRIP * 0.55; }
+   // bare glass: it barely holds
+    }
+    if (Math.random() < 0.14) this.smooshT = 0;
+    this.target = SLAM; this.poseK = 30;
+    this.swing(0);
+    this.go('hang');
+  }
+  private letGo() {
+    this.host.audio.popOff(false); this.addMark('ring', this.ax, this.ay);
+    this.vx = L * this.w * Math.cos(this.th) * 0.5 + this.swG() * 7; this.vy = this.swG() ? 3 : 0; this.target = FLY; this.poseK = 10; this.smooshT = -1;
+    this.say('Nope.', 0.6); this.cause = this.swG() ? 'swerve' : 'grip';
+    this.go('fall');
+  }
+
+  // ---------------------------------------------------------------- the frame
+  private measure() {
+    const c = this.host.renderer.domElement, w = c.clientWidth || window.innerWidth, h = c.clientHeight || window.innerHeight, a = w / h;
+    const vf = THREE.MathUtils.degToRad(this.cam.fov), dist = VIEW_H / 2 / Math.tan(vf / 2);
+    this.cam.aspect = a; this.cam.updateProjectionMatrix();
+    this.gh = (dist - GZ) * Math.tan(vf / 2); this.gw = this.gh * a;
+    const sx = this.shake > 0 ? (Math.random() - 0.5) * this.shake : 0, sy = this.shake > 0 ? (Math.random() - 0.5) * this.shake : 0;
+    const punch = this.camPunch * this.camPunch * 0.6;
+    this.cam.position.set(sx, sy, dist - punch); this.cam.lookAt(sx, sy, 0);
+    const fit = (m: THREE.Mesh, z: number, k = 1.08) => { const hh = (dist - z) * Math.tan(vf / 2); m.scale.set(hh * a * 2 * k, hh * 2 * k, 1); };
+    fit(this.glass, GZ, 1.0);
+    // the hood and dashboard along the bottom of the glass, and the wiper's pivot on it
+    const dw = this.gw * 2 * 1.04; this.dashH = dw * 0.25 * 0.62; this.dash.scale.set(dw, dw * 0.25, 1); this.dash.position.set(0, -this.gh + dw * 0.125 - 0.05, GZ + 0.06);
+    this.wp.len = Math.hypot(this.gw * 1.3, this.gh * 2) * 1.0;
+  }
+  render() {
+    this.host.renderer.render(this.scene, this.cam);
+    if (this.snapNow) { this.snapNow = false; this.takeSnap(); }
+  }
+  /** a holiday snap of the winning plunge, for the card (taken right after the frame is drawn, so the picture is there) */
+  private takeSnap() {
+    try {
+      const c = this.host.renderer.domElement, r = c.getBoundingClientRect(), k = c.width / r.width, v = new THREE.Vector3(this.ax, this.ay - L * 0.45, GZ), p = this.scr(v);
+      const side = Math.min(c.width, c.height) * 0.62, cx = THREE.MathUtils.clamp((p.x - r.left) * k, side / 2, c.width - side / 2), cy = THREE.MathUtils.clamp((p.y - r.top) * k, side / 2, c.height - side / 2);
+      const o = document.createElement('canvas'); o.width = o.height = 320; o.getContext('2d')!.drawImage(c, cx - side / 2, cy - side / 2, side, side, 0, 0, 320, 320);
+      this.snap = o.toDataURL('image/jpeg', 0.78);
+    } catch { this.snap = ''; }
+  }
+  private scr(v: THREE.Vector3) { const r = this.host.renderer.domElement.getBoundingClientRect(), p = v.clone().project(this.cam); return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height }; }
+
+  update(dt: number) {
+    if (!this.active || !this.dad) return;
+    this.shake = Math.max(0, this.shake - dt * 1.6); this.camPunch = Math.max(0, this.camPunch - dt * (this.slow > 0 ? 1.2 : 6));
+    if (this.snapAt >= 0) { this.snapAt -= dt; if (this.snapAt < 0) this.snapNow = true; }
+    if (this.slow > 0) { this.slow -= dt; dt *= 0.25; }   // the plunge that makes the stop plays in slow motion
+    this.measure();
+    if (this.hitStop > 0) { this.hitStop -= dt; this.place(0); return; }
+    this.acc += Math.min(dt, 0.1);
+    while (this.acc >= STEP) { this.acc -= STEP; this.step(STEP); }
+    this.place(dt);
+  }
+  private speed() { return 6.5 + 7.5 * Math.min(1, this.time / 55); }
+  private step(dt: number) {
+    this.t += dt;
+    this.squashV += (-this.squash * 420 - this.squashV * 16) * dt; this.squash += this.squashV * dt;
+    if (this.smooshT >= 0) this.smooshT += dt;
+    const playing = this.phase === 'hang' || this.phase === 'jump' || this.phase === 'fall';
+    if (playing) { this.time += dt; this.spawnStep(dt); this.chatStep(dt); if (this.joe > 0) { this.joe -= dt; if (this.joe <= 0) { this.joe = 0; this.host.audio.tone('sine', 660, 330, 0.3, 0.12); this.say('Wearing off.', 1); } if (Math.floor(this.joe) !== Math.floor(this.joe + dt)) this.goalText(); } }
+    this.worldStep(dt); this.wiperStep(dt, playing); this.swerveStep(dt, playing); this.hailStep(dt, playing); this.sprStep(dt, playing);
+    // everything on the glass slides down
+    for (let i = this.things.length - 1; i >= 0; i--) {
+      const k = this.things[i]; if (this.phase !== 'ready') k.y -= k.v * dt;
+      k.born += dt;
+      if (k.kind !== 'wide') {
+        if (k.pop !== undefined) {   // sucked into the cup
+          if (k.sh) { this.layer.remove(k.sh); k.sh = undefined; }
+          k.pop += dt; const u = Math.min(1, k.pop / 0.16); k.m.position.x = k.x; k.m.scale.setScalar((1 - u) * (1 + 0.5 * Math.sin(u * 3.14))); k.m.rotation.z += dt * 20;
+          if (u >= 1) { this.layer.remove(k.m); if (k.tongue) this.layer.remove(k.tongue); this.things.splice(i, 1); continue; }
+        } else if (k.fly && k.born < k.fly) {
+          // out of the distance, straight at the glass. Its shadow on the glass shows where
+          const u = k.born / k.fly, e = u * u * u; if (k.sh) { k.sh.scale.setScalar(0.35 + 0.65 * u); (k.sh.material as THREE.MeshBasicMaterial).opacity = 0.25 + 0.6 * u; } k.m.position.set(k.x * e, 0.4 + (k.y - 0.4) * e, -46 + (GZ - 0.02 + 46) * e); k.m.scale.setScalar(1); if (k.body) this.bodyStep(k, dt, true); continue;
+        } else {
+          if (k.sh) { this.layer.remove(k.sh); k.sh = undefined; }
+          if (k.fly && k.born - dt < k.fly) { this.splat(k); if (k.boss && !k.body) this.bossSlam(k); if (!k.boss) this.bugHit(k); if (k.nw === PUFF) this.banner('PUFFER', 'POP IT IN A CROWD', 1.9); if (k.nw !== undefined) { this.pop(k.x, k.y + 1.1, 'NEW BUG!', 'g'); k.nw = undefined; } if (k.gold) for (const o of this.bodies()) if (o !== k && Math.hypot(o.x - k.x, o.y - k.y) < 3.5) this.feel(o, 'ooh', 1.6, k.x, k.y); }
+          if (k.gold && this.phase !== 'ready') { k.tm = (k.tm ?? 5) - dt; if (k.halo) { k.halo.scale.setScalar(1 + 0.18 * Math.sin(k.born * 9)); k.halo.rotation.z += dt * 1.5; } if (Math.floor(k.born * 5) !== Math.floor((k.born - dt) * 5)) this.twinkle(k.x + (Math.random() - 0.5) * 1.6, k.y + (Math.random() - 0.5) * 1.6); if (k.tm <= 0) { k.pop = 0; this.pop(k.x, k.y, 'GONE', ''); this.host.audio.tone('sine', 900, 300, 0.25, 0.2); } }
+          const u = Math.min(1, (k.born - (k.fly || 0)) / 0.16); k.m.position.x = k.x; k.m.position.z = GZ - 0.02; k.m.scale.setScalar(1 + 0.7 * (1 - u) * Math.cos(u * 4));
+          if (k.body) { k.m.scale.setScalar(1); this.bodyStep(k, dt, false); }
+          if (k.kind === 'small' && k.pop === undefined) { this.scootStep(k, dt); if (k.swell !== undefined) this.puffStep(k, dt); if (k.mad && this.hotStep(k, dt)) { this.layer.remove(k.m); this.things.splice(i, 1); continue; } }
+          if (k.kind === 'cup') { k.m.scale.setScalar(1 + 0.12 * Math.sin(k.born * 8)); k.m.rotation.z = 0.2 * Math.sin(k.born * 4); if (Math.floor(k.born * 6) !== Math.floor((k.born - dt) * 6)) this.twinkle(k.x + (Math.random() - 0.5) * 1.4, k.y + (Math.random() - 0.5) * 1.4); }
+          if (k.kind === 'tool' && u >= 1) { k.m.scale.setScalar(1 + 0.1 * Math.sin(k.born * 7)); k.m.rotation.z = 0.15 * Math.sin(k.born * 3); }
+          if (k.kind === 'tox' && this.phase !== 'ready') { k.tm = (k.tm ?? 14) - dt; if (k.tm <= 0) k.pop = 0; (k.m.material as THREE.MeshBasicMaterial).opacity = Math.min(1, k.tm / 1.5); }
+          if (k.kind === 'tox') { const b = 1 + 0.9 * (1 - u) * Math.cos(u * 4), w = 0.11 * Math.sin(k.born * 6); k.m.scale.set(b * (1 + w), b * (1 - w) * (1 + 0.04 * Math.sin(k.born * 2.3)), 1); k.m.rotation.z = 0.08 * Math.sin(k.born * 3.1); }
+          if (k.sp && this.creature(k, dt)) { this.layer.remove(k.m); if (k.tongue) this.layer.remove(k.tongue); this.things.splice(i, 1); continue; }
+          if (k.walk && this.phase !== 'ready') { k.x += k.walk * dt; if (Math.abs(k.x) > this.gw - 0.9) k.walk = -k.walk; k.m.rotation.z = Math.sin(k.born * 14) * 0.12; k.m.scale.x = Math.abs(k.m.scale.x) * (k.walk > 0 ? -1 : 1); }
+        }
+      }
+      if (k.fling) { k.x += k.fling * dt; k.m.rotation.z += k.fling * 0.4 * dt; k.m.position.x = k.x; }   // the wiper got it
+      k.m.position.y = k.y;
+      if (k.y < -this.gh - 3 || Math.abs(k.x) > this.gw + 6) { this.layer.remove(k.m); this.things.splice(i, 1); }
+    }
+    this.bossStep(dt, playing); this.tutStep(); this.blastStep(dt);
+    switch (this.phase) {
+      case 'ready': this.swing(dt, 0.6); if (Math.abs(this.w) < 0.25 && Math.abs(this.th) < 0.1) this.w = 0.7; break;
+      case 'hang': {
+        this.swing(dt, 1); if (this.stuckT > 0) this.stuckT -= dt;
+        if (this.joe > 0) this.grip = Math.min(this.grip, this.gripMax * 0.2); else this.grip += dt; const u = this.grip / this.gripMax;
+        if (u > 0.45) { this.peelSq -= dt; if (this.peelSq <= 0) { this.host.audio.rubberSqueak(u); this.peelSq = THREE.MathUtils.lerp(0.3, 0.08, (u - 0.45) / 0.55); } }
+        if (this.t > 0.14 && this.target === SLAM) { this.target = HANG; this.poseK = 10; }
+        if (this.hitNow()) { this.wipe(); return; }
+        if (!this.result && this.got >= LEVELS[this.lv].need && !LEVELS[this.lv].hail) { this.target = HANG; this.poseK = 10; this.win(); break; }
+        if (this.next && this.t > 0.05) { const n = this.next; this.next = null; this.act(n); break; }
+        if (u >= 1) this.letGo();
+        break;
+      }
+      case 'jump': {
+        const j = this.jump; j.t += dt; const u = Math.min(1, j.t / j.dur), e = u * u * (3 - 2 * u);
+        this.x = j.x0 + (j.x1 - j.x0) * e; this.y = j.y0 + (j.y1 - j.y0) * e + Math.sin(Math.PI * u) * 0.5;
+        this.z = -JUMP_Z * Math.sin(Math.PI * u);
+        if (u > 0.3 && this.target === PUSH) { this.target = FLY; this.poseK = 14; }
+        if (u > 0.68 && this.target !== STAB) { this.target = STAB; this.poseK = 40; }
+        if (u >= 1) { this.z = 0; this.land(); }
+        break;
+      }
+      case 'fall': {
+        this.vy -= G * dt; this.y += this.vy * dt; this.x += this.vx * dt; this.vx *= 1 - dt * 2;
+        this.z += (-1.3 - this.z) * Math.min(1, dt * 6);
+        if (this.y < -this.gh - 2.5 || Math.abs(this.x) > this.gw + 2.6) { this.host.audio.fall?.(); this.lose(); }
+        break;
+      }
+      case 'wiped': {
+        // plastered on the glass, sliding down it face first
+        this.wipeV += 26 * dt; this.y -= this.wipeV * dt; this.x += this.wipeX * dt; this.wipeX *= 1 - dt * 2; this.ax = this.x; this.ay = this.y + L;
+        this.smearT -= dt; if (this.smearT <= 0) { this.smearT = 0.05; this.addMark('smear', this.x, this.y + 1.1); }
+        if (this.t > 0.12 && this.t - dt <= 0.12) this.host.audio.smoosh();
+        if (this.y < -this.gh - 2.5) this.lose();
+        break;
+      }
+      case 'over': if (this.result === 'win') this.swing(dt, 0.6); if (this.t > 0.45) (this.ui.over.querySelector('.t') as HTMLElement).classList.add('on'); break;
+    }
+    this.markStep(dt); this.starStep(dt);
+  }
+  /** the car swerves: a warning, then everything is thrown to one side. Hanging on costs grip fast */
+  private sw = { phase: 'rest' as 'rest' | 'warn' | 'go', t: 0, dir: 1, next: 13 };
+  private swG() { const s = this.sw; return s.phase === 'go' ? s.dir * Math.sin(Math.PI * Math.min(1, s.t / 1.8)) : 0; }
+  private swerveStep(dt: number, playing: boolean) {
+    const s = this.sw; s.t += dt;
+    if (s.phase === 'rest') {
+      if (playing && LEVELS[this.lv].swerve && this.time > s.next && this.wp.phase === 'rest' && this.wp.next - this.time > 3.2) {
+        s.phase = 'warn'; s.t = 0; s.dir = Math.random() < 0.5 ? -1 : 1;
+        this.ui.warn.innerHTML = `<small>HANG ON</small>${s.dir > 0 ? 'CURVE ⮕' : '⬅ CURVE'}`; this.ui.warn.classList.add('on'); this.host.vibrate(40);
+        this.host.audio.screech(0.9, true);
+        if (Math.random() < 0.5) { const q = [['MOM', 'Squirrel!'], ['KIDS', 'Wheee.']][Math.floor(Math.random() * 2)]; const c = this.chatT; this.carSay(q[0], q[1], '', 1.8); this.chatT = Math.max(c, 6); }
+      }
+    } else if (s.phase === 'warn') { if (s.t > 1.0) { s.phase = 'go'; s.t = 0; this.ui.warn.classList.remove('on'); this.host.audio.screech(1.6, false); this.shake = 0.25; } }
+    else {
+      if (this.phase === 'hang') this.grip += dt * 1.3 * Math.abs(this.swG());   // the rubber is peeling
+      if (this.phase === 'fall') this.vx += this.swG() * 30 * dt;
+      if (s.t > 1.8) { s.phase = 'rest'; s.next = this.time + 11 + Math.random() * 6; }
+    }
+    const g = this.swG(), wrn = s.phase === 'warn' ? Math.sin(s.t * 40) * 0.01 : 0;
+    this.world.rotation.z = -g * 0.16 + wrn; this.world.position.x = -g * 9; this.dash.rotation.z = g * 0.03;
+  }
+  private swing(dt: number, k = 1) {
+    this.w += -(G * 0.8 * k / L) * Math.sin(this.th) * dt; this.w += this.swG() * G * 1.5 / L * Math.cos(this.th) * dt; this.w *= 1 - dt * 0.3; this.th += this.w * dt;
+    this.th = THREE.MathUtils.clamp(this.th, -1.35, 1.35);
+    this.x = this.ax + L * Math.sin(this.th); this.y = this.ay - L * Math.cos(this.th);
+  }
+
+  // ---------------------------------------------------------------- things coming down the screen
+  private addThing(kind: Thing['kind'], x: number, w: number, h: number, tex: THREE.Texture, dy = 0) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
+    const y = this.gh + h / 2 + 0.5 + dy; m.position.set(x, y, GZ - 0.02); m.renderOrder = 4; this.layer.add(m);
+    // the picture has a soft edge and a shadow: the part that hits is a bit smaller
+    this.things.push({ m, x, y, w: w * 0.92, h: h * 0.72, v: this.speed(), counted: false, kind, born: 0 });
+  }
+  private bugs() { let n = 0; for (const k of this.things) if (k.kind === 'small' && k.pop === undefined) n++; return n; }
+  /** a bug that lands on him takes him off the glass. Off the glass (a tap) is safe */
+  private bugHit(k: Thing) {
+    if (k.kind !== 'small' || this.result) return;
+    if (this.phase !== 'hang' || this.t < 0.03) { if (k.aim && k.body) { this.feel(k, 'ooh', 1.4, this.x, this.y + 1); this.emote(k, '?'); } return; }   // he dodged it: where did he go
+    const cx = this.ax + Math.sin(this.th) * L * 0.6, cy = this.ay - Math.cos(this.th) * L * 0.6;
+    if (Math.hypot(k.x - this.ax, k.y - this.ay) > 0.95 && Math.hypot(k.x - cx, k.y - cy) > 0.85) { if (k.body && Math.hypot(k.x - this.ax, k.y - this.ay) < 2.3) { this.feel(k, 'ooh', 1.2, this.ax, this.ay); if (k.aim) this.emote(k, '?!'); } return; }   // just missed him
+    this.hitStop = Math.max(this.hitStop, 0.1); this.stars(this.ax, this.ay - 0.6);
+    this.knock(OUCH[Math.floor(Math.random() * OUCH.length)], Math.sign(this.ax - k.x || (Math.random() - 0.5)) * 5);
+  }
+  private live(k: Thing) { return k.pop === undefined && !k.dart && !k.off && k.born >= (k.fly || 0); }
+  /** he loses his hold and drops (a flick can still save him) */
+  private knock(line: string, vx = 0, cause = 'bug') {
+    this.cause = cause; this.host.audio.yelp?.('dad'); this.host.vibrate(50); this.shake = 0.3; this.say(line, 1.2); this.chain = 0; this.setChain(); this.addMark('ring', this.ax, this.ay);
+    this.vy = 2; this.vx = vx; this.target = FLY; this.poseK = 10; this.smooshT = -1; this.stuckT = 0; this.next = null; this.go('fall');
+    this.laugh();
+  }
+  /** the ones with attitude. Returns true when it is gone */
+  private creature(k: Thing, dt: number): boolean {
+    const playing = this.phase === 'hang' || this.phase === 'jump' || this.phase === 'fall'; if (!playing) return false;
+    k.tm = (k.tm || 0) + dt; const t = k.tm, cx = this.ax + Math.sin(this.th) * L * 0.6, cy = this.ay - Math.cos(this.th) * L * 0.6;
+    if (k.sp === 'bee') {
+      if (k.dart) {   // it comes at him, stinger first
+        k.x += k.dart.x * dt; k.y += k.dart.y * dt; k.m.position.x = k.x; k.m.rotation.z = Math.sin(t * 60) * 0.15;
+        if (this.phase === 'hang' && (Math.hypot(k.x - cx, k.y - cy) < 0.75 || Math.hypot(k.x - this.ax, k.y - this.ay) < 0.6)) { this.knock('Right in the flannel.', k.dart.x * 0.3, 'bee'); return true; }
+        return Math.abs(k.x) > this.gw + 2 || Math.abs(k.y) > this.gh + 2;
+      }
+      if (t > 1.8) { k.m.rotation.z = Math.sin(t * 50) * 0.22 * Math.min(1, (t - 1.8) / 0.6); k.m.scale.setScalar(1 + 0.12 * Math.min(1, (t - 1.8))); if (Math.floor(t * 9) !== Math.floor((t - dt) * 9)) this.host.audio.tone('sawtooth', 210, 230, 0.08, 0.05); }
+      if (t > 3 && this.phase === 'hang') { const d = Math.hypot(cx - k.x, cy - k.y) || 1; k.dart = { x: (cx - k.x) / d * 10, y: (cy - k.y) / d * 10 }; this.host.audio.tone('sawtooth', 240, 420, 0.3, 0.12); }
+    } else if (k.sp === 'frog') {
+      const c = t % 3.6, side = k.side || 1, reach = this.gw * 2 - 1.6;
+      if (!k.tongue) { k.tongue = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.3), new THREE.MeshBasicMaterial({ color: 0xff6f91, transparent: true, depthWrite: false, toneMapped: false })); k.tongue.renderOrder = 4; k.tongue.visible = false; this.layer.add(k.tongue); }
+      if (c > 2.2 && c < 3) { k.m.scale.setScalar(1 + 0.16 * Math.abs(Math.sin((c - 2.2) * 12))); if (c - dt <= 2.2) this.host.audio.tone('square', 110, 160, 0.3, 0.14); }
+      const out = c >= 3 && c < 3.5; k.tongue.visible = out;
+      if (out) {
+        const u = (c - 3) / 0.5, len = reach * Math.sin(Math.PI * Math.min(1, u * 1.15));
+        if (c - dt < 3) this.host.audio.tone('sine', 300, 900, 0.14, 0.2);
+        k.tongue.scale.x = Math.max(0.01, len); k.tongue.position.set(k.x - side * (0.5 + len / 2), k.y + 0.1, GZ - 0.015);
+        const tipX = k.x - side * (0.5 + len), inX = (px: number) => side > 0 ? px > tipX - 0.3 && px < k.x : px < tipX + 0.3 && px > k.x;
+        if (this.phase === 'hang' && this.t > 0.05 && ((Math.abs(this.ay - k.y) < 0.6 && inX(this.ax)) || (Math.abs(cy - k.y) < 0.5 && inX(cx)))) { this.knock('It licked me.', side * 7, 'frog'); }
+      }
+    }
+    return false;
+  }
+  /** what is left of a plunged bug: a green splat. The cup will not hold on it. The wiper takes it off (no wiper at this stop: it dries up) */
+  private gooT: Record<number, THREE.Texture> = {};
+  /** the green goo picture, recoloured */
+  private gooTex(col: number) {
+    if (this.gooT[col]) return this.gooT[col];
+    const im = this.toxT?.image as HTMLImageElement | undefined; if (!im || !im.width) return this.toxT!;
+    const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d')!; g.drawImage(im, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height), p = d.data, R = (col >> 16) & 255, G = (col >> 8) & 255, B = col & 255;
+    for (let i = 0; i < p.length; i += 4) { if (!p[i + 3]) continue; const mx = Math.max(p[i], p[i + 1], p[i + 2]), mn = Math.min(p[i], p[i + 1], p[i + 2]), l = mx / 255, w = mn / 255 * (mn > 150 ? 1 : 0.35); p[i] = Math.min(255, R * l * (1 - w) * 1.15 + 255 * w); p[i + 1] = Math.min(255, G * l * (1 - w) * 1.15 + 255 * w); p[i + 2] = Math.min(255, B * l * (1 - w) * 1.15 + 255 * w); }
+    g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (this.gooT[col] = t);
+  }
+  /** what was inside comes out */
+  private guts(x: number, y: number, col: number, n = 11) {
+    for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = 3 + Math.random() * 6, r = 0.1 + Math.random() * 0.16, m = new THREE.Mesh(this.gutG ??= new THREE.CircleGeometry(1, 12), new THREE.MeshBasicMaterial({ color: i % 4 === 3 ? 0xffffff : col, transparent: true, depthWrite: false, depthTest: false, toneMapped: false })); m.scale.set(r, r * (0.7 + Math.random() * 0.6), 1); m.position.set(x, y, GZ + 0.4); m.renderOrder = 8; this.layer.add(m); this.starsL.push({ m, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 2.5, t: 0 }); }
+  }
+  private gutG: THREE.CircleGeometry | null = null;
+  private leaveSplat(x: number, y: number, col = GOO[0]) {
+    this.guts(x, y, col);
+    const sz = LEVELS[this.lv].story ? 1.15 : 1.45; this.addThing('tox', x, sz, sz, col === GOO[0] ? this.toxT! : this.gooTex(col)); const k = this.things[this.things.length - 1]; k.y = y; k.v = 0; k.born = 0; k.fly = 0; k.m.position.set(x, y, GZ - 0.03); k.m.rotation.z = Math.random() * 6.28; k.tm = LEVELS[this.lv].wiper ? 14 : LEVELS[this.lv].story ? 3.5 : 5;
+    let n = 0; for (const t of this.things) if (t.kind === 'tox' && t.pop === undefined) n++;
+    if (n > 9) { const o = this.things.find((t) => t.kind === 'tox' && t.pop === undefined); if (o) o.pop = 0; }
+  }
+  private sq() { return this.save.tools.includes('SQUEEGEE'); }
+  /** it hits the glass */
+  private splat(k: Thing) {
+    this.addMark('wave', k.x, k.y); this.shake = Math.max(this.shake, k.kind === 'tox' ? 0.12 : 0.06);
+    if (k.kind === 'tox') { this.host.audio.smoosh(); this.host.audio.tone('sawtooth', 120, 60, 0.18, 0.1); } else { this.host.audio.tone('square', 190, 80, 0.05, 0.09); this.host.audio.tone('sine', 520, 160, 0.07, 0.1); }
+    this.host.vibrate(k.kind === 'tox' ? 20 : 8);
+  }
+  /** a bug hits the windshield and stays there */
+  /** a creature as a real 3D model (life test: the grub with the snail-shell hat stands in for the ladybug) */
+  private crit: { calm?: THREE.Object3D; hit?: THREE.Object3D }[] = CRIT.map(() => ({}));
+  get grub() { return this.crit[0].calm ?? null; }
+  private goldM = new THREE.MeshStandardMaterial({ color: 0xffc928, metalness: 1, roughness: 0.2, emissive: 0x8a5200, emissiveIntensity: 0.7 });
+  private sp3: Record<string, { calm?: THREE.Object3D; hit?: THREE.Object3D }> = {}; private shG: THREE.RingGeometry | null = null;
+  private loadGrub() {
+    const all: [string, { calm?: THREE.Object3D; hit?: THREE.Object3D }, boolean][] = []; CRIT.forEach((n, i) => { all.push([n, this.crit[i], false], [n + '-hit', this.crit[i], true]); }); for (const n of ['bee', 'spider', 'frog']) { this.sp3[n] = {}; all.push([n + '3', this.sp3[n], false], [n + '3-hit', this.sp3[n], true]); }
+    all.forEach(([file, slot, hit]) => { new GLTFLoader().load(`plunge/${file}.glb`, (g) => {
+      const o = g.scene, b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), h = Math.max(b.max.y - b.min.y, (b.max.x - b.min.x) * 0.8);
+      o.position.sub(c); const w = new THREE.Group(); w.add(o); w.scale.setScalar(1.75 / h);
+      o.traverse((m) => { const mm = (m as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (mm) { mm.metalness = 0; mm.roughness = 0.75; mm.metalnessMap = null; mm.roughnessMap = null; } });
+      const top = new THREE.Group(); top.add(w); if (hit) slot.hit = top; else { slot.calm = top; top.userData.face = FACE[file]; }
+    }, undefined, () => { /* no such model yet: the flat picture stands in */ }); });
+  }
+  /** swap the flat picture for a live 3D creature */
+  private giveBody(k: Thing, c: { calm?: THREE.Object3D; hit?: THREE.Object3D } | undefined, sc = 1, gold = false) {
+    if (!c || !c.calm) return false;
+    (k.m.material as THREE.Material).visible = false; k.body = new THREE.Group(); k.sc = sc;
+    const a = c.calm.clone(); a.name = 'calm'; k.body.add(a);
+    const lm = c.calm.userData.face as FaceLm | undefined;
+    if (lm && !gold) {   // this one's own copy of the skin, with eyes and a mouth that move
+      const u = { uE: { value: [0, 1, 2].map((i) => new THREE.Vector4(...(lm.eyes[i] || [0, 0, 0, 0]) as [number, number, number, number])) }, uM: { value: new THREE.Vector3(lm.mouth[0], lm.mouth[1], lm.mouth[2]) }, uMR: { value: new THREE.Vector2(lm.mouth[3], lm.mouth[4]) }, uBlink: { value: new THREE.Vector3() }, uBulge: { value: 0 }, uJaw: { value: 0 } };
+      a.traverse((m) => { const me = m as THREE.Mesh; if (!me.isMesh) return; const mm = (me.material as THREE.Material).clone(); mm.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, u); sh.vertexShader = 'uniform vec4 uE[3]; uniform vec3 uM; uniform vec2 uMR; uniform vec3 uBlink; uniform float uBulge; uniform float uJaw;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + FACE_GLSL); }; mm.customProgramCacheKey = () => 'face'; me.material = mm; (k.mats ??= []).push(mm as THREE.MeshStandardMaterial); });
+      k.face = u; k.blT = 0.6 + Math.random() * 2.5; k.talkT = 2 + Math.random() * 4;
+    } if (c.hit) { const h = c.hit.clone(); h.name = 'hit'; h.visible = false; k.body.add(h); }
+    { const ct = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({ map: this.fogT, color: 0x14122a, transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false })); ct.name = 'contact'; ct.visible = false; ct.position.z = 0.02; ct.renderOrder = 3; k.m.add(ct); }   // where it touches the glass: a soft dark print, so it sits on it
+    if (gold) k.body.traverse((m) => { if ((m as THREE.Mesh).isMesh) (m as THREE.Mesh).material = this.goldM; });
+    k.m.add(k.body); k.m.rotation.z = 0; return true;
+  }
+  /** soft-body life for a 3D creature: tumbles in, squashes on the glass, jiggles, breathes, watches Dad, leans in a swerve */
+  private bodyStep(k: Thing, dt: number, flying: boolean) {
+    const b = k.body!, calm = b.getObjectByName('calm')!, hit = b.getObjectByName('hit');
+    const face = (h: boolean) => { if (hit) { hit.visible = h; calm.visible = !h; } };
+    const sc = k.sc || 1;
+    if (k.face) {
+      const f = k.face, t0 = k.born - (k.fly || 0), near = this.phase === 'jump' && !this.popJ && Math.hypot(this.jump.cx - k.x, this.jump.cy - k.y) < 1.1;
+      const hailOn = this.hl.phase === 'warn' && this.hl.dots.some((d) => Math.hypot(d.x - k.x, d.y - k.y) < d.r + 0.4), fright = near || hailOn || (k.sp === 'bee' && (k.tm || 0) > 1.8);
+      // eyes: a blink every few seconds, crossed winks while dizzy, wide when scared
+      k.blT = (k.blT ?? 2) - dt; let bl = 0; if (k.blT < 0.14) bl = Math.sin(Math.max(0, k.blT) / 0.14 * Math.PI); if (k.blT <= 0) k.blT = (Math.random() < 0.25 ? 0.32 : 1.6 + Math.random() * 3.4);
+      if (!flying && t0 > 0.95 && t0 < 2.6) f.uBlink.value.set(Math.max(0, Math.sin(t0 * 11)), Math.max(0, -Math.sin(t0 * 11)), Math.max(0, Math.sin(t0 * 7)));
+      else if (k.sp === 'frog' || k.sp === 'bee') f.uBlink.value.setScalar(Math.max(bl, fright ? 0 : 0.25));   // heavy lids
+      else f.uBlink.value.setScalar(fright || flying ? 0 : bl);
+      f.uBulge.value += ((flying ? 0.9 : fright ? 1 : 0.06 * Math.sin(k.born * 2.3)) - f.uBulge.value) * Math.min(1, dt * 14);
+      // mouth: screams on the way in, chatters when the cup is coming, mutters now and then
+      k.talkT = (k.talkT ?? 3) - dt; if (k.talkT < -0.9) k.talkT = 2.5 + Math.random() * 5;
+      const jaw = flying ? 0.85 + 0.25 * Math.sin(k.born * 30) : fright ? 0.3 + 0.9 * Math.abs(Math.sin(k.born * 26)) : k.tongue?.visible ? 1.2 : Math.min(1, Math.abs(k.jv || 0) * 0.12) + (k.talkT < 0 ? 0.75 * Math.abs(Math.sin(k.born * 15)) : 0.12 + 0.1 * Math.sin(k.born * 3.1));
+      f.uJaw.value += (jaw - f.uJaw.value) * Math.min(1, dt * 22);
+    }
+    if (flying) { b.rotation.set(-0.85 + Math.sin(k.born * 19) * 0.07, 0, Math.sin(k.born * 13) * 0.12); b.scale.set(sc * 0.92, sc * 1.12, sc); face(false); return; }   // feet first, legs out in front
+    const t = k.born - (k.fly || 0);
+    if (t - dt <= 0) {
+      // WHAM. Everything stops for a beat, the glass rings, stars fly
+      k.thud = false; k.jx = 0; k.jv = (Math.random() - 0.5) * 10; this.hitStop = Math.max(this.hitStop, 0.07); this.shake = Math.max(this.shake, 0.22); this.camPunch = Math.max(this.camPunch, 0.8);
+      this.host.audio.tone('sine', 150, 48, 0.16, 0.6); this.host.audio.thonk(); this.host.vibrate(30); this.stars(k.x, k.y);
+      for (let i = 0; i < 2; i++) this.addMark('wave', k.x, k.y);
+      if (k.boss) this.bossSlam(k);
+    }
+    // flat against the glass with the smashed face, then he peels back, slides a little and comes round
+    const feet = t < 0.11, flat = t < 0.45, s = feet ? 0 : flat ? 1 : 0.55 * Math.exp(-(t - 0.45) * 4.2) * Math.cos((t - 0.45) * 19), br = 1 + 0.035 * Math.sin(k.born * 3.1);
+    face(!feet && t < 0.95);
+    if (!feet && !k.thud) { k.thud = true; this.shake = Math.max(this.shake, 0.12); this.host.audio.tone('sine', 220, 70, 0.1, 0.4); this.addMark('wave', k.x, k.y); }   // feet, then face
+    b.scale.set((1 + 0.5 * s) * br * sc, (1 + 0.5 * s) / br * sc, Math.max(0.22, 1 - 0.78 * s) * sc); if (k.off) face(true);
+    if (t > 0.38 && t < 1.2 && !k.sp) { k.y -= dt * 0.9 * (1 - (t - 0.38) / 0.82); if (Math.floor(t * 14) !== Math.floor((t - dt) * 14) && t < 0.9) this.host.audio.rubberSqueak(0.25); }   // squeaks down the glass
+    k.jv = (k.jv || 0) + (-(k.jx || 0) * 90 - (k.jv || 0) * 7 - this.swG() * 60) * dt; k.jx = (k.jx || 0) + k.jv * dt;
+    const j = this.jump, scared = this.phase === 'jump' && !this.popJ && Math.hypot(j.cx - k.x, j.cy - k.y) < 1.1; if (scared) face(true);
+    const dizzy = t < 2 ? Math.sin(t * 9) * 0.25 * (1 - t / 2) : 0;
+    const lx = t < 0.95 ? 0 : THREE.MathUtils.clamp((this.x - k.x) * 0.22, -0.7, 0.7) + dizzy, ly = t < 0.95 ? 0 : THREE.MathUtils.clamp(-(this.y + 1 - k.y) * 0.12, -0.4, 0.4), e = Math.min(1, dt * 5);
+    b.rotation.y += (lx - b.rotation.y) * e; b.rotation.x += (ly - b.rotation.x) * e;
+    b.rotation.z = (k.jx || 0) * 0.6 + Math.sin(k.born * 1.7) * 0.05 + dizzy * 0.5 + (scared ? Math.sin(k.born * 70) * 0.22 : 0);
+    b.position.set((k.jx || 0) * 0.22, -Math.abs(k.jx || 0) * 0.05 + (scared ? 0.08 : 0), k.boss !== undefined ? -3.4 : 0.35);
+    if (feet) { const u = t / 0.11, q = Math.sin(u * Math.PI); b.scale.set(sc * (1 + 0.38 * q), sc * (1 - 0.42 * q), sc); b.rotation.set(-0.85 * (1 - u) + 0.3 * u, 0, 0); b.position.y -= 0.36 * q * sc; }   // the legs take it first   // the big one sits behind Dad, so Dad is seen on his face
+    this.lifeStep(k, dt, t);
+    if (k.sp === 'frog') { b.rotation.y *= 0.3; b.rotation.x *= 0.3; }   // flat on the glass: he only turns his head a little
+    const ct = k.m.getObjectByName('contact'); if (ct) { ct.visible = !k.off; ct.scale.set(sc * (k.sp === 'frog' ? 1.15 : 0.82) * (b.scale.x / sc), sc * (k.sp === 'frog' ? 0.78 : 0.7) * (b.scale.y / sc), 1); ct.position.x = b.position.x; }
+  }
+  // ---- the bugs are alive: they see what happens around them and take it personally ----
+  private bodies() { return this.things.filter((k) => k.body && k.kind === 'small' && this.live(k) && k.boss === undefined); }
+  private feel(k: Thing, mood: Mood, secs: number, lx?: number, ly?: number) {
+    if (k.mad && mood !== 'mad') return;   // a hothead stays hot
+    k.mood = mood; k.moodT = secs; k.lx = lx; k.ly = ly;
+  }
+  /** a little symbol over its head, comic-strip style */
+  private emote(k: Thing, txt: string) { if ((k.emo ?? -9) > this.time || this.emoT > this.time) return; k.emo = this.time + 2.5; this.emoT = this.time + 0.35; this.pop(k.x, k.y + 1.15, txt, txt === '#@!' ? 'e r' : 'e'); }
+  private emoT = 0;
+  /** one of them just got plunged: everybody near it saw */
+  private witness(x: number, y: number) {
+    let said = false;
+    for (const k of this.bodies()) {
+      const d = Math.hypot(k.x - x, k.y - y); if (d > 3 || d < 0.05) continue;
+      const p = PERS[k.ci ?? 0];
+      if (p === 'hot') { if (d < 2.7) this.anger(k, x, y); continue; }
+      if (p === 'puffer') { this.feel(k, 'gasp', 0.8, x, y); continue; }
+      this.feel(k, 'gasp', 0.9 + Math.random() * 0.4, x, y);
+      if (!said && Math.random() < 0.55) { this.emote(k, '!'); said = true; }
+      const a = Math.atan2(k.y - y, k.x - x);
+      if (p === 'flit' && d < 2.4) { k.scx = Math.cos(a) * 11; k.scy = Math.sin(a) * 8; }   // flutters off to a new spot
+      else if (p !== 'tough') { k.scx = Math.cos(a) * 3.2; k.scy = Math.sin(a) * 2; }        // scoots away from the mess
+    }
+  }
+  private anger(k: Thing, x: number, y: number) {
+    if (k.mad) return; k.mad = true; k.fuse = 1.6; k.mood = 'mad'; k.moodT = 99; k.lx = x; k.ly = y; this.emote(k, '#@!');
+    this.host.audio.tone('sawtooth', 110, 190, 0.4, 0.13); this.host.audio.tone('square', 70, 60, 0.3, 0.08);
+    if (!this.sy.hotSaid) { this.sy.hotSaid = true; this.say('He took that personally.', 1.8); }
+  }
+  /** Dad came off the glass: funniest thing they have ever seen */
+  private laugh() {
+    let n = 0;
+    for (const k of this.bodies()) { if (k.mad) continue; this.feel(k, 'laugh', 1.2 + Math.random() * 0.6, this.x, this.y); if (n++ === 0) this.emote(k, 'HA!'); }
+    if (n) for (let i = 0; i < 5; i++) this.host.audio.tone('square', 760 + (i % 2) * 140, 820 + (i % 2) * 160, 0.05, 0.035, 0.15 + i * 0.09);
+  }
+  /** a bug that got a fright moves off */
+  private scootStep(k: Thing, dt: number) {
+    if (!k.scx && !k.scy) return;
+    const yLo = -this.gh + L + 0.9 + this.dashH, yHi = this.gh - 1.9;
+    k.x = THREE.MathUtils.clamp(k.x + (k.scx || 0) * dt, -this.gw + 0.9, this.gw - 0.9); k.y = THREE.MathUtils.clamp(k.y + (k.scy || 0) * dt, yLo, yHi);
+    const f = Math.exp(-dt * 4.5); k.scx = (k.scx || 0) * f; k.scy = (k.scy || 0) * f;
+    if (Math.hypot(k.scx, k.scy) < 0.08) { k.scx = 0; k.scy = 0; }
+  }
+  /** moods, looks, chatting with the one next door, the puffer swelling, the hothead going red */
+  private lifeStep(k: Thing, dt: number, t: number) {
+    const b = k.body!, f = k.face, sc = k.sc || 1;
+    if (k.moodT !== undefined) { k.moodT -= dt; if (k.moodT <= 0) { k.mood = undefined; k.moodT = undefined; } }
+    if (t < 0.95 || k.off) return;
+    const s = this.sy, T = k.born; let m = k.mood, lx = k.lx, ly = k.ly;
+    if (!m && s.bossPh === 'shadow' && k.boss === undefined) { m = 'cower'; lx = s.tx; ly = s.ty; }   // everybody watches the big shadow
+    let pal: Thing | undefined;
+    if (!m && k.boss === undefined) { let bd = 2.4; for (const o of this.things) if (o !== k && o.body && o.kind === 'small' && o.boss === undefined && this.live(o) && !o.mood) { const d = Math.hypot(o.x - k.x, o.y - k.y); if (d < bd) { bd = d; pal = o; } } }
+    const slip = !m && this.phase === 'hang' && this.grip / this.gripMax > 0.68 && Math.hypot(this.ax - k.x, this.ay - k.y) < 3.8;   // Dad is peeling off: they lean in to watch
+    if (m && lx !== undefined && ly !== undefined) this.lookAt(b, k, lx, ly, dt); else if (slip) this.lookAt(b, k, this.x, this.y + 1.2, dt); else if (pal) this.lookAt(b, k, pal.x, pal.y, dt);
+    if (Math.hypot(k.scx || 0, k.scy || 0) > 0.3) { b.rotation.z += Math.sin(T * 34) * 0.2; b.position.y += Math.abs(Math.sin(T * 34)) * 0.14 * sc; }   // little legs going
+    let jaw = -1, bulge = -1, blink = -1;
+    if (m === 'gasp') { jaw = 1.15; bulge = 1.15; blink = 0; b.rotation.z += Math.sin(T * 60) * 0.07; b.scale.y *= 1.08; }
+    else if (m === 'cower') { bulge = 1; blink = 0; jaw = 0.25 + 0.4 * Math.abs(Math.sin(T * 30)); b.scale.y *= 0.84; b.scale.x *= 1.07; b.rotation.z += Math.sin(T * 55) * 0.05; }
+    else if (m === 'laugh') { jaw = 0.3 + 0.95 * Math.abs(Math.sin(T * 17)); blink = 0.8; b.position.y += Math.abs(Math.sin(T * 17)) * 0.18 * sc; b.rotation.z += Math.sin(T * 8.5) * 0.18; b.scale.y *= 1 + 0.07 * Math.sin(T * 34); }
+    else if (m === 'ooh') { bulge = 0.85; jaw = 0.6; blink = 0; }
+    else if (m === 'slimed') { blink = 0.65; jaw = 0.2; b.rotation.z += Math.sin(T * 3) * 0.1; b.scale.y *= 0.95; }
+    else if (m === 'mad') { bulge = 0.15; blink = 0.5; jaw = 0.05 + 0.18 * Math.abs(Math.sin(T * 40)); b.rotation.z += Math.sin(T * 70) * 0.07 * (1 + 2 * (1.6 - Math.max(0, k.fuse ?? 0))); b.scale.multiplyScalar(1 + 0.06 * Math.sin(T * 22)); if (k.dart) b.rotation.z = T * 24; }
+    else if (slip) { jaw = 0.7; bulge = 0.6; blink = 0; }
+    else if (pal) { const me = (Math.floor(T / 1.3) + (k.ci ?? 0) + Math.round(k.x)) % 2 === 0; jaw = me ? 0.2 + 0.6 * Math.abs(Math.sin(T * 13)) : 0.12; if (me) b.rotation.z += Math.sin(T * 6) * 0.06; }
+    if (k.swell !== undefined) {   // the puffer: swells up, goes red, shakes before it goes
+      const w = k.swell; b.scale.multiplyScalar(1 + 0.8 * w * w); if (w > 0.7) { const q = (w - 0.7) / 0.3; b.rotation.z += Math.sin(T * 50) * 0.14 * q; b.position.x += Math.sin(T * 63) * 0.06 * q; }
+      bulge = Math.max(bulge, w); if (w > 0.75) jaw = Math.max(jaw, 0.85);
+    }
+    if ((k.flat ?? 0) > 0) { k.flat! -= dt; const u = Math.max(0, 1 - k.flat! / 0.5); b.scale.y *= 0.22 + 0.78 * Math.min(1, u * u); b.scale.x *= 1 + 0.5 * (1 - u); blink = 1; jaw = 0; }   // the wiper went over: flat, then pops back
+    const red = k.mad ? 0.4 + 0.35 * Math.abs(Math.sin(T * 9)) : k.swell !== undefined && k.swell > 0.5 ? (k.swell - 0.5) * 1.5 * (0.6 + 0.4 * Math.abs(Math.sin(T * 12))) : 0;
+    if (k.mats) for (const mm of k.mats) { if (!mm.emissive) continue; if (red > 0.01) mm.emissive.setRGB(red, red * 0.06, red * 0.03); else if (mm.emissive.r > 0) mm.emissive.setRGB(0, 0, 0); }
+    if (f) { if (jaw >= 0) f.uJaw.value += (jaw - f.uJaw.value) * Math.min(1, dt * 24); if (bulge >= 0) f.uBulge.value += (bulge - f.uBulge.value) * Math.min(1, dt * 16); if (blink >= 0) f.uBlink.value.setScalar(blink); }
+  }
+  private lookAt(b: THREE.Object3D, k: Thing, x: number, y: number, dt: number) {
+    const lx = THREE.MathUtils.clamp((x - k.x) * 0.3, -0.85, 0.85), ly = THREE.MathUtils.clamp(-(y - k.y) * 0.16, -0.45, 0.45), e = Math.min(1, dt * 10);
+    b.rotation.y += (lx - b.rotation.y) * e; b.rotation.x += (ly - b.rotation.x) * e;
+  }
+  // ---- the puffer: it swells. Plunge it and it pops everything inside its ring. Wait too long and it pops by itself ----
+  private puffT: THREE.Texture | null = null; private puffNext = 0;
+  private makePuffer(k: Thing) {
+    k.swell = 0;
+    this.puffT ??= canvasTex(256, 256, (g) => { g.clearRect(0, 0, 256, 256); const gr = g.createRadialGradient(128, 128, 60, 128, 128, 124); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(255,255,255,.22)'); g.fillStyle = gr; g.beginPath(); g.arc(128, 128, 122, 0, 6.283); g.fill(); g.setLineDash([22, 14]); g.lineWidth = 12; g.strokeStyle = 'rgba(20,18,42,.7)'; g.beginPath(); g.arc(128, 128, 118, 0, 6.283); g.stroke(); g.lineWidth = 7; g.strokeStyle = '#fff'; g.stroke(); });
+    const r = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: this.puffT, transparent: true, opacity: 0, depthWrite: false, depthTest: false, toneMapped: false }));
+    r.renderOrder = 3; r.position.z = -0.01; r.visible = false; k.m.add(r); k.ring = r;
+  }
+  private puffStep(k: Thing, dt: number) {
+    const ring = k.ring!, t = k.born - (k.fly || 0), play = this.phase === 'hang' || this.phase === 'jump' || this.phase === 'fall';
+    if (!this.live(k) || t < 0.5) { ring.visible = false; return; }
+    if (play && !this.result) k.swell = Math.min(1, k.swell! + dt / (LEVELS[this.lv].story ? PUFFT + 1.5 : PUFFT));
+    const w = k.swell!, r = puffR(w); ring.visible = true; ring.scale.setScalar(r * (1 + 0.025 * Math.sin(k.born * (w > 0.8 ? 30 : 8)))); ring.rotation.z += dt * (0.5 + w);
+    const mt = ring.material as THREE.MeshBasicMaterial; mt.opacity = Math.min(1, (t - 0.5) * 3) * (0.6 + 0.4 * w); mt.color.setRGB(1, 1 - 0.7 * w, 1 - 0.78 * w);
+    for (const o of this.bodies()) if (o !== k && !o.mood && Math.hypot(o.x - k.x, o.y - k.y) < r) this.feel(o, 'cower', 0.3, k.x, k.y);   // the ones inside know
+    if (w > 0.66 && play) { const per = w > 0.9 ? 0.16 : 0.34; if (Math.floor(k.born / per) !== Math.floor((k.born - dt) / per)) this.host.audio.tone('square', 800 + 600 * w, 800 + 600 * w, 0.04, 0.06); }   // tick tick tick
+    if (w >= 1 && play && !this.result) this.puffBlow(k);
+  }
+  /** how many are inside its ring right now */
+  private crowd(k: Thing) { const r = puffR(k.swell ?? 0); let n = 0; for (const o of this.things) if (o !== k && o.kind === 'small' && this.live(o) && Math.hypot(o.x - k.x, o.y - k.y) < r) n++; return n; }
+  private bq: { k: Thing; t: number }[] = []; private popN = 0; private popX = 0; private popY = 0;
+  /** plunged: it pops, and everything in its ring goes with it, nearest first */
+  private puffPop(k: Thing) {
+    const r = puffR(k.swell ?? 0); k.swell = undefined; if (k.ring) k.ring.visible = false; this.puffNext = this.time + 3.5 + Math.random() * 3;
+    if (!this.popN) { this.popX = k.x; this.popY = k.y; } this.popN++;
+    const vs = this.things.filter((o) => o !== k && o.kind === 'small' && this.live(o) && !this.bq.some((q) => q.k === o) && Math.hypot(o.x - k.x, o.y - k.y) < r + 0.25).sort((a, b) => Math.hypot(a.x - k.x, a.y - k.y) - Math.hypot(b.x - k.x, b.y - k.y));
+    vs.forEach((o, i) => this.bq.push({ k: o, t: 0.09 + i * 0.075 }));
+    this.guts(k.x, k.y, k.col ?? GOO[PUFF], 26); this.shake = Math.max(this.shake, 0.5); this.camPunch = Math.max(this.camPunch, 2); this.hitStop = Math.max(this.hitStop, 0.09);
+    this.host.audio.tone('sine', 130, 38, 0.55, 0.85); this.host.audio.pop(); this.host.vibrate(60);
+    for (let i = 0; i < 3; i++) this.addMark('wave', k.x + (i - 1) * 0.4, k.y);
+    this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on');
+  }
+  private blastStep(dt: number) {
+    for (let i = this.bq.length - 1; i >= 0; i--) { const q = this.bq[i]; q.t -= dt; if (q.t <= 0) { this.bq.splice(i, 1); this.blastHit(q.k); } }
+    if (!this.bq.length && this.popN) {
+      const n = this.popN; this.popN = 0; this.sy.big = Math.max(this.sy.big, n);
+      if (n >= 3) { this.pop(0, this.popY + 1.6, `BIG POP x${n}!`, 'g'); this.host.audio.magic(); if (n >= 4) this.notes.add('pop'); if (n >= 4 && !this.sy.popSaid) { this.sy.popSaid = true; this.say(['Physics.', 'Group rate.', 'Everybody out.'][Math.floor(Math.random() * 3)], 1.6); } }
+      this.goalText();
+    }
+  }
+  private blastHit(o: Thing) {
+    if (this.result || o.pop !== undefined) return;
+    if (o.boss !== undefined) { if (this.live(o)) { this.popN++; this.bossHit(o); } return; }   // the puffer next to the boss counts as a hit on him
+    if (!this.live(o)) return;
+    const v = LEVELS[this.lv], bossOn = !!v.boss && this.sy.bossPh !== 'none';
+    o.pop = 0; this.score++; this.popN++; this.addBugCoin(o.x, o.y, o.gold ? 5 : 1); if (!bossOn) this.got++;
+    if (o.sp) this.got += 2;
+    if (o.mad) this.got++;
+    if (o.gold) { this.sy.gold++; this.banner('GOLDEN BUG', `${this.sy.gold} OF 3`, 1.3); }
+    if (v.boss && !bossOn) this.got = Math.min(this.got, v.need - v.boss.hp);
+    if (o.swell !== undefined) this.puffPop(o);   // another puffer in the ring goes too
+    else this.leaveSplat(o.x, o.y, o.col);
+    this.host.audio.squish(1 + Math.min(10, this.popN) * 0.1); this.host.vibrate(15);
+    this.pop(o.x, o.y + 0.5, `x${this.popN}`, 'c');
+    this.witness(o.x, o.y);
+    if (v.hail && this.got >= v.need) { const h = this.hl; if (!h.fin) { h.fin = 1; if (h.phase === 'calm') { h.t = 0; h.gap = 0.9; } } }
+  }
+  /** nobody plunged it in time: it blows on its own. Goo everywhere, no points, and if he is inside the ring he goes too */
+  private puffBlow(k: Thing) {
+    const r = puffR(1); k.swell = undefined; if (k.ring) k.ring.visible = false; k.pop = 0; this.puffNext = this.time + 4 + Math.random() * 3;
+    this.guts(k.x, k.y, k.col ?? GOO[PUFF], 34); this.shake = 0.5; this.camPunch = 1.6; this.host.audio.tone('sine', 110, 34, 0.6, 0.85); this.host.audio.smoosh(); this.host.audio.pop(); this.host.vibrate(70);
+    this.leaveSplat(k.x, k.y, k.col); for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + Math.random(); this.leaveSplat(THREE.MathUtils.clamp(k.x + Math.cos(a) * r * 0.55, -this.gw + 0.8, this.gw - 0.8), k.y + Math.sin(a) * r * 0.5, k.col); }
+    for (const o of this.bodies()) if (Math.hypot(o.x - k.x, o.y - k.y) < r) { if (PERS[o.ci ?? 0] === 'hot') this.anger(o, k.x, k.y); else this.feel(o, 'slimed', 2.2); }
+    this.pop(k.x, k.y + 0.8, 'TOO LATE!', '');
+    const cx = this.ax + Math.sin(this.th) * L * 0.6, cy = this.ay - Math.cos(this.th) * L * 0.6;
+    if (this.phase === 'hang' && (Math.hypot(this.ax - k.x, this.ay - k.y) < r || Math.hypot(cx - k.x, cy - k.y) < r)) this.knock('I’m covered in something.', Math.sign(this.ax - k.x || 1) * 6, 'puff');
+    else if (!this.sy.blewSaid) { this.sy.blewSaid = true; this.carSay('MOM', 'What was that.', 'Pressure.', 2.6); }
+  }
+  /** a hothead you made mad: it shakes, goes red, then comes straight at him */
+  private hotStep(k: Thing, dt: number): boolean {
+    const play = this.phase === 'hang' || this.phase === 'jump' || this.phase === 'fall'; if (!play || this.result) return false;
+    const cx = this.ax + Math.sin(this.th) * L * 0.6, cy = this.ay - Math.cos(this.th) * L * 0.6;
+    if (k.dart) {
+      k.x += k.dart.x * dt; k.y += k.dart.y * dt;
+      if (this.phase === 'hang' && this.t > 0.03 && (Math.hypot(k.x - cx, k.y - cy) < 0.8 || Math.hypot(k.x - this.ax, k.y - this.ay) < 0.7)) { this.knock('Right in the flannel.', Math.sign(k.dart.x || 1) * 5, 'hot'); k.dart.y = -9; }
+      return Math.abs(k.x) > this.gw + 2.5 || Math.abs(k.y) > this.gh + 2.5;
+    }
+    k.fuse = (k.fuse ?? 1.6) - dt; k.lx = this.phase === 'hang' ? this.ax : this.x; k.ly = this.phase === 'hang' ? this.ay : this.y + L;
+    if (Math.floor(k.fuse * 6) !== Math.floor((k.fuse + dt) * 6)) this.host.audio.tone('sawtooth', 150, 170, 0.06, 0.05);
+    if (k.fuse <= 0) {
+      const tx = this.phase === 'hang' ? cx : this.x, ty = this.phase === 'hang' ? cy : this.y + 1, d = Math.hypot(tx - k.x, ty - k.y) || 1;
+      k.dart = { x: (tx - k.x) / d * 11, y: (ty - k.y) / d * 11 }; this.host.audio.tone('sawtooth', 200, 520, 0.3, 0.14); this.host.audio.whoosh();
+    }
+    return false;
+  }
+  /** little stars knocked out of it */
+  private starT: THREE.Texture | null = null; private starsL: { m: THREE.Mesh; vx: number; vy: number; t: number }[] = [];
+  private stars(x: number, y: number) {
+    this.starT ??= canvasTex(64, 64, (g) => { g.clearRect(0, 0, 64, 64); g.fillStyle = '#ffe14a'; g.strokeStyle = '#14122a'; g.lineWidth = 4; g.lineJoin = 'round'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 - 1.57, r = i % 2 ? 12 : 28; g.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r); } g.closePath(); g.stroke(); g.fill(); });
+    for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + Math.random(), m = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), new THREE.MeshBasicMaterial({ map: this.starT, transparent: true, depthWrite: false, depthTest: false, toneMapped: false })); m.position.set(x, y, GZ + 0.5); m.renderOrder = 8; this.layer.add(m); this.starsL.push({ m, vx: Math.cos(a) * 5, vy: Math.sin(a) * 5 + 2, t: 0 }); }
+  }
+  private starStep(dt: number) {
+    for (let i = this.starsL.length - 1; i >= 0; i--) { const s = this.starsL[i]; s.t += dt; s.vy -= 14 * dt; s.m.position.x += s.vx * dt; s.m.position.y += s.vy * dt; s.m.rotation.z += dt * 9; (s.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - s.t / 0.6); if (s.t > 0.6) { this.layer.remove(s.m); this.starsL.splice(i, 1); } }
+  }
+  private toxT: THREE.Texture | null = null; private spT: Record<string, THREE.Texture> = {}; private webT: THREE.Texture | null = null; private stuckT = 0;
+  /** a bug (or a blob of goo) comes out of the distance and hits the windshield, and stays there */
+  private addBug(quiet = false, tox = false, sp: Thing['sp'] = undefined, o: { at?: { x: number; y: number }; ci?: number; sc?: number; gold?: boolean; aim?: boolean; slot?: { calm?: THREE.Object3D; hit?: THREE.Object3D }; col?: number } = {}): Thing | undefined {
+    if (o.aim && !o.at && this.phase === 'hang') o.at = { x: THREE.MathUtils.clamp(this.ax + (Math.random() - 0.5) * 0.5, -this.gw + 0.9, this.gw - 0.9), y: this.ay - 0.35 };   // this one is coming for him
+    const x0 = this.gw - 0.9, yLo = -this.gh + L + 0.9 + this.dashH, yHi = this.gh - 1.9;
+    const pf = !o.at && !sp && !tox && o.ci === undefined ? this.things.find((k) => k.swell !== undefined && this.live(k)) : undefined, near = !!pf && Math.random() < 0.55;
+    for (let n = 0; n < 16; n++) {
+      let x = o.at ? o.at.x : (Math.random() * 2 - 1) * x0, y = o.at ? o.at.y : yLo + Math.random() * (yHi - yLo);
+      if (near && pf) { const a = Math.random() * 6.283, d = 1.25 + Math.random() * (puffR(Math.max(0.3, pf.swell ?? 0)) - 1.4); x = THREE.MathUtils.clamp(pf.x + Math.cos(a) * d, -x0, x0); y = THREE.MathUtils.clamp(pf.y + Math.sin(a) * d, yLo, yHi); }
+      if (!o.at && (Math.hypot(x - this.ax, y - this.ay) < 1.6 || Math.hypot(x - this.x, y - this.y) < 1.2)) continue;
+      if (!o.at && this.things.some((k) => (k.kind === 'small' || k.kind === 'tox') && Math.hypot(k.x - x, k.y - y) < (k.kind === 'tox' ? 1.1 : near ? 1.15 : 1.8))) continue;
+      const pic = this.nIcon++ % SMALL;
+      if (sp === 'frog') { const side = Math.random() < 0.5 ? -1 : 1; this.addThing('small', side * (this.gw - 1.3), 1.9, 1.9, this.spT.frog); const f = this.things[this.things.length - 1]; f.side = side; f.x = side * (this.gw - 1.3); }
+      else if (tox) this.addThing('tox', x, 1.9, 1.9, this.toxT!); else this.addThing('small', x, sp ? 1.85 : 1.7, sp ? 1.85 : 1.7, sp ? this.spT[sp] : this.smallT[pic]);
+      const k = this.things[this.things.length - 1]; k.y = y; k.v = 0; k.m.position.y = y; if (!tox && !sp) k.m.rotation.z = (Math.random() - 0.5) * 0.7; k.sp = sp; k.tm = 0;
+      if (sp === 'spider') { const w = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 3.5), new THREE.MeshBasicMaterial({ map: this.webT, transparent: true, depthWrite: false, toneMapped: false })); w.position.z = -0.01; w.renderOrder = 3; k.m.add(w); }
+      if (quiet) k.born = 1; else {
+        k.fly = o.aim ? FLYT + 0.3 : FLYT; k.aim = o.aim; k.m.position.set(0, 0.4, -46);
+        const sh = new THREE.Mesh(this.shG ??= new THREE.RingGeometry(0.62, 0.86, 36), new THREE.MeshBasicMaterial({ color: o.aim ? 0xff3b2a : 0x14122a, transparent: true, opacity: 0.3, depthWrite: false, depthTest: false, toneMapped: false })); sh.position.set(x, y, GZ + 0.004); sh.renderOrder = 3; this.layer.add(sh); k.sh = sh;
+      }
+      if (!tox && !sp && o.slot) { k.col = o.col; this.giveBody(k, o.slot, o.sc ?? 1); }
+      else if (!tox && !sp) {
+        const ros = LEVELS[this.lv].crit ?? [0, 1, 2, 3], c0 = o.ci ?? ros[pic % ros.length], ci = this.crit[c0].calm ? c0 : 0; k.col = GOO[ci]; k.ci = ci;
+        if (ci === PUFF && !o.gold && o.sc === undefined) this.makePuffer(k);
+        if (!this.giveBody(k, this.crit[ci], o.sc ?? 1, o.gold) && o.gold) (k.m.material as THREE.MeshBasicMaterial).color.set(0xffd23c);
+        if (!quiet && !o.gold && o.sc === undefined && !this.save.seen.includes(ci)) { this.save.seen.push(ci); store(this.save); k.nw = ci; }   // first time this kind has ever shown up
+      }
+      else if (sp) { k.col = SPGOO[sp]; if (this.sp3[sp]) this.giveBody(k, this.sp3[sp], sp === 'frog' ? 1.0 : 1.05); }
+      return k;
+    }
+    return undefined;
+  }
+  private goalText() {
+    const n = this.bugs(), g = this.ui.goal;
+    if (LEVELS[this.lv].boss && this.sy.bossPh !== 'none') { const bs = LEVELS[this.lv].boss!; g.classList.remove('bad'); g.classList.add('near'); g.textContent = this.sy.bossHp > 0 ? `${bs.name}: ${this.sy.bossHp} TO GO` : bs.bye; this.hudDraw(); return; }
+    if (this.joe > 0) { g.classList.remove('bad'); g.classList.add('near'); g.textContent = `COFFEE! ${Math.ceil(this.joe)}`; this.hudDraw(); return; }
+    g.classList.toggle('bad', n >= MAXB - 3);
+    const left = LEVELS[this.lv].need - this.got - (LEVELS[this.lv].boss?.hp ?? 0); g.classList.toggle('near', left <= 5 && left > 0 && n < MAXB - 3);
+    g.textContent = n >= MAXB - 3 ? 'CAN’T SEE THE ROAD!' : left <= 5 && left > 0 ? `${left} TO GO!` : LEVELS[this.lv].name;
+    this.hudDraw();
+  }
+  /** enough bugs off the glass: they pull in somewhere, the glass is clean for a second, then it is faster */
+  private hudDraw() {
+    const bar = this.ui.hud.querySelector('.bar') as HTMLElement, pr = this.got / LEVELS[this.lv].need;
+    if (this.got !== this.barGot) { this.barGot = this.got; bar.classList.remove('bump'); void bar.offsetWidth; bar.classList.add('bump'); }
+    bar.classList.toggle('hot', pr >= 0.7);
+    const v = LEVELS[this.lv]; (this.ui.hud.querySelector('i') as HTMLElement).style.width = `calc(${Math.min(100, this.got / v.need * 100)}% - 4px)`;
+    (this.ui.hud.querySelector('.lives') as HTMLElement).innerHTML = `<span class="pl${this.lives > 0 ? '' : ' gone'}"></span>` + '<span class="pl sp"></span>'.repeat(Math.min(3, this.save.spare)) + (this.save.spare > 3 ? ` +${this.save.spare - 3}` : '');
+    { const jar = this.ui.hud.querySelector('.jar') as HTMLElement, lo = Math.floor(this.save.bugs / 100) * 100, f = (this.save.bugs - lo) / 100, a = Math.min(1 - f, this.run / 100);
+      (jar.querySelector('i') as HTMLElement).style.height = `${f * 100}%`; const u = jar.querySelector('u') as HTMLElement; u.style.height = `${a * 100}%`; u.style.bottom = `${f * 100}%`;
+      (jar.querySelector('em') as HTMLElement).textContent = this.run ? `+${this.run}` : ''; }
+  }
+  private barGot = 0; private yumN = 0; private yumAt = 4; private yumI = Math.floor(Math.random() * 9);
+  private banner(small: string, big: string, secs = 1.6) { this.ui.stop.innerHTML = `<small>${small}</small>${big}`; this.ui.stop.classList.add('on'); this.stopT = secs; }
+  /** every bug is a coin: a hundred of them buys a spare plunger */
+  private addBugCoin(x?: number, y?: number, n = 1) { this.run += n; if (x !== undefined && y !== undefined) this.toJar(x, y, n); }
+  /** little blobs fly from the bug to the jar in the corner, so you can see where the bugs go */
+  private toJar(x: number, y: number, n: number) {
+    const jar = this.ui.hud.querySelector('.jar') as HTMLElement | null; if (!jar) return;
+    const p = this.scr(new THREE.Vector3(x, y, GZ)), r = this.el.getBoundingClientRect(), jr = jar.getBoundingClientRect();
+    for (let i = 0; i < Math.min(n, 6); i++) {
+      const e = document.createElement('i'); e.className = 'jb'; e.style.left = `${p.x - r.left}px`; e.style.top = `${p.y - r.top}px`;
+      e.style.setProperty('--dx', `${jr.left + jr.width / 2 - p.x + (Math.random() - 0.5) * 8}px`); e.style.setProperty('--dy', `${jr.top + jr.height * 0.6 - p.y}px`); e.style.animationDelay = `${i * 0.06}s`;
+      this.ui.pops.appendChild(e); setTimeout(() => { e.remove(); if (i === 0) { jar.classList.remove('gulp'); void jar.offsetWidth; jar.classList.add('gulp'); } }, 560 + i * 60);
+    }
+  }
+  /** the jar in a card: how full it is on the way to the next spare plunger */
+  private jarHTML(bugs: number, add: number, spilled = false) {
+    const lo = Math.floor(bugs / 100) * 100, f = (bugs - lo) / 100, a = spilled ? 0 : Math.min(f, add / 100);
+    return `<div class="bigjar${spilled ? ' spill' : ''}"><div class="gl"><i style="height:${Math.round((f - a) * 100)}%"></i><u style="height:${Math.round(a * 100)}%;bottom:${Math.round((f - a) * 100)}%"></u></div><div class="tx"><b>${spilled ? `${add} BUGS SPILLED` : add ? `+${add} BUGS IN THE JAR` : 'THE BUG JAR'}</b><small>${spilled ? 'ONLY A FINISHED STOP FILLS THE JAR' : `${bugs - lo} OF 100 · 100 BUGS = A SPARE PLUNGER`}</small></div></div>`;
+  }
+  private run = 0; private runSp = 0;
+  /** made it: the bugs from this run go in the jar. Every hundred buys a spare plunger */
+  private bank() { const b0 = Math.floor(this.save.bugs / 100); this.save.bugs += this.run; this.runSp = Math.floor(this.save.bugs / 100) - b0; this.save.spare += this.runSp; }
+  private puffCan(v: Level, boss = false) { return v.puff !== undefined && this.got >= v.puff && this.time > this.puffNext && this.bugs() < MAXB - 2 && !this.things.some((k) => k.swell !== undefined) && (!boss || Math.random() < 0.5); }
+  private addPuff() {
+    const k = this.addBug(false, false, undefined, { ci: PUFF }); if (!k) return; this.puffNext = this.time + 6;
+    if (!this.sy.puffSaid) { this.sy.puffSaid = true; if (this.lv === 0 || k.nw !== undefined) { this.carSay('KIDS', 'That one’s swelling.', 'Let it.', 3); this.chatT = Math.max(this.chatT, 9); } }
+  }
+  // ---- coffee: Mom slides it out under the wiper once a stop. Plunge it and for 8 seconds the cup never slips ----
+  private cupCan(v: Level) { const cap = v.need - (v.boss?.hp ?? 0); return !this.sy.cupOut && this.got >= cap * 0.4 && this.sy.bossPh === 'none' && !this.joe; }
+  private addCup() {
+    this.sy.cupOut = true;
+    this.cupT ??= canvasTex(192, 192, (g) => {
+      const gr = g.createRadialGradient(96, 100, 10, 96, 100, 94); gr.addColorStop(0, 'rgba(255,240,170,.95)'); gr.addColorStop(0.55, 'rgba(255,200,60,.55)'); gr.addColorStop(1, 'rgba(255,190,40,0)'); g.fillStyle = gr; g.fillRect(0, 0, 192, 192);
+      g.lineJoin = 'round'; g.lineWidth = 7; g.strokeStyle = '#14122a';
+      g.beginPath(); g.moveTo(58, 62); g.lineTo(134, 62); g.lineTo(126, 150); g.quadraticCurveTo(96, 160, 66, 150); g.closePath(); g.fillStyle = '#fbf8f0'; g.fill(); g.stroke();   // the paper cup
+      g.fillStyle = '#c8352f'; g.beginPath(); g.moveTo(62, 92); g.lineTo(130, 92); g.lineTo(127, 120); g.lineTo(65, 120); g.closePath(); g.fill(); g.stroke();   // the sleeve
+      g.fillStyle = '#fff'; g.font = '900 20px sans-serif'; g.textAlign = 'center'; g.fillText('JOE', 96, 113);
+      g.fillStyle = '#6b4a32'; g.beginPath(); g.ellipse(96, 60, 42, 10, 0, 0, 6.3); g.fill(); g.stroke();   // the lid
+      g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 5; for (const x of [80, 100, 118]) { g.beginPath(); g.moveTo(x, 44); g.bezierCurveTo(x - 10, 34, x + 10, 24, x, 12); g.stroke(); }   // steam
+    });
+    const x = (Math.random() < 0.5 ? -1 : 1) * (this.gw * 0.45);
+    this.addThing('cup', x, 2.1, 2.1, this.cupT); const k = this.things[this.things.length - 1]; k.v = 1.25; k.w = 1.6; k.h = 1.6;
+    this.host.audio.magic(); this.pop(x, this.gh - 1.6, 'COFFEE!', 'g');
+  }
+  private drink() {
+    this.joe = 8; this.notes.add('coffee'); this.grip = 0; this.gripMax = GRIP;
+    this.banner('COFFEE!', 'NO SLIPPING', 1.6); this.host.audio.slurp(1.2); this.host.audio.magic(); this.host.vibrate(60); this.hitStop = 0.18; this.camPunch = 2;
+    this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); this.say('Coffee.', 1.2); this.goalText();
+  }
+  private pickTool() {
+    const name = LEVELS[this.lv].tool!; if (!this.save.tools.includes(name)) this.save.tools.push(name); store(this.save);
+    this.banner('NEW TOOL · ' + name, 'SPLATS HOLD NOW', 2.4); this.host.audio.magic(); this.host.vibrate(80); this.hitStop = 0.25; this.camPunch = 2;
+    this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on');
+  }
+  private pickSecret() {
+    const name = LEVELS[this.lv].secret!; if (!this.save.secrets.includes(name)) this.save.secrets.push(name); store(this.save);
+    this.banner('SECRET DETOUR', name, 2.2); this.host.audio.magic(); this.host.vibrate(80); this.hitStop = 0.2;
+  }
+  private addSpecial(kind: 'tool' | 'sign') {
+    const v = LEVELS[this.lv];
+    if (kind === 'tool') {
+      this.toolT ??= toolTex();
+      const x = (Math.random() < 0.5 ? -1 : 1) * (this.gw - 1.4), y = this.gh * 0.25;
+      this.addThing('tool', x, 1.9, 1.9, this.toolT); const k = this.things[this.things.length - 1]; k.y = y; k.v = 0; k.m.position.y = y; this.toolOut = true;
+      this.host.audio.magic();
+    } else {
+      this.addThing('sign', -(this.gw - 1.5), 2.6, 1.6, signTex(v.secret!)); this.things[this.things.length - 1].v = 2.4; this.signOut = true;
+    }
+  }
+  private win() {
+    if (this.result === 'win') return;
+    this.result = 'win'; if (!this.save.beaten.includes(this.lv)) this.save.beaten.push(this.lv); this.bank();
+    this.joe = 0; this.slow = 1.25; this.snapAt = 0.1; this.snap = ''; this.camPunch = 2.6; this.hitStop = 0;
+    { const n = this.starList().filter((q) => q[0]).length; this.sy.stars = n; this.save.stars[this.lv] = Math.max(this.save.stars[this.lv] || 0, n); this.save.chains[this.lv] = Math.max(this.save.chains[this.lv] || 0, this.sy.best); this.arrive(); }
+    store(this.save);
+    for (const k of this.things) if (k.kind !== 'wide' && k.pop === undefined) k.pop = 0;
+    this.host.audio.magic(); this.host.vibrate(60);
+    { let h = ''; const cs = ['#c8352f', '#ffd23c', '#2f8a4f', '#fbf8f0', '#3f8fd9']; for (let i = 0; i < 36; i++) { const a = Math.random() * 6.28, d = 160 + Math.random() * 260; h += `<i style="background:${cs[i % 5]};--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d + 260}px;--r:${Math.random() * 900 - 450}deg;animation-delay:${Math.random() * 0.15}s"></i>`; } this.ui.fx.innerHTML = h; }
+    this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); this.shake = 0.4; this.ui.warn.classList.remove('on');
+    this.wp.phase = 'rest'; this.gripMax = 1e9;
+    { const lv = this.lv; setTimeout(() => { if (this.active && this.result === 'win' && this.lv === lv && this.phase !== 'over') this.end(); }, 1500); }   // the slow-motion plunge lands, then the card
+  }
+  /** the three stars of a stop: what you did for each */
+  private starList(): [boolean, string][] {
+    const v = LEVELS[this.lv], pop = v.pop ?? 5, big: [boolean, string] = [this.sy.big >= pop, `A BIG POP OF ${pop} (BEST ${this.sy.big})`];
+    if (v.boss) return [[true, 'BEAT ' + v.boss.name], [this.sy.gold >= 3, `ALL 3 GOLDEN BUGS (${this.sy.gold} OF 3)`], big];
+    return [[true, 'GOT THROUGH THE STORM'], big, [!this.sy.hailHit, 'NEVER HIT BY HAIL']];
+  }
+  /** he fell off or got wiped: that is one plunger gone. Any left and he climbs back on */
+  private lose() {
+    if (this.result === 'win') { this.end(); return; }
+    this.lives--; this.sy.lost = true;
+    if (this.lives <= 0 && this.save.spare > 0) { this.save.spare--; this.lives = 1; store(this.save); this.banner('FROM THE BUG JAR', 'SPARE PLUNGER!', 1.8); }
+    if (this.lives <= 0) { this.result = 'lose'; store(this.save); this.end(); return; }
+    this.blind = false; this.chain = 0; this.setChain(); this.next = null; this.ui.warn.classList.remove('on');
+    if (this.dad) { this.dad.eyeShut = null; this.dad.nodes.Head?.scale.setScalar(1); }
+    let n = this.bugs(); for (const k of this.things) if (k.kind === 'small' && k.pop === undefined && n > 5) { k.pop = 0; n--; }
+    this.hold.rotation.set(0, 0, 0); this.x = 0; this.y = -this.gh - 1; this.z = 0; this.vx = 0; this.vy = 0; this.phase = 'fall';
+    if (this.wp.phase !== 'rest') { this.wp.phase = 'rest'; this.wp.dir = -this.wp.dir; } this.wp.next = this.time + 5; this.sw.phase = 'rest'; this.sw.next = Math.max(this.sw.next, this.time + 7);
+    this.gripMax = GRIP * 1.6; this.jumpTo(0, 0.5, 0.45);
+    const b = BACK[Math.floor(Math.random() * BACK.length)]; this.carSay(b[0], b[1], b[2]);
+    this.ui.score.style.opacity = '1'; this.hudDraw();
+  }
+  /** the road trip as a real map: a road winding from home to Grandma's, a pin per stop, the family car where you are */
+  showMap(from = -1) {
+    this.reset(); this.onMap = true; this.ui.ready.classList.add('hide'); this.ui.hint.classList.add('hide'); this.ui.over.classList.remove('on');
+    const s = this.save, tot = s.stars.reduce((a, b) => a + (b || 0), 0), all = /[?&]all\b/.test(location.search), starsOk = (i: number) => tot >= (LEVELS[i].gate ?? 0), open = (i: number) => i < LEVELS.length && (i === 0 || all || s.beaten.includes(i) || ((!!LEVELS[i].open || s.beaten.includes(i - 1)) && starsOk(i)));
+    const names = [...LEVELS.map((v) => v.name), ...LATER], N = names.length, W = 360, H = 640;
+    const P: [number, number][] = [[78, 600], [258, 552], [104, 492], [262, 432], [100, 372], [258, 312], [96, 250], [256, 190], [112, 128], [232, 62]];
+    // a smooth road through the pins (Catmull-Rom as curves)
+    let d = `M${P[0][0]},${P[0][1] + 30} L${P[0][0]},${P[0][1]}`;
+    for (let i = 0; i < N - 1; i++) { const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(N - 1, i + 2)]; d += ` C${p1[0] + (p2[0] - p0[0]) / 5},${p1[1] + (p2[1] - p0[1]) / 5} ${p2[0] - (p3[0] - p1[0]) / 5},${p2[1] - (p3[1] - p1[1]) / 5} ${p2[0]},${p2[1]}`; }
+    const tree = (x: number, y: number, r = 9, c = '#5b9844') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="#3b6a2c" stroke-width="2"/>`;
+    const pine = (x: number, y: number) => `<path d="M${x},${y - 16} L${x + 9},${y + 4} L${x - 9},${y + 4}Z" fill="#3f7a44" stroke="#2c5a30" stroke-width="2"/>`;
+    let deco = `<rect width="${W}" height="${H}" fill="#e9e0c4"/><path d="M0,640 L0,470 Q90,440 180,470 T360,440 L360,640Z" fill="#cfe0a8"/>`
+      + `<path d="M0,330 Q60,300 120,330 T240,320 T360,300 L360,420 Q240,400 120,420 T0,410Z" fill="#e6d48a" opacity=".8"/>`   // wheat
+      + `<ellipse cx="300" cy="372" rx="40" ry="22" fill="#8fc4e0" stroke="#5f9ac0" stroke-width="3"/>`   // a lake
+      + `<path d="M0,150 L40,90 L80,150 Z M60,150 L110,70 L160,150 Z M190,140 L240,80 L290,140 Z M270,150 L320,96 L360,150Z" fill="#a9a6b8" stroke="#7a7790" stroke-width="2"/>`
+      + `<path d="M98,78 L110,70 L122,80 Z M226,88 L240,80 L252,90Z" fill="#fff"/>`   // snow on the peaks
+      + [[30, 560], [150, 600], [320, 600], [200, 500], [30, 440], [330, 500], [180, 400]].map(([x, y]) => tree(x, y)).join('')
+      + [[20, 260], [170, 250], [330, 240], [40, 190], [180, 170], [320, 180], [30, 110], [330, 110]].map(([x, y]) => pine(x, y)).join('')
+      + `<g transform="translate(178,24)"><rect x="-16" y="-4" width="32" height="20" fill="#f0e6d2" stroke="#231a1a" stroke-width="2"/><path d="M-20,-4 L0,-20 L20,-4Z" fill="#c8352f" stroke="#231a1a" stroke-width="2"/><rect x="-4" y="6" width="8" height="10" fill="#2f5f8a"/></g>`;   // Grandma's
+    let pins = '';
+    names.forEach((nm, i) => {
+      const [x, y] = P[i], lv = LEVELS[i], ok = s.beaten.includes(i), op = open(i), soon = i >= LEVELS.length, st = s.stars[i] || 0, left = x > W / 2;
+      const sub = soon ? 'SOON' : ok ? `<span class="sr">${'★'.repeat(st)}<i>${'★'.repeat(3 - st)}</i></span>` : op ? (lv.open && !s.beaten.includes(i - 1) ? 'BONUS · GO' : 'GO') : lv.gate && (lv.open || s.beaten.includes(i - 1)) ? `NEED ${lv.gate} ★` : `AFTER STOP ${i}`;
+      pins += `<${op ? 'button' : 'div'} class="pin ${soon ? 'soon' : ok ? 'ok' : op ? 'go' : 'no'}${left ? ' l' : ''}" data-i="${i}" style="left:${x / W * 100}%;top:${y / H * 100}%"><em>${i + 1}</em><span><b>${nm}</b><small>${sub}</small></span></${op ? 'button' : 'div'}>`;
+      if (!soon && lv.secret && s.secrets.includes(lv.secret)) pins += `<div class="sec" style="left:${(x + (left ? -64 : 64)) / W * 100}%;top:${(y + 22) / H * 100}%">SECRET FOUND:<br>${lv.secret}</div>`;
+    });
+    let at = LEVELS.findIndex((_, i) => open(i) && !s.beaten.includes(i)); if (at < 0) at = s.beaten.length ? Math.max(...s.beaten) : 0;   // the car waits at the next stop to play
+    const h = `<div class="mh"><h2>THE ROAD TRIP</h2><div class="ms"><span class="sb">★ ${tot}</span>${this.jarHTML(s.bugs, 0)}<span class="sp">${'<i></i>'.repeat(Math.min(5, s.spare))}${s.spare ? `${s.spare} SPARE` : 'NO SPARES YET'}</span></div></div>`
+      + `<div class="mb"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${deco}<path d="${d}" fill="none" stroke="#5a5a62" stroke-width="16" stroke-linecap="round"/><path class="rd" d="${d}" fill="none" stroke="#ffd23c" stroke-width="2.5" stroke-dasharray="8 9"/></svg>${pins}<div class="auto"><b></b></div></div>`;
+    this.ui.map.innerHTML = h; this.ui.map.classList.add('on'); this.ui.quit.style.display = 'none';
+    // the car: parked at the stop you are on, or driving there from the one you just made
+    const car = this.ui.map.querySelector('.auto') as HTMLElement, path = this.ui.map.querySelector('path.rd') as SVGPathElement, Lp = path.getTotalLength();
+    const lenAt = (i: number) => { let best = 0, bd = 1e9; for (let l = 0; l <= Lp; l += 2) { const q = path.getPointAtLength(l), dd = (q.x - P[i][0]) ** 2 + (q.y - P[i][1]) ** 2; if (dd < bd) { bd = dd; best = l; } } return best; };
+    const put = (l: number) => { const q = path.getPointAtLength(l), q2 = path.getPointAtLength(Math.min(Lp, l + 3)); car.style.left = `${q.x / W * 100}%`; car.style.top = `${q.y / H * 100}%`; car.style.setProperty('--r', `${Math.atan2(q2.y - q.y, q2.x - q.x) * 180 / Math.PI + 90}deg`); };
+    const l1 = lenAt(at);
+    if (from >= 0 && from !== at) { const l0 = lenAt(from), t0 = performance.now(), go = (now: number) => { const u = Math.min(1, (now - t0) / 1600), e = u * u * (3 - 2 * u); put(l0 + (l1 - l0) * e); if (u < 1 && this.onMap) requestAnimationFrame(go); else car.classList.add('park'); }; put(l0); setTimeout(() => requestAnimationFrame(go), 350); this.host.audio.tone('square', 220, 330, 0.25, 0.05, 0.35); }
+    else { put(l1); car.classList.add('park'); }
+    car.style.setProperty('--ox', `${P[at][0] > W / 2 ? 40 : -40}px`);   // parked beside the pin, away from its name
+    const mb = this.ui.map.querySelector('.mb') as HTMLElement; setTimeout(() => { const r = mb.getBoundingClientRect(), y = r.top + r.height * P[at][1] / H; this.ui.map.scrollTop += y - window.innerHeight * 0.55; }, 30);
+  }
+  startLevel(i: number) { this.lv = Math.max(0, Math.min(LEVELS.length - 1, i)); this.reset(); }
+  private spawnStep(dt: number) {
+    if (this.stopT > 0) { this.stopT -= dt; if (this.stopT <= 0) this.ui.stop.classList.remove('on'); }
+    if (LEVELS[this.lv].story) { this.storySpawn(dt); return; }
+    const v = LEVELS[this.lv], cap = v.need - (v.boss?.hp ?? 0), d = Math.min(1, this.got / cap);
+    if (v.boss && this.sy.bossPh === 'none' && this.got >= cap) this.bossStart();
+    this.spawnT -= dt; if (this.spawnT > 0) return;
+    this.spawnT = THREE.MathUtils.lerp(v.sp[0], v.sp[1], d) * (0.8 + Math.random() * 0.4);
+    if (this.sy.bossPh !== 'none') { this.spawnT = 2.4; if (this.puffCan(v, true)) { this.addPuff(); return; } if (this.bugs() < 3) this.addBug(false, false, undefined, { aim: Math.random() < 0.3 }); return; }
+    if (this.puffCan(v)) { this.addPuff(); return; }
+    if (v.gold && this.sy.goldOut < 3 && this.got >= cap * [0.14, 0.42, 0.72][this.sy.goldOut] && !this.things.some((k) => k.gold)) { this.addGold(); return; }
+    if (this.cupCan(v)) { this.addCup(); return; }
+    if (v.tool && !this.toolOut && !this.save.tools.includes(v.tool) && this.got >= 7) { this.addSpecial('tool'); return; }
+    if (v.secret && !this.signOut && !this.save.secrets.includes(v.secret) && this.got >= 13) { this.addSpecial('sign'); return; }
+    let nt = 0; for (const k of this.things) if (k.kind === 'tox') nt++;
+    const cnt = (sp: string) => this.things.filter((k) => k.sp === sp).length, r = Math.random();
+    if (v.frog && !cnt('frog') && this.got >= 5 && r < 0.3) this.addBug(false, false, 'frog');
+    else if (v.spider && !cnt('spider') && this.time > 5 && r < v.spider) this.addBug(false, false, 'spider');
+    else if (v.bee && cnt('bee') < 2 && this.time > 5 && Math.random() < v.bee) this.addBug(false, false, 'bee');
+    else this.addBug(false, false, undefined, { aim: this.time > 4 && Math.random() < 0.35 });
+    this.goalText();
+    if (this.bugs() >= MAXB && (this.phase === 'hang' || this.phase === 'jump')) {
+      // the whole windshield is bugs
+      this.blind = true; this.host.audio.oof(); this.cause = 'blind'; this.next = null;
+      this.vx = 0; this.vy = 2; this.target = FLY; this.poseK = 10; this.go('fall');
+    }
+  }
+  // ---- the road and what stands beside it
+  /** our own street for the driveway level: houses, mailboxes, bins, fences */
+  private setWorld(w: number) {
+    w = Math.min(w, WORLDS.length - 1); if (w === this.wld && this.props.length) return; this.wld = w; const W = WORLDS[w];
+    for (const o of this.props) this.world.remove(o); this.props = [];
+    for (let i = 0; i < 16; i++) { const o = w === 0 ? this.makeStreet(i) : w === 1 ? this.makeTown(i) : w === 2 ? this.makeFarm(i) : this.makeProp(i, true); o.position.z = -15 - i * 15; this.world.add(o); this.props.push(o); }
+    ((this.ground.material as THREE.MeshStandardMaterial).color as THREE.Color).set(W.gnd); this.roadM.color.set(W.road);
+    this.scene.background = this.skies[w] || (this.skies[w] = skyTex(w));
+    const f = this.scene.fog as THREE.Fog; f.color.set(W.fog[0]); f.near = W.fog[1]; f.far = W.fog[2];
+    this.hemi.color.set(W.hemi[0]); this.hemi.groundColor.set(W.hemi[1]); this.hemi.intensity = W.hemi[2]; this.keyL.color.set(W.key[0]); this.keyL.intensity = W.key[1];
+    if (!this.hillT[w]) { this.hillT[w] = hillsTex(w); this.hillT[w].repeat.set(3, 1); } this.hillsM.map = this.hillT[w]; this.hillsM.needsUpdate = true;
+    if (this.bolt) this.bolt.visible = false;
+  }
+  /** a big roadside board with a few words on it */
+  private board(lines: string[], bg: string, fg: string, w = 8, h = 4) {
+    const g = new THREE.Group();
+    for (const x of [-w * 0.32, w * 0.32]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 4.4, 6), mat(0x6a5a4a, 0.7)); t.position.set(x, 2.2, -0.1); g.add(t); }
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, h + 0.3, 0.16), mat(0x3a3f46, 0.7)); b.position.y = 4.2 + h / 2; g.add(b);
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: canvasTex(256, 128, (c) => { c.fillStyle = bg; c.fillRect(0, 0, 256, 128); c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; const big = lines.length === 1 ? 54 : 34; lines.forEach((l, j) => { c.font = `900 ${j ? Math.round(big * 0.72) : big}px sans-serif`; let fw = c.measureText(l).width; if (fw > 236) c.font = `900 ${Math.floor((j ? big * 0.72 : big) * 236 / fw)}px sans-serif`; c.fillText(l, 128, lines.length === 1 ? 66 : 42 + j * 46); }); }), toneMapped: false }));
+    f.position.set(0, 4.2 + h / 2, 0.1); g.add(f); return g;
+  }
+  /** stop 2, the edge of town at sunset: shops with their lights on, street lamps, billboards */
+  private makeTown(i: number) {
+    const kind = ['shop', 'lamp', 'bill', 'shop', 'pole', 'shop', 'lamp', 'bill'][i % 8], side = ((i % 2) ^ ((i >> 3) & 1)) ? 1 : -1; let g = new THREE.Group();
+    const box = (w: number, h: number, d: number, c: number, x: number, y: number, z: number, r = 0.85) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c, r)); m.position.set(x, y, z); g.add(m); return m; };
+    const glow = (w: number, h: number, x: number, y: number, z: number, c = 0xffe9a0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: c, toneMapped: false })); m.position.set(x, y, z); g.add(m); };
+    let x = side < 0 ? -16 : 8;
+    if (kind === 'shop') {
+      const wall = [0xd9a074, 0x9fb8c4, 0xe0c890, 0xc88a7a, 0xb0a8c8][i % 5], aw = [0xc8352f, 0x2f7a6a, 0xe0902a, 0x3a5a9a][i % 4];
+      box(11, 5.2, 7, wall, 0, 2.6, 0); box(11.4, 0.5, 7.4, 0x5a4a44, 0, 5.4, 0);
+      const a = box(8, 0.16, 2, aw, 0, 3.5, 4.2, 0.6); a.rotation.x = 0.35;
+      glow(5.6, 2.2, -1.6, 1.7, 3.52); box(1.3, 2.5, 0.1, 0x4a3a34, 3.4, 1.25, 3.52); glow(0.8, 0.9, 3.4, 1.8, 3.58);
+      const sg = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.6), new THREE.MeshBasicMaterial({ map: canvasTex(256, 64, (c) => { c.fillStyle = '#1c1830'; c.fillRect(0, 0, 256, 64); c.fillStyle = ['#ff6a8a', '#7af0d0', '#ffd23c', '#ff9a4a', '#9ad0ff'][i % 5]; c.font = '900 44px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(['DINER', 'BAIT', 'TIRES', 'VIDEO', 'DONUTS', 'MOTEL'][i % 6], 128, 34); }), toneMapped: false })); sg.position.set(0, 6.5, 3.4); g.add(sg); box(6.8, 2, 0.2, 0x1c1830, 0, 6.5, 3.25);
+      g.scale.setScalar(1.25); x = side < 0 ? -31 - (i * 7 % 5) : 22 + (i * 5 % 5);
+    } else if (kind === 'lamp') {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 8, 6), mat(0x4a4f58, 0.5)); p.position.y = 4; g.add(p);
+      box(2.4, 0.14, 0.14, 0x4a4f58, -side * 1.2, 7.9, 0); const h = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff2b0, toneMapped: false })); h.position.set(-side * 2.3, 7.7, 0); g.add(h);
+      const hl = new THREE.Mesh(new THREE.CircleGeometry(1.5, 20), new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.28, depthWrite: false, toneMapped: false })); hl.position.copy(h.position); g.add(hl);
+      g.scale.setScalar(1.4); x = side < 0 ? -15.6 : 7.6;
+    } else if (kind === 'bill') {
+      const T: [string[], string, string][] = [[['WORLD’S BIGGEST FORK', 'NEXT EXIT'], '#f4ead0', '#b0302a'], [['LAST GAS', 'WE MEAN IT'], '#ffd23c', '#14122a'], [['YOU ARE', 'NOT THERE YET'], '#fbf8f0', '#14122a']];
+      const b = T[(i >> 1) % T.length]; g = this.board(b[0], b[1], b[2]); g.rotation.y = -0.3 * side; g.scale.setScalar(1.5); x = side < 0 ? -24 : 15.5;
+    } else {
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 9, 6), mat(0x5a4636)); t.position.y = 4.5; g.add(t); box(2.6, 0.18, 0.18, 0x5a4636, 0, 8.2, 0);
+      g.scale.setScalar(1.5); x = side < 0 ? -18 : 9.5;
+    }
+    g.userData.side = side; g.position.set(x, GY, 0); return g;
+  }
+  /** stop 3, the highway through wheat country: barns, silos, bales, cows, wind turbines */
+  private makeFarm(i: number) {
+    const kind = ['barn', 'bales', 'turbine', 'cow', 'bill', 'silo', 'fence', 'cow'][i % 8], side = ((i % 2) ^ ((i >> 3) & 1)) ? 1 : -1; let g = new THREE.Group();
+    const box = (w: number, h: number, d: number, c: number, x: number, y: number, z: number, r = 0.85) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c, r)); m.position.set(x, y, z); g.add(m); return m; };
+    let x = side < 0 ? -18 : 10;
+    if (kind === 'barn') {
+      box(10, 5, 8, 0xb0302a, 0, 2.5, 0); const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 5.9, 3.4, 4, 1), mat(0x4a4f58, 0.8)); roof.rotation.y = Math.PI / 4; roof.scale.z = 1; roof.position.y = 6.7; g.add(roof);
+      box(3.2, 3.4, 0.12, 0xfbf8f0, 0, 1.7, 4.02); box(2.8, 3, 0.14, 0xb0302a, 0, 1.7, 4.03); const a = box(0.22, 4.1, 0.16, 0xfbf8f0, 0, 1.7, 4.06); a.rotation.z = 0.75; const b = box(0.22, 4.1, 0.16, 0xfbf8f0, 0, 1.7, 4.06); b.rotation.z = -0.75;
+      const si = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 8.5, 14), mat(0xd9dde0, 0.5)); si.position.set(-side * 7.4, 4.25, -1); g.add(si); const dm = new THREE.Mesh(new THREE.SphereGeometry(1.7, 14, 8, 0, 6.3, 0, 1.57), mat(0xb8bec4, 0.4)); dm.position.set(-side * 7.4, 8.5, -1); g.add(dm);
+      g.scale.setScalar(1.3); x = side < 0 ? -36 - (i * 7 % 6) : 27 + (i * 5 % 6);
+    } else if (kind === 'silo') {
+      for (let j = 0; j < 3; j++) { const si = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 6 + j, 12), mat(0xcfd6da, 0.45)); si.position.set(j * 3.3, 3 + j / 2, 0); g.add(si); const c = new THREE.Mesh(new THREE.ConeGeometry(1.6, 1.2, 12), mat(0xaab2b8, 0.45)); c.position.set(j * 3.3, 6.6 + j, 0); g.add(c); }
+      g.scale.setScalar(1.4); x = side < 0 ? -34 : 22;
+    } else if (kind === 'bales') {
+      for (let j = 0; j < 4; j++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1.5, 14), mat(0xe6c45a, 1)); b.rotation.z = Math.PI / 2; b.rotation.y = j * 0.7; b.position.set((j % 2) * 3.2 + side * j * 1.6, 1, -j * 4.5); g.add(b); }
+      g.scale.setScalar(1.3); x = side < 0 ? -20 - (i % 3) * 3 : 12 + (i % 3) * 3;
+    } else if (kind === 'turbine') {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.42, 17, 8), mat(0xf4f6f8, 0.5)); p.position.y = 8.5; g.add(p); box(0.8, 0.7, 1.6, 0xf4f6f8, 0, 17.1, 0.2, 0.5);
+      const sp = new THREE.Group(); for (let j = 0; j < 3; j++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7, 0.1), mat(0xffffff, 0.5)); bl.geometry.translate(0, 3.5, 0); bl.rotation.z = j * 2.094; sp.add(bl); } sp.position.set(0, 17.1, 1.1); g.add(sp); g.userData.spin = sp;
+      g.scale.setScalar(1.7); x = side < 0 ? -44 - (i % 3) * 6 : 34 + (i % 3) * 6;
+    } else if (kind === 'cow') {
+      for (let j = 0; j < 2; j++) { const ox = j * 3.4, oz = -j * 2.6, br = (i + j) % 3 === 0;
+        box(2.2, 1.15, 0.95, br ? 0x8a5a3a : 0xfbf8f0, ox, 1.45, oz); box(0.75, 0.7, 0.7, br ? 0x8a5a3a : 0xfbf8f0, ox - side * 1.35, 1.75 - j * 0.8, oz); box(0.4, 0.34, 0.72, 0xf0b0a8, ox - side * 1.72, 1.6 - j * 0.8, oz);
+        if (!br) { box(0.9, 0.7, 0.99, 0x1c1c22, ox + 0.3, 1.6, oz); box(0.5, 0.5, 0.99, 0x1c1c22, ox - 0.7, 1.3, oz); }
+        for (const [lx, lz] of [[-0.8, -0.3], [-0.8, 0.3], [0.8, -0.3], [0.8, 0.3]]) box(0.22, 0.9, 0.22, br ? 0x6a4028 : 0xe8e4d8, ox + lx, 0.45, oz + lz); }
+      g.scale.setScalar(1.35); x = side < 0 ? -19 - (i % 4) * 2.5 : 11 + (i % 4) * 2.5;
+    } else if (kind === 'bill') {
+      const T: [string[], string, string][] = [[['CORN MAZE', '12 MILES. GOOD LUCK'], '#f4ead0', '#2f6a3a'], [['FRESH EGGS', 'OLD EGGS TOO'], '#fbf8f0', '#b0302a'], [['HAY'], '#ffd23c', '#14122a'], [['SEE THE FORK', 'YOU PASSED IT'], '#2a2f5a', '#ffd23c']];
+      const b = T[(i >> 2) % T.length]; g = this.board(b[0], b[1], b[2]); g.rotation.y = -0.3 * side; g.scale.setScalar(1.5); x = side < 0 ? -24 : 15.5;
+    } else {
+      for (let j = 0; j < 6; j++) box(0.22, 1.5, 0.22, 0x8a6a48, 0, 0.75, -6 + j * 2.4); box(0.1, 0.18, 12.4, 0x9a7a54, 0, 1.2, 0); box(0.1, 0.18, 12.4, 0x9a7a54, 0, 0.65, 0);
+      g.scale.setScalar(1.3); x = side < 0 ? -16.5 : 8.6;
+    }
+    g.userData.side = side; g.position.set(x, GY, 0); return g;
+  }
+  private makeStreet(i: number) {
+    const g = new THREE.Group(), kind = ['house', 'tree', 'mail', 'house', 'cans', 'house', 'fence', 'tree'][i % 8], side = ((i % 2) ^ ((i >> 3) & 1)) ? 1 : -1;
+    const box = (w: number, h: number, d: number, c: number, x: number, y: number, z: number, r = 0.85) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c, r)); m.position.set(x, y, z); g.add(m); return m; };
+    let x = side < 0 ? -16 : 8;
+    if (kind === 'house') {
+      const wall = [0xe8d9b5, 0xb9d3e0, 0xe6b8a2, 0xcfe0b8, 0xf0e6d2, 0xd8c4e0][i % 6], roofC = [0x7a4a3a, 0x555c66, 0x8a5a44][i % 3];
+      box(9, 4.6, 7, wall, 0, 2.3, 0);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(7.4, 3.2, 4), mat(roofC, 0.9)); roof.rotation.y = Math.PI / 4; roof.position.y = 6.2; g.add(roof);
+      box(1.2, 2.3, 0.12, [0xc8352f, 0x2f5f8a, 0x3f7a44][i % 3], -1, 1.15, 3.52); box(1.5, 1.3, 0.12, 0xfff3b0, 2.2, 2.9, 3.52, 0.3); box(1.5, 1.3, 0.12, 0xfff3b0, -3.2, 2.9, 3.52, 0.3);
+      box(4.4, 3.2, 5.5, wall, -side * 6.6, 1.6, 0.4); box(3.4, 2.4, 0.12, 0xf4f1e6, -side * 6.6, 1.25, 3.2);
+      box(3.6, 0.06, 9, 0xb9b4a8, -side * 6.6, 0.04, 8);   // a driveway
+      g.scale.setScalar(1.25); x = side < 0 ? -30 - (i * 7 % 5) : 21 + (i * 5 % 5);
+    } else if (kind === 'tree') {
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 3, 6), mat(0x6b4a32)); t.position.y = 1.5; g.add(t);
+      const c = new THREE.Mesh(new THREE.SphereGeometry(2.6, 10, 8), mat([0x5b9844, 0x6aa84a, 0xd98a3a][i % 3], 0.95)); c.position.y = 5; g.add(c);
+      g.scale.setScalar(1.4); x = side < 0 ? -19 : 10.5;
+    } else if (kind === 'mail') {
+      box(0.2, 1.5, 0.2, 0x6b4a32, 0, 0.75, 0); box(0.55, 0.45, 1, [0x3a4a6a, 0x8a2f2f, 0x2f6a4a][i % 3], 0, 1.6, 0, 0.5); box(0.07, 0.5, 0.28, 0xe0392f, 0.32, 1.9, 0.2);
+      g.scale.setScalar(1.5);
+    } else if (kind === 'cans') {
+      [0x3f7a44, 0x3f6fae].forEach((c, j) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.5, 1.6, 10), mat(c, 0.6)); b.position.set(j * 1.4, 0.8, 0); g.add(b); const l = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.66, 0.14, 10), mat(0x2a2f36, 0.6)); l.position.set(j * 1.4, 1.67, 0); g.add(l); });
+      g.scale.setScalar(1.3); x = side < 0 ? -16.5 : 8;
+    } else {
+      box(0.12, 0.2, 9, 0xfbf8f0, 0, 1.0, 0); box(0.12, 0.2, 9, 0xfbf8f0, 0, 0.45, 0); for (let j = 0; j < 12; j++) box(0.1, 1.4, 0.45, 0xfbf8f0, 0.04, 0.7, -4.2 + j * 0.76);
+      g.scale.setScalar(1.3); x = side < 0 ? -18 : 9.5;
+    }
+    g.userData.side = side; g.position.set(x, GY, 0);
+    return g;
+  }
+  /** every stop ends somewhere: the car pulls up to it */
+  private arrive() {
+    if (LEVELS[this.lv].story) { this.putStopSign(); return; } if (this.lv === 1) { this.putGas(); return; }
+    const g = this.lv === 2 ? this.board(['REST AREA', 'CLEAN-ISH WASHROOMS'], '#2f7a4c', '#fbf8f0') : this.board(['MOTEL', 'POOL-SHAPED AREA'], '#1c1830', '#ff6a8a');
+    g.rotation.y = -0.3; g.scale.setScalar(1.6); g.position.set(16, GY, -60); this.world.add(g); this.stopSign = g;
+  }
+  /** the end of our street: the car pulls up to it */
+  private putStopSign() {
+    const g = new THREE.Group(); const p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 5, 6), mat(0x9aa0a6, 0.5)); p.position.y = 2.5; g.add(p);
+    const f = new THREE.Mesh(new THREE.CircleGeometry(1.25, 8), new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, (c) => { c.fillStyle = '#d0281e'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#fff'; c.font = '700 40px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('STOP', 64, 66); }), toneMapped: false })); f.rotation.z = Math.PI / 8; f.position.set(0, 5.4, 0.1); g.add(f);
+    g.scale.setScalar(1.5); g.position.set(8.4, GY, -36); this.world.add(g); this.stopSign = g;
+  }
+  /** the gas station rolls up on the right as stop 2 ends */
+  private putGas() {
+    const g = new THREE.Group(), box = (w: number, h: number, d: number, c: number, x: number, y: number, z: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c, 0.7)); m.position.set(x, y, z); g.add(m); };
+    box(11, 0.6, 7, 0xe0392f, 0, 5.2, 0); box(11, 0.25, 7, 0xfbf8f0, 0, 4.8, 0); for (const x of [-4.6, 4.6]) box(0.5, 4.8, 0.5, 0xd9d4c8, x, 2.4, 0);
+    for (const x of [-2, 2]) { box(1, 2, 0.7, 0xfbf8f0, x, 1, 0); box(0.8, 0.5, 0.72, 0x2a2f36, x, 1.5, 0); }
+    box(7, 3.6, 5, 0xf0e6d2, 0, 1.8, -8); box(2.4, 2.2, 0.1, 0x9ad0e8, 1.5, 1.6, -5.45); box(1.1, 2.3, 0.1, 0x2f5f8a, -1.8, 1.15, -5.45);
+    box(0.3, 8, 0.3, 0x9aa0a6, -7, 4, 3); const f = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2), new THREE.MeshBasicMaterial({ map: canvasTex(170, 100, (c) => { c.fillStyle = '#ffd23c'; c.fillRect(0, 0, 170, 100); c.fillStyle = '#14122a'; c.font = '900 54px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('GAS', 85, 40); c.font = '700 20px sans-serif'; c.fillText('JERKY · BAIT · ICE', 85, 82); }), toneMapped: false })); f.position.set(-7, 7.2, 3.2); g.add(f);
+    g.scale.setScalar(1.35); g.position.set(21, GY, -78); this.world.add(g); this.stopSign = g;
+  }
+  private makeProp(i: number, storm = false) {
+    const g = new THREE.Group(), k = i % 5, side = i % 2 ? 1 : -1;
+    if (k === 0 || k === 3) {   // a pine
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 2, 6), mat(0x6b4a32)); t.position.y = 1; g.add(t);
+      for (let j = 0; j < 3; j++) { const c = new THREE.Mesh(new THREE.ConeGeometry(2.2 - j * 0.5, 3, 8), mat(0x3f7a44, 0.95)); c.position.y = 3 + j * 1.7; g.add(c); }
+    } else if (k === 1) {   // a round tree
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 3, 6), mat(0x6b4a32)); t.position.y = 1.5; g.add(t);
+      const c = new THREE.Mesh(new THREE.SphereGeometry(2.6, 10, 8), mat(0x5b9844, 0.95)); c.position.y = 5; g.add(c);
+    } else if (k === 2) {   // a telephone pole
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 9, 6), mat(0x5a4636)); t.position.y = 4.5; g.add(t);
+      const b = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.18, 0.18), mat(0x5a4636)); b.position.y = 8.2; g.add(b);
+    } else {   // a highway sign
+      for (const x of [-1.6, 1.6]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 4, 6), mat(0x9aa0a6, 0.5)); t.position.set(x, 2, 0); g.add(t); }
+      const b = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.2, 0.1), mat(0x2f7a4c, 0.6)); b.position.y = 4.6; g.add(b);
+      const l = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.3, 0.12), mat(0xf4f1e6, 0.6)); l.position.y = 4.9; g.add(l); const l2 = l.clone(); l2.scale.x = 0.6; l2.position.y = 4.2; g.add(l2);
+    }
+    g.userData.side = side; g.scale.setScalar(1.5); g.position.set(side < 0 ? -17 - (i * 7 % 12) : 9 + (i * 5 % 12), GY, 0);
+    if (storm) { g.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m?.color) m.color.multiplyScalar(0.5); }); g.rotation.z = -0.13 - (i % 3) * 0.04; g.userData.sway = i; }
+    return g;
+  }
+  private worldStep(dt: number) {
+    let v = this.phase === 'over' || this.phase === 'ready' ? 26 : 30 + 55 * Math.min(1, this.got / LEVELS[this.lv].need);   // the faster things come, the faster we drive
+    if (LEVELS[this.lv].story) { const t = this.phase === 'ready' || this.phase === 'over' ? 0 : 10 + 24 * Math.min(1, this.got / LEVELS[this.lv].need); this.carV += (t - this.carV) * Math.min(1, dt * (t ? 0.9 : 2.2)); v = this.carV; } else if (this.result === 'win') { this.carV += (0 - this.carV) * Math.min(1, dt * 1.6); v = this.carV; } else this.carV = v;   // every stop ends with the car pulling up
+    this.roadT.offset.y += v * dt / (700 / 30);
+    for (const o of this.props) { o.position.z += v * dt; if (o.position.z > -3) o.position.z -= 240 + Math.random() * 20; }
+    if (this.stopSign) this.stopSign.position.z += v * dt;
+    if (this.wld === 2) for (const o of this.props) if (o.userData.spin) (o.userData.spin as THREE.Object3D).rotation.z += dt * 1.6;
+    if (this.wld === 3) {
+      for (const o of this.props) if (o.userData.sway !== undefined) o.rotation.z = -0.13 + Math.sin(this.t * 2.3 + o.userData.sway) * 0.05;
+      this.boltT -= dt; const W = WORLDS[3];
+      if (this.boltT < 0) {
+        this.boltT = 4 + Math.random() * 6;
+        if (!this.bolt) { this.bolt = new THREE.Mesh(new THREE.PlaneGeometry(26, 62), new THREE.MeshBasicMaterial({ map: canvasTex(128, 256, (g) => { g.clearRect(0, 0, 128, 256); g.lineCap = 'round'; g.lineJoin = 'round'; for (const [lw, c] of [[14, 'rgba(190,210,255,.35)'], [5, '#ffffff']] as [number, string][]) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(70, 0); let x = 70; for (let y = 22; y <= 256; y += 22) { x += ((y * 37) % 50) - 25; g.lineTo(x, y); } g.stroke(); g.beginPath(); g.moveTo(58, 110); g.lineTo(24, 150); g.lineTo(30, 190); g.stroke(); } }), transparent: true, fog: false, toneMapped: false, depthWrite: false })); this.world.add(this.bolt); }
+        this.bolt.position.set((Math.random() * 2 - 1) * 120, GY + 34, -320); this.bolt.scale.x = Math.random() < 0.5 ? 1 : -1; this.bolt.visible = true; this.bolt.userData.t = 0.22;
+        this.host.audio.tone('sawtooth', 62, 30, 1.3, 0.22, 0.35); this.host.audio.tone('square', 90, 40, 0.5, 0.12, 0.3);
+      }
+      if (this.bolt?.visible) { const b = this.bolt; b.userData.t -= dt; const on = b.userData.t > 0; (b.material as THREE.MeshBasicMaterial).opacity = on && Math.sin(b.userData.t * 70) > -0.3 ? 1 : 0; this.hemi.intensity = W.hemi[2] * (on ? 2.1 : 1); if (!on) b.visible = false; }
+    }
+    { const r = this.phase === 'hang' || this.phase === 'jump' || this.phase === 'fall' ? 1 + 2 * Math.min(1, this.got / LEVELS[this.lv].need) : 1; this.world.position.y = (Math.sin(this.t * 31) * 0.012 + Math.sin(this.t * 13) * 0.02) * r; }   // road rumble
+  }
+  // ---- the wiper
+  private pivot() { return { x: -this.gw * 0.12, y: -this.gh + this.dashH * 0.72 }; }
+  private wiperStep(dt: number, playing: boolean) {
+    const w = this.wp; w.t += dt;
+    if (w.phase === 'rest') { if (playing && LEVELS[this.lv].wiper && this.time > w.next && this.sw.phase === 'rest') { w.phase = 'warn'; w.t = 0; this.host.audio.rubberSqueak(0.2); { const p = this.pivot(); for (const k of this.bodies()) this.feel(k, 'cower', 1.6, p.x, p.y + 2); } this.ui.warn.innerHTML = '<small>TAP TO POP OFF</small>WIPER!'; this.ui.warn.classList.add('on'); this.host.vibrate(40); for (let i = 0; i < 4; i++) this.host.audio.tone('square', 880, 880, 0.09, 0.12, i * 0.32); if (Math.random() < 0.35) { const q = WIPER_SAY[Math.floor(Math.random() * WIPER_SAY.length)]; const t = this.chatT; this.carSay(q[0], q[1], '', 1.8); this.chatT = Math.max(t, 6); } } }
+    else if (w.phase === 'warn') {
+      // it twitches and the glass in its way flashes: about a second to get off
+      if (w.t > 0.45 && w.t - dt <= 0.45) this.host.audio.rubberSqueak(0.6);
+      if (w.t > 1.4) { w.phase = 'sweep'; w.t = 0; this.ui.warn.classList.remove('on'); this.host.audio.tone('sawtooth', 160, 90, 0.5, 0.12); this.host.audio.rubberSqueak(1); }
+    } else {
+      const u = Math.min(1, w.t / 0.75), e = u * u * (3 - 2 * u), a0 = w.dir > 0 ? 0.07 : Math.PI - 0.07, a1 = w.dir > 0 ? Math.PI - 0.07 : 0.07;
+      w.ang = a0 + (a1 - a0) * e;
+      const p = this.pivot(), bx = Math.cos(w.ang), by = Math.sin(w.ang);
+      const dist = (px: number, py: number) => { const t = THREE.MathUtils.clamp((px - p.x) * bx + (py - p.y) * by, 0, w.len); return Math.hypot(px - p.x - bx * t, py - p.y - by * t); };
+      // it clears the glass: anything it reaches is thrown off sideways
+      for (const k of this.things) if ((k.kind === 'wide' || (k.kind === 'tox' && this.live(k))) && !k.fling && dist(k.x, k.y) < 0.8) { k.fling = (w.dir > 0 ? -1 : 1) * 16; }
+      for (const k of this.things) if (k.body && k.kind === 'small' && this.live(k) && dist(k.x, k.y) < 0.95 && this.time - (k.wsw ?? -9) > 1) { k.wsw = this.time; k.flat = 0.5; this.host.audio.rubberSqueak(0.55); }
+      if (this.phase === 'hang' && this.t > 0.03) { const sx = Math.sin(this.th), cy = Math.cos(this.th); if (dist(this.ax, this.ay) < 0.42 || dist(this.ax + sx * L * 0.6, this.ay - cy * L * 0.6) < 0.4) { this.wipe(w.dir > 0 ? -1 : 1); } }
+      if (u >= 1) { w.phase = 'rest'; w.dir = -w.dir; w.next = this.time + THREE.MathUtils.lerp(7.5, 4.5, Math.min(1, this.time / 55)) + Math.random() * 2; }
+    }
+    if (w.phase === 'rest') w.ang = w.dir > 0 ? 0.07 : Math.PI - 0.07;
+    const tw = w.phase === 'warn' ? Math.sin(w.t * 34) * 0.05 * w.dir + 0.05 * w.dir : 0;
+    const p = this.pivot(); this.wiper.position.set(p.x, p.y, GZ - 0.05); this.wiper.rotation.z = w.ang + tw;
+    (this.wiper.userData.blade as THREE.Mesh).scale.x = w.len; (this.wiper.userData.blade as THREE.Mesh).position.x = w.len / 2; (this.wiper.userData.arm as THREE.Mesh).scale.x = w.len * 0.62; (this.wiper.userData.arm as THREE.Mesh).position.x = w.len * 0.31;
+    this.fan.position.set(p.x, p.y, GZ - 0.06); this.fan.scale.setScalar(w.len);
+    (this.fan.material as THREE.MeshBasicMaterial).opacity = w.phase === 'warn' ? 0.42 + 0.22 * Math.sin(w.t * 22) : 0;
+  }
+  private overlap(k: Thing, cx: number, cy: number, r: number) {
+    const nx = THREE.MathUtils.clamp(cx, k.x - k.w / 2, k.x + k.w / 2), ny = THREE.MathUtils.clamp(cy, k.y - k.h / 2, k.y + k.h / 2);
+    return (cx - nx) ** 2 + (cy - ny) ** 2 < r * r;
+  }
+  /** stuck on the glass: does anything touch the cup, his head or his body? (his legs get a pass) */
+  private hitNow() {
+    const sx = Math.sin(this.th), cy = Math.cos(this.th);
+    // the cup and his head and chest count; his swinging hips and legs get a pass, so a big swing never feels like a cheap hit
+    const pts: [number, number, number][] = [[this.ax, this.ay, CUP * 0.42], [this.ax + sx * L * 0.6, this.ay - cy * L * 0.6, 0.3]];
+    return this.things.some((k) => k.kind === 'wide' && pts.some(([px, py, r]) => this.overlap(k, px, py, r)));
+  }
+  // ---- level one's story: tutorial flick, golden bugs, the sprinkler, Big Gary ----
+  private sy = { gold: 0, goldOut: 0, lost: false, best: 0, stars: 0, spr: { phase: 'rest' as 'rest' | 'warn' | 'go', t: 0, next: 13, dir: -1, said: false }, boss: null as Thing | null, bossPh: 'none' as 'none' | 'shadow' | 'on' | 'leave' | 'dead', bossT: 0, bossHp: 3, tx: 0, ty: 0, launched: false, big: 0, hailHit: false, cupOut: false, hotSaid: false, blewSaid: false, popSaid: false, puffSaid: false };
+  private sprM: THREE.Mesh | null = null; private shadowM: THREE.Mesh | null = null; private shadowR: THREE.Mesh | null = null; private glowT: THREE.Texture | null = null;
+  private storyReset() {
+    const s = this.sy; s.gold = 0; s.goldOut = 0; s.lost = false; s.best = 0; s.stars = 0; s.big = 0; s.hailHit = false; s.cupOut = false; this.joe = 0; s.hotSaid = false; s.blewSaid = false; s.popSaid = false; s.puffSaid = false; this.bq = []; this.popN = 0; this.puffNext = 0; this.run = 0; s.spr.phase = 'rest'; s.spr.t = 0; s.spr.next = 13; s.boss = null; s.bossPh = 'none'; s.bossT = 0; s.bossHp = 3; s.launched = false;
+    if (this.sprM) this.sprM.visible = false; if (this.shadowM) this.shadowM.visible = false; if (this.shadowR) this.shadowR.visible = false;
+    if (this.stopSign) { this.world.remove(this.stopSign); this.stopSign = null; }
+    if (this.ui.pops) this.ui.pops.innerHTML = '';
+    this.setWorld(this.lv); if (LEVELS[this.lv].story) this.carV = 0;
+  }
+  /** a number that jumps out of the spot */
+  private pop(x: number, y: number, text: string, cls: string) {
+    const p = this.scr(new THREE.Vector3(x, y, GZ)), r = this.el.getBoundingClientRect(), e = document.createElement('span'); e.className = cls; e.textContent = text; e.style.left = `${Math.max(70, Math.min(r.width - 70, p.x - r.left))}px`; e.style.top = `${Math.max(150, p.y - r.top)}px`;
+    this.ui.pops.appendChild(e); setTimeout(() => e.remove(), 800);
+  }
+  private twinkle(x: number, y: number) {
+    if (!this.starT) { this.stars(x, y); return; }
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), new THREE.MeshBasicMaterial({ map: this.starT, transparent: true, depthWrite: false, depthTest: false, toneMapped: false })); m.position.set(x, y, GZ + 0.5); m.renderOrder = 8; this.layer.add(m); this.starsL.push({ m, vx: (Math.random() - 0.5) * 1.5, vy: 2.5, t: 0 });
+  }
+  /** the first screen shows a thumb flicking toward the bug */
+  private tutOn = false;
+  private tutStep() {
+    const on = this.phase === 'ready' && !!LEVELS[this.lv].story && !this.onMap && this.active;
+    if (on !== this.tutOn) { this.tutOn = on; this.ui.tut.classList.toggle('on', on); }
+    if (!on) return;
+    const k = this.things.find((t) => t.kind === 'small'); if (!k) return;
+    const dx = k.x - this.ax, dy = k.y - this.ay, d = Math.hypot(dx, dy) || 1;
+    this.ui.tut.style.setProperty('--dx', `${dx / d * 110}px`); this.ui.tut.style.setProperty('--dy', `${-dy / d * 110}px`);
+  }
+  private storySpawn(dt: number) {
+    const s = this.sy, v = LEVELS[this.lv], cap = v.need - (v.boss?.hp ?? 0);
+    if (v.boss && s.bossPh === 'none' && this.got >= cap) this.bossStart();
+    this.spawnT -= dt; if (this.spawnT > 0) return;
+    const boss = s.bossPh !== 'none';
+    this.spawnT = boss ? 2.6 : THREE.MathUtils.lerp(v.sp[0], v.sp[1], Math.min(1, this.got / cap)) * (0.8 + Math.random() * 0.4);
+    if (boss) { if (this.puffCan(v, true)) this.addPuff(); else if (this.bugs() < 3) this.addBug(false, false, undefined, { aim: Math.random() < 0.3 }); return; }
+    if (this.puffCan(v)) { this.addPuff(); return; }
+    if (this.cupCan(v)) { this.addCup(); return; }
+    if (s.goldOut < 3 && this.got >= [3, 8, 13][s.goldOut] && !this.things.some((k) => k.gold)) { this.addGold(); return; }
+    const k = this.addBug(false, false, undefined, { aim: this.got >= 4 && Math.random() < 0.3 }); if (k && !k.aim && this.got >= 7 && Math.random() < 0.3) k.walk = (Math.random() < 0.5 ? -1 : 1) * 0.55;   // later ones do not sit still
+    this.goalText();
+    if (this.bugs() >= MAXB && (this.phase === 'hang' || this.phase === 'jump')) { this.blind = true; this.host.audio.oof(); this.cause = 'blind'; this.next = null; this.vx = 0; this.vy = 2; this.target = FLY; this.poseK = 10; this.go('fall'); }
+  }
+  /** a golden one: worth five, and it does not wait around */
+  private addGold() {
+    const s = this.sy, ros = LEVELS[this.lv].crit ?? [0, 1, 2, 3], k = this.addBug(false, false, undefined, { gold: true, ci: ros[s.goldOut % ros.length] }); if (!k) return;
+    k.gold = true; k.tm = 5.2; s.goldOut++;
+    this.glowT ??= canvasTex(128, 128, (g) => { g.clearRect(0, 0, 128, 128); const gr = g.createRadialGradient(64, 64, 6, 64, 64, 62); gr.addColorStop(0, 'rgba(255,245,170,.95)'); gr.addColorStop(0.5, 'rgba(255,205,50,.45)'); gr.addColorStop(1, 'rgba(255,200,40,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); g.strokeStyle = 'rgba(255,250,200,.7)'; g.lineWidth = 3; for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; g.beginPath(); g.moveTo(64 + Math.cos(a) * 30, 64 + Math.sin(a) * 30); g.lineTo(64 + Math.cos(a) * 60, 64 + Math.sin(a) * 60); g.stroke(); } });
+    const h = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.6), new THREE.MeshBasicMaterial({ map: this.glowT, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })); h.position.z = -0.4; h.renderOrder = 3; k.m.add(h); k.halo = h;
+    [1568, 2093, 2637].forEach((f, i) => this.host.audio.tone('triangle', f, f, 0.14, 0.18, i * 0.07));
+    if (s.goldOut === 1) { this.carSay('KIDS', 'Dad! A gold one!', 'Everybody stay calm.', 3); this.chatT = Math.max(this.chatT, 9); }
+  }
+  /** the Hendersons' sprinkler sweeps the glass. On the glass = soaked and off. Tap to pop off as it passes */
+  private sprStep(dt: number, playing: boolean) {
+    const p = this.sy.spr; if (!LEVELS[this.lv].story) return;
+    if (p.phase === 'rest') {
+      if (playing && this.time > p.next && this.got >= 5 && this.sy.bossPh === 'none') {
+        p.phase = 'warn'; p.t = 0; p.dir = -p.dir; this.ui.warn.innerHTML = '<small>TAP TO POP OFF THE GLASS</small>SPRINKLER!'; this.ui.warn.classList.add('on'); this.host.vibrate(40); this.host.audio.spray();
+      }
+      return;
+    }
+    if (!playing && p.phase === 'warn') return;
+    p.t += dt;
+    if (p.phase === 'warn') { if (p.t > 1.35) { p.phase = 'go'; p.t = 0; this.ui.warn.classList.remove('on'); this.host.audio.gush(); } return; }
+    if (!this.sprM) { this.sprM = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: canvasTex(128, 256, (g) => { g.clearRect(0, 0, 128, 256); const gr = g.createLinearGradient(0, 0, 128, 0); gr.addColorStop(0, 'rgba(190,225,255,0)'); gr.addColorStop(0.5, 'rgba(215,238,255,.8)'); gr.addColorStop(1, 'rgba(190,225,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 256); g.fillStyle = 'rgba(255,255,255,.95)'; for (let i = 0; i < 120; i++) { const x = 20 + Math.random() * 88, y = Math.random() * 256; g.beginPath(); g.ellipse(x, y, 1.5 + Math.random() * 2.5, 4 + Math.random() * 9, 0.3, 0, 6.3); g.fill(); } }), transparent: true, depthWrite: false, depthTest: false, toneMapped: false })); this.sprM.renderOrder = 7; this.layer.add(this.sprM); }
+    const u = p.t / 1.15, x = p.dir * (-(this.gw + 2) + u * (2 * this.gw + 4)), m = this.sprM;
+    m.visible = true; m.scale.set(2.6, this.gh * 2 + 2, 1); m.position.set(x, Math.sin(p.t * 40) * 0.3, GZ + 0.02); m.rotation.z = -p.dir * 0.12;
+    for (const k of this.things) { if (Math.abs(k.x - x) > 1) continue; if (k.kind === 'tox' && k.pop === undefined) k.pop = 0; else if (k.body) k.jv = (k.jv || 0) + p.dir * 40 * dt; }
+    if (Math.floor(p.t * 14) !== Math.floor((p.t - dt) * 14)) this.addMark('fog', x - p.dir * 0.8, (Math.random() * 2 - 1) * (this.gh - 2));
+    if (this.phase === 'hang' && this.t > 0.03 && Math.abs(this.ax - x) < 0.85) this.knock('I showered already.', p.dir * 5, 'spr');
+    if (u >= 1) { p.phase = 'rest'; p.next = this.time + 13 + Math.random() * 5; m.visible = false; }
+  }
+  // Big Gary: three plunges. His shadow shows where he is about to land. Do not be under it
+  private bossStart() {
+    const s = this.sy, bs = LEVELS[this.lv].boss!; s.bossPh = 'shadow'; s.bossT = 0; s.bossHp = bs.hp; s.launched = false; this.bossAim(false);
+    if (bs.tip) this.banner(bs.name + (bs.move === 'track' ? ' FOLLOWS YOU' : ' SHAKES THE GLASS'), bs.tip, 2.6); else this.banner('HERE COMES', bs.name, 1.9); this.carSay(bs.intro[0], bs.intro[1], bs.intro[2], 3.6); this.chatT = Math.max(this.chatT, 12);
+    this.host.audio.tone('sawtooth', 70, 50, 0.9, 0.3); this.host.vibrate(60); this.goalText();
+  }
+  private bossAim(near: boolean) {
+    const s = this.sy, cx = this.phase === 'hang' ? this.ax : this.x, cy = this.phase === 'hang' ? this.ay : this.y + L, xm = this.gw - 1.9, y0 = -this.gh + this.dashH + 3.2, y1 = this.gh - 3.4;
+    for (let i = 0; i < 30; i++) {
+      s.tx = near ? cx + (Math.random() - 0.5) * 1.6 : (Math.random() * 2 - 1) * xm; s.ty = near ? cy - 0.6 + (Math.random() - 0.5) * 1.4 : y0 + Math.random() * (y1 - y0);
+      s.tx = THREE.MathUtils.clamp(s.tx, -xm, xm); s.ty = THREE.MathUtils.clamp(s.ty, y0, y1);
+      if (near || Math.hypot(s.tx - cx, s.ty - cy) > 3.2) break;
+      if (i === 29) { s.tx = cx > 0 ? -xm : xm; s.ty = cy > (y0 + y1) / 2 ? y0 : y1; }
+    }
+  }
+  private bossStep(dt: number, playing: boolean) {
+    const s = this.sy, bs = LEVELS[this.lv].boss; if (s.bossPh === 'none' || s.bossPh === 'dead' || !bs) return;
+    if (!this.shadowM) { this.shadowM = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ color: 0x14122a, transparent: true, opacity: 0.3, depthWrite: false, depthTest: false, toneMapped: false })); this.shadowM.renderOrder = 3; this.layer.add(this.shadowM); const rg = new THREE.Mesh(new THREE.RingGeometry(1.94, 2.06, 48), new THREE.MeshBasicMaterial({ color: 0xff3b2a, transparent: true, opacity: 0.9, depthWrite: false, depthTest: false, toneMapped: false })); rg.renderOrder = 3; rg.name = 'ring'; this.layer.add(rg); this.shadowR = rg; }
+    if (this.shadowR) { this.shadowR.visible = s.bossPh === 'shadow'; this.shadowR.position.set(s.tx, s.ty, GZ + 0.005); this.shadowR.scale.setScalar(1 + 0.04 * Math.sin(s.bossT * 30)); }
+    const sh = this.shadowM, k = s.boss;
+    if (s.bossPh === 'leave' && k) {
+      // he peels off the glass and goes round for another run
+      const u = Math.max(0, (s.bossT - 0.5) / 0.45), e = u * u; k.m.position.z = GZ - 0.02 - e * 34; k.m.position.y = k.y + e * 4; k.m.position.x = k.x * (1 - e * 0.6); if (k.body) k.body.rotation.x = -e * 5;
+    }
+    if (!playing) return;
+    s.bossT += dt;
+    if (s.bossPh === 'shadow') {
+      const T = (s.bossHp === bs.hp ? (bs.tip ? 2.5 : 1.5) : Math.max(0.9, 1.15 - (bs.hp - s.bossHp - 1) * 0.07)) + (bs.move === 'track' ? 0.55 : bs.move === 'quake' ? 0.3 : 0), u = Math.min(1, s.bossT / T);
+      if (bs.move === 'track' && !s.launched) {   // Barb's shadow stays on him until she commits
+        const cx = this.phase === 'hang' ? this.ax : this.x, cy = (this.phase === 'hang' ? this.ay : this.y + L) - 0.6, xm = this.gw - 1.9, a = Math.min(1, dt * 4.5);
+        s.tx = THREE.MathUtils.clamp(s.tx + (cx - s.tx) * a, -xm, xm); s.ty = THREE.MathUtils.clamp(s.ty + (cy - s.ty) * a, -this.gh + this.dashH + 3.2, this.gh - 3.4);
+        if (s.bossT + dt >= T - 0.7) this.pop(s.tx, s.ty + 2.3, 'LOCKED!', '');
+      }
+      if (bs.move === 'quake' && s.bossT >= T - 0.5 && s.bossT - dt < T - 0.5) { this.pop(this.phase === 'hang' ? this.ax : this.x, (this.phase === 'hang' ? this.ay : this.y + L) + 1.2, 'TAP!', 'g'); for (let i = 0; i < 3; i++) this.host.audio.tone('square', 880, 880, 0.06, 0.12, i * 0.1); }
+      if (bs.move === 'quake' && this.shadowR) this.shadowR.scale.setScalar(1 + u * 1.6 + 0.05 * Math.sin(s.bossT * 30));
+      sh.visible = true; sh.position.set(s.tx, s.ty, GZ + 0.004); sh.scale.setScalar(0.5 + 1.5 * u); (sh.material as THREE.MeshBasicMaterial).opacity = 0.12 + 0.3 * u;
+      if (!s.launched && s.bossT >= T - 0.7) {
+        s.launched = true;
+        if (!k) { const b = this.addBug(false, false, undefined, { at: { x: s.tx, y: s.ty }, ci: bs.ci, slot: bs.sp ? this.sp3[bs.sp] : undefined, col: bs.sp ? SPGOO[bs.sp] : undefined, sc: bs.sc }); if (b) { b.boss = bs.hp; b.fly = 0.7; b.w = 3; b.h = 3; if (!b.body) b.m.scale.setScalar(2.2); s.boss = b; } }
+        else { k.off = false; k.x = s.tx; k.y = s.ty; k.born = 0; k.fly = 0.7; k.m.visible = true; k.m.position.set(0, 0.4, -46); if (k.body) k.body.rotation.set(0, 0, 0); }
+        this.host.audio.tone('sine', 300, 90, 0.7, 0.25);
+      }
+    } else if (s.bossPh === 'on') {
+      sh.visible = false;
+      if (s.bossT > 4.2 && k) { s.bossPh = 'leave'; s.bossT = 0.5; k.off = true; }   // he will not sit there all day
+    } else if (s.bossPh === 'leave' && s.bossT > 0.95) {
+      if (k) k.m.visible = false; s.bossPh = 'shadow'; s.bossT = 0; s.launched = false; this.bossAim(true);
+    }
+  }
+  private bossSlam(k: Thing) {
+    const s = this.sy; s.bossPh = 'on'; s.bossT = 0; if (this.shadowM) this.shadowM.visible = false;
+    this.hitStop = Math.max(this.hitStop, 0.13); this.shake = 0.55; this.camPunch = 2.2; this.host.audio.thonk(); this.host.audio.tone('sine', 95, 32, 0.45, 0.9); this.host.audio.clunk(); this.host.vibrate(90);
+    for (let i = 0; i < 2; i++) this.stars(k.x + (i ? 0.8 : -0.8), k.y + 0.5);
+    if (!this.crackT) this.crackT = crackTex();
+    const cm = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.crackT, transparent: true, depthWrite: false, toneMapped: false })); cm.scale.setScalar(5.5); cm.position.set(k.x, k.y, GZ + 0.012); cm.renderOrder = 3; this.layer.add(cm); this.marks.push({ m: cm, t: 0, life: 1.6, kind: 'crack' });
+    for (const t of this.things) if (t !== k && t.kind !== 'wide' && t.pop === undefined) { if (Math.hypot(t.x - k.x, t.y - k.y) < 1.9 && !t.gold) t.fling = Math.sign(t.x - k.x || 1) * 15; else if (t.body) t.jv = (t.jv || 0) + Math.sign(t.x - k.x || 1) * 9; }   // whatever he lands on is knocked clean off the glass
+    const quake = LEVELS[this.lv].boss!.move === 'quake';
+    if (quake) { for (let i = 0; i < 7; i++) this.addMark('wave', (Math.random() * 2 - 1) * this.gw * 0.8, (Math.random() * 2 - 1) * this.gh * 0.7); this.shake = 0.8; }
+    if (this.phase === 'hang' && (quake || Math.hypot(this.ax - k.x, this.ay - 0.5 - k.y) < 2.0)) this.knock(LEVELS[this.lv].boss!.slam[Math.floor(Math.random() * 3)], Math.sign(this.ax - k.x || 1) * 6, 'boss');
+  }
+  private bossHit(k: Thing) {
+    const s = this.sy; s.bossHp--; k.boss = s.bossHp; this.got++;
+    const bs = LEVELS[this.lv].boss!, col = k.col ?? GOO[2]; this.guts(k.x, k.y, col, 18); this.hitStop = 0.15; this.shake = 0.45; this.camPunch = 2.2; this.host.audio.squish(1.7); this.host.audio.yelp?.('dad'); this.host.vibrate(70); this.stars(k.x, k.y); k.jv = (k.jv || 0) + 14;
+    this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on');
+    if (s.bossHp > 0) { s.bossPh = 'leave'; s.bossT = 0; k.off = true; this.gripMax = GRIP * 1.5; }
+    else {
+      s.bossPh = 'dead'; if (this.shadowR) this.shadowR.visible = false; k.pop = 0; this.guts(k.x, k.y, col, 40); for (let i = 0; i < 4; i++) this.leaveSplat(k.x + Math.cos(i * 1.6) * 1.3, k.y + Math.sin(i * 1.6) * 1.1, col); this.hitStop = 0.32; this.host.audio.squish(0.8); this.host.audio.magic();
+      for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283; this.stars(k.x + Math.cos(a) * 1.2, k.y + Math.sin(a) * 1.2); this.addMark('wave', k.x + Math.cos(a) * 0.9, k.y + Math.sin(a) * 0.9); }
+      this.pop(k.x, k.y - 0.6, bs.bye, 'g');
+    }
+    this.goalText();
+  }
+  // ---- the hailstorm ----
+  hl = { phase: 'calm' as 'calm' | 'warn', t: 0, gap: 1.5, wave: 0, vol: 0, fin: 0, dots: [] as Hail[], safe: { x: 0, y: 0 } };
+  private crackT: THREE.Texture | null = null;
+  private hailClear() { for (const d of this.hl.dots) { this.layer.remove(d.m); this.layer.remove(d.ring); this.layer.remove(d.st); } this.hl.dots = []; }
+  /** red dots go down all over the glass. One gap is always big enough for him, and it is never where he is now */
+  private hailVolley() {
+    const h = this.hl, fin = h.fin === 1, pr = Math.min(1, this.got / LEVELS[this.lv].need), n = fin ? 1 : Math.round(4 + 5 * pr), warn = fin ? 2.5 : 1.9 - 0.65 * pr, gw = this.gw, gh = this.gh;
+    const cx = this.phase === 'hang' ? this.ax : this.x, cy = this.phase === 'hang' ? this.ay : this.y + L;
+    const sy0 = -gh + L + 0.9 + this.dashH, sy1 = gh - 2; let S = { x: 0, y: 0 };
+    for (let i = 0; i < 40; i++) { S = { x: (Math.random() * 2 - 1) * (gw - 1.3), y: sy0 + Math.random() * (sy1 - sy0) }; if (Math.hypot(S.x - cx, S.y - cy) > 2.6) break; }
+    h.safe = S;
+    const big = pr > 0.45 || h.vol >= 4;   // later the first one, the one on him, is golf ball size
+    const ok = (x: number, y: number, pts: { x: number; y: number; r: number }[]) => Math.hypot(x - S.x, y - S.y) > HR + 0.62 && Math.hypot(x - S.x, y - (S.y - L * 0.6)) > HR + 0.6 && pts.every((q) => Math.hypot(x - q.x, y - q.y) > q.r + 0.7);
+    const pts: { x: number; y: number; r: number }[] = [fin ? { x: 0, y: this.dashH / 2, r: Math.min(gw * 0.94, (gh - this.dashH / 2) * 0.8) } : { x: THREE.MathUtils.clamp(cx, -gw + 0.6, gw - 0.6), y: cy - 0.3, r: big ? 1.35 : HR }];
+    if (fin) this.banner('THE BIG ONE', 'TAP TO POP OFF', 2.2);   // the first one is always on him: staying put never works
+    for (let k = 1; k < n; k++) for (let i = 0; i < 60; i++) { const x = (Math.random() * 2 - 1) * (gw - 0.5), y = -gh + this.dashH + 0.7 + Math.random() * (2 * gh - this.dashH - 2); if (ok(x, y, pts)) { pts.push({ x, y, r: HR }); break; } }
+    for (const q of pts) {
+      const m = new THREE.Mesh(new THREE.CircleGeometry(q.r, 36), new THREE.MeshBasicMaterial({ color: 0xff2a1c, transparent: true, opacity: 0.4, depthWrite: false, depthTest: false, toneMapped: false })); m.position.set(q.x, q.y, GZ + 0.008); m.renderOrder = 5; m.scale.setScalar(0.01);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(q.r * 0.9, q.r, 44), new THREE.MeshBasicMaterial({ color: 0xff5040, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, toneMapped: false })); ring.position.set(q.x, q.y, GZ + 0.009); ring.renderOrder = 5;
+      const st = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3 * q.r / HR, 1), new THREE.MeshBasicMaterial({ color: 0xf2f8ff, toneMapped: false })); st.visible = false;
+      this.layer.add(m, ring, st); h.dots.push({ m, ring, st, x: q.x, y: q.y, r: q.r, at: warn + (fin ? 0 : Math.random() * 0.45) });
+    }
+    h.phase = 'warn'; h.t = 0; this.host.vibrate(30);
+    for (let i = 0; i < 3; i++) this.host.audio.tone('square', 660, 660, 0.07, 0.1, i * 0.16);
+    if (big && !fin && !h.wave) { h.wave = 1; this.banner('IT’S GETTING WORSE', 'GOLF BALL SIZE', 1.6); this.carSay('MOM', 'Should I pull over?', 'Now you ask.', 3); this.chatT = Math.max(this.chatT, 9); }
+  }
+  /** hail comes in volleys the whole level, while he works the bugs. It squashes bugs too */
+  private hailStep(dt: number, playing: boolean) {
+    const h = this.hl; if (!LEVELS[this.lv].hail) return;
+    if (!playing) { if (h.dots.length && this.phase !== 'ready' && this.phase !== 'wiped') this.hailClear(); return; }
+    h.t += dt;
+    if (h.phase === 'calm') { if (h.t > h.gap) this.hailVolley(); return; }
+    for (let i = h.dots.length - 1; i >= 0; i--) {
+      const d = h.dots[i], left = d.at - h.t, u = Math.max(0, 1 - h.t / d.at);
+      d.m.scale.setScalar(Math.min(1, h.t / 0.18)); (d.m.material as THREE.MeshBasicMaterial).opacity = 0.34 + 0.16 * Math.sin(h.t * (8 + 10 * (1 - u))) + 0.25 * (1 - u);
+      d.ring.scale.setScalar(1 + u * 0.6);
+      if (left < 0.32) { const e = 1 - Math.max(0, left) / 0.32; d.st.visible = true; d.st.position.set(d.x * (0.4 + 0.6 * e), d.y + (1 - e) * 5, GZ - (1 - e) * 26); d.st.rotation.x += dt * 9; }
+      if (left > 0) continue;
+      // it lands
+      this.layer.remove(d.m); this.layer.remove(d.ring); this.layer.remove(d.st); h.dots.splice(i, 1);
+      if (!this.crackT) this.crackT = crackTex();
+      const cm = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.crackT, transparent: true, depthWrite: false, toneMapped: false })); cm.scale.setScalar(d.r * 2.5); cm.rotation.z = Math.random() * 6.28; cm.position.set(d.x, d.y, GZ + 0.012); cm.renderOrder = 6; this.layer.add(cm); this.marks.push({ m: cm, t: 0, life: 3.5, kind: 'crack' });
+      const bigOne = d.r > HR, finD = d.r > 2; if (finD) { this.shake = 0.9; this.hitStop = 0.2; this.camPunch = 2.4; this.host.audio.clunk(); this.host.vibrate(120); for (let i = 0; i < 6; i++) this.stars((Math.random() * 2 - 1) * d.r * 0.6, d.y + (Math.random() * 2 - 1) * d.r * 0.6); }
+      this.guts(d.x, d.y, 0xe8f4ff, bigOne ? 12 : 5);
+      this.shake = Math.max(this.shake, bigOne ? 0.4 : 0.14); this.host.audio.tone('triangle', 1300 + Math.random() * 700, 260, 0.07, 0.3); this.host.audio.tone('square', 130, 60, 0.05, 0.16); this.host.vibrate(bigOne ? 40 : 12);
+      if (bigOne) { this.host.audio.thonk(); this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); }
+      // a bug under it is done for (no points for that)
+      for (const k of this.things) if (k.kind === 'small' && !k.gold && this.live(k) && Math.hypot(k.x - d.x, k.y - d.y) < d.r + 0.3) { k.pop = 0; this.host.audio.squish(1.2); this.leaveSplat(k.x, k.y, k.col); this.pop(k.x, k.y, 'SPLAT', ''); }
+      const hang = this.phase === 'hang', sx = Math.sin(this.th), cy = Math.cos(this.th);
+      if (!hang && !(this.phase === 'jump' && !this.popJ)) { if (finD) { h.fin = 2; this.win(); } continue; }   // popped off the glass, or already falling: it misses
+      const body: [number, number][] = hang ? [[this.ax, this.ay], [this.ax + sx * L * 0.6, this.ay - cy * L * 0.6]] : [[this.x, this.y + L], [this.x, this.y + L * 0.4]];
+      if (body.some(([px, py]) => Math.hypot(px - d.x, py - d.y) < d.r + 0.14)) {
+        this.hitStop = Math.max(this.hitStop, 0.1); this.stars(this.x, this.y + L * 0.7);
+        if (!hang) { this.ax = this.x; this.ay = this.y + L; }
+        this.knock(['Ice. Sure. Why not.', ''][Math.floor(Math.random() * 2)], (Math.random() - 0.5) * 6, 'hail'); this.sy.hailHit = true;
+      } else if (finD) { h.fin = 2; this.win(); }
+    }
+    if (h.dots.length) return;
+    // that volley is done: a breather, shorter each time
+    h.phase = 'calm'; h.t = 0; h.vol++; h.gap = THREE.MathUtils.lerp(3.4, 1.9, Math.min(1, this.got / LEVELS[this.lv].need));
+    if (h.vol === 1) { this.carSay('KIDS', 'Dad, is it over?', 'It’s never over.', 3); this.chatT = Math.max(this.chatT, 9); }
+  }
+  private wipeX = 0;
+  private wipe(side = 0) {
+    this.wipeX = side * 9; this.cause = 'wiper';
+    this.go('wiped'); this.hitStop = 0.12; this.shake = 0.4; this.wipeV = this.speed() * 0.7; this.smearT = 0;
+    this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on');
+    this.host.audio.oof(); this.host.audio.clunk(); this.host.vibrate(70);
+    this.dad!.eyeShut = 0.3; this.target = { ...HANG, UpperArm_L: [0.2, 0, 2.0], UpperArm_R: [0.2, 0, -2.0], UpperLeg_L: [0, 0, 0.5], UpperLeg_R: [0, 0, -0.5] }; this.poseK = 30;
+    this.ui.score.style.opacity = '0.35'; this.ui.say.classList.remove('on');
+  }
+  private end() {
+    const o = this.ui.over, v = LEVELS[this.lv], win = this.result === 'win';
+    if (win && this.sy.gold >= 3) this.notes.add('gold');
+    const nk = [...this.notes], tk: [string, string, string] = win ? (nk.length ? AFTER[nk[Math.floor(Math.random() * nk.length)]] : v.story ? AFTER.street : this.moment ?? this.nextChat())
+      : (AFTER[this.cause] ?? this.moment ?? ['', '', ((l) => l[Math.floor(Math.random() * l.length)])(LINES.filter((x) => v.wiper || !/wiper|washer/i.test(x)))]);
+    (o.querySelector('.k') as HTMLElement).textContent = win ? (v.to ?? 'YOU MADE IT TO') : 'OUT OF PLUNGERS AT';
+    const n = o.querySelector('.n') as HTMLElement; n.textContent = v.name; n.style.fontSize = win ? '30px' : '34px'; n.style.lineHeight = '1.1';
+    const b = o.querySelector('.b') as HTMLElement; b.classList.remove('new');
+    if (win) {
+      const st = this.sy.stars, ok = (y: boolean, t: string) => `<span class="${y ? 'y' : ''}">${y ? '★' : '☆'} ${t}</span><br>`;
+      b.innerHTML = (this.snap ? `<div class="snap"><img src="${this.snap}" alt=""><small>${v.name.replace('THE ', '')}. ${['NICE.', 'WE WERE THERE.', 'NO FILTER.', 'DAD’S IN THIS ONE.'][this.lv % 4]}</small></div>` : '')
+        + `<div class="stars">${[0, 1, 2].map((i) => `<b class="${i < st ? 'y' : ''}">★</b>`).join('')}</div><div class="why">${this.starList().map(([y, t]) => ok(y, t)).join('')}</div>`
+        + this.jarHTML(this.save.bugs, this.run) + (this.runSp ? '<div class="spare">+1 SPARE PLUNGER!</div>' : '');
+    } else {
+      b.textContent = this.sy.bossPh !== 'none' && v.boss ? `${v.boss.name} HAD ${this.sy.bossHp} LEFT` : `${Math.max(0, v.need - this.got - (v.boss?.hp ?? 0))} SHORT OF THE STOP`;
+      if (this.run) b.innerHTML += this.jarHTML(this.save.bugs, this.run, true);
+    }
+    (o.querySelector('.q') as HTMLElement).innerHTML = this.talk(tk);
+    (o.querySelector('.t') as HTMLElement).textContent = win ? (this.sy.stars < 3 ? 'TAP FOR THE MAP · 3 STARS NEXT TIME?' : 'TAP FOR THE MAP') : 'TAP TO TRY AGAIN';
+    o.classList.toggle('pic', win && !!this.snap); o.classList.add('on'); this.ui.goal.classList.remove('on'); this.ui.stop.classList.remove('on'); this.ui.chain.classList.remove('on'); this.ui.hud.classList.remove('on'); this.ui.warn.classList.remove('on');
+    this.go('over');
+  }
+
+  private addMark(kind: Mark['kind'], x: number, y: number) {
+    const mm = new THREE.MeshBasicMaterial({ map: kind === 'fog' || kind === 'smear' ? this.fogT : this.ringT, transparent: true, depthWrite: false, toneMapped: false, opacity: 0.6 });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mm);
+    m.scale.setScalar(kind === 'ring' ? CUP * 1.35 : kind === 'smear' ? 0.9 : 0.9); m.position.set(x, y, GZ + 0.012); m.renderOrder = 6; this.layer.add(m);
+    this.marks.push({ m, t: 0, life: kind === 'ring' ? 3.5 : kind === 'wave' ? 0.28 : kind === 'smear' ? 2.2 : 2.2, kind });
+  }
+  private markStep(dt: number) {
+    for (let i = this.marks.length - 1; i >= 0; i--) {
+      const k = this.marks[i]; k.t += dt; const u = k.t / k.life; const mm = k.m.material as THREE.MeshBasicMaterial;
+      if (k.kind === 'wave') { k.m.scale.setScalar(CUP * (1.3 + u * 2.4)); mm.opacity = 0.9 * (1 - u); }
+      else mm.opacity = (k.kind === 'ring' ? 0.5 : 0.7) * Math.max(0, 1 - u * u);
+      if (u >= 1) { this.layer.remove(k.m); this.marks.splice(i, 1); }
+    }
+  }
+
+  // ---------------------------------------------------------------- Dad and the plunger on screen
+  private place(dt: number) {
+    const dad = this.dad!;
+    const hanging = this.phase === 'hang' || this.phase === 'ready', wiped = this.phase === 'wiped';
+    let tilt = hanging ? this.th : wiped ? this.tilt * 0.9 : THREE.MathUtils.clamp(this.phase === 'jump' ? -(this.jump.x1 - this.jump.x0) * 0.06 : -this.vx * 0.05, -0.6, 0.6);
+    if (!hanging) tilt = this.tilt + (tilt - this.tilt) * Math.min(1, dt * 8);
+    this.tilt = tilt;
+    let z = this.z;
+    const face = GZ - 0.42;
+    if (hanging && this.smooshT >= 0) {
+      const s = this.smooshT; z = s < 0.07 ? (s / 0.07) * face : s < 0.45 ? face : Math.max(0, face * (1 - (s - 0.45) / 0.2));
+      if (s > 0.06 && s - dt <= 0.06) { this.host.audio.smoosh(); const v = new THREE.Vector3(); dad.nodes.Head?.getWorldPosition(v); this.addMark('fog', v.x, v.y); if (Math.random() < 0.25) this.say('Clean your screen.', 0.9); }
+      if (s > 0.7) this.smooshT = -1;
+    }
+    if (wiped) z = face;
+    this.hold.position.set(this.x, this.y, z);
+    this.hold.rotation.z = tilt;
+    this.hold.rotation.y += ((hanging || wiped ? 0.1 : this.phase === 'jump' ? Math.sign(this.jump.x1 - this.jump.x0 || 1) * 0.5 : 0.3) - this.hold.rotation.y) * Math.min(1, dt * 8);
+    const head = dad.nodes.Head; if (head) { const sm = wiped || (hanging && this.smooshT > 0.06 && this.smooshT < 0.5) ? 1 : 0; const want = sm ? 0.72 : 1; const cur = head.scale.z + (want - head.scale.z) * Math.min(1, dt * 30); head.scale.set(1 + (1 - cur) * 0.5, 1 + (1 - cur) * 0.3, cur); }
+    const k = Math.min(1, dt * this.poseK);
+    const o: Ov = {};
+    for (const b of new Set([...Object.keys(this.cur), ...Object.keys(this.target)])) {
+      const a = this.cur[b] ?? [0, 0, 0], t = this.target[b] ?? [0, 0, 0];
+      o[b] = [a[0] + (t[0] - a[0]) * k, a[1] + (t[1] - a[1]) * k, a[2] + (t[2] - a[2]) * k];
+    }
+    this.cur = o;
+    const f: Ov = {}; for (const b in o) f[b] = o[b].slice() as [number, number, number];
+    if (hanging) { const lag = -this.w * 0.2; for (const b of ['UpperLeg_L', 'UpperLeg_R']) if (f[b]) f[b][0] += lag; if (f.UpperLeg_L) f.UpperLeg_L[2] += this.w * 0.06; if (f.UpperLeg_R) f.UpperLeg_R[2] += this.w * 0.06; }
+    if (this.phase === 'fall' || (this.phase === 'jump' && this.target === FLY)) {
+      const w1 = Math.sin(this.t * 22), w2 = Math.sin(this.t * 17 + 1), a = this.phase === 'fall' ? 1 : 0.5;
+      for (const [b, ax, v] of [['UpperArm_L', 2, 0.5 * w1], ['LowerArm_L', 0, 0.5 * w2], ['UpperLeg_L', 0, 0.6 * w2], ['UpperLeg_R', 0, -0.6 * w1], ['LowerLeg_L', 0, 0.3 + 0.4 * w1], ['LowerLeg_R', 0, 0.3 + 0.4 * w2]] as [string, number, number][]) { if (!f[b]) f[b] = [0, 0, 0]; f[b][ax] += v * a; }
+    }
+    dad.ov = f; dad.ovW = 1;
+    dad.update(dt);
+    const hp = new THREE.Vector3();
+    if (dad.nodes.Hips) { dad.nodes.Hips.getWorldPosition(hp); this.hold.worldToLocal(hp); dad.root.position.sub(hp); }
+    this.hold.updateMatrixWorld(true);
+    this.placePlunger();
+    // while the thumb is dragging: a ghost ring where the cup would land
+    const dg = this.drag, lv = dg ? this.flickVec(dg) : null;
+    if (dg && lv && Math.hypot(lv.x, lv.y) >= TAP_MAX && this.phase !== 'over' && this.phase !== 'wiped') { const a = this.aim(lv); this.ghost.visible = true; this.ghost.position.set(THREE.MathUtils.clamp(a.x, -this.gw + 0.6, this.gw - 0.6), THREE.MathUtils.clamp(a.y, -this.gh + L + 0.6 + this.dashH, this.gh - 1.4), GZ + 0.02); } else this.ghost.visible = false;
+    this.placeSay();
+  }
+  private placePlunger() {
+    const d = this.dad!, H = new THREE.Vector3(), b = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
+    const two = this.phase === 'hang' || this.phase === 'ready' || this.phase === 'wiped' || (this.phase === 'jump' && this.target === STAB);
+    if (d.nodes.Hand_R) d.nodes.Hand_R.getWorldPosition(H); else this.hold.getWorldPosition(H);
+    if (two && d.nodes.Hand_L) { d.nodes.Hand_L.getWorldPosition(b); H.add(b).multiplyScalar(0.5); }
+    const at = new THREE.Vector3(), q = new THREE.Quaternion();
+    const carry = () => { const up = new THREE.Vector3(Math.sin(this.tilt) * -0.5 + 0.2, 0.7, 0.7).normalize(); at.copy(H).addScaledVector(up, 1.25); q.setFromUnitVectors(Z, up); };
+    this.gauge.visible = false;
+    if (this.phase === 'hang' || this.phase === 'ready' || this.phase === 'wiped') {
+      at.set(this.ax, this.ay, GZ - 0.07);
+      const u = this.phase === 'hang' ? Math.min(1, this.grip / this.gripMax) : 0, peel = u > 0.4 ? (u - 0.4) / 0.6 : 0;
+      q.setFromEuler(new THREE.Euler(-peel * 0.32 + Math.sin(this.t * 40) * peel * 0.04, peel * 0.18, 0)); at.z -= peel * 0.1;
+      const sq = THREE.MathUtils.clamp(this.squash, -0.6, 1);
+      this.cup.scale.set(CUP * (1.1 + sq * 0.4), CUP * (1.1 + sq * 0.4), CUP * Math.max(0.3, 0.7 - sq * 0.45));
+      if (this.phase === 'hang') {
+        const left = 1 - u; this.gauge.visible = true; this.gauge.geometry.dispose(); this.gauge.geometry = new THREE.RingGeometry(CUP * 0.95, CUP * 1.12, 40, 1, Math.PI / 2, Math.PI * 2 * Math.max(0.001, left));
+        this.gauge.position.set(this.ax, this.ay, GZ + 0.03);
+        this.gaugeMat.color.setHex(this.joe > 0 ? (Math.sin(this.t * 18) > 0 ? 0xffd23c : 0xff9a2a) : left > 0.45 ? 0xffffff : left > 0.2 ? 0xf2c14e : 0xe8452f); this.gaugeMat.opacity = left > 0.2 ? 0.9 : 0.6 + 0.35 * Math.sin(this.t * 30);
+      }
+    } else {
+      this.cup.scale.setScalar(CUP);
+      carry();
+      if (this.phase === 'jump') {
+        // the last part of the jump: the cup comes at the glass, at your thumb
+        const j = this.jump, u = Math.min(1, j.t / j.dur), e = THREE.MathUtils.smoothstep(u, 0.62, 1);
+        if (e > 0) { at.lerp(new THREE.Vector3(j.cx, j.cy, GZ - 0.07), e * e); q.slerp(new THREE.Quaternion(), e * e); }
+      }
+    }
+    this.cup.position.copy(at); this.cup.quaternion.copy(q);
+    const back = new THREE.Vector3(0, 0, -0.62).applyQuaternion(q).multiply(this.cup.scale).add(at);
+    const dd = back.clone().sub(H), len = Math.max(0.01, dd.length());
+    this.handle.position.copy(H).addScaledVector(dd, 0.5);
+    this.handle.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dd.normalize());
+    this.handle.scale.set(1, len, 1);
+  }
+  private sayT = 0; private carT = 0; private chatT = 3; private chatN = 0; private chatO: number[] = []; 
+  /** somebody in the car says something (a dark bubble down by the dash); Dad may answer a beat later */
+  private carSay(who: string, text: string, back = '', secs = 3.8) {
+    if (!text) return;
+    if (this.phase !== 'over' && this.phase !== 'out') { if (back && !this.moment) this.moment = [who, text, back]; return; }   // nobody can read in the middle of it: it waits for after
+    const c = this.ui.car; c.innerHTML = `<img src="plunge/${who === 'MOM' ? 'mom' : 'kids'}.png" alt=""><div><div><b>${who}</b>${text}</div>` + (back ? `<div class="re"><b>DAD</b>${back}</div>` : '') + '</div>'; c.classList.remove('two'); c.classList.toggle('kids', who !== 'MOM'); c.classList.add('on');
+    const my = ++this.carT; setTimeout(() => { if (this.carT === my) c.classList.remove('on'); }, (secs + (back ? 1.4 : 0)) * 1000);
+    if (back) setTimeout(() => { if (this.carT === my) c.classList.add('two'); }, 1300);
+    this.chatT = 16 + Math.random() * 6;
+  }
+  private chatStep(dt: number) {
+    return;   // the car chat moved to before and after a run
+    this.chatT -= dt; if (this.chatT > 0 || this.wp.phase !== 'rest' || this.stopT > 0) return;
+    if (this.bugs() >= MAXB - 3) { this.carSay('MOM', 'I can’t see the road.', 'Neither can I. I’m facing you.'); return; }
+    if (!this.chatO.length) { this.chatO = CHAT.map((_, i) => i); for (let i = this.chatO.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [this.chatO[i], this.chatO[j]] = [this.chatO[j], this.chatO[i]]; } }
+    const c = CHAT[this.chatO.pop()!]; this.carSay(c[0], c[1], c[2]);
+  }
+  /** the next of the car lines Luke kept, in turn, never the same one twice running */
+  private nextChat(): [string, string, string] { const c = CHAT[this.save.chat % CHAT.length]; this.save.chat++; store(this.save); return c; }
+  /** somebody in the car and Dad, as two cream bubbles: the family one with their face */
+  private talk(t: [string, string, string]) {
+    const [who, q, a] = t; let h = '';
+    if (q) h += `<div class="tk"><img src="plunge/${who === 'MOM' ? 'mom' : 'kids'}.png" alt="" class="${who === 'MOM' ? '' : 'kd'}"><p><b>${who}</b>${q}</p></div>`;
+    if (a) h += `<div class="tk me"><p><b>DAD</b>${a}</p></div>`;
+    return h;
+  }
+  private setChain() { this.sy.best = Math.max(this.sy.best, this.chain); const c = this.ui.chain; if (this.chain >= 2) { c.textContent = 'x' + this.chain; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); } else c.classList.remove('on'); }
+  private say(text: string, secs: number) { if (!text) return; const s = this.ui.say; s.textContent = text; s.classList.add('on'); this.placeSay(); const my = ++this.sayT; setTimeout(() => { if (this.sayT === my) s.classList.remove('on'); }, secs * 1000); }
+  private placeSay() {
+    const s = this.ui.say; if (!s.classList.contains('on')) return;
+    const v = new THREE.Vector3(); (this.dad?.nodes.Head ?? this.hold).getWorldPosition(v); v.y += 0.5; const p = this.scr(v);
+    const r = this.host.renderer.domElement.getBoundingClientRect(), w = s.offsetWidth || 160;
+    s.style.left = THREE.MathUtils.clamp(p.x + 50, r.left + w / 2 + 8, r.right - w / 2 - 8) + 'px'; s.style.top = Math.max(r.top + 110, p.y) + 'px';
+  }
+
+  /** test hooks */
+  debug() { return { chain: this.chain, lv: this.lv, lives: this.lives, result: this.result, map: this.onMap, save: this.save, got: this.got, bugs: this.bugs(), phase: this.phase, x: +this.x.toFixed(2), y: +this.y.toFixed(2), score: this.score, time: +this.time.toFixed(1), things: this.things.length, gw: +this.gw.toFixed(2), gh: +this.gh.toFixed(2) }; }
+  /** tap a spot given on the glass (x -1..1, y -1..1 of the screen) */
+  /** flick by this much, measured on the glass (0,0 = a tap) */
+  flickNow(vx: number, vy: number) { const r = this.host.renderer.domElement.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2; this.drag = { id: -1, x, y, cx: x + vx / (2 * this.gw) * r.width, cy: y - vy / (2 * this.gh) * r.height }; this.release(); }
+  tapNow(nx: number, ny: number) { const r = this.host.renderer.domElement.getBoundingClientRect(); this.tapAt(r.left + (nx + 1) / 2 * r.width, r.top + (1 - ny) / 2 * r.height); }
+  /** a bot: when something is about to reach him it hops to the clearest spot (for pictures and to check it can be played) */
+  auto = false;
+  autoStep() {
+    if (!this.auto || (this.phase !== 'hang' && this.phase !== 'fall')) return;
+    const danger = (px: number, py: number, look: number) => this.things.some((k) => k.kind === 'wide' && Math.abs(k.x - px) < k.w / 2 + 0.95 && k.y - k.h / 2 < py + 1.2 + look && k.y + k.h / 2 > py - L - 1);
+    const u = this.grip / this.gripMax;
+    if (this.wp.phase === 'warn' && this.wp.t > 1.22 && this.phase === 'hang') { this.jumpTo(this.ax, this.ay, POP); return; }   // the wiper: pop off
+    if (this.wp.phase !== 'rest') return;
+    if (this.phase === 'hang' && this.things.some((k) => k.fly && k.born < k.fly && k.fly - k.born < 0.3 && Math.hypot(k.x - this.ax, k.y - this.ay + 0.4) < 1.3)) { this.jumpTo(this.ax, this.ay, POP); return; }
+    if (this.phase === 'hang' && this.hl.phase === 'warn' && this.hl.dots.some((d) => d.at - this.hl.t < 0.6 && Math.hypot(d.x - this.ax, d.y - this.ay + 0.5) < d.r + 1.1)) { const far = this.things.find((k) => k.kind === 'small' && this.live(k) && !this.hl.dots.some((d) => Math.hypot(d.x - k.x, d.y - k.y + 0.5) < d.r + 1.1)); if (far) this.jumpTo(far.x, far.y); else this.jumpTo(this.hl.safe.x, this.hl.safe.y); return; }
+    { const p = this.sy.spr; if (p.phase === 'go' && this.phase === 'hang') { const x = p.dir * (-(this.gw + 2) + p.t / 1.15 * (2 * this.gw + 4)); if ((this.ax - x) * p.dir > 0 && Math.abs(this.ax - x) < 2.2) { this.jumpTo(this.ax, this.ay, POP); return; } } }
+    if (this.sy.bossPh === 'shadow' && this.phase === 'hang' && Math.hypot(this.ax - this.sy.tx, this.ay - this.sy.ty) < 2.6 && this.sy.bossT > 0.25) { this.jumpTo(this.sy.tx + (this.sy.tx > 0 ? -3.4 : 3.4), this.sy.ty + 1); return; }
+    if (this.phase === 'hang' && this.t < 0.16) return;
+    const bx = this.phase === 'hang' ? this.ax : this.x, by = this.phase === 'hang' ? this.ay : this.y + L;
+    let best: Thing | null = null, bd = MAXD;
+    for (const k of this.things) if (k.kind !== 'wide' && (k.kind !== 'tox' || this.sq()) && this.live(k) && !danger(k.x, k.y, 4) && (k.swell === undefined || k.swell > 0.75 || this.crowd(k) >= 3)) { const d = Math.hypot(k.x - bx, k.y - by); if (d < bd && d > 0.3) { bd = d; best = k; } }
+    if (best) this.jumpTo(best.x, best.y);
+    else if (this.phase === 'fall' || u > 0.6 || danger(this.ax, this.ay, 3)) this.jumpTo(-Math.sign(bx || 1) * 1.5, Math.min(by + 2, 2));
+  }
+}

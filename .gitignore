@@ -5,3 +5,17 @@ site/
 src/bob_glb.ts
 src/cast_glb.ts
 src/crop_glb.ts
+art/out/
+art/node_modules
+# ideas Luke sends from the Studio's idea board (pictures and notes, on his PC)
+ideas/
+art/pipeline/minis/meshy/dadH*r.glb
+art/pipeline/minis/meshy/dadL*.glb
+art/pipeline/minis/meshy/dadB*.glb
+art/pipeline/minis/meshy/dadF*.glb
+art/pipeline/minis/meshy/dadF-m*.glb
+art/pipeline/minis/meshy/dadG*.glb
+art/pipeline/minis/meshy/dadGame*.glb
+art/pipeline/minis/meshy/momhandAr.glb
+src/dad_glb.ts
+art/pipeline/minis/meshy/bug*2*r.glb
