@@ -95,7 +95,7 @@ const AFTER: Record<string, [string, string, string][]> = {
 };
 /** the big lose titles and the line that sits under each one, for the game feel pass (Luke 2026-12-12: "WIPEOUT!" then the punchline).
  *  The card's punchline comes from AFTER[cause]; the title waits for that pass to give it its slam */
-export const FAIL_TITLE: Record<string, string> = { wiper: 'WIPEOUT!', grip: 'LET GO!', fall: 'LET GO!', bug: 'SQUASHED!', bee: 'STUNG!', frog: 'LICKED!', hot: 'HOTHEADED!', puff: 'KABOOM!', spr: 'HOSED!', hail: 'DENTED!', blind: 'BUGGED OUT!', boss: 'FLATTENED!', swerve: 'CURVED!', splat: 'SLIPPED!' };
+export const FAIL_TITLE: Record<string, string> = { wiper: 'WIPEOUT!', grip: 'LET GO!', fall: 'LET GO!', bug: 'SQUASHED!', bee: 'STUNG!', frog: 'LICKED!', hot: 'HOTHEADED!', puff: 'KABOOM!', spr: 'HOSED!', hail: 'DENTED!', blind: 'BUGGED OUT!', boss: 'FLATTENED!', swerve: 'FLUNG!', splat: 'SLIPPED!' };
 /** short talk in the middle of a run, only at a calm moment right after something happens, one a while at most (see beat()) */
 const QUIP: Record<string, [string, string, string][]> = {
   dodge: [['MOM', 'Did I get you?', 'No.'], ['MOM', 'Sorry. Wipers.', 'I know where the wipers are.'], ['KIDS', 'Mom almost got you.', 'Mom knows.']],
@@ -200,7 +200,10 @@ const HELP: Record<string, Help> = {
   power: { ic: 'power', t: 'POWER PLUNGE', s: 'Tap it. Clears the glass' },
   spr: { ic: 'spr', t: 'SPRINKLER', s: 'Tap as it reaches you' },
   wiper: { ic: 'wiper', t: 'WIPER', s: 'Tap as it reaches you' },
-  swerve: { ic: 'swerve', t: 'CURVE', s: 'Grip goes fast. Keep moving' },
+  swerve: { ic: 'swerve', t: 'CURVE', s: 'Press and HOLD to hang on' },
+  streak: { ic: 'streak', t: 'STREAK', s: 'Bug after bug, no bare glass' },
+  blast: { ic: 'blast', t: 'COLOUR BLAST', s: '3 of one colour in a row pops them all' },
+  fever: { ic: 'streak', t: 'FEVER', s: 'Streak of 10: double points' },
   bee: { ic: 'bee', t: 'BEE', s: 'Plunge her before she stings' },
   spider: { ic: 'spider', t: 'SPIDER', s: 'Sticky web. Land right on her' },
   frog: { ic: 'frog', t: 'FROG', s: 'Stay out of his row' },
@@ -227,13 +230,23 @@ const WHY: Record<string, [string, string, string]> = {
   hail: ['hail', 'THE HAIL GOT YOU', 'Stay off the red dots'],
   blind: ['blind', 'TOO MANY BUGS', 'Mom can’t see past 8. Plunge faster'],
   boss: ['red', 'LANDED ON YOU', 'Stay out of the red ring'],
-  swerve: ['swerve', 'THE CURVE THREW YOU', 'Keep moving through a curve'],
+  swerve: ['swerve', 'THE CURVE THREW YOU', 'Press and HOLD when a curve comes'],
   fall: ['flick', 'DAD FELL OFF', 'Flick onto a bug to hang on'],
 };
 const INK = '#14122a';
 // ---- POWER PLUNGE (Luke 2026-12-12): earned by plunging bugs, used when you choose. Dad lets go, shoots far out, comes back head first with the plunger out front, and the whole glass goes.
 const SUPER: Ov = { ...HANG, Head: [-0.95, 0, 0], Spine: [-0.16, 0, 0], UpperLeg_L: [0.1, 0, 0.06], UpperLeg_R: [0.18, 0, -0.06], LowerLeg_L: [0.1, 0, 0], LowerLeg_R: [0.22, 0, 0], Foot_L: [0.7, 0, 0], Foot_R: [0.7, 0, 0] };
-const PW_T = 1.2, PW_FAR = -44, PW_NEED = [14, 18, 18, 14], PW_SAY = ['I’m fine.', 'Felt that one.', 'Nailed it.'];
+/** game feel pass (Luke 2026-12-12): streaks, colour blasts, fever, points and stars you can always earn */
+const STREAK_STAR = [8, 10, 10, 10];   // star 2: a streak this long, once, anywhere in the run
+const FEVER_AT = 10, FEVER_T = 5;      // a streak of 10 lights the glass up for a few seconds: more bugs, double points
+const PTS = 10;                        // one bug, before the streak multiplies it
+const ptsStar = (need: number) => Math.round(need * PTS * 2.4 / 50) * 50;   // star 3: points (a run with good streaks gets there; a careful one does not)
+const tier = (c: number) => c >= 10 ? 4 : c >= 6 ? 3 : c >= 3 ? 2 : 1;
+const TIER_COL = ['#ffffff', '#ffffff', '#ffd23c', '#ff8a1f', '#ff4fb0'];
+const LOSE_ALL = 2.9;   // the lose card is all in by then (a tap before it shows it all at once)
+const RP_AT = [0.02, 0.1, 0.19, 0.28];   // when the replay frames are grabbed, after the hit
+const SW_WARN = 1.5, SW_GO = 2.0;   // the curve: how long the sign shows, how long the car leans
+const PW_T = 1.0, PW_A = 0.2, PW_B = 0.8, PW_FAR = -44, PW_NEED = [14, 18, 18, 14], PW_SAY = ['I’m fine.', 'Felt that one.', 'Nailed it.'];
 /** little drawn pictures for the things that are not creatures */
 const SVG: Record<string, string> = {
   power: `<path d="M24 2 L29 13 L40 7 L37 19 L47 24 L37 29 L40 41 L29 35 L24 46 L19 35 L8 41 L11 29 L1 24 L11 19 L8 7 L19 13Z" fill="#ffd23c" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M15 33 L26 22" stroke="${INK}" stroke-width="7" stroke-linecap="round"/><path d="M15 33 L26 22" stroke="#c4945c" stroke-width="3" stroke-linecap="round"/><path d="M22 14 L34 26 Q37 17 31 13 Q27 10 22 14Z" fill="#e8452f" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`,
@@ -276,6 +289,9 @@ const jarArt = (f: number, a = 0, open = false) => {
 const jarSvg = (f: number) => jarArt(f);
 /** where each thing first turns up, so the guide knows what an old save has already met */
 const MET: Record<string, number> = { gold: 0, puff: 0, coffee: 0, spr: 0, hot: 1, wiper: 1, bee: 1, swerve: 1, sq: 1, spider: 2, frog: 2, hail: 3 };
+SVG.streak = `<path d="M6 34 L14 26 L20 31 L30 16 L36 21 L44 8" fill="none" stroke="${INK}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 34 L14 26 L20 31 L30 16 L36 21 L44 8" fill="none" stroke="#ff8a1f" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><text x="24" y="46" text-anchor="middle" font-family="Alfa Slab One, serif" font-size="15" fill="#ffd23c" stroke="${INK}" stroke-width="3" paint-order="stroke">x10</text>`;
+SVG.blast = `<g stroke="${INK}" stroke-width="3"><circle cx="11" cy="36" r="7" fill="#a35cf0"/><circle cx="24" cy="36" r="7" fill="#a35cf0"/><circle cx="37" cy="36" r="7" fill="#a35cf0"/></g><path d="M24 4 L27 13 L36 9 L31 17 L40 20 L30 22 L24 26 L18 22 L8 20 L17 17 L12 9 L21 13Z" fill="#ffd23c" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>`;
+SVG.points = `<circle cx="24" cy="24" r="19" fill="#ffd23c" stroke="${INK}" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-family="Alfa Slab One, serif" font-size="13" fill="${INK}">PTS</text>`;
 SVG.web = `<g fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.6"><path d="M24 2 V46 M2 24 H46 M8 8 L40 40 M40 8 L8 40"/><path d="M24 9 L34 14 L39 24 L34 34 L24 39 L14 34 L9 24 L14 14Z"/><path d="M24 16 L30 18 L32 24 L30 30 L24 32 L18 30 L16 24 L18 18Z"/></g>`;
 const svg = (k: string) => `<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">${SVG[k] ?? ''}</svg>`;
 
@@ -941,10 +957,83 @@ const CSS6 = `
 #rd .map .ms .bigjar .gl { width:32px; height:38px; }
 #rd .mj .jar3 { width:26px; height:31px; display:inline-block; vertical-align:middle; }
 `;
-function ensureCss() { if (document.getElementById('roadCss')) return; const st = document.createElement('style'); st.id = 'roadCss'; st.textContent = CSS + CSS2 + CSS3 + CSS5 + CSS6; document.head.appendChild(st); }
+const CSS7 = `
+/* ---- game feel pass (2026-12-12): points, streak badge, shouts, colour blast, FEVER, power plunge wind-up, the curve, the lose card */
+#rd .pts { position:absolute; right:12px; top:calc(122px + env(safe-area-inset-top)); display:flex; flex-direction:column; align-items:flex-end; gap:3px; gap:6px; pointer-events:none; opacity:0; transition:opacity .2s; white-space:nowrap; }
+#rd .pts.on { opacity:1; }
+#rd .pts b { font:400 24px/1 var(--slab); color:#fff; -webkit-text-stroke:4px #14122a; paint-order:stroke; text-shadow:0 3px 0 rgba(0,0,0,.35); }
+#rd .pts small { font:900 11px/1 'Nunito',system-ui,sans-serif; letter-spacing:.06em; color:#fff; background:rgba(20,18,42,.6); border-radius:7px; padding:3px 6px 2px; }
+#rd .pts small.y { background:#ffc21c; color:#14122a; }
+#rd .pts.bump b { animation:gfBump .22s ease-out; display:inline-block; }
+@keyframes gfBump { from { transform:scale(1.35); } to { transform:none; } }
+#rd .chain { display:flex !important; position:absolute; left:10px; right:auto; top:calc(120px + env(safe-area-inset-top)); transform:translateX(-14px) rotate(-3deg); align-items:center; gap:7px; background:rgba(20,18,42,.82); border:3px solid #14122a; border-radius:14px; padding:4px 10px 5px 8px; box-shadow:0 4px 0 rgba(0,0,0,.3); opacity:0; transition:opacity .2s, transform .2s; -webkit-text-stroke:0; font:inherit; color:#fff; pointer-events:none; }
+#rd .chain.on { opacity:1; transform:rotate(-3deg); animation:none; }
+#rd .chain { gap:10px; }
+#rd .chain b { font:400 30px/1 var(--slab); color:#fff; -webkit-text-stroke:3px #14122a; paint-order:stroke; min-width:44px; text-align:center; }
+#rd .chain[data-t="2"] b { color:#ffd23c; } #rd .chain[data-t="3"] b { color:#ff8a1f; } #rd .chain[data-t="4"] b { color:#ff4fb0; }
+#rd .chain span { display:flex; flex-direction:column; gap:3px; }
+#rd .chain small { font:900 10px/1 'Nunito',system-ui,sans-serif; letter-spacing:.08em; color:#fff; white-space:nowrap; }
+#rd .chain u { display:block; width:70px; height:7px; border-radius:4px; background:rgba(255,255,255,.18); overflow:hidden; }
+#rd .chain u i { display:block; height:100%; background:linear-gradient(90deg,#ffd23c,#ff8a1f,#ff4fb0); border-radius:4px; transition:width .15s; }
+#rd .chain em { display:flex; gap:3px; }
+#rd .chain em i { width:10px; height:10px; border-radius:50%; border:2px solid var(--c); background:transparent; }
+#rd .chain em i.y { background:var(--c); box-shadow:0 0 6px var(--c); }
+#rd .chain.bump b { animation:gfBump .2s ease-out; }
+#rd .chain.fv { background:linear-gradient(120deg,#ff4fb0,#ff8a1f,#ffd23c,#7cc23a,#3f8fd9,#a35cf0); background-size:300% 100%; animation:gfFev 1s linear infinite; }
+#rd .chain.fv b { color:#fff; }
+#rd .chain.fv u i { background:#fff; }
+#rd .chain.brk { animation:gfBrk .5s ease-out; }
+@keyframes gfFev { to { background-position:300% 0; } }
+@keyframes gfBrk { 0% { opacity:1; transform:rotate(-3deg); filter:none; } 30% { opacity:1; transform:rotate(-9deg) translateY(6px); filter:grayscale(1) brightness(.7); } 100% { opacity:0; transform:rotate(-14deg) translateY(30px); filter:grayscale(1); } }
+#rd .pops span.pt { font-size:24px; color:#fff; -webkit-text-stroke:4px #14122a; }
+#rd .pops span.pt.t2 { color:#ffd23c; font-size:27px; } #rd .pops span.pt.t3 { color:#ff8a1f; font-size:30px; } #rd .pops span.pt.t4 { color:#ff4fb0; font-size:33px; }
+#rd .pops span.pt.fv { color:#fff; text-shadow:0 0 12px #ff4fb0, 0 0 22px #ffd23c; }
+#rd .shout { position:absolute; left:50%; top:36%; transform:translate(-50%,-50%); font:400 clamp(40px,13vw,60px)/1 var(--slab); -webkit-text-stroke:6px #14122a; paint-order:stroke; text-shadow:0 6px 0 rgba(0,0,0,.35); white-space:nowrap; pointer-events:none; animation:gfShout 1.05s cubic-bezier(.2,1.4,.4,1) forwards; z-index:3; }
+#rd .shout.cb { font-size:clamp(34px,11vw,50px); }
+#rd .shout.fv { color:#fff !important; text-shadow:0 0 18px #ff4fb0, 0 0 34px #ffd23c, 0 6px 0 rgba(0,0,0,.35); font-size:clamp(56px,18vw,84px); }
+#rd .shout.ft { top:30%; font-size:clamp(44px,14vw,64px); }
+@keyframes gfShout { 0% { transform:translate(-50%,-50%) scale(2.6) rotate(-8deg); opacity:0; } 14% { transform:translate(-50%,-50%) scale(.92) rotate(-4deg); opacity:1; } 24% { transform:translate(-50%,-50%) scale(1.05) rotate(-4deg); } 32%,78% { transform:translate(-50%,-50%) scale(1) rotate(-4deg); opacity:1; } 100% { transform:translate(-50%,-62%) scale(.9) rotate(-4deg); opacity:0; } }
+#rd .fevg { position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .3s; box-shadow:inset 0 0 26px 8px rgba(255,79,176,.6), inset 0 0 60px 16px rgba(255,210,60,.28); animation:gfFevG .5s ease-in-out infinite alternate; }
+#rd.fever .fevg { opacity:1; }
+@keyframes gfFevG { from { filter:hue-rotate(0deg); } to { filter:hue-rotate(70deg); } }
+#rd .pwo { position:absolute; inset:0; pointer-events:none; opacity:0; display:grid; place-items:center; }
+#rd .pwo i { position:absolute; inset:-20%; background:repeating-conic-gradient(from 0deg, rgba(255,255,255,.0) 0deg 7deg, rgba(255,246,200,.35) 7deg 9deg), radial-gradient(circle at 50% 50%, rgba(20,18,42,0) 18%, rgba(20,18,42,.72) 70%); }
+#rd .pwo b { position:relative; top:-22%; font:400 clamp(44px,14vw,66px)/.95 var(--slab); color:#ffd23c; -webkit-text-stroke:6px #14122a; paint-order:stroke; text-align:center; text-shadow:0 6px 0 rgba(0,0,0,.4), 0 0 30px rgba(255,200,40,.8); transform:rotate(-5deg); }
+#rd .pwo.on { opacity:1; transition:opacity .08s; }
+#rd .pwo.on i { animation:gfSpin 3s linear infinite; }
+#rd .pwo.on b { animation:gfPwT .55s cubic-bezier(.2,1.5,.4,1) both; }
+#rd .pwo.go { opacity:0; transition:opacity .12s; }
+@keyframes gfSpin { to { transform:rotate(30deg) scale(1.05); } }
+@keyframes gfPwT { from { transform:rotate(-5deg) scale(3); opacity:0; } to { transform:rotate(-5deg) scale(1); opacity:1; } }
+#rd .warn .hold { width:46px; height:46px; flex:none; border-radius:50%; background:radial-gradient(circle,#fff 0 30%, transparent 32%); border:4px solid #14122a; box-shadow:0 0 0 4px #fff inset; animation:gfHold .6s ease-in-out infinite alternate; }
+@keyframes gfHold { from { transform:scale(1); background-color:rgba(255,255,255,.0); } to { transform:scale(.82); background-color:rgba(127,224,255,.9); } }
+/* the lose card plays in order: title + replay, a beat, the line, Dad's answer, then what got you and try again */
+#rd .over .ft, #rd .over .rp { display:none; }
+#rd .over.lose { display:flex; flex-direction:column; align-items:center; top:calc(196px + env(safe-area-inset-top)); padding-top:10px; }
+#rd .over.lose .ft { display:block; order:0; font:400 clamp(46px,15vw,62px)/1 var(--slab); color:#e8362c; -webkit-text-stroke:5px #231a1a; paint-order:stroke; text-shadow:0 5px 0 rgba(0,0,0,.25); white-space:nowrap; margin:2px 0 2px; }
+#rd .over.lose .ft span { display:inline-block; }
+#rd .over.lose.on .ft span { animation:gfLetter .42s cubic-bezier(.2,1.6,.4,1) calc(.05s + var(--i) * .04s) both; }
+@keyframes gfLetter { from { transform:translateY(-60px) scale(2) rotate(-14deg); opacity:0; } to { transform:none; opacity:1; } }
+#rd .over.lose .rp { display:block; position:absolute; left:50%; top:-150px; width:132px; margin-left:-66px; background:#fff; padding:7px 7px 6px; box-shadow:0 6px 18px rgba(0,0,0,.4); transform:rotate(-5deg); }
+#rd .over.lose.on .rp { animation:gfRp .5s cubic-bezier(.2,1.3,.4,1) .25s both; }
+#rd .over.lose .rp img { display:block; width:118px; height:118px; object-fit:cover; background:#556; }
+#rd .over.lose .rp small { display:block; font:900 10px/1.2 'Nunito',system-ui,sans-serif; color:#c8352f; letter-spacing:.14em; margin-top:4px; text-align:center; }
+#rd .over.lose .rp::after { content:'●'; position:absolute; left:12px; top:11px; color:#ff2a1a; font-size:12px; animation:rdPulse .5s ease-in-out infinite alternate; }
+@keyframes gfRp { from { transform:translateY(-40px) rotate(-25deg) scale(.6); opacity:0; } to { transform:rotate(-5deg); opacity:1; } }
+#rd .over.lose .q { order:1; width:100%; border-top:0; margin-top:4px; }
+#rd .over.lose .k { order:2; margin-top:10px; padding-top:9px; border-top:2px dashed #d9cfbd; width:100%; }
+#rd .over.lose .n { order:3; } #rd .over.lose .b { order:4; } #rd .over.lose .t { order:5; }
+#rd .over.lose.on .q { animation:gfIn .3s ease-out 1.0s both; }
+#rd .over.lose.on .q .tk.late { animation:tkLate .32s cubic-bezier(.3,1.6,.5,1) 1.9s both; }
+#rd .over.lose.on .k, #rd .over.lose.on .n, #rd .over.lose.on .b { animation:gfIn .35s ease-out 2.5s both; }
+@keyframes gfIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+#rd .over.lose.all, #rd .over.lose.all * { animation-delay:0s !important; }
+@media (max-height:740px) { #rd .over.lose { top:calc(150px + env(safe-area-inset-top)); padding-bottom:10px; } #rd .over.lose .rp { top:-118px; width:104px; margin-left:-52px; } #rd .over.lose .rp img { width:90px; height:90px; } #rd .over.lose .bigjar { display:none; } #rd .over.lose .ft { font-size:44px; } }
+`;
+function ensureCss() { if (document.getElementById('roadCss')) return; const st = document.createElement('style'); st.id = 'roadCss'; st.textContent = CSS + CSS2 + CSS3 + CSS5 + CSS6 + CSS7; document.head.appendChild(st); }
 
 type Phase = 'ready' | 'hang' | 'jump' | 'fall' | 'wiped' | 'over' | 'out';
-interface Thing { m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; id?: BugId; beatP?: number; press?: number; evT?: number; evS?: number; seal?: THREE.Mesh; trailT?: number; boils?: THREE.Mesh[]; ioff?: number[]; fp?: number[]; col?: number; aim?: boolean; thud?: boolean; nw?: number }
+interface Thing { m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; id?: BugId; beatP?: number; press?: number; evT?: number; evS?: number; seal?: THREE.Mesh; trailT?: number; boils?: THREE.Mesh[]; ioff?: number[]; fp?: number[]; col?: number; aim?: boolean; thud?: boolean; nw?: number; cring?: THREE.Mesh }
 interface Mark { m: THREE.Mesh; t: number; life: number; kind: 'ring' | 'fog' | 'wave' | 'smear' | 'crack' | 'pow' | 'slime' | 'drip'; s?: number }
 
 export class RoadTrip {
@@ -1050,14 +1139,14 @@ export class RoadTrip {
 
     const el = document.createElement('div'); el.id = 'rd'; el.className = 'off';
     el.innerHTML = `<div class="flash"></div><button class="quit" aria-label="Go home">✕</button>
-      <div class="score">0</div><div class="hud"><div class="bar"><b class="bz"></b><i></i><s class="cr"></s><u></u></div><div class="row"><span class="lives"></span><span class="joe"><i></i><b></b></span><span class="sg"></span><span class="jar"><span class="gl"></span><em></em></span></div></div><div class="goal"></div><div class="stop"></div>
+      <div class="score">0</div><div class="hud"><div class="bar"><b class="bz"></b><i></i><s class="cr"></s><u></u></div><div class="row"><span class="lives"></span><span class="joe"><i></i><b></b></span><span class="sg"></span><span class="jar"><span class="gl"></span><em></em></span></div></div><div class="goal"></div><div class="pts"></div><div class="pwo"><i></i><b>POWER<br>PLUNGE!</b></div><div class="stop"></div>
       <div class="ready"><span class="tag">PLUNGER GAME · TEST 4</span><h2>ROAD TRIP</h2><div class="mom"><b>MOM</b> Why do you have the plunger?<br><b>DAD</b> I’m on the windshield.</div></div>
       <div class="hint"></div>
       <div class="wedge"></div><div class="cele"><i class="ry"></i><i class="gl"></i><div class="cf"></div></div>
-      <div class="over"><div class="k">BUGS PLUNGED</div><div class="n">0</div><div class="b">BEST 0</div><div class="q"><b>DAD</b><span></span></div><div class="t">TAP TO GO AGAIN</div></div>
-      <div class="say"></div><div class="warn"></div><div class="fx"></div><div class="map"></div><div class="car"></div><div class="chain"></div><div class="tut"><i></i></div><div class="vig"></div><div class="pops"></div><div class="tips"></div><div class="toast"></div><div class="guide"></div><button class="pw" aria-label="Power plunge"><span>${svg('power')}</span><b>POWER</b></button>`;
+      <div class="over"><div class="rp"><img alt=""><small>INSTANT REPLAY</small></div><div class="ft"></div><div class="k">BUGS PLUNGED</div><div class="n">0</div><div class="b">BEST 0</div><div class="q"><b>DAD</b><span></span></div><div class="t">TAP TO GO AGAIN</div></div>
+      <div class="say"></div><div class="warn"></div><div class="fx"></div><div class="map"></div><div class="car"></div><div class="chain"></div><div class="tut"><i></i></div><div class="vig"></div><div class="fevg"></div><div class="pops"></div><div class="tips"></div><div class="toast"></div><div class="guide"></div><button class="pw" aria-label="Power plunge"><span>${svg('power')}</span><b>POWER</b></button>`;
     document.documentElement.appendChild(el); this.el = el;
-    for (const k of ['flash', 'quit', 'score', 'goal', 'stop', 'ready', 'hint', 'over', 'say', 'car', 'chain', 'hud', 'map', 'warn', 'fx', 'tut', 'pops', 'tips', 'vig', 'toast', 'guide', 'pw', 'cele', 'wedge']) this.ui[k] = el.querySelector('.' + k) as HTMLElement;
+    for (const k of ['flash', 'quit', 'score', 'goal', 'stop', 'ready', 'hint', 'over', 'say', 'car', 'chain', 'hud', 'map', 'warn', 'fx', 'tut', 'pops', 'tips', 'vig', 'toast', 'guide', 'pw', 'cele', 'wedge', 'pts', 'pwo']) this.ui[k] = el.querySelector('.' + k) as HTMLElement;
     this.ui.quit.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.ui.pw.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.host.audio.unlock(); this.power(); });
     this.ui.quit.addEventListener('click', (e) => { e.stopPropagation(); if (!this.active) return; if (this.onMap) this.finish(); else { store(this.save); this.showMap(); } });
@@ -1065,7 +1154,7 @@ export class RoadTrip {
     this.ui.guide.addEventListener('pointerdown', (e) => e.stopPropagation()); this.ui.guide.addEventListener('click', () => { this.host.audio.click(); this.ui.guide.classList.remove('on'); });
     this.ui.map.addEventListener('pointerdown', (e) => e.stopPropagation());
     // one thumb: a flick sends him that way (a longer flick = farther, up to MAXD), a plain tap pops him straight out of the glass and back
-    el.addEventListener('pointerdown', (e) => { if ((e.target as HTMLElement).closest('button')) return; e.preventDefault(); this.host.audio.unlock(); this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY }; });
+    el.addEventListener('pointerdown', (e) => { if ((e.target as HTMLElement).closest('button')) return; e.preventDefault(); this.host.audio.unlock(); this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, t0: performance.now() }; });
     el.addEventListener('pointermove', (e) => { const d = this.drag; if (!d || d.id !== e.pointerId) return; d.cx = e.clientX; d.cy = e.clientY; if (this.flickLen(d) >= MAXD / FLICK) this.release(); });
     const up = (e: PointerEvent) => { const d = this.drag; if (!d || d.id !== e.pointerId) return; d.cx = e.clientX; d.cy = e.clientY; this.release(); };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { this.drag = null; });
@@ -1105,11 +1194,12 @@ export class RoadTrip {
     { const v = LEVELS[this.lv]; (this.ui.ready.querySelector('.tag') as HTMLElement).textContent = `STOP ${this.lv + 1} OF 10`; (this.ui.ready.querySelector('h2') as HTMLElement).textContent = v.name; (this.ui.ready.querySelector('.mom') as HTMLElement).innerHTML = this.talk(v.q && !this.save.beaten.includes(this.lv) ? [v.who, v.q, v.a] : this.nextChat()); this.ui.hint.innerHTML = this.hintHTML(); }
     this.ui.hud.classList.remove('on'); this.ui.stop.classList.remove('on'); this.ui.goal?.classList.remove('on'); this.ui.quit.style.display = '';
     this.cause = ''; this.moment = null; this.halfSaid = false; this.quipT = -99; this.quipN = 0; this.quipQ = null; this.failLine = null; clearTimeout(this.failTm); this.notes.clear(); this.slow = 0; this.snapAt = -1; this.snapNow = false;
+    this.pts = 0; this.ptsShown = -1; this.fev = 0; this.el?.classList.remove('fever'); this.colN = 0; this.colC = -1; this.cq = []; this.chainWas = 0; this.chainKey = ''; this.ptsDraw(); this.ui.pts?.classList.remove('on');
     this.chain = 0; this.got = 0; this.gripMax = GRIP; this.blind = false; this.chatT = 7; this.ui.car?.classList.remove('on'); this.ui.chain?.classList.remove('on');
     this.score = 0; this.time = 0; this.spawnT = 0.8; this.next = null; this.hitStop = 0; this.shake = 0; this.smooshT = -1; this.squash = 0; this.squashV = 0;
     this.ui.score.textContent = '0'; this.ui.score.style.opacity = '0';
     this.ui.ready.classList.remove('hide'); this.ui.hint.classList.remove('hide');
-    this.ui.over.classList.remove('on', 'win'); this.ui.cele.classList.remove('on'); this.el?.querySelector('.rw')?.remove(); (this.ui.over.querySelector('.t') as HTMLElement).classList.remove('on');
+    this.ui.over.classList.remove('on', 'win', 'lose', 'all'); clearInterval(this.rpTm); this.rp = null; this.ui.cele.classList.remove('on'); this.el?.querySelector('.rw')?.remove(); (this.ui.over.querySelector('.t') as HTMLElement).classList.remove('on');
     this.ui.say.classList.remove('on');
     if (this.dad) { this.dad.eyeShut = null; this.dad.nodes.Head?.scale.setScalar(1); }
     this.hold.rotation.set(0, 0, 0);
@@ -1122,10 +1212,19 @@ export class RoadTrip {
     if (LEVELS[this.lv].hail) { for (let i = 0; i < 2; i++) this.addBug(true); } else if (LEVELS[this.lv].story) this.addBug(true, false, undefined, { at: { x: 1.55, y: -0.3 } }); else for (let i = 0; i < 3; i++) this.addBug(true);
     this.goalText();
   }
-  private go(p: Phase) { this.phase = p; this.t = 0; }
+  /** a tap on the end card: a lose card still playing shows all of itself first; then it is try again (or the map) */
+  private overTap() {
+    const win = this.result === 'win';
+    if (!win && this.t < LOSE_ALL) { if (this.t > 0.35) { this.ui.over.classList.add('all'); this.t = LOSE_ALL; } return; }
+    if (this.t > (win ? 0.45 : LOSE_ALL + 0.3)) { this.host.audio.click(); if (win) this.showMap(this.lv); else this.reset(); }
+  }
+  private go(p: Phase) { this.phase = p; this.t = 0; if ((p === 'wiped' || p === 'fall') && !this.result && this.lives <= 1 && this.save.spare <= 0 && this.active) this.rp = { t: 0, i: 0, imgs: [] }; }
+  /** INSTANT REPLAY: four little frames of Dad going, grabbed as it happens, shown flicking on the lose card */
+  private rp: { t: number; i: number; imgs: string[] } | null = null; lastRp: string[] = []; private rpNow = false; private rpTm = 0;
+  private rpStep(dt: number) { const r = this.rp; if (!r || r.i >= RP_AT.length) return; r.t += dt; if (r.t >= RP_AT[r.i]) { r.i++; this.rpNow = true; } }
 
   // ---------------------------------------------------------------- flicks and taps
-  private drag: { id: number; x: number; y: number; cx: number; cy: number } | null = null;
+  private drag: { id: number; x: number; y: number; cx: number; cy: number; t0?: number; br?: boolean } | null = null;
   /** the drag so far, measured on the glass */
   private flickVec(d: { x: number; y: number; cx: number; cy: number }) { const r = this.host.renderer.domElement.getBoundingClientRect(); return { x: (d.cx - d.x) / r.width * 2 * this.gw, y: -(d.cy - d.y) / r.height * 2 * this.gh }; }
   private flickLen(d: { x: number; y: number; cx: number; cy: number }) { const v = this.flickVec(d); return Math.hypot(v.x, v.y); }
@@ -1138,15 +1237,16 @@ export class RoadTrip {
   private release() {
     const d = this.drag; this.drag = null; if (!d || !this.active) return;
     if (this.onMap) return;
-    if (this.phase === 'over') { if (this.t > 0.45) { this.host.audio.click(); if (this.result === 'win') this.showMap(this.lv); else this.reset(); } return; }
+    if (this.phase === 'over') { this.overTap(); return; }
     const v = this.flickVec(d), len = Math.hypot(v.x, v.y);
     const act = len < TAP_MAX ? { pop: true, x: 0, y: 0 } : { pop: false, ...this.aim(v) };
     if (this.phase === 'ready') {
-      this.ui.ready.classList.add('hide'); this.ui.hint.classList.add('hide'); this.ui.score.style.opacity = '1'; this.ui.goal.classList.add('on'); this.ui.hud.classList.add('on'); this.hudDraw();
+      this.ui.ready.classList.add('hide'); this.ui.hint.classList.add('hide'); this.ui.score.style.opacity = '1'; this.ui.goal.classList.add('on'); this.ui.hud.classList.add('on'); this.ui.pts.classList.add('on'); this.hudDraw();
       this.save.plays++; store(this.save); this.time = 0;
       this.act(act); return;
     }
     if (this.blind) return;
+    if (d.br && this.flickLen(d) < TAP_MAX) return;   // that was a brace through a curve, not a tap: he stays on
     if (this.stuckT > 0 && this.phase === 'hang') { this.shake = 0.12; this.host.audio.rubberSqueak(0.3); this.stuckT -= 0.25; return; }   // caught in the web: every tap pulls him a bit freer
     if ((this.phase === 'hang' && this.t > 0.05) || this.phase === 'fall') { this.act(act); return; }
     if (this.phase === 'hang' || this.phase === 'jump') this.next = act;   // a flick a moment early still counts
@@ -1164,10 +1264,10 @@ export class RoadTrip {
     if (!this.active) return;
     this.host.audio.unlock();
     if (this.onMap) return;
-    if (this.phase === 'over') { if (this.t > 0.45) { this.host.audio.click(); if (this.result === 'win') this.showMap(this.lv); else this.reset(); } return; }
+    if (this.phase === 'over') { this.overTap(); return; }
     const p = this.toGlass(cx, cy);
     if (this.phase === 'ready') {
-      this.ui.ready.classList.add('hide'); this.ui.hint.classList.add('hide'); this.ui.score.style.opacity = '1'; this.ui.goal.classList.add('on'); this.ui.hud.classList.add('on'); this.hudDraw();
+      this.ui.ready.classList.add('hide'); this.ui.hint.classList.add('hide'); this.ui.score.style.opacity = '1'; this.ui.goal.classList.add('on'); this.ui.hud.classList.add('on'); this.ui.pts.classList.add('on'); this.hudDraw();
       this.save.plays++; store(this.save); this.time = 0;
       this.jumpTo(p.x, p.y); return;
     }
@@ -1220,10 +1320,9 @@ export class RoadTrip {
       if (bug.kind === 'small' && !bug.boss) { if (!bossOn) this.got++; this.addBugCoin(bug.x, bug.y, bug.gold ? 5 : 1); this.pwAdd(); }
       if (bug.gold) { this.sy.gold++; if (!bossOn) this.got++; this.starCheck(); this.host.audio.magic(); this.fx.pickup(bug.x, bug.y, 0xffd23c); this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); this.say(['Shiny.', 'That one’s going in the glovebox.', ''][Math.min(2, this.sy.gold - 1)], 1.6); }
       if (bs && !bossOn) this.got = Math.min(this.got, LEVELS[this.lv].need - bs.hp);
-      if (bug.kind === 'small') this.pop(bug.x, bug.y + 0.5, bug.gold ? `GOLD ${Math.min(3, this.sy.gold)}/3` : bug.boss ? 'OOF!' : this.chain >= 2 ? 'x' + this.chain : '+1', bug.gold ? 'g' : this.chain >= 2 ? 'c' : '');
+      if (bug.kind === 'small') { if (bug.gold || bug.boss) this.pop(bug.x, bug.y + 0.5, bug.gold ? `GOLD ${Math.min(3, this.sy.gold)}/3` : 'OOF!', 'g'); this.combo(bug, !bug.gold && !bug.boss); }
       if (bug.kind === 'tox') { this.host.audio.rubberSqueak(1); }
       if (bug.sp) { this.got += 2; if (bug.sp === 'frog') this.say('Frog legs. That’s supper.', 1.5); }
-      if (this.chain % 5 === 0) { this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); this.shake = 0.3; }
       this.gripMax = GRIP; this.hitStop = bug.gold ? 0.16 : 0.05; this.camPunch = 1.5; this.shake = 0.1 + Math.min(0.14, this.chain * 0.02);
       const c = Math.min(this.chain, 10);
       this.host.audio.plungeOn(0.7); if (bug.boss) this.bossHit(bug); else if (bug.kind === 'small') { this.host.audio.squish(1 + c * 0.05); if (!bug.gold) this.leaveSplat(bug.x, bug.y, bug.col); else this.guts(bug.x, bug.y, 0xffd23c, 16); } this.host.vibrate(20 + c * 3);
@@ -1243,7 +1342,7 @@ export class RoadTrip {
       this.host.audio.plungeOn(0.5); this.host.vibrate(12);
       const web = this.popJ ? undefined : this.things.find((k) => k.sp === 'spider' && this.live(k) && Math.hypot(k.x - j.cx, k.y - j.cy) < 1.6);
       if (web) { this.stuckT = 1.5; this.grip = 0; this.gripMax = GRIP * 1.9; this.chain = 0; this.setChain(); this.say('I’m in the web.', 1.4); this.host.audio.rubberSqueak(0.4); this.host.vibrate(40); }
-      else if (!this.popJ && this.joe > 0) { /* coffee: bare glass holds fine and the chain lives */ }
+      else if (!this.popJ && (this.joe > 0 || this.fev > 0)) { /* coffee or FEVER: bare glass holds fine and the streak lives */ }
       else if (!this.popJ) { if (this.chain >= 6 && Math.random() < 0.3) this.say(['Meant to do that.', 'Still counts.', 'Nobody saw that.'][Math.floor(Math.random() * 3)], 1.3); this.chain = 0; this.setChain(); this.gripMax = GRIP * 0.55; }
    // bare glass: it barely holds
     }
@@ -1267,7 +1366,7 @@ export class RoadTrip {
     this.gh = (dist - GZ) * Math.tan(vf / 2); this.gw = this.gh * a;
     const sx = this.shake > 0 ? (Math.random() - 0.5) * this.shake : 0, sy = this.shake > 0 ? (Math.random() - 0.5) * this.shake : 0;
     const punch = this.camPunch * this.camPunch * 0.6;
-    this.cam.position.set(sx, sy, dist - punch); this.cam.lookAt(sx, sy, 0);
+    this.cam.position.set(sx, sy, dist - punch); this.cam.lookAt(sx, sy, 0); { const g = this.swG(); if (g) this.cam.rotateZ(g * 0.05); }
     const fit = (m: THREE.Mesh, z: number, k = 1.08) => { const hh = (dist - z) * Math.tan(vf / 2); m.scale.set(hh * a * 2 * k, hh * 2 * k, 1); };
     fit(this.glass, GZ, 1.0);
     if (this.art) { const z = -430, hh = (dist - z) * Math.tan(vf / 2), hs = Math.max(hh * 1.16, hh * a * 2.3 / (1376 / 768)); this.art.sky.scale.setScalar(hs); this.art.sky.position.set(Math.sin(this.time * 0.013) * hs * 0.1, -hh * 0.055 + hs / 2, z); this.art.sky.rotation.z = this.world.rotation.z; }
@@ -1292,15 +1391,17 @@ export class RoadTrip {
     } else { r.render(this.bg, this.cam); if (s) { r.autoClear = false; r.clearDepth(); r.render(s.mid, this.cam); } }
     r.autoClear = false; r.clearDepth(); r.render(this.scene, this.cam); r.autoClear = true;   // then the glass and all that is on it
     if (this.snapNow) { this.snapNow = false; this.takeSnap(); }
+    if (this.rpNow) { this.rpNow = false; const u = this.shot(this.x, this.y + 0.4, 0.5); if (u && this.rp) this.rp.imgs.push(u); }
   }
   /** a holiday snap of the winning plunge, for the card (taken right after the frame is drawn, so the picture is there) */
-  private takeSnap() {
+  private takeSnap() { this.snap = this.shot(this.ax, this.ay - L * 0.45, 0.62); }
+  private shot(x: number, y: number, size: number) {
     try {
-      const c = this.host.renderer.domElement, r = c.getBoundingClientRect(), k = c.width / r.width, v = new THREE.Vector3(this.ax, this.ay - L * 0.45, GZ), p = this.scr(v);
-      const side = Math.min(c.width, c.height) * 0.62, cx = THREE.MathUtils.clamp((p.x - r.left) * k, side / 2, c.width - side / 2), cy = THREE.MathUtils.clamp((p.y - r.top) * k, side / 2, c.height - side / 2);
-      const o = document.createElement('canvas'); o.width = o.height = 320; o.getContext('2d')!.drawImage(c, cx - side / 2, cy - side / 2, side, side, 0, 0, 320, 320);
-      this.snap = o.toDataURL('image/jpeg', 0.78);
-    } catch { this.snap = ''; }
+      const c = this.host.renderer.domElement, r = c.getBoundingClientRect(), k = c.width / r.width, v = new THREE.Vector3(x, y, GZ), p = this.scr(v);
+      const side = Math.min(c.width, c.height) * size, cx = THREE.MathUtils.clamp((p.x - r.left) * k, side / 2, c.width - side / 2), cy = THREE.MathUtils.clamp((p.y - r.top) * k, side / 2, c.height - side / 2);
+      const o = document.createElement('canvas'); o.width = o.height = 240; o.getContext('2d')!.drawImage(c, cx - side / 2, cy - side / 2, side, side, 0, 0, 240, 240);
+      return o.toDataURL('image/jpeg', 0.78);
+    } catch { return ''; }
   }
   private scr(v: THREE.Vector3) { const r = this.host.renderer.domElement.getBoundingClientRect(), p = v.clone().project(this.cam); return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height }; }
 
@@ -1308,12 +1409,14 @@ export class RoadTrip {
     if (!this.active || !this.dad) return;
     this.shake = Math.max(0, this.shake - dt * 1.6); this.camPunch = Math.max(0, this.camPunch - dt * (this.slow > 0 ? 1.2 : 6));
     if (this.snapAt >= 0) { this.snapAt -= dt; if (this.snapAt < 0) this.snapNow = true; }
+    this.rpStep(dt);
     { // the dashboard dog nods: the hum of the road, every thump on the glass, every swerve
       const k = this.shake - this.dogS; this.dogS = this.shake; if (k > 0.02) this.dogV += (this.dogA > 0 ? -1 : 1) * Math.min(2.4, 1.1 + k * 3);
       const e = Math.min(dt, 0.033); this.dogV += (-90 * this.dogA - 2.2 * this.dogV + Math.sin(this.t * 9.1) * 0.75 + Math.sin(this.t * 13.7) * 0.4 - this.swG() * 18) * e; this.dogA = THREE.MathUtils.clamp(this.dogA + this.dogV * e, -0.3, 0.3); }
     if (this.slow > 0) { this.slow -= dt; dt *= 0.25; }   // the plunge that makes the stop plays in slow motion
     this.hush = 0;   // no slow motion on a first-time tag: Luke 2026-12-11 felt it as lag
     this.measure();
+    if (this.pwr && this.phase === 'jump') { this.powerFly(Math.min(dt, 0.05)); this.place(Math.min(dt, 0.05)); return; }   // the power plunge wind-up: time stops for everything but Dad
     if (this.hitStop > 0) { this.hitStop -= dt; this.place(0); return; }
     this.acc += Math.min(dt, 0.1);
     while (this.acc >= STEP) { this.acc -= STEP; this.step(STEP); }
@@ -1363,7 +1466,7 @@ export class RoadTrip {
       k.m.position.y = k.y;
       if (k.y < -this.gh - 3 || Math.abs(k.x) > this.gw + 6) { this.layer.remove(k.m); this.things.splice(i, 1); }
     }
-    this.bossStep(dt, playing); this.tutStep(); this.blastStep(dt); this.powerStep(dt); this.pwShow(playing && !this.result);
+    this.bossStep(dt, playing); this.tutStep(); this.blastStep(dt); this.colStep(dt); if (playing) this.feverStep(dt); this.powerStep(dt); this.pwShow(playing && !this.result);
     if (this.auto && this.pw >= this.pwNeed() && this.bugs() >= 4) this.power();
     switch (this.phase) {
       case 'ready': this.swing(dt, 0.6); if (Math.abs(this.w) < 0.25 && Math.abs(this.th) < 0.1) this.w = 0.7; break;
@@ -1403,31 +1506,50 @@ export class RoadTrip {
         if (this.y < -this.gh - 2.5) this.lose();
         break;
       }
-      case 'over': if (this.result === 'win') this.swing(dt, 0.6); if (this.t > 0.45) (this.ui.over.querySelector('.t') as HTMLElement).classList.add('on'); break;
+      case 'over': if (this.result === 'win') this.swing(dt, 0.6); if (this.t > (this.result === 'win' ? 0.45 : LOSE_ALL)) (this.ui.over.querySelector('.t') as HTMLElement).classList.add('on'); break;
     }
     this.markStep(dt); this.starStep(dt);
     if (LEVELS[this.lv].hail && this.phase !== 'over') this.fx.weather(dt, this.gw, this.gh, -this.gh + this.dashH + 1, this.phase !== 'ready');
     this.fx.step(dt);
   }
-  /** the car swerves: a warning, then everything is thrown to one side. Hanging on costs grip fast */
-  private sw = { phase: 'rest' as 'rest' | 'warn' | 'go', t: 0, dir: 1, next: 13 };
-  private swG() { const s = this.sw; return s.phase === 'go' ? s.dir * Math.sin(Math.PI * Math.min(1, s.t / 1.8)) : 0; }
+  /** the curve (Luke 2026-12-12: it has to be an event with a consequence): a sign with the arrow and a horn, then the tyres squeal, the whole view swings
+   *  and Dad is thrown sideways. PRESS AND HOLD to brace: the cup locks on (bigger, it stops sliding). Not holding: the cup slides and peels, and he is FLUNG. */
+  private sw = { phase: 'rest' as 'rest' | 'warn' | 'go', t: 0, dir: 1, next: 13, held: 0, lock: 0, slid: false };
+  private swG() { const s = this.sw; return s.phase === 'go' ? s.dir * Math.sin(Math.PI * Math.min(1, s.t / SW_GO)) : 0; }
+  /** a thumb held down on the glass (not a flick) */
+  private bracing() { const d = this.drag; return !!d && this.phase === 'hang' && performance.now() - (d.t0 ?? 0) > 90 && this.flickLen(d) < TAP_MAX; }
   private swerveStep(dt: number, playing: boolean) {
     const s = this.sw; s.t += dt;
+    const br = (s.phase !== 'rest') && this.bracing(); if (br && this.drag) this.drag.br = true;
+    s.lock += ((br ? 1 : 0) - s.lock) * Math.min(1, dt * 14);
     if (s.phase === 'rest') {
-      if (playing && LEVELS[this.lv].swerve && this.time > s.next && this.wp.phase === 'rest' && this.wp.next - this.time > 3.2) {
-        s.phase = 'warn'; s.t = 0; s.dir = Math.random() < 0.5 ? -1 : 1;
-        this.save.taught.swerve ??= 1; this.ui.warn.innerHTML = `<span><small>KEEP MOVING</small>${s.dir > 0 ? 'CURVE ⮕' : '⬅ CURVE'}</span>`; this.ui.warn.classList.add('on'); this.host.vibrate(40);
-        this.host.audio.screech(0.9, true);
-              }
-    } else if (s.phase === 'warn') { if (s.t > 1.0) { s.phase = 'go'; s.t = 0; this.ui.warn.classList.remove('on'); this.host.audio.screech(1.6, false); this.shake = 0.25; } }
-    else {
-      if (this.phase === 'hang') this.grip += dt * 1.3 * Math.abs(this.swG());   // the rubber is peeling
-      if (this.phase === 'fall') this.vx += this.swG() * 30 * dt;
-      if (s.t > 1.8) { s.phase = 'rest'; s.next = this.time + 11 + Math.random() * 6; }
+      if (playing && LEVELS[this.lv].swerve && this.time > s.next && this.wp.phase === 'rest' && this.wp.next - this.time > 4.2) {
+        s.phase = 'warn'; s.t = 0; s.dir = Math.random() < 0.5 ? -1 : 1; s.held = 0; s.slid = false;
+        this.save.taught.swerve ??= 1; this.ui.warn.innerHTML = `<span><small>PRESS AND HOLD!</small>${s.dir > 0 ? 'CURVE ⮕' : '⬅ CURVE'}</span><i class="hold"></i>`; this.ui.warn.classList.add('on', 'curve'); this.host.vibrate(40);
+        this.host.audio.tone('square', 392, 392, 0.16, 0.07); this.host.audio.tone('square', 466, 466, 0.16, 0.06); this.host.audio.tone('square', 392, 392, 0.3, 0.07, 0.24); this.host.audio.tone('square', 466, 466, 0.3, 0.06, 0.24);   // the horn
+        this.teach('swerve', this.ax, this.ay + 1.2, false);
+      }
+    } else if (s.phase === 'warn') {
+      if (br && this.phase === 'hang') this.grip = Math.max(0, this.grip - dt * 1.6);   // braced early: it holds
+      if (s.t > SW_WARN) { s.phase = 'go'; s.t = 0; this.ui.warn.classList.remove('on', 'curve'); this.host.audio.screech(SW_GO, false); this.host.audio.screech(SW_GO * 0.8, true); this.shake = 0.35; this.host.vibrate(120); }
+    } else {
+      const g = this.swG();
+      if (this.phase === 'hang') {
+        if (br) { s.held += dt; this.grip = Math.max(0, this.grip - dt * 1.6); }
+        else {   // the cup slides across the glass and peels
+          this.grip += dt * 3.6 * Math.abs(g); this.ax = THREE.MathUtils.clamp(this.ax + g * 1.8 * dt, -this.gw + 0.6, this.gw - 0.6);
+          if (!s.slid && Math.abs(g) > 0.4) { s.slid = true; this.host.audio.rubberSqueak(1); this.pop(this.ax, this.ay + 1, 'HOLD!', 'e r'); }
+        }
+      }
+      if (this.phase === 'fall') this.vx += g * 30 * dt;
+      for (const k of this.things) if (k.kind === 'small' && k.boss === undefined && this.live(k)) k.x = THREE.MathUtils.clamp(k.x + g * 0.8 * dt, -this.gw + 0.7, this.gw - 0.7);   // everything on the glass leans with it
+      if (s.t > SW_GO) {
+        s.phase = 'rest'; s.next = this.time + 11 + Math.random() * 6;
+        if (s.held > SW_GO * 0.5 && this.phase === 'hang' && !this.result) { const add = PTS * 5 * this.mult(); this.gain(add); this.pop(this.ax, this.ay + 1.3, 'HELD ON! +' + add, 'g'); this.host.audio.magic(); this.pwAdd(); this.beat('swerve', 0.6); }
+      }
     }
-    const g = this.swG(), wrn = s.phase === 'warn' ? Math.sin(s.t * 40) * 0.01 : 0;
-    this.world.rotation.z = -g * 0.16 + wrn; this.world.position.x = -g * 9; this.dash.rotation.z = g * 0.03;
+    const g = this.swG(), wrn = s.phase === 'warn' ? Math.sin(s.t * 40) * 0.012 : 0;
+    this.world.rotation.z = -g * 0.24 + wrn; this.world.position.x = -g * 13; this.dash.rotation.z = g * 0.05;
   }
   private swing(dt: number, k = 1) {
     this.w += -(G * 0.8 * k / L) * Math.sin(this.th) * dt; this.w += this.swG() * G * 1.5 / L * Math.cos(this.th) * dt; this.w *= 1 - dt * 0.3; this.th += this.w * dt;
@@ -1847,21 +1969,33 @@ export class RoadTrip {
     if (this.pw < this.pwNeed() || this.pwr || this.result || this.blind || !this.active || this.onMap || !(this.phase === 'hang' || this.phase === 'fall' || this.phase === 'jump')) return;
     this.pw = 0; this.pwDraw(); this.stuckT = 0;
     if (this.phase === 'hang') { this.addMark('ring', this.ax, this.ay); this.host.audio.popOff(true); }
-    const cy = THREE.MathUtils.clamp(1.2, -this.gh + L + 0.9 + this.dashH, this.gh - 2);
-    this.pwr = { t: 0, x0: this.x, y0: this.y, z0: this.z, x1: 0, y1: cy - L, cx: 0, cy, tw: false };
-    const j = this.jump; j.x0 = j.x1 = this.x; j.cx = 0; j.cy = cy; j.t = 0; j.dur = 99;
+    // he does not go anywhere far (Luke 2026-12-12): a superhero wind-up right where he is, a little toward the middle of the bugs
+    let mx = 0, my = 0, mn = 0; for (const k of this.things) if (k.kind === 'small' && this.live(k)) { mx += k.x; my += k.y; mn++; }
+    const hx = this.phase === 'hang' ? this.ax : this.x, hy = this.phase === 'hang' ? this.ay : this.y + L;
+    const cx = THREE.MathUtils.clamp(mn ? hx + (mx / mn - hx) * 0.35 : hx, -this.gw + 1, this.gw - 1), cy = THREE.MathUtils.clamp(mn ? hy + (my / mn - hy) * 0.35 : hy, -this.gh + L + 0.9 + this.dashH, this.gh - 2);
+    this.pwr = { t: 0, x0: this.x, y0: this.y, z0: this.z, x1: cx, y1: cy - L, cx, cy, tw: false };
+    const j = this.jump; j.x0 = j.x1 = this.x; j.cx = cx; j.cy = cy; j.t = 0; j.dur = 99;
     this.popJ = true; this.next = null; this.smooshT = -1; this.target = SUPER; this.poseK = 18; this.chain = Math.max(this.chain, 1);
-    this.host.audio.tone('sine', 220, 1100, 0.42, 0.3); this.host.audio.tone('triangle', 110, 660, 0.42, 0.2); this.host.vibrate(20);
+    this.host.audio.tone('sine', 220, 660, 0.2, 0.25); this.host.vibrate(20);
     this.go('jump');
   }
+  /** the wind-up: he pulls back off the glass, the world stops dead (nothing moves but him), he coils, then whips the plunger in. update() runs only this while it lasts */
   private powerFly(dt: number) {
-    const p = this.pwr!, was = p.t / PW_T; p.t += dt; const u = Math.min(1, p.t / PW_T), ax = p.x0 * 0.15, ay = 7, mix = THREE.MathUtils.lerp, A = 0.32, B = 0.42;
-    if (u < A) { const e = 1 - (1 - u / A) ** 2.4; this.x = mix(p.x0, ax, e); this.y = mix(p.y0, ay, e); this.z = mix(p.z0, PW_FAR, e); this.diveA = -1.05 * Math.min(1, u / 0.08); }
-    else if (u < B) { const e = THREE.MathUtils.smoothstep((u - A) / (B - A), 0, 1); this.x = ax; this.y = ay; this.z = PW_FAR; this.diveA = mix(-1.05, 1.25, e);
-      if (!p.tw) { p.tw = true; const c = this.cam.position, f = (c.z - GZ) / (c.z - PW_FAR); this.twinkle(c.x + (ax - c.x) * f, c.y + (ay + 1 - c.y) * f); this.host.audio.tone('sine', 1760, 2640, 0.12, 0.18); } }
-    else { const e = ((u - B) / (1 - B)) ** 1.25, l = THREE.MathUtils.smoothstep(u, 0.8, 1); this.x = mix(ax, p.x1, e); this.y = mix(ay, p.y1, e); this.z = mix(PW_FAR, 0, e); this.diveA = mix(1.25, 0.85, l);
-      if (was < B) this.host.audio.tone('sawtooth', 900, 120, 0.6, 0.16); }
-    if (u >= 1) this.powerHit();
+    const p = this.pwr!, was = p.t / PW_T; p.t += dt; const u = Math.min(1, p.t / PW_T), mix = THREE.MathUtils.lerp, wy = p.y1 + 0.9, wz = -4.2;
+    if (u < PW_A) { const e = 1 - (1 - u / PW_A) ** 2.6; this.x = mix(p.x0, p.x1, e); this.y = mix(p.y0, wy, e); this.z = mix(p.z0, wz, e); this.diveA = mix(0, -0.85, e); }
+    else if (u < PW_B) {   // time stops: he coils, shaking with it
+      const k = (u - PW_A) / (PW_B - PW_A), sh = 0.02 + 0.07 * k;
+      this.x = p.x1 + (Math.random() - 0.5) * sh; this.y = wy + 0.25 * k + (Math.random() - 0.5) * sh; this.z = wz - 0.9 * k; this.diveA = -0.85 - 0.35 * k * k;
+      this.camPunch = Math.max(this.camPunch, 0.55 + 0.25 * k);
+      if (was < PW_A) {
+        this.el.classList.add('pwo'); this.ui.pwo.classList.remove('on'); void this.ui.pwo.offsetWidth; this.ui.pwo.classList.add('on');
+        this.host.audio.tone('sine', 420, 70, 0.3, 0.3); this.host.audio.tone('sawtooth', 90, 520, (PW_B - PW_A) * PW_T, 0.06, 0.05); this.host.audio.tone('square', 180, 1040, (PW_B - PW_A) * PW_T, 0.03, 0.05); this.host.vibrate(30);
+      }
+    } else {   // BAM
+      const e = ((u - PW_B) / (1 - PW_B)) ** 2; this.x = p.x1; this.y = mix(wy + 0.25, p.y1, e); this.z = mix(wz - 0.9, 0, e); this.diveA = mix(-1.2, 0.85, Math.min(1, e * 1.4));
+      if (was < PW_B) { this.ui.pwo.classList.add('go'); this.host.audio.tone('sawtooth', 1400, 160, 0.16, 0.12); }
+    }
+    if (u >= 1) { this.el.classList.remove('pwo'); this.ui.pwo.classList.remove('on', 'go'); this.powerHit(); }
   }
   /** BAM: head first into the glass, the whole screen shakes, and everything on the glass goes, nearest first */
   private powerHit() {
@@ -1876,7 +2010,7 @@ export class RoadTrip {
     this.fx.blast(p.cx, p.cy); for (let i = 0; i < 5; i++) this.addMark('wave', p.cx + (i - 2) * 0.5, p.cy + (i % 2 ? 0.4 : -0.3));
     this.pwN = 0;
     for (const k of this.things) { if (k.kind !== 'small' && k.kind !== 'tox') continue; if (k.pop !== undefined || !this.live(k) || this.bq.some((q) => q.k === k)) continue; this.pq.push({ k, t: 0.05 + Math.hypot(k.x - p.cx, k.y - p.cy) * 0.045 }); }
-    this.pop(0, p.cy + 2.6, 'POWER PLUNGE!', 'g');
+    this.pop(0, p.cy + 2.6, 'BAM!', 'g');
   }
   private powerStep(dt: number) {
     if (!this.pq.length) return;
@@ -1891,20 +2025,21 @@ export class RoadTrip {
       this.goalText();
     }
   }
-  private blastHit(o: Thing, pw = false) {
+  private blastHit(o: Thing, pw = false, cb = false) {
     if (this.result || o.pop !== undefined) return;
     if (o.kind === 'tox') { o.pop = 0; return; }
     if (o.boss !== undefined) { if (this.live(o)) { if (!pw) this.popN++; this.bossHit(o); } return; }   // the puffer next to the boss counts as a hit on him
     if (!this.live(o)) return;
     const v = LEVELS[this.lv], bossOn = !!v.boss && this.sy.bossPh !== 'none';
-    o.pop = 0; this.score++; if (pw) this.pwN++; else { this.popN++; this.pwAdd(); } this.addBugCoin(o.x, o.y, o.gold ? 5 : 1); if (!bossOn) this.got++;
+    o.pop = 0; this.score++; if (cb) { /* the colour blast pays its own way */ } else if (pw) this.pwN++; else { this.popN++; this.pwAdd(); } this.addBugCoin(o.x, o.y, o.gold ? 5 : 1); if (!bossOn) this.got++;
+    { const add = PTS * this.mult() * (o.gold ? 5 : 1); this.gain(add); if (pw || cb) this.pop(o.x, o.y + 0.5, '+' + add, `pt t${tier(this.chain)}`); }
     if (o.sp) this.got += 2;
     if (o.mad) this.got++;
     if (o.gold) { this.sy.gold++; this.starCheck(); this.pop(o.x, o.y + 1.2, `GOLD ${Math.min(3, this.sy.gold)}/3`, 'g'); }
     if (v.boss && !bossOn) this.got = Math.min(this.got, v.need - v.boss.hp);
-    if (pw) {   // the power plunge leaves the glass clean: a burst, no splat, and a puffer just goes
+    if (pw || cb) {   // the power plunge (and a colour blast) leaves the glass clean: a burst, no splat, and a puffer just goes
       if (o.swell !== undefined) { o.swell = undefined; if (o.ring) o.ring.visible = false; this.puffTag(o, false); this.puffNext = this.time + 4 + Math.random() * 3; }
-      this.guts(o.x, o.y, o.col ?? GOO[0], 14); this.host.audio.squish(1 + Math.min(10, this.pwN) * 0.1); this.host.vibrate(12);
+      this.guts(o.x, o.y, o.col ?? GOO[0], 14); this.host.audio.squish(1 + Math.min(10, cb ? 4 : this.pwN) * 0.1); this.host.vibrate(12);
     } else {
     if (o.swell !== undefined) this.puffPop(o);   // another puffer in the ring goes too
     else this.leaveSplat(o.x, o.y, o.col);
@@ -2125,17 +2260,16 @@ export class RoadTrip {
     this.wp.phase = 'rest'; this.gripMax = 1e9;
     { const lv = this.lv; setTimeout(() => { if (this.active && this.result === 'win' && this.lv === lv && this.phase !== 'over') this.end(); }, 1500); }   // the slow-motion plunge lands, then the card
   }
-  /** the three stars of a stop: what you did for each */
+  /** the three stars of a stop (Luke 2026-12-12: every one must be reachable EVERY run with skill, never waiting on something to turn up):
+   *  1 make the stop, 2 a streak of N anywhere in the run, 3 enough points (streaks, colour blasts and FEVER multiply them) */
   private starList(): [boolean, string][] {
-    const v = LEVELS[this.lv], pop = v.pop ?? 5, won = this.result === 'win', big: [boolean, string] = [this.sy.big >= pop, `(BEST x${this.sy.big})`];
-    if (v.boss) return [[won, ''], [this.sy.gold >= 3, `(${Math.min(3, this.sy.gold)} OF 3)`], big];
-    return [[won, ''], big, [won && !this.sy.hailHit, '']];
+    const v = LEVELS[this.lv], won = this.result === 'win', sn = STREAK_STAR[this.lv] ?? 10, pt = ptsStar(v.need);
+    return [[won, ''], [this.sy.best >= sn, `(BEST x${this.sy.best})`], [this.pts >= pt, `(${this.pts.toLocaleString('en-US')})`]];
   }
   /** the same three, as a picture and a few words (the stop card on a replay, the win card) */
   private starGoals(): [string, string][] {
-    const v = LEVELS[this.lv], pop = v.pop ?? 5, big: [string, string] = ['c4', `POP ${pop} AT ONCE`];
-    if (v.boss) return [[v.boss.sp ?? 'c' + (v.boss.ci ?? 2), 'BEAT ' + v.boss.name], ['g0', '3 GOLDEN BUGS'], big];
-    return [['hail', 'GET THROUGH'], big, ['hail', 'NEVER GET HIT']];
+    const v = LEVELS[this.lv], sn = STREAK_STAR[this.lv] ?? 10;
+    return [v.boss ? [v.boss.sp ?? 'c' + (v.boss.ci ?? 2), 'BEAT ' + v.boss.name] : ['flick', 'MAKE THE STOP'], ['streak', `A x${sn} STREAK`], ['points', `${ptsStar(v.need).toLocaleString('en-US')} POINTS`]];
   }
   /** a star earned in the middle of a run lights up in the corner right then */
   private starCheck() {
@@ -2163,11 +2297,13 @@ export class RoadTrip {
     if (this.result === 'win') { this.end(); return; }
     if (this.result === 'lose') return;   // already going: the beat before the card
     this.lives--; this.sy.lost = true;
-    if (this.lives <= 0 && this.save.spare > 0) { this.flySpare(); this.save.spare--; this.save.spSeen = this.save.spare; this.lives = 1; store(this.save); this.hudDraw(); }
+    if (this.lives <= 0 && this.save.spare > 0) { this.shout(FAIL_TITLE[this.cause] ?? 'LET GO!', '#ff5a3c', 'ft'); this.flySpare(); this.save.spare--; this.save.spSeen = this.save.spare; this.lives = 1; store(this.save); this.hudDraw(); }
     if (this.lives <= 0) {   // the glass goes quiet, somebody in the car says the obvious thing, then the card (Luke: "Should we stop the car?")
-      this.result = 'lose'; store(this.save); const t = this.failLine = next('a.' + (this.cause || 'grip'), AFTER[this.cause] ?? AFTER.grip);
-      this.ui.warn.classList.remove('on'); this.ui.say.classList.remove('on'); this.carSay(t[0], t[1], '', 1.6, true);
-      const lv = this.lv; this.failTm = window.setTimeout(() => { if (this.active && this.result === 'lose' && this.lv === lv && this.phase !== 'over') this.end(); }, 1500); return;
+      // SELL THE FAILURE (Luke 2026-12-12): one card that plays in order: the big title slams in with the instant replay, a beat, the family's line, Dad's answer, then what got you and the try again
+      this.result = 'lose'; store(this.save); this.failLine = next('a.' + (this.cause || 'grip'), AFTER[this.cause] ?? AFTER.grip);
+      this.ui.warn.classList.remove('on'); this.ui.say.classList.remove('on'); this.ui.car.classList.remove('on'); this.fev = 0; this.el.classList.remove('fever');
+      this.host.audio.tone('sawtooth', 300, 70, 0.7, 0.12); this.host.audio.tone('square', 196, 196, 0.16, 0.06, 0.05); this.host.audio.tone('square', 185, 185, 0.16, 0.06, 0.22); this.host.audio.tone('square', 174, 160, 0.5, 0.06, 0.39);   // the wah-wah
+      const lv = this.lv; this.failTm = window.setTimeout(() => { if (this.active && this.result === 'lose' && this.lv === lv && this.phase !== 'over') this.end(); }, 250); return;
     }
     this.blind = false; this.chain = 0; this.setChain(); this.next = null; this.ui.warn.classList.remove('on');
     if (this.dad) { this.dad.eyeShut = null; this.dad.nodes.Head?.scale.setScalar(1); }
@@ -2225,7 +2361,7 @@ export class RoadTrip {
     if (LEVELS[this.lv].story) { this.storySpawn(dt); return; }
     const v = LEVELS[this.lv], cap = v.need - (v.boss?.hp ?? 0), d = Math.min(1, this.got / cap);
     if (v.boss && this.sy.bossPh === 'none' && this.got >= cap) this.bossStart();
-    this.spawnT -= dt; if (this.spawnT > 0) return;
+    this.spawnT -= dt * this.fevK(); if (this.spawnT > 0) return;
     this.spawnT = THREE.MathUtils.lerp(v.sp[0], v.sp[1], d) * (0.8 + Math.random() * 0.4);
     if (this.sy.bossPh !== 'none') { this.spawnT = 2.4; if (this.puffCan(v, true)) { this.addPuff(); return; } if (this.bugs() < 3) this.addBug(false, false, undefined, { aim: Math.random() < 0.3 }); return; }
     if (this.puffCan(v)) { this.addPuff(); return; }
@@ -2496,7 +2632,7 @@ export class RoadTrip {
   private sy = { gold: 0, goldOut: 0, lost: false, best: 0, stars: 0, spr: { phase: 'rest' as 'rest' | 'warn' | 'go', t: 0, next: 13, dir: -1, said: false, cue: false }, boss: null as Thing | null, bossPh: 'none' as 'none' | 'shadow' | 'on' | 'leave' | 'dead', bossT: 0, bossHp: 3, tx: 0, ty: 0, launched: false, big: 0, lit: 0, had: 0, hailHit: false, cupOut: false, hotSaid: false, blewSaid: false, popSaid: false, puffSaid: false };
   private sprM: THREE.Mesh | null = null; private shadowM: THREE.Mesh | null = null; private shadowR: THREE.Mesh | null = null; private glowT: THREE.Texture | null = null;
   private storyReset() {
-    this.sqSwipe = -1; this.pw = 0; this.pwr = null; this.diveA = 0; this.pq = []; this.pwN = 0; this.pwDraw(); this.el.classList.remove('bam');
+    this.sqSwipe = -1; this.pw = 0; this.pwr = null; this.diveA = 0; this.pq = []; this.pwN = 0; this.pwDraw(); this.el.classList.remove('bam', 'pwo', 'fever'); this.ui.pwo?.classList.remove('on', 'go');
     const s = this.sy; s.gold = 0; s.goldOut = 0; s.lost = false; s.best = 0; s.stars = 0; s.big = 0; s.lit = 0; s.had = 0; s.hailHit = false; s.cupOut = false; this.joe = 0; s.hotSaid = false; s.blewSaid = false; s.popSaid = false; s.puffSaid = false; this.bq = []; this.popN = 0; this.puffNext = 0; this.run = 0; s.spr.phase = 'rest'; s.spr.t = 0; s.spr.next = 13; s.boss = null; s.bossPh = 'none'; s.bossT = 0; s.bossHp = 3; s.launched = false;
     if (this.sprM) this.sprM.visible = false; if (this.shadowM) this.shadowM.visible = false; if (this.shadowR) this.shadowR.visible = false;
     if (this.stopSign) { this.world.remove(this.stopSign); this.stopSign = null; }
@@ -2524,7 +2660,7 @@ export class RoadTrip {
   private storySpawn(dt: number) {
     const s = this.sy, v = LEVELS[this.lv], cap = v.need - (v.boss?.hp ?? 0);
     if (v.boss && s.bossPh === 'none' && this.got >= cap) this.bossStart();
-    this.spawnT -= dt; if (this.spawnT > 0) return;
+    this.spawnT -= dt * this.fevK(); if (this.spawnT > 0) return;
     const boss = s.bossPh !== 'none';
     this.spawnT = boss ? 2.6 : THREE.MathUtils.lerp(v.sp[0], v.sp[1], Math.min(1, this.got / cap)) * (0.8 + Math.random() * 0.4);
     if (boss) { if (this.puffCan(v, true)) this.addPuff(); else if (this.bugs() < 3) this.addBug(false, false, undefined, { aim: Math.random() < 0.3 }); return; }
@@ -2731,7 +2867,16 @@ export class RoadTrip {
     }
     (o.querySelector('.q') as HTMLElement).innerHTML = this.talk(tk).replace('class="tk me"', 'class="tk me late"'); this.ui.car.classList.remove('on');
     (o.querySelector('.t') as HTMLElement).textContent = win ? 'TAP FOR THE MAP' : 'TAP TO TRY AGAIN'; this.paintIcons();
-    o.classList.toggle('pic', win && !!this.snap); o.classList.toggle('win', win); o.classList.add('on'); if (win) this.celebrate(); this.ui.goal.classList.remove('on'); this.ui.stop.classList.remove('on'); this.ui.chain.classList.remove('on'); this.ui.hud.classList.remove('on'); this.ui.warn.classList.remove('on');
+    o.classList.toggle('lose', !win); o.classList.remove('all'); clearInterval(this.rpTm);
+    if (!win) {   // the title, and the replay flicking through its frames (the last one held a moment)
+      const ft = o.querySelector('.ft') as HTMLElement, title = this.cause === 'boss' && v.boss ? `${v.boss.name}!` : FAIL_TITLE[this.cause] ?? 'LET GO!';
+      ft.innerHTML = title.split('').map((c, i) => `<span style="--i:${i}">${c === ' ' ? '&nbsp;' : c}</span>`).join(''); ft.style.fontSize = `${Math.min(58, Math.floor(400 / title.length))}px`;
+      const imgs = this.rp?.imgs ?? [], rp = o.querySelector('.rp') as HTMLElement, im = rp.querySelector('img') as HTMLImageElement; this.rp = null; this.lastRp = imgs;
+      rp.style.display = imgs.length ? '' : 'none';
+      if (imgs.length) { let i = 0, hold = 0; im.src = imgs[0]; this.rpTm = window.setInterval(() => { if (i === imgs.length - 1 && hold++ < 4) return; hold = 0; i = (i + 1) % imgs.length; im.src = imgs[i]; }, 140); }
+      setTimeout(() => { if (this.result === 'lose' && this.phase === 'over') { this.shake = 0.5; this.host.audio.thonk(); this.host.vibrate(60); } }, 120);   // the title lands
+    }
+    o.classList.toggle('pic', win && !!this.snap); o.classList.toggle('win', win); o.classList.add('on'); if (win) this.celebrate(); this.ui.goal.classList.remove('on'); this.ui.stop.classList.remove('on'); this.ui.chain.classList.remove('on'); this.ui.pts.classList.remove('on'); this.ui.hud.classList.remove('on'); this.ui.warn.classList.remove('on');
     this.go('over');
   }
 
@@ -2844,18 +2989,18 @@ export class RoadTrip {
       const u = this.phase === 'hang' ? Math.min(1, this.grip / this.gripMax) : 0, peel = u > 0.4 ? (u - 0.4) / 0.6 : 0;
       q.setFromEuler(new THREE.Euler(-peel * 0.32 + Math.sin(this.t * 40) * peel * 0.04, peel * 0.18, 0)); at.z -= peel * 0.1;
       const sq = THREE.MathUtils.clamp(this.squash, -0.6, 1);
-      this.cup.scale.set(CUP * (1.1 + sq * 0.4), CUP * (1.1 + sq * 0.4), CUP * Math.max(0.3, 0.7 - sq * 0.45));
+      { const lk = 1 + 0.35 * this.sw.lock; this.cup.scale.set(CUP * (1.1 + sq * 0.4) * lk, CUP * (1.1 + sq * 0.4) * lk, CUP * Math.max(0.3, 0.7 - sq * 0.45)); }
       if (this.phase === 'hang') {
         const left = 1 - u; this.gauge.visible = true; this.gauge.geometry.dispose(); this.gauge.geometry = new THREE.RingGeometry(CUP * 0.95, CUP * 1.12, 40, 1, Math.PI / 2, Math.PI * 2 * Math.max(0.001, left));
         this.gauge.position.set(this.ax, this.ay, GZ + 0.03);
-        this.gaugeMat.color.setHex(this.joe > 0 ? (Math.sin(this.t * 18) > 0 ? 0xffd23c : 0xff9a2a) : left > 0.45 ? 0xffffff : left > 0.2 ? 0xf2c14e : 0xe8452f); this.gaugeMat.opacity = left > 0.2 ? 0.9 : 0.6 + 0.35 * Math.sin(this.t * 30);
+        this.gaugeMat.color.setHex(this.sw.lock > 0.5 ? 0x7fe0ff : this.joe > 0 ? (Math.sin(this.t * 18) > 0 ? 0xffd23c : 0xff9a2a) : left > 0.45 ? 0xffffff : left > 0.2 ? 0xf2c14e : 0xe8452f); this.gaugeMat.opacity = left > 0.2 ? 0.9 : 0.6 + 0.35 * Math.sin(this.t * 30);
       }
     } else {
       this.cup.scale.setScalar(CUP);
       carry();
       if (this.phase === 'jump') {
         // the last part of the jump: the cup comes at the glass, at your thumb
-        const j = this.jump, u = Math.min(1, j.t / j.dur), e = this.pwr ? THREE.MathUtils.smoothstep(this.pwr.t / PW_T, 0.9, 1) : THREE.MathUtils.smoothstep(u, 0.62, 1);
+        const j = this.jump, u = Math.min(1, j.t / j.dur), e = this.pwr ? THREE.MathUtils.smoothstep(this.pwr.t / PW_T, PW_B, 1) : THREE.MathUtils.smoothstep(u, 0.62, 1);
         if (e > 0) { at.lerp(new THREE.Vector3(j.cx, j.cy, GZ - 0.07), e * e); q.slerp(new THREE.Quaternion(), e * e); }
       }
     }
@@ -2910,7 +3055,96 @@ export class RoadTrip {
     if (a) h += `<div class="tk me"><p><b>DAD</b>${a}</p></div>`;
     return h;
   }
-  private setChain() { this.sy.best = Math.max(this.sy.best, this.chain); const c = this.ui.chain; if (this.chain >= 2) { c.textContent = 'x' + this.chain; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); } else c.classList.remove('on'); }
+  // ---------------------------------------------------------------- combos (game feel pass, Luke 2026-12-12: the Candy Crush feeling, no setup needed)
+  // STREAK: bug after bug with no bare glass in between. x3 doubles the points, x6 triples, x10 is FEVER.
+  // COLOUR BLAST: three of one colour in a row and every bug of that colour on the glass bursts.
+  // FEVER: a streak of 10 lights the glass up for a few seconds: more bugs come, points count double, bare glass does not break it.
+  private pts = 0; private ptsShown = -1; private fev = 0; private colC = -1; private colN = 0; private chainWas = 0; private chainKey = '';
+  private cq: { k: Thing; t: number }[] = []; private colRingG: THREE.RingGeometry | null = null;
+  private mult() { return tier(this.chain) * (this.fev > 0 ? 2 : 1); }
+  private fevK() { return this.fev > 0 ? 1.6 : 1; }
+  private gain(n: number) { this.pts += n; this.ptsDraw(); if (this.pts >= ptsStar(LEVELS[this.lv].need) && !(this.sy.lit & 4)) this.starCheck(); }
+  private ptsDraw() {
+    const e = this.ui.pts; if (!e) return; const goal = ptsStar(LEVELS[this.lv].need);
+    if (this.pts === this.ptsShown) return; const up = this.pts > this.ptsShown && this.ptsShown >= 0; this.ptsShown = this.pts;
+    e.innerHTML = `<b>${this.pts.toLocaleString('en-US')}</b><small${this.pts >= goal ? ' class="y"' : ''}>★ ${goal.toLocaleString('en-US')}</small>`;
+    if (up) { e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump'); }
+  }
+  /** one plunged bug: points (times the streak), a note that climbs with the streak, and the colour count */
+  private combo(k: Thing, label = true) {
+    const m = this.mult(), add = PTS * m * (k.gold ? 5 : 1) * (k.sp ? 3 : 1) * (k.boss !== undefined ? 3 : 1), t = tier(this.chain);
+    this.gain(add);
+    if (label) this.pop(k.x, k.y + 0.55, '+' + add, `pt t${t}${this.fev > 0 ? ' fv' : ''}`);
+    if (this.chain >= 2) { const f = 392 * Math.pow(2, Math.min(this.chain - 2, 16) / 12); this.host.audio.tone('triangle', f, f * 1.5, 0.1, 0.07, 0.03); if (this.fev > 0) this.host.audio.tone('sine', f * 2, f * 2, 0.12, 0.04, 0.06); }
+    if (this.chain >= 3 && this.chain % 3 === 0) this.pwAdd();   // a streak fills the power plunge faster
+    if (this.chain === 3 || this.chain === 6) this.tierUp(tier(this.chain));
+    if (this.chain >= FEVER_AT && this.chain % FEVER_AT === 0) this.feverOn();
+    if (k.ci !== undefined && !k.gold && k.boss === undefined && k.swell === undefined && !k.sp) {
+      if (k.ci === this.colC) this.colN++; else { this.colC = k.ci; this.colN = 1; }
+      if (this.colN >= 3) { this.colN = 0; this.colourBlast(k); }
+    }
+    if (this.chain === (STREAK_STAR[this.lv] ?? 10)) this.starCheck();
+    this.chainDraw(true);
+  }
+  /** x2, x3: the multiplier steps up big in the middle for a beat */
+  private tierUp(t: number) {
+    this.shout(`x${t} POINTS!`, TIER_COL[t]); this.host.audio.tone('square', 523, 523, 0.07, 0.05); this.host.audio.tone('square', 659, 659, 0.07, 0.05, 0.07); this.host.audio.tone('square', 784 * (t === 3 ? 1.26 : 1), 784 * (t === 3 ? 1.26 : 1), 0.16, 0.06, 0.14); this.host.vibrate(25);
+  }
+  /** a big word slams into the middle of the glass and goes (not a banner: it never covers Dad for long) */
+  private shout(text: string, col = '#ffd23c', cls = '') {
+    const e = document.createElement('div'); e.className = 'shout ' + cls; e.textContent = text; e.style.color = col; this.el.appendChild(e); setTimeout(() => e.remove(), 1100);
+  }
+  /** three of one colour in a row: every bug that colour on the glass bursts, nearest first, and the glass flashes that colour */
+  private colourBlast(src: Thing) {
+    const col = src.col ?? GOO[src.ci ?? 0], hex = '#' + col.toString(16).padStart(6, '0');
+    const all = this.things.filter((o) => o !== src && o.kind === 'small' && o.ci === src.ci && o.boss === undefined && !o.gold && !o.sp && o.swell === undefined && this.live(o) && !this.bq.some((q) => q.k === o));
+    for (const o of all) this.cq.push({ k: o, t: 0.1 + Math.hypot(o.x - src.x, o.y - src.y) * 0.05 });
+    const bonus = PTS * 5 * this.mult(); this.gain(bonus); this.pop(src.x, src.y + 1.4, `+${bonus}`, 'pt t4');
+    this.shout('COLOUR BLAST!', hex, 'cb'); this.tint(hex);
+    this.host.audio.magic(); this.host.audio.tone('sawtooth', 220, 880, 0.35, 0.08); this.host.vibrate(60); this.shake = Math.max(this.shake, 0.35); this.hitStop = Math.max(this.hitStop, 0.06);
+    this.fx.burst(src.x, src.y, col, 1.6); this.pwAdd(); this.pwAdd();
+    this.teach('blast', src.x, src.y + 1, false);
+  }
+  /** the whole glass flashes one colour for a moment */
+  private tint(hex: string) { const f = this.ui.flash; f.style.background = hex; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); setTimeout(() => { f.style.background = ''; }, 260); }
+  private colStep(dt: number) {
+    for (let i = this.cq.length - 1; i >= 0; i--) { const q = this.cq[i]; q.t -= dt; if (q.t <= 0) { this.cq.splice(i, 1); this.blastHit(q.k, false, true); } }
+    // two of a colour in a row: the rest of that colour on the glass glow, so you can see the third
+    const want = this.colN === 2 && !this.result ? this.colC : -1, pulse = 1 + 0.12 * Math.sin(this.time * 12);
+    for (const k of this.things) {
+      if (k.kind !== 'small') continue; const on = want >= 0 && k.ci === want && k.boss === undefined && !k.gold && !k.sp && k.swell === undefined && this.live(k);
+      if (on && !k.cring) { this.colRingG ??= new THREE.RingGeometry(0.62, 0.86, 36); const m = new THREE.Mesh(this.colRingG, new THREE.MeshBasicMaterial({ color: k.col ?? 0xffffff, transparent: true, opacity: 0.9, depthWrite: false, depthTest: false, toneMapped: false, blending: THREE.AdditiveBlending })); m.renderOrder = 7; k.m.add(m); k.cring = m; }
+      if (k.cring) { if (!on || k.pop !== undefined) { k.cring.removeFromParent(); (k.cring.material as THREE.Material).dispose(); k.cring = undefined; } else { const sx = Math.abs(k.m.scale.x) || 1; k.cring.position.set(0, 0, 0.04); k.cring.scale.setScalar(pulse * 1.15 / sx); } }
+    }
+  }
+  /** a streak of ten: FEVER. The glass glows, more bugs come, every point counts double for a few seconds */
+  private feverOn() {
+    this.fev = FEVER_T; this.el.classList.add('fever'); this.shout('FEVER!', '#ff4fb0', 'fv');
+    for (let i = 0; i < 4; i++) { const f = 523 * Math.pow(2, [0, 4, 7, 12][i] / 12); this.host.audio.tone('square', f, f, 0.1, 0.06, i * 0.07); }
+    this.host.audio.magic(); this.host.vibrate(80); this.shake = Math.max(this.shake, 0.3); this.pwAdd(); this.pwAdd(); this.pwAdd();
+    this.fx.confetti(-this.gw + 0.5, this.gh - 1, 18, 10, 1, 1); this.fx.confetti(this.gw - 0.5, this.gh - 1, 18, 10, 1, -1);
+    this.teach('fever', 0, this.gh - 3.2, false, true);
+  }
+  private feverStep(dt: number) {
+    if (this.fev <= 0) return; this.fev -= dt;
+    if (this.fev <= 0 || this.result) { this.fev = 0; this.el.classList.remove('fever'); this.host.audio.tone('sine', 880, 330, 0.35, 0.08); }
+    this.chainDraw();
+  }
+  /** the streak badge under the lives: how long the streak is, what the points are multiplied by, how close FEVER is, and the colour count */
+  private chainDraw(bump = false) {
+    const c = this.ui.chain; if (!c) return; const f = this.fev > 0, show = (this.chain >= 2 || f) && !this.result && this.phase !== 'ready';
+    const pct = Math.round((f ? this.fev / FEVER_T : (this.chain % FEVER_AT) / FEVER_AT) * 100), hex = this.colC >= 0 ? '#' + GOO[this.colC].toString(16).padStart(6, '0') : '#fff';
+    const pips = this.colN > 0 ? `<em style="--c:${hex}">${'<i class="y"></i>'.repeat(this.colN)}${'<i></i>'.repeat(3 - this.colN)}</em>` : '';
+    const key = `${show}|${this.chain}|${f}|${pct}|${this.colN}|${this.colC}`; if (key === this.chainKey && !bump) return; this.chainKey = key;
+    c.classList.toggle('on', show); c.classList.toggle('fv', f); c.dataset.t = String(tier(this.chain));
+    c.innerHTML = `<b>x${this.chain}</b><span><small>${f ? 'FEVER! ' : ''}POINTS x${this.mult()}</small><u><i style="width:${pct}%"></i></u>${pips}</span>`;
+    if (bump) { c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
+  }
+  private setChain() {
+    const was = this.chainWas; this.chainWas = this.chain; this.sy.best = Math.max(this.sy.best, this.chain);
+    if (this.chain === 0) { this.colN = 0; this.colC = -1; if (was >= 4 && !this.result) { const c = this.ui.chain; c.classList.remove('brk'); void c.offsetWidth; c.classList.add('brk'); this.host.audio.tone('sawtooth', 330, 110, 0.3, 0.06); } }
+    this.chainDraw();
+  }
   private say(text: string, secs: number) { if (!text) return; const s = this.ui.say; s.textContent = text; s.classList.add('on'); this.placeSay(); const my = ++this.sayT; setTimeout(() => { if (this.sayT === my) s.classList.remove('on'); }, secs * 1000); }
   private placeSay() {
     const s = this.ui.say; if (!s.classList.contains('on')) return;
@@ -3005,7 +3239,7 @@ export class RoadTrip {
   }
 
   /** test hooks */
-  debug() { return { chain: this.chain, lv: this.lv, lives: this.lives, result: this.result, map: this.onMap, save: this.save, got: this.got, bugs: this.bugs(), phase: this.phase, x: +this.x.toFixed(2), y: +this.y.toFixed(2), score: this.score, time: +this.time.toFixed(1), things: this.things.length, gw: +this.gw.toFixed(2), gh: +this.gh.toFixed(2) }; }
+  debug() { return { pts: this.pts, fev: +this.fev.toFixed(2), chain: this.chain, lv: this.lv, lives: this.lives, result: this.result, map: this.onMap, save: this.save, got: this.got, bugs: this.bugs(), phase: this.phase, x: +this.x.toFixed(2), y: +this.y.toFixed(2), score: this.score, time: +this.time.toFixed(1), things: this.things.length, gw: +this.gw.toFixed(2), gh: +this.gh.toFixed(2) }; }
   /** tap a spot given on the glass (x -1..1, y -1..1 of the screen) */
   /** flick by this much, measured on the glass (0,0 = a tap) */
   flickNow(vx: number, vy: number) { const r = this.host.renderer.domElement.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2; this.drag = { id: -1, x, y, cx: x + vx / (2 * this.gw) * r.width, cy: y - vy / (2 * this.gh) * r.height }; this.release(); }
