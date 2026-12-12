@@ -861,6 +861,25 @@ const CSS6 = `
 #rd .map .cld::before { left:16px; top:-24px; width:52px; height:52px; } #rd .map .cld::after { left:54px; top:-34px; width:46px; height:46px; }
 @keyframes rdCld { from { transform:translateX(-6px) scale(var(--k,1)); } to { transform:translateX(6px) scale(var(--k,1)); } }
 #rd .map .pin { z-index:2; }
+#rd .wedge { position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .3s; }
+#rd .wedge.r { background:radial-gradient(85% 50% at 100% 100%, rgba(255,80,40,.7), rgba(255,150,60,.22) 45%, rgba(255,150,60,0) 70%); }
+#rd .wedge.l { background:radial-gradient(85% 50% at 0% 100%, rgba(255,80,40,.7), rgba(255,150,60,.22) 45%, rgba(255,150,60,0) 70%); }
+#rd .wedge.pre { animation:rdWpre .55s ease-in-out infinite alternate; }
+#rd .wedge.go { animation:rdWgo .14s ease-in-out infinite alternate; }
+@keyframes rdWpre { from { opacity:.05; } to { opacity:.6; } }
+@keyframes rdWgo { from { opacity:.45; } to { opacity:.9; } }
+#rd .pw.near { animation:rdPwNear .5s ease-in-out infinite; }
+@keyframes rdPwNear { 0%,100% { transform:rotate(0) scale(1); } 20% { transform:rotate(-9deg) scale(1.05); } 40% { transform:rotate(8deg) scale(1.05); } 60% { transform:rotate(-5deg); } 80% { transform:rotate(3deg); } }
+#rd .pw.rdy::after { content:''; position:absolute; inset:-6px; border-radius:50%; box-shadow:0 0 0 6px #ffd23c; animation:rdPwRing .8s ease-out 3 both; pointer-events:none; }
+@keyframes rdPwRing { from { transform:scale(1); opacity:1; } to { transform:scale(2.4); opacity:0; } }
+#rd .pw.rdy span { animation:rdPwPop .5s cubic-bezier(.2,1.8,.4,1); }
+@keyframes rdPwPop { from { transform:scale(.4); } }
+#rd .hud .joe { display:none; position:absolute; left:2px; top:44px; width:40px; height:40px; border-radius:50%; background:conic-gradient(#ffd23c var(--f,360deg), rgba(20,18,42,.5) 0); box-shadow:0 0 0 2.5px #14122a, 0 3px 0 2px rgba(0,0,0,.3); }
+#rd .hud .joe.on { display:inline-block; animation:rdSpIn .5s cubic-bezier(.2,1.6,.4,1); }
+#rd .hud .joe i { position:absolute; inset:4px; border-radius:50%; background:#2a2745 center/130% no-repeat; box-shadow:inset 0 0 0 2px #14122a; }
+#rd .hud .joe b { position:absolute; right:-8px; bottom:-6px; font:400 15px/1 var(--slab); color:#ffd23c; -webkit-text-stroke:3px #14122a; paint-order:stroke; }
+#rd .hud .joe.low { animation:rdPwNear .35s ease-in-out infinite; }
+#rd .hud .joe.low b { color:#ff6a4a; }
 #rd .jar3 { display:block; width:100%; height:100%; overflow:visible; }
 #rd .jar3 .js { transform-box:fill-box; transform-origin:center; animation:rdJs 1.5s ease-in-out infinite alternate; }
 #rd .jar3 .bb { animation:rdBub 2.6s ease-in infinite; } #rd .jar3 .b2 { animation-delay:.9s; animation-duration:3.1s; } #rd .jar3 .b3 { animation-delay:1.7s; animation-duration:2.2s; }
@@ -983,14 +1002,14 @@ export class RoadTrip {
 
     const el = document.createElement('div'); el.id = 'rd'; el.className = 'off';
     el.innerHTML = `<div class="flash"></div><button class="quit" aria-label="Go home">✕</button>
-      <div class="score">0</div><div class="hud"><div class="bar"><b class="bz"></b><i></i><s class="cr"></s><u></u></div><div class="row"><span class="lives"></span><span class="sg"></span><span class="jar"><span class="gl"></span><em></em></span></div></div><div class="goal"></div><div class="stop"></div>
+      <div class="score">0</div><div class="hud"><div class="bar"><b class="bz"></b><i></i><s class="cr"></s><u></u></div><div class="row"><span class="lives"></span><span class="joe"><i></i><b></b></span><span class="sg"></span><span class="jar"><span class="gl"></span><em></em></span></div></div><div class="goal"></div><div class="stop"></div>
       <div class="ready"><span class="tag">PLUNGER GAME · TEST 4</span><h2>ROAD TRIP</h2><div class="mom"><b>MOM</b> Why do you have the plunger?<br><b>DAD</b> I’m on the windshield.</div></div>
       <div class="hint"></div>
-      <div class="cele"><i class="ry"></i><i class="gl"></i><div class="cf"></div></div>
+      <div class="wedge"></div><div class="cele"><i class="ry"></i><i class="gl"></i><div class="cf"></div></div>
       <div class="over"><div class="k">BUGS PLUNGED</div><div class="n">0</div><div class="b">BEST 0</div><div class="q"><b>DAD</b><span></span></div><div class="t">TAP TO GO AGAIN</div></div>
       <div class="say"></div><div class="warn"></div><div class="fx"></div><div class="map"></div><div class="car"></div><div class="chain"></div><div class="tut"><i></i></div><div class="vig"></div><div class="pops"></div><div class="tips"></div><div class="toast"></div><div class="guide"></div><button class="pw" aria-label="Power plunge"><span>${svg('power')}</span><b>POWER</b></button>`;
     document.documentElement.appendChild(el); this.el = el;
-    for (const k of ['flash', 'quit', 'score', 'goal', 'stop', 'ready', 'hint', 'over', 'say', 'car', 'chain', 'hud', 'map', 'warn', 'fx', 'tut', 'pops', 'tips', 'vig', 'toast', 'guide', 'pw', 'cele']) this.ui[k] = el.querySelector('.' + k) as HTMLElement;
+    for (const k of ['flash', 'quit', 'score', 'goal', 'stop', 'ready', 'hint', 'over', 'say', 'car', 'chain', 'hud', 'map', 'warn', 'fx', 'tut', 'pops', 'tips', 'vig', 'toast', 'guide', 'pw', 'cele', 'wedge']) this.ui[k] = el.querySelector('.' + k) as HTMLElement;
     this.ui.quit.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.ui.pw.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.host.audio.unlock(); this.power(); });
     this.ui.quit.addEventListener('click', (e) => { e.stopPropagation(); if (!this.active) return; if (this.onMap) this.finish(); else { store(this.save); this.showMap(); } });
@@ -1258,7 +1277,7 @@ export class RoadTrip {
     this.squashV += (-this.squash * 420 - this.squashV * 16) * dt; this.squash += this.squashV * dt;
     if (this.smooshT >= 0) this.smooshT += dt;
     const playing = this.phase === 'hang' || this.phase === 'jump' || this.phase === 'fall';
-    if (playing) { this.time += dt; this.spawnStep(dt); this.chatStep(dt); if (this.joe > 0) { this.joe -= dt; if (this.joe <= 0) { this.joe = 0; this.host.audio.tone('sine', 660, 330, 0.3, 0.12); this.say('Wearing off.', 1); } if (Math.floor(this.joe) !== Math.floor(this.joe + dt)) this.goalText(); } }
+    if (playing) { this.time += dt; this.spawnStep(dt); this.chatStep(dt); if (this.joe > 0) { this.joe -= dt; this.joeDraw(); if (this.joe <= 0) { this.joe = 0; this.host.audio.tone('sine', 660, 330, 0.3, 0.12); this.say('Wearing off.', 1); } if (Math.floor(this.joe) !== Math.floor(this.joe + dt)) this.goalText(); } }
     this.worldStep(dt); this.wiperStep(dt, playing); this.swerveStep(dt, playing); this.hailStep(dt, playing); this.sprStep(dt, playing);
     // everything on the glass slides down
     for (let i = this.things.length - 1; i >= 0; i--) {
@@ -1652,8 +1671,8 @@ export class RoadTrip {
   }
   // ---------------------------------------------------------------- the power plunge
   private pwNeed() { return PW_NEED[this.lv] ?? 18; }
-  private pwAdd() { if (this.pwr || this.result) return; const n = this.pwNeed(), was = this.pw; this.pw = Math.min(n, this.pw + 1); if (this.pw !== was) this.pwDraw(); if (was < n && this.pw >= n) { this.host.audio.magic(); this.host.vibrate(40); this.teach('power', this.gw - 1.1, -this.gh + this.dashH + 2.3); } }
-  private pwDraw() { const b = this.ui.pw, f = this.pw / this.pwNeed(); b.style.setProperty('--p', `${Math.round(f * 360)}deg`); b.classList.toggle('full', f >= 1); }
+  private pwAdd() { if (this.pwr || this.result) return; const n = this.pwNeed(), was = this.pw; this.pw = Math.min(n, this.pw + 1); if (this.pw !== was) this.pwDraw(); if (was < n && this.pw >= n) { this.host.audio.magic(); this.host.audio.tone('square', 523, 523, 0.08, 0.07); this.host.audio.tone('square', 784, 784, 0.08, 0.07, 0.09); this.host.audio.tone('square', 1046, 1046, 0.22, 0.08, 0.18); this.host.vibrate(40); this.teach('power', this.gw - 1.1, -this.gh + this.dashH + 2.3); } }
+  private pwDraw() { const b = this.ui.pw, f = this.pw / this.pwNeed(), was = b.classList.contains('full'); b.style.setProperty('--p', `${Math.round(f * 360)}deg`); b.classList.toggle('near', f >= 0.7 && f < 1); b.classList.toggle('full', f >= 1); if (f >= 1 && !was) { b.classList.remove('rdy'); void b.offsetWidth; b.classList.add('rdy'); } }
   private pwShow(on: boolean) { if (on === this.pwShown) return; this.pwShown = on; this.ui.pw.classList.toggle('on', on); }
   /** the button: he lets go, shoots far out from the glass, turns, and comes back head first with the plunger out in front */
   power() {
@@ -1800,7 +1819,7 @@ export class RoadTrip {
   private goalText() {
     const n = this.bugs(), g = this.ui.goal;
     if (LEVELS[this.lv].boss && this.sy.bossPh !== 'none') { const bs = LEVELS[this.lv].boss!; this.ui.vig.classList.remove('on', 'hi'); g.classList.remove('bad'); g.classList.add('near'); g.textContent = this.sy.bossHp > 0 ? `${bs.name}: ${this.sy.bossHp} TO GO` : bs.bye; this.hudDraw(); return; }
-    if (this.joe > 0) { g.classList.remove('bad'); g.classList.add('near'); g.textContent = `COFFEE! ${Math.ceil(this.joe)}`; this.hudDraw(); return; }
+    if (this.joe > 0) { g.classList.remove('bad'); g.classList.add('near'); g.textContent = 'COFFEE!'; this.hudDraw(); return; }
     g.classList.toggle('bad', n >= MAXB - 3);
     const left = LEVELS[this.lv].need - this.got - (LEVELS[this.lv].boss?.hp ?? 0); g.classList.toggle('near', left <= 5 && left > 0 && n < MAXB - 3);
     g.textContent = n >= MAXB - 3 ? 'TOO MANY BUGS!' : left <= 5 && left > 0 ? `${left} TO GO!` : '';
@@ -1809,6 +1828,7 @@ export class RoadTrip {
   }
   /** enough bugs off the glass: they pull in somewhere, the glass is clean for a second, then it is faster */
   private hudDraw() {
+    this.joeDraw();
     const bar = this.ui.hud.querySelector('.bar') as HTMLElement, pr = this.got / LEVELS[this.lv].need;
     if (this.got !== this.barGot) { this.barGot = this.got; bar.classList.remove('bump'); void bar.offsetWidth; bar.classList.add('bump'); }
     bar.classList.toggle('hot', pr >= 0.7);
@@ -1821,6 +1841,13 @@ export class RoadTrip {
     { const jar = this.ui.hud.querySelector('.jar') as HTMLElement, lo = Math.floor(this.save.bugs / 100) * 100, f = (this.save.bugs - lo) / 100, a = Math.min(1 - f, this.run / 100);
       const key = `${Math.round(f * 200)}/${Math.round(a * 200)}`; if (key !== this.jarKey) { this.jarKey = key; (jar.querySelector('.gl') as HTMLElement).innerHTML = jarArt(f, a); }
       (jar.querySelector('em') as HTMLElement).textContent = this.run ? `+${this.run}` : ''; }
+  }
+  /** the coffee timer: a cup with a ring that runs down, right there in the top bar, shaking in the last two seconds */
+  private joeDraw() {
+    const e = this.ui.hud.querySelector('.joe') as HTMLElement | null; if (!e) return; const on = this.joe > 0;
+    if (on && !e.classList.contains('on')) { const i = e.querySelector('i') as HTMLElement; try { i.style.backgroundImage = `url(${(this.cupTex().image as HTMLCanvasElement).toDataURL()})`; } catch { /* no picture */ } }
+    e.classList.toggle('on', on); if (!on) return;
+    e.style.setProperty('--f', `${Math.round(this.joe / 8 * 360)}deg`); (e.querySelector('b') as HTMLElement).textContent = `${Math.ceil(this.joe)}`; e.classList.toggle('low', this.joe < 2);
   }
   private jarKey = ''; private barGot = 0; private yumN = 0; private yumAt = 4; private yumI = Math.floor(Math.random() * 9);
   private banner(small: string, big: string, secs = 1.6) { this.ui.stop.innerHTML = `<small>${small}</small>${big}`; this.ui.stop.classList.add('on'); this.stopT = secs; }
@@ -1852,14 +1879,23 @@ export class RoadTrip {
   // ---- coffee: Mom slides it out under the wiper once a stop. Plunge it and for 8 seconds the cup never slips ----
   private cupCan(v: Level) { const cap = v.need - (v.boss?.hp ?? 0); return !this.sy.cupOut && this.got >= cap * (v.story ? 0.62 : 0.4) && this.sy.bossPh === 'none' && !this.joe; }
   private cupTex() {
-    return this.cupT ??= canvasTex(192, 192, (g) => {
-      const gr = g.createRadialGradient(96, 100, 10, 96, 100, 94); gr.addColorStop(0, 'rgba(255,240,170,.95)'); gr.addColorStop(0.55, 'rgba(255,200,60,.55)'); gr.addColorStop(1, 'rgba(255,190,40,0)'); g.fillStyle = gr; g.fillRect(0, 0, 192, 192);
-      g.lineJoin = 'round'; g.lineWidth = 7; g.strokeStyle = '#14122a';
-      g.beginPath(); g.moveTo(58, 62); g.lineTo(134, 62); g.lineTo(126, 150); g.quadraticCurveTo(96, 160, 66, 150); g.closePath(); g.fillStyle = '#fbf8f0'; g.fill(); g.stroke();   // the paper cup
-      g.fillStyle = '#c8352f'; g.beginPath(); g.moveTo(62, 92); g.lineTo(130, 92); g.lineTo(127, 120); g.lineTo(65, 120); g.closePath(); g.fill(); g.stroke();   // the sleeve
-      g.fillStyle = '#fff'; g.font = '900 20px sans-serif'; g.textAlign = 'center'; g.fillText('JOE', 96, 113);
-      g.fillStyle = '#6b4a32'; g.beginPath(); g.ellipse(96, 60, 42, 10, 0, 0, 6.3); g.fill(); g.stroke();   // the lid
-      g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 5; for (const x of [80, 100, 118]) { g.beginPath(); g.moveTo(x, 44); g.bezierCurveTo(x - 10, 34, x + 10, 24, x, 12); g.stroke(); }   // steam
+    return this.cupT ??= canvasTex(256, 256, (g) => {
+      const gr = g.createRadialGradient(128, 140, 10, 128, 140, 124); gr.addColorStop(0, 'rgba(255,236,170,.9)'); gr.addColorStop(0.5, 'rgba(255,190,70,.45)'); gr.addColorStop(1, 'rgba(255,170,40,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+      g.lineJoin = 'round'; g.lineCap = 'round';
+      const body = () => { g.beginPath(); g.moveTo(74, 92); g.lineTo(182, 92); g.lineTo(168, 214); g.quadraticCurveTo(128, 226, 88, 214); g.closePath(); };
+      body(); const bg = g.createLinearGradient(74, 0, 182, 0); bg.addColorStop(0, '#d9cdb8'); bg.addColorStop(0.25, '#fffaf0'); bg.addColorStop(0.6, '#f1e8d6'); bg.addColorStop(1, '#b9ab92'); g.fillStyle = bg; g.fill();
+      g.save(); body(); g.clip();   // the sleeve, ribbed cardboard, with a little bean on it
+      const sg = g.createLinearGradient(74, 0, 182, 0); sg.addColorStop(0, '#7a3e1c'); sg.addColorStop(0.3, '#c0703a'); sg.addColorStop(0.65, '#a85a2a'); sg.addColorStop(1, '#5e2c12'); g.fillStyle = sg; g.fillRect(60, 130, 140, 50);
+      g.strokeStyle = 'rgba(60,24,8,.35)'; g.lineWidth = 2; for (let x = 70; x < 190; x += 7) { g.beginPath(); g.moveTo(x, 132); g.lineTo(x - 1, 178); g.stroke(); }
+      g.fillStyle = '#3b1d0c'; g.beginPath(); g.ellipse(128, 155, 12, 16, 0.4, 0, 6.3); g.fill(); g.strokeStyle = '#c0703a'; g.lineWidth = 3; g.beginPath(); g.moveTo(122, 143); g.quadraticCurveTo(132, 155, 124, 167); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(88, 96, 9, 112); g.restore();
+      body(); g.lineWidth = 7; g.strokeStyle = '#14122a'; g.stroke();
+      g.beginPath(); g.moveTo(66, 92); g.quadraticCurveTo(66, 74, 84, 72); g.lineTo(172, 72); g.quadraticCurveTo(190, 74, 190, 92); g.closePath();   // the lid
+      const lg = g.createLinearGradient(66, 0, 190, 0); lg.addColorStop(0, '#2a2420'); lg.addColorStop(0.3, '#5a4c44'); lg.addColorStop(1, '#1c1714'); g.fillStyle = lg; g.fill(); g.stroke();
+      g.beginPath(); g.ellipse(128, 70, 40, 9, 0, 0, 6.3); g.fillStyle = '#3a312c'; g.fill(); g.stroke(); g.fillStyle = '#14122a'; g.beginPath(); g.ellipse(146, 68, 8, 3.2, 0, 0, 6.3); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 3; g.beginPath(); g.moveTo(80, 84); g.lineTo(110, 78); g.stroke();
+      g.lineWidth = 9; g.strokeStyle = 'rgba(255,255,255,.95)'; for (const [x, k] of [[106, 1], [130, -1], [154, 1]] as [number, number][]) { g.beginPath(); g.moveTo(x, 56); g.bezierCurveTo(x - 14 * k, 42, x + 14 * k, 30, x, 12); g.stroke(); }   // steam
+      g.strokeStyle = 'rgba(20,18,42,.0)';
     });
   }
   private addCup() {
@@ -2233,6 +2269,9 @@ export class RoadTrip {
     }
     if (w.phase === 'rest') w.ang = w.dir > 0 ? 0.07 : Math.PI - 0.07;
     else if (w.cue && this.phase === 'hang' && (w.phase === 'warn' ? w.t - 1.4 : w.t) >= this.wiperAt() - 0.42) { w.cue = false; this.tapCue('wiper'); }
+    { // a glow at the edge it sweeps from: first a slow pulse a moment before (works with the sound off), then a hard flash while it twitches
+      const pre = w.phase === 'rest' && playing && LEVELS[this.lv].wiper && this.time > w.next - 1.6 && this.sw.phase === 'rest', st = w.phase === 'warn' ? 'go' : pre ? 'pre' : '', e = this.ui.wedge;
+      if (e.dataset.s !== st || e.dataset.d !== String(w.dir)) { e.dataset.s = st; e.dataset.d = String(w.dir); e.className = 'wedge' + (st ? ' ' + st : '') + (w.dir > 0 ? ' r' : ' l'); } }
     const tw = w.phase === 'warn' ? Math.sin(w.t * 34) * 0.05 * w.dir + 0.05 * w.dir : 0;
     const p = this.pivot(); this.wiper.position.set(p.x, p.y, GZ - 0.05); this.wiper.rotation.z = w.ang + tw; this.wiper.visible = !this.hood || w.phase !== 'rest';   // parked, it is the pair painted on the hood
     (this.wiper.userData.blade as THREE.Mesh).scale.x = w.len; (this.wiper.userData.blade as THREE.Mesh).position.x = w.len / 2; (this.wiper.userData.arm as THREE.Mesh).scale.x = w.len * 0.62; (this.wiper.userData.arm as THREE.Mesh).position.x = w.len * 0.31;
