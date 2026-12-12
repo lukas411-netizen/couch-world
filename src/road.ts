@@ -12,6 +12,8 @@ import type { CastHero } from './cast';
 import type { Audio } from './audio';
 import { ID, ID0, LAND, heart, cysts, splatTex, GOO_UNI, GOO_V, GOO_FU, GOO_COL, GOO_EM, GOO_WET, type BugId } from './bugfx';
 import { Fx } from './vfx';
+import { DadLife } from './dadlife';
+import { CarFolk } from './carfolk';
 import { makeCup, HANG, SLAM, PUSH, FLY, STAB, canvasTex, ringTex, fogTex, type Ov } from './plunge';
 
 export interface RoadHost {
@@ -235,6 +237,7 @@ const WHY: Record<string, [string, string, string]> = {
 };
 const INK = '#14122a';
 // ---- POWER PLUNGE (Luke 2026-12-12): earned by plunging bugs, used when you choose. Dad lets go, shoots far out, comes back head first with the plunger out front, and the whole glass goes.
+const FOLK_OFF = /[?&]nofolk/.test(location.search), FOLK_A = +(new URLSearchParams(location.search).get('folka') || 0) || undefined;   // the family's reflection off, for checks
 const SUPER: Ov = { ...HANG, Head: [-0.95, 0, 0], Spine: [-0.16, 0, 0], UpperLeg_L: [0.1, 0, 0.06], UpperLeg_R: [0.18, 0, -0.06], LowerLeg_L: [0.1, 0, 0], LowerLeg_R: [0.22, 0, 0], Foot_L: [0.7, 0, 0], Foot_R: [0.7, 0, 0] };
 /** game feel pass (Luke 2026-12-12): streaks, colour blasts, fever, points and stars you can always earn */
 const STREAK_STAR = [8, 10, 10, 10];   // star 2: a streak this long, once, anywhere in the run
@@ -1061,6 +1064,7 @@ export class RoadTrip {
   private ax = 0; private ay = 0; private th = 0; private w = 0; private grip = 0;
   private jump = { t: 0, dur: 0.3, x0: 0, y0: 0, x1: 0, y1: 0, cx: 0, cy: 0, from: new THREE.Vector3(), fromQ: new THREE.Quaternion(), ok: true };
   private next: { pop: boolean; x: number; y: number } | null = null;
+  private life = new DadLife(); private folk = new CarFolk(); private nearW = false;
   private squash = 0; private squashV = 0; private peelSq = 0; private smooshT = -1;
   private spawnT = 0; private nNote = 0; private nIcon = 0; private lastSide = 0;
   private gw = 4; private gh = 8;      // half the screen, measured on the glass
@@ -1130,7 +1134,7 @@ export class RoadTrip {
       this.blur = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xdcecff, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })); this.blur.renderOrder = 3; this.blur.frustumCulled = false; this.scene.add(this.blur); }
     this.fan = new THREE.Mesh(new THREE.CircleGeometry(1, 40, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0xffe14a, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); this.fan.renderOrder = 3; this.scene.add(this.fan);
     this.dash = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: dashTex(), transparent: true, depthWrite: false, toneMapped: false })); this.dash.renderOrder = 9; this.scene.add(this.dash);
-    this.glass = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glassArt(), transparent: true, depthWrite: false, toneMapped: false })); this.glass.position.z = GZ; this.glass.renderOrder = 5; this.scene.add(this.glass);
+    this.glass = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glassArt(), transparent: true, depthWrite: false, toneMapped: false })); this.glass.position.z = GZ; this.glass.renderOrder = 5; this.scene.add(this.glass); this.scene.add(this.folk.root);
     this.scene.add(this.layer); this.fx = new Fx(this.scene, GZ); this.ghost.renderOrder = 7; this.ghost.visible = false; this.scene.add(this.ghost);
     this.handle = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1, 12), mat(0xc4945c, 0.6));
     this.scene.add(this.cup, this.handle, this.hold);
@@ -1163,7 +1167,7 @@ export class RoadTrip {
 
   // ---------------------------------------------------------------- start and stop
   start(dad: CastHero) {
-    this.dad = dad; this.active = true; rimAll(dad.root);
+    this.dad = dad; this.active = true; rimAll(dad.root); this.life.reset();
     dad.root.position.set(0, 0, 0); dad.root.rotation.set(0, 0, 0); dad.root.scale.setScalar(1); dad.root.visible = true;
     dad.ov = null; dad.ovW = 1; dad.tip = 0; dad.flop = 0; dad.tuck = 0; dad.dangle = 0; dad.seat = ''; dad.spin = 0; dad.twirl = 0; dad.lean = 0;
     dad.airVy = null; dad.soft = false; dad.crouchOv = null; dad.idle = true; dad.eyeShut = null; dad.squashOv = null; dad.sip = 0; dad.hang = 0;
@@ -1218,7 +1222,7 @@ export class RoadTrip {
     if (!win && this.t < LOSE_ALL) { if (this.t > 0.35) { this.ui.over.classList.add('all'); this.t = LOSE_ALL; } return; }
     if (this.t > (win ? 0.45 : LOSE_ALL + 0.3)) { this.host.audio.click(); if (win) this.showMap(this.lv); else this.reset(); }
   }
-  private go(p: Phase) { this.phase = p; this.t = 0; if ((p === 'wiped' || p === 'fall') && !this.result && this.lives <= 1 && this.save.spare <= 0 && this.active) this.rp = { t: 0, i: 0, imgs: [] }; }
+  private go(p: Phase) { this.phase = p; this.t = 0; if ((p === 'fall' || p === 'wiped') && this.active) { this.life.kick('fall'); this.folk.react('wince'); } if ((p === 'wiped' || p === 'fall') && !this.result && this.lives <= 1 && this.save.spare <= 0 && this.active) this.rp = { t: 0, i: 0, imgs: [] }; }
   /** INSTANT REPLAY: four little frames of Dad going, grabbed as it happens, shown flicking on the lose card */
   private rp: { t: number; i: number; imgs: string[] } | null = null; lastRp: string[] = []; private rpNow = false; private rpTm = 0;
   private rpStep(dt: number) { const r = this.rp; if (!r || r.i >= RP_AT.length) return; r.t += dt; if (r.t >= RP_AT[r.i]) { r.i++; this.rpNow = true; } }
@@ -1283,6 +1287,7 @@ export class RoadTrip {
       let bd = this.joe > 0 ? 2.1 : 1.35; for (const k of this.things) if (k.kind !== 'wide' && k.sp !== 'spider' && (k.kind !== 'tox' || this.sq()) && this.live(k)) { const d = Math.hypot(k.x - tx, k.y - ty); if (d < bd) { bd = d; tx = k.x; ty = k.y; } }
     }
     if (this.phase === 'hang' || this.phase === 'ready') { this.host.audio.popOff(true); this.addMark('ring', this.ax, this.ay); }
+    if (!this.pwr) this.life.kick('takeoff');
     j.t = 0; j.x0 = this.x; j.y0 = this.y; j.cx = tx; j.cy = ty; j.x1 = tx; j.y1 = ty - L;
     const d = Math.hypot(j.x1 - j.x0, j.y1 - j.y0);
     j.dur = dur || 0.26 + Math.min(0.2, d * 0.03);
@@ -1347,6 +1352,7 @@ export class RoadTrip {
    // bare glass: it barely holds
     }
     if (Math.random() < 0.14) this.smooshT = 0;
+    this.life.kick('land', THREE.MathUtils.clamp(Math.hypot(j.x1 - j.x0, j.y1 - j.y0) / 6, 0.45, 1)); this.life.kick(bug ? 'gotbug' : 'bare');
     this.target = SLAM; this.poseK = 30;
     this.swing(0);
     this.go('hang');
@@ -1999,6 +2005,7 @@ export class RoadTrip {
   }
   /** BAM: head first into the glass, the whole screen shakes, and everything on the glass goes, nearest first */
   private powerHit() {
+    this.folk.react('gasp');
     const p = this.pwr!; this.pwr = null; this.popJ = false; this.z = 0;   // diveA settles on its own: his body swings down under the cup
     this.x = p.x1; this.y = p.y1; this.ax = p.cx; this.ay = p.cy; this.cause = ''; this.th = 0; this.w = 0;
     this.grip = 0; this.gripMax = GRIP * 1.6; this.squash = 1; this.squashV = 0; this.peelSq = 0;
@@ -2248,7 +2255,7 @@ export class RoadTrip {
   private win() {
     void this.loadArt(Math.min(this.lv + 1, WORLDS.length - 1));   // the next stop's world starts loading while the card is up
     if (this.result === 'win') return;
-    this.result = 'win'; if (!this.save.beaten.includes(this.lv)) this.save.beaten.push(this.lv); this.bank();
+    this.life.kick('win'); this.folk.react('cheer'); this.result = 'win'; if (!this.save.beaten.includes(this.lv)) this.save.beaten.push(this.lv); this.bank();
     this.joe = 0; this.slow = 1.25; this.snapAt = 0.1; this.snap = ''; this.camPunch = 2.6; this.hitStop = 0;
     { let m = this.save.sg[this.lv] || 0; this.sy.had = m; this.starList().forEach((q, i) => { if (q[0]) m |= 1 << i; }); this.save.sg[this.lv] = m; const n = (m & 1) + (m >> 1 & 1) + (m >> 2 & 1); this.sy.stars = n; this.save.stars[this.lv] = n; this.save.chains[this.lv] = Math.max(this.save.chains[this.lv] || 0, this.sy.best); this.arrive(); }
     store(this.save);
@@ -2958,9 +2965,10 @@ export class RoadTrip {
     const f: Ov = {}; for (const b in o) f[b] = o[b].slice() as [number, number, number];
     if (hanging) { const lag = -this.w * 0.2; for (const b of ['UpperLeg_L', 'UpperLeg_R']) if (f[b]) f[b][0] += lag; if (f.UpperLeg_L) f.UpperLeg_L[2] += this.w * 0.06; if (f.UpperLeg_R) f.UpperLeg_R[2] += this.w * 0.06; }
     if (this.phase === 'fall' || (this.phase === 'jump' && this.target === FLY)) {
-      const w1 = Math.sin(this.t * 22), w2 = Math.sin(this.t * 17 + 1), a = this.phase === 'fall' ? 1 : 0.5;
+      const w1 = Math.sin(this.t * 22), w2 = Math.sin(this.t * 17 + 1), a = this.phase === 'fall' ? (this.t < 0.34 ? 0.08 : 1.15) : 0.5;   // a fall: the realization first, then the flail
       for (const [b, ax, v] of [['UpperArm_L', 2, 0.5 * w1], ['LowerArm_L', 0, 0.5 * w2], ['UpperLeg_L', 0, 0.6 * w2], ['UpperLeg_R', 0, -0.6 * w1], ['LowerLeg_L', 0, 0.3 + 0.4 * w1], ['LowerLeg_R', 0, 0.3 + 0.4 * w2]] as [string, number, number][]) { if (!f[b]) f[b] = [0, 0, 0]; f[b][ax] += v * a; }
     }
+    this.acting(dt, f);
     dad.ov = f; dad.ovW = 1;
     dad.update(dt);
     const hp = new THREE.Vector3();
@@ -2975,6 +2983,20 @@ export class RoadTrip {
         if (hit) { gx = hit.x; gy = hit.y; col = 0xffd23c; } else if (!this.sq() && this.things.some((k) => k.kind === 'tox' && this.live(k) && Math.hypot(k.x - gx, k.y - gy) < 0.7)) col = 0xff3b2a; }
       (this.ghost.material as THREE.MeshBasicMaterial).color.setHex(col); this.ghost.scale.setScalar(col === 0xffffff ? 1 : 1.25); this.ghost.position.set(gx, gy, GZ + 0.02); } else this.ghost.visible = false;
     this.placeSay();
+  }
+  /** the animation pass: Dad's acting on top of the pose (dadlife.ts) and the family's reflection in the glass (carfolk.ts). Looks only */
+  private acting(dt: number, f: Ov) {
+    const dad = this.dad!, hanging = this.phase === 'hang' || this.phase === 'ready', w = this.wp;
+    // a near miss: the wiper blade sweeps past close while he hangs on (and it does not get him)
+    if (w.phase === 'sweep' && hanging) { const p = this.pivot(), a = Math.atan2(this.ay - L * 0.5 - p.y, this.ax - p.x), d = (a - w.ang) * (w.dir > 0 ? 1 : -1); if (!this.nearW && d > 0 && d < 0.3) { this.nearW = true; this.life.kick('flinch', 1, w.dir > 0 ? 1 : -1); this.folk.react('gasp'); } }
+    else if (w.phase !== 'sweep') this.nearW = false;
+    let look: { x: number; y: number } | null = null, bd = 6;
+    for (const k of this.things) if (k.kind === 'small' && k.pop === undefined && this.live(k)) { const dx = k.x - this.x, dy = k.y - (this.y + 0.9), d = Math.hypot(dx, dy); if (d < bd) { bd = d; look = { x: dx, y: dy }; } }
+    const eye = this.life.step(dt, f, { phase: this.phase, u: this.phase === 'hang' ? Math.min(1, this.grip / this.gripMax) : 0, calm: this.calm(), fev: this.fev > 0, brace: this.bracing() || this.sw.lock > 0.5, swG: this.swG(), stuck: this.stuckT > 0, warn: w.phase === 'warn' ? (w.dir > 0 ? 1 : -1) : 0, look });
+    dad.squashV += this.life.kickSq; this.life.kickSq = 0;
+    if (this.phase === 'hang' || this.phase === 'ready' || this.phase === 'jump' || this.phase === 'fall') dad.eyeShut = eye;
+    this.folk.lean = this.phase === 'hang' ? THREE.MathUtils.clamp((this.grip / this.gripMax - 0.6) / 0.4, 0, 1) : 0;
+    this.folk.step(dt, this.gw, -this.gh + this.dashH, GZ - 0.03, this.active && !this.onMap && !FOLK_OFF, this.swG(), FOLK_A);
   }
   private placePlunger() {
     const d = this.dad!, H = new THREE.Vector3(), b = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
@@ -3034,7 +3056,7 @@ export class RoadTrip {
   private carSay(who: string, text: string, back = '', secs = 3.8, now = false) {
     if (!text) return;
     if (!now && this.phase !== 'over' && this.phase !== 'out') { if (back && !this.moment) this.moment = [who, text, back]; return; }   // nobody can read in the middle of it: it waits for after
-    const c = this.ui.car; c.innerHTML = `<div><div><b>${who}</b>${text}</div>` + (back ? `<div class="re"><b>DAD</b>${back}</div>` : '') + '</div>'; c.classList.remove('two'); c.classList.toggle('kids', who !== 'MOM'); c.classList.add('on');
+    this.folk.react('talk', who); const c = this.ui.car; c.innerHTML = `<div><div><b>${who}</b>${text}</div>` + (back ? `<div class="re"><b>DAD</b>${back}</div>` : '') + '</div>'; c.classList.remove('two'); c.classList.toggle('kids', who !== 'MOM'); c.classList.add('on');
     const my = ++this.carT; setTimeout(() => { if (this.carT === my) c.classList.remove('on'); }, (secs + (back ? 1.4 : 0)) * 1000);
     if (back) setTimeout(() => { if (this.carT === my) c.classList.add('two'); }, now ? 1000 : 1300);
     this.chatT = 16 + Math.random() * 6;
@@ -3088,6 +3110,7 @@ export class RoadTrip {
   }
   /** x2, x3: the multiplier steps up big in the middle for a beat */
   private tierUp(t: number) {
+    this.life.kick('tier', t >= 4 ? 1.3 : 1); this.folk.react('cheer');
     this.shout(`x${t} POINTS!`, TIER_COL[t]); this.host.audio.tone('square', 523, 523, 0.07, 0.05); this.host.audio.tone('square', 659, 659, 0.07, 0.05, 0.07); this.host.audio.tone('square', 784 * (t === 3 ? 1.26 : 1), 784 * (t === 3 ? 1.26 : 1), 0.16, 0.06, 0.14); this.host.vibrate(25);
   }
   /** a big word slams into the middle of the glass and goes (not a banner: it never covers Dad for long) */
@@ -3096,6 +3119,7 @@ export class RoadTrip {
   }
   /** three of one colour in a row: every bug that colour on the glass bursts, nearest first, and the glass flashes that colour */
   private colourBlast(src: Thing) {
+    this.life.kick('tier', 1.3); this.folk.react('cheer');
     const col = src.col ?? GOO[src.ci ?? 0], hex = '#' + col.toString(16).padStart(6, '0');
     const all = this.things.filter((o) => o !== src && o.kind === 'small' && o.ci === src.ci && o.boss === undefined && !o.gold && !o.sp && o.swell === undefined && this.live(o) && !this.bq.some((q) => q.k === o));
     for (const o of all) this.cq.push({ k: o, t: 0.1 + Math.hypot(o.x - src.x, o.y - src.y) * 0.05 });
@@ -3119,7 +3143,7 @@ export class RoadTrip {
   }
   /** a streak of ten: FEVER. The glass glows, more bugs come, every point counts double for a few seconds */
   private feverOn() {
-    this.fev = FEVER_T; this.el.classList.add('fever'); this.shout('FEVER!', '#ff4fb0', 'fv');
+    this.folk.react('cheer'); this.fev = FEVER_T; this.el.classList.add('fever'); this.shout('FEVER!', '#ff4fb0', 'fv');
     for (let i = 0; i < 4; i++) { const f = 523 * Math.pow(2, [0, 4, 7, 12][i] / 12); this.host.audio.tone('square', f, f, 0.1, 0.06, i * 0.07); }
     this.host.audio.magic(); this.host.vibrate(80); this.shake = Math.max(this.shake, 0.3); this.pwAdd(); this.pwAdd(); this.pwAdd();
     this.fx.confetti(-this.gw + 0.5, this.gh - 1, 18, 10, 1, 1); this.fx.confetti(this.gw - 0.5, this.gh - 1, 18, 10, 1, -1);
