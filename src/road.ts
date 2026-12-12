@@ -647,7 +647,61 @@ const CSS3 = `
 #rd .guide p { margin:8px 0 0; font:800 12px/1.2 'Nunito',system-ui,sans-serif; color:#8a7f70; }
 #rd .guide small { display:block; margin-top:12px; font:400 13px/1 var(--type); letter-spacing:.2em; color:#231a1a; animation:rdPulse .8s ease-in-out infinite alternate; }
 `;
-function ensureCss() { if (document.getElementById('roadCss')) return; const st = document.createElement('style'); st.id = 'roadCss'; st.textContent = CSS + CSS2 + CSS3; document.head.appendChild(st); }
+/** the graphics pass, segment 5 (2026-12-12): the map is a painted fold-out map; the HUD, cards and buttons get depth, gloss and paper */
+const CSS5 = `
+#rd .map { background:radial-gradient(130% 80% at 50% 28%, rgba(44,62,98,.9), rgba(13,13,30,.95)); }
+#rd .map .mb { border:6px solid #fbf6e6; border-radius:8px; box-shadow:0 2px 0 #d5c9aa, 0 10px 0 rgba(0,0,0,.3), 0 20px 44px rgba(0,0,0,.5); background:#efe6cc; }
+#rd .map .mb::after { content:''; position:absolute; inset:0; pointer-events:none; z-index:1; box-shadow:inset 0 0 36px rgba(90,60,20,.28);
+  background:linear-gradient(90deg, transparent 33%, rgba(70,45,20,.13) 33.3%, rgba(255,255,255,.2) 33.8%, transparent 34.6%, transparent 66%, rgba(70,45,20,.13) 66.3%, rgba(255,255,255,.2) 66.8%, transparent 67.6%), linear-gradient(180deg, transparent 49.5%, rgba(70,45,20,.13) 49.75%, rgba(255,255,255,.2) 50.05%, transparent 50.5%); }
+#rd .map .pin em { background:radial-gradient(circle at 34% 26%, #ff8f7e, #d63a30 52%, #9c1d1b); border:3px solid #fff8e8; box-shadow:0 4px 0 rgba(50,22,10,.5), 0 7px 10px rgba(0,0,0,.35), inset 0 -3px 0 rgba(0,0,0,.16); text-shadow:0 1px 0 rgba(0,0,0,.35); }
+#rd .map .pin.go em { background:radial-gradient(circle at 34% 26%, #fff6b8, #ffd23c 52%, #e8960f); text-shadow:0 1px 0 rgba(255,255,255,.5); }
+#rd .map .pin > span { background:linear-gradient(#fffdf4,#f1e7cd); border:2px solid #231a1a; border-radius:10px; padding:4px 8px 4px; box-shadow:0 3px 0 rgba(35,26,26,.55), 0 6px 10px rgba(0,0,0,.25); }
+#rd .map .pin.no em { background:linear-gradient(#fffdf4,#e9dfc6); }
+#rd .map .pin.no > span { background:rgba(251,246,230,.9); border-color:#7a6a5a; box-shadow:0 2px 0 rgba(35,26,26,.3); }
+#rd .map .pin.soon em { width:14px; height:14px; left:-7px; top:-7px; background:#fbf6e6; border:3px solid #4d4f5a; box-shadow:0 2px 0 rgba(0,0,0,.3); }
+#rd .map .pin.soon > span { display:none; }
+#rd .map .pin.soon.end em { width:22px; height:22px; left:-11px; top:-11px; background:radial-gradient(circle at 34% 26%, #fff, #e9dfc6); border-color:#c8352f; }
+#rd .map .pin.soon.end > span { display:block; background:linear-gradient(#fffdf4,#f1e7cd); border:2px solid #231a1a; padding:3px 7px; box-shadow:0 3px 0 rgba(35,26,26,.45); } #rd .map .pin.soon.end b { color:#231a1a; font-size:12px; }
+#rd .map .more { background:#231a1a; border:2px solid #fbf6e6; box-shadow:0 3px 0 rgba(0,0,0,.3); padding:6px 10px 5px; z-index:2; }
+#rd .map .auto b { left:-13px; top:-24px; width:26px; height:48px; background:url(plunge/ui/car.webp) center/contain no-repeat; border:0; border-radius:0; box-shadow:none; filter:drop-shadow(0 4px 2px rgba(20,10,0,.45)); }
+#rd .map .auto b { left:-11px; top:-20px; width:22px; height:40px; }
+#rd .map .auto.park b { left:calc(-11px + var(--ox)); top:-20px; }
+#rd .quit { background:rgba(16,14,36,.55); border:2px solid rgba(255,255,255,.75); box-sizing:border-box; box-shadow:0 3px 0 rgba(0,0,0,.3); }
+#rd .hud .bar { height:18px; border-radius:11px; background:linear-gradient(#0c0b1c,#262442); box-shadow:0 3px 0 rgba(0,0,0,.35), 0 6px 12px rgba(0,0,0,.25), inset 0 2px 4px rgba(0,0,0,.7); }
+#rd .hud .bar::before { content:''; position:absolute; left:10px; right:8px; top:50%; height:2px; margin-top:-1px; background:repeating-linear-gradient(90deg, rgba(255,255,255,.28) 0 7px, transparent 7px 15px); }
+#rd .hud .bar i { background:linear-gradient(#fff6ae,#ffd23c 42%,#f29c0c); border-radius:8px; box-shadow:inset 0 -2px 0 rgba(150,70,0,.3), 0 0 8px rgba(255,200,60,.5); }
+#rd .hud .bar i::after { content:''; position:absolute; left:4px; right:4px; top:2px; height:3px; border-radius:2px; background:rgba(255,255,255,.7); }
+#rd .hud .bar .bz { border-radius:0 9px 9px 0; background:repeating-linear-gradient(-45deg,#e0453c 0 6px,#8a1f1a 6px 12px); box-shadow:inset 0 3px 0 rgba(255,255,255,.22); }
+#rd .hud .bar u { border-radius:3px; box-shadow:0 3px 0 rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.6); transform:rotate(4deg); }
+#rd .hud .bar .cr { top:-11px; width:20px; height:38px; margin-left:-10px; background:url(plunge/ui/car.webp) center/contain no-repeat; border:0; border-radius:0; box-shadow:none; transform:rotate(90deg); filter:drop-shadow(-3px 0 1px rgba(0,0,0,.45)); }
+#rd .hud .bar .cr::before, #rd .hud .bar .cr::after { display:none; }
+#rd .hud .pl { background:radial-gradient(circle at 34% 24%, #ff9484, #d23a30 55%, #8e1c1a); box-shadow:0 3px 0 rgba(0,0,0,.3); }
+#rd .hud .pl.sp { background:radial-gradient(circle at 34% 24%, #ffe08a, #f0a800 55%, #b06c00); }
+#rd .hud .pl::after { background:linear-gradient(90deg,#e0b47c,#b07c44); }
+#rd .hud .sg b { text-shadow:0 3px 0 rgba(0,0,0,.3); }
+#rd .hud .sg b.y { color:#ffcf2e; text-shadow:0 3px 0 rgba(0,0,0,.35), 0 0 12px rgba(255,205,60,.95); }
+#rd .hud .jar .gl { background:linear-gradient(90deg, rgba(255,255,255,.22), rgba(20,18,42,.5) 28%, rgba(20,18,42,.5) 72%, rgba(255,255,255,.14)); box-shadow:0 0 0 2px #14122a, 0 4px 0 2px rgba(0,0,0,.28); }
+#rd .hud .jar i { background:linear-gradient(#6fc032,#3f8a1c); } #rd .hud .jar u { background:linear-gradient(#d4ff6a,#9ee030); box-shadow:0 0 8px rgba(190,255,90,.8); }
+#rd .hud .jar::after { background:linear-gradient(#f0574c,#b52a24); border-radius:4px; box-shadow:inset 0 2px 0 rgba(255,255,255,.35); }
+#rd .ready h2, #rd .map h2 { background:linear-gradient(#33282a,#191112); box-shadow:0 6px 0 rgba(0,0,0,.35), 0 16px 30px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.1); text-shadow:0 2px 0 rgba(0,0,0,.5); }
+#rd .ready .tag { box-shadow:0 3px 0 rgba(0,0,0,.3); background:linear-gradient(#de4a40,#b82a25); }
+#rd .tk p { box-shadow:0 4px 0 rgba(0,0,0,.28), 0 10px 18px rgba(0,0,0,.18); }
+#rd .tk img { box-shadow:0 3px 0 rgba(0,0,0,.28); }
+#rd .over { border-radius:14px; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .4  0 0 0 0 .28  0 0 0 0 .1  0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"), linear-gradient(#fffbf1,#f5ebd3);
+  box-shadow:inset 0 0 0 2px rgba(255,255,255,.9), inset 0 0 30px rgba(150,105,45,.2), 0 0 0 2.5px #231a1a, 0 9px 0 2.5px rgba(20,12,8,.6), 0 26px 50px rgba(0,0,0,.5), 0 0 0 200vmax rgba(12,12,28,.3); }
+#rd .over::before { content:''; position:absolute; left:50%; top:-20px; width:96px; height:27px; margin-left:-48px; transform:rotate(-3deg); background:linear-gradient(rgba(255,232,150,.9),rgba(238,200,96,.9)); box-shadow:0 2px 3px rgba(0,0,0,.28); clip-path:polygon(0 0,4% 18%,0 36%,4% 54%,0 72%,4% 90%,0 100%,100% 100%,96% 82%,100% 64%,96% 46%,100% 28%,96% 10%,100% 0); }
+#rd .over .t { display:inline-block; margin-top:14px; padding:12px 22px 9px; background:linear-gradient(#ffe778,#ffc81e); border:3px solid #231a1a; border-radius:13px; box-shadow:0 5px 0 #231a1a, inset 0 2px 0 rgba(255,255,255,.6); font:400 19px/1 var(--slab); letter-spacing:.05em; color:#231a1a; }
+#rd .over .t.on { animation:rdBtn .7s ease-in-out infinite alternate; }
+@keyframes rdBtn { to { transform:scale(1.06); } }
+#rd .over .stars b { text-shadow:0 4px 0 rgba(0,0,0,.12); }
+#rd .over .stars b.y { color:#ffcf2e; text-shadow:0 4px 0 rgba(0,0,0,.3), 0 0 18px rgba(255,200,40,.9); }
+#rd .guide .gc { background:linear-gradient(#fffbf1,#f5ebd3); box-shadow:inset 0 0 0 2px rgba(255,255,255,.9), inset 0 0 30px rgba(150,105,45,.18), 0 0 0 2.5px #231a1a, 0 9px 0 2.5px rgba(20,12,8,.6), 0 26px 50px rgba(0,0,0,.5); }
+#rd .guide h2 { background:linear-gradient(#33282a,#191112); box-shadow:0 4px 0 rgba(0,0,0,.3); }
+#rd .guide .chip { background:linear-gradient(#f4ecd8,#ebe0c6); box-shadow:inset 0 0 0 1.5px rgba(35,26,26,.14), 0 2px 0 rgba(35,26,26,.12); }
+#rd .warn { box-shadow:0 6px 0 #14122a, 0 18px 30px rgba(0,0,0,.4), inset 0 3px 0 rgba(255,255,255,.55); }
+#rd .stop { box-shadow:0 6px 0 rgba(0,0,0,.4), 0 16px 30px rgba(0,0,0,.35), inset 0 0 0 2px #2f8a4f, inset 0 0 0 4px rgba(255,255,255,.35); background:linear-gradient(#37a05c,#257443); }
+`;
+function ensureCss() { if (document.getElementById('roadCss')) return; const st = document.createElement('style'); st.id = 'roadCss'; st.textContent = CSS + CSS2 + CSS3 + CSS5; document.head.appendChild(st); }
 
 type Phase = 'ready' | 'hang' | 'jump' | 'fall' | 'wiped' | 'over' | 'out';
 interface Thing { m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; col?: number; aim?: boolean; thud?: boolean; nw?: number }
@@ -1633,34 +1687,26 @@ export class RoadTrip {
     this.reset(); this.onMap = true; this.ui.ready.classList.add('hide'); this.ui.hint.classList.add('hide'); this.ui.over.classList.remove('on');
     const s = this.save, tot = s.stars.reduce((a, b) => a + (b || 0), 0), all = /[?&]all\b/.test(location.search), starsOk = (i: number) => tot >= (LEVELS[i].gate ?? 0), open = (i: number) => i < LEVELS.length && (i === 0 || all || s.beaten.includes(i) || (s.beaten.includes(i - 1) && starsOk(i)));   // in order, one stop after the other
     const names = [...LEVELS.map((v) => v.name), ...LATER], N = names.length, W = 360, H = 640;
-    const P: [number, number][] = [[78, 600], [258, 552], [104, 492], [262, 432], [100, 372], [258, 312], [96, 250], [256, 190], [112, 128], [232, 62]];
+    const P: [number, number][] = [[97, 548], [180, 444], [240, 344], [128, 268], [245, 232], [295, 208], [223, 189], [151, 173], [166, 144], [211, 128]];   // on the painted map (plunge/ui/map.webp): suburb, town, wheat, the pines under the cloud, then up into the mountains to Grandma's
     // a smooth road through the pins (Catmull-Rom as curves)
-    let d = `M${P[0][0]},${P[0][1] + 30} L${P[0][0]},${P[0][1]}`;
+    let d = `M${P[0][0] + 6},${P[0][1] + 62} L${P[0][0]},${P[0][1]}`;
     for (let i = 0; i < N - 1; i++) { const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(N - 1, i + 2)]; d += ` C${p1[0] + (p2[0] - p0[0]) / 5},${p1[1] + (p2[1] - p0[1]) / 5} ${p2[0] - (p3[0] - p1[0]) / 5},${p2[1] - (p3[1] - p1[1]) / 5} ${p2[0]},${p2[1]}`; }
-    const tree = (x: number, y: number, r = 9, c = '#5b9844') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="#3b6a2c" stroke-width="2"/>`;
-    const pine = (x: number, y: number) => `<path d="M${x},${y - 16} L${x + 9},${y + 4} L${x - 9},${y + 4}Z" fill="#3f7a44" stroke="#2c5a30" stroke-width="2"/>`;
-    let deco = `<rect width="${W}" height="${H}" fill="#e9e0c4"/><path d="M0,640 L0,470 Q90,440 180,470 T360,440 L360,640Z" fill="#cfe0a8"/>`
-      + `<path d="M0,330 Q60,300 120,330 T240,320 T360,300 L360,420 Q240,400 120,420 T0,410Z" fill="#e6d48a" opacity=".8"/>`   // wheat
-      + `<ellipse cx="300" cy="372" rx="40" ry="22" fill="#8fc4e0" stroke="#5f9ac0" stroke-width="3"/>`   // a lake
-      + `<path d="M0,150 L40,90 L80,150 Z M60,150 L110,70 L160,150 Z M190,140 L240,80 L290,140 Z M270,150 L320,96 L360,150Z" fill="#a9a6b8" stroke="#7a7790" stroke-width="2"/>`
-      + `<path d="M98,78 L110,70 L122,80 Z M226,88 L240,80 L252,90Z" fill="#fff"/>`   // snow on the peaks
-      + [[30, 560], [150, 600], [320, 600], [200, 500], [30, 440], [330, 500], [180, 400]].map(([x, y]) => tree(x, y)).join('')
-      + [[20, 260], [170, 250], [330, 240], [40, 190], [180, 170], [320, 180], [30, 110], [330, 110]].map(([x, y]) => pine(x, y)).join('')
-      + `<g transform="translate(178,24)"><rect x="-16" y="-4" width="32" height="20" fill="#f0e6d2" stroke="#231a1a" stroke-width="2"/><path d="M-20,-4 L0,-20 L20,-4Z" fill="#c8352f" stroke="#231a1a" stroke-width="2"/><rect x="-4" y="6" width="8" height="10" fill="#2f5f8a"/></g>`;   // Grandma's
+    const veil = (P[LEVELS.length][1] + P[LEVELS.length - 1][1]) / 2;   // past here the trip is still to come: the map fades
+    const deco = `<defs><linearGradient id="mpv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4ecd6" stop-opacity=".62"/><stop offset=".8" stop-color="#f4ecd6" stop-opacity=".5"/><stop offset="1" stop-color="#f4ecd6" stop-opacity="0"/></linearGradient></defs><image href="plunge/ui/map.webp" width="${W}" height="${H}" preserveAspectRatio="none"/>`;
     let pins = '';
     names.forEach((nm, i) => {
       const [x, y] = P[i], lv = LEVELS[i], ok = s.beaten.includes(i), op = open(i), soon = i >= LEVELS.length, st = s.stars[i] || 0, left = x > W / 2;
       const gated = !soon && !op && !!lv.gate && tot < lv.gate && s.beaten.includes(i - 1);
       const sub = soon ? '' : ok ? `<span class="sr">${'★'.repeat(st)}<i>${'★'.repeat(3 - st)}</i></span>` : op ? '<span class="gob">GO ▸</span>' : gated ? `<span class="need">★ ${tot} OF ${lv.gate}</span>` : '';
-      pins += `<${op ? 'button' : 'div'} class="pin ${soon ? 'soon' : ok ? 'ok' : op ? 'go' : 'no'}${left ? ' l' : ''}" data-i="${i}" style="left:${x / W * 100}%;top:${y / H * 100}%"><em>${soon ? '' : op ? i + 1 : svg('lock')}</em><span><b>${nm}</b>${sub ? `<small>${sub}</small>` : ''}</span></${op ? 'button' : 'div'}>`;
+      pins += `<${op ? 'button' : 'div'} class="pin ${soon ? (i === N - 1 ? 'soon end' : 'soon') : ok ? 'ok' : op ? 'go' : 'no'}${left ? ' l' : ''}" data-i="${i}" style="left:${x / W * 100}%;top:${y / H * 100}%"><em>${soon ? '' : op ? i + 1 : svg('lock')}</em><span><b>${nm}</b>${sub ? `<small>${sub}</small>` : ''}</span></${op ? 'button' : 'div'}>`;
     });
-    if (LATER.length) pins += `<div class="more" style="top:${(P[LEVELS.length][1] + P[LEVELS.length - 1][1]) / 2 / H * 100}%">MORE STOPS COMING</div>`;
+    if (LATER.length) pins += `<div class="more" style="top:6.4%">MORE STOPS COMING</div>`;
     let at = LEVELS.findIndex((_, i) => open(i) && !s.beaten.includes(i)); if (at < 0) at = s.beaten.length ? Math.max(...s.beaten) : 0;   // the car waits at the next stop to play
     const jf = (s.bugs % 100) / 100;
     const h = `<div class="mh"><h2>THE ROAD TRIP</h2><div class="ms"><span class="sb">${svg('star')}<b>${tot}</b></span>`
       + (s.bugs || s.beaten.length ? `<span class="mj">${jarSvg(jf)}<b>${s.bugs % 100}<i>/100</i></b><u>▸</u>${svg('spare')}</span>` : '')
       + (s.spare ? `<span class="sp">${svg('spare')}<b>×${s.spare}</b></span>` : '') + (s.tools.includes('SQUEEGEE') ? `<span class="tl">${this.ic('sq')}</span>` : '') + `<span class="q">?</span></div></div>`
-      + `<div class="mb"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${deco}<path d="${d}" fill="none" stroke="#5a5a62" stroke-width="16" stroke-linecap="round"/><path class="rd" d="${d}" fill="none" stroke="#ffd23c" stroke-width="2.5" stroke-dasharray="8 9"/>${LATER.length ? `<rect width="${W}" height="${(P[LEVELS.length][1] + P[LEVELS.length - 1][1]) / 2}" fill="#e9e0c4" opacity=".5"/>` : ''}</svg>${pins}<div class="auto"><b></b></div></div>`;
+      + `<div class="mb"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${deco}<path d="${d}" fill="none" stroke="#2a2118" stroke-opacity=".28" stroke-width="19" stroke-linecap="round" transform="translate(0,3)"/><path d="${d}" fill="none" stroke="#f6ecd2" stroke-width="16" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#4d4f5a" stroke-width="12" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#6b6e7a" stroke-width="12" stroke-linecap="round" stroke-dasharray="1 7" opacity=".35"/><path class="rd" d="${d}" fill="none" stroke="#ffd23c" stroke-width="2" stroke-dasharray="7 8"/>${LATER.length ? `<rect width="${W}" height="${veil + 22}" fill="url(#mpv)"/>` : ''}</svg>${pins}<div class="auto"><b></b></div></div>`;
     this.ui.map.innerHTML = h; this.ui.map.classList.add('on'); this.ui.quit.style.display = 'none'; this.paintIcons();
     // the car: parked at the stop you are on, or driving there from the one you just made
     const car = this.ui.map.querySelector('.auto') as HTMLElement, path = this.ui.map.querySelector('path.rd') as SVGPathElement, Lp = path.getTotalLength();
