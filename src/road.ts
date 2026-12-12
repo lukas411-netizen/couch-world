@@ -874,7 +874,7 @@ const CSS6 = `
 @keyframes rdPwRing { from { transform:scale(1); opacity:1; } to { transform:scale(2.4); opacity:0; } }
 #rd .pw.rdy span { animation:rdPwPop .5s cubic-bezier(.2,1.8,.4,1); }
 @keyframes rdPwPop { from { transform:scale(.4); } }
-#rd .hud .joe { display:none; position:absolute; left:2px; top:44px; width:40px; height:40px; border-radius:50%; background:conic-gradient(#ffd23c var(--f,360deg), rgba(20,18,42,.5) 0); box-shadow:0 0 0 2.5px #14122a, 0 3px 0 2px rgba(0,0,0,.3); }
+#rd .hud .joe { display:none; position:absolute; left:2px; top:58px; width:40px; height:40px; border-radius:50%; background:conic-gradient(#ffd23c var(--f,360deg), rgba(20,18,42,.5) 0); box-shadow:0 0 0 2.5px #14122a, 0 3px 0 2px rgba(0,0,0,.3); }
 #rd .hud .joe.on { display:inline-block; animation:rdSpIn .5s cubic-bezier(.2,1.6,.4,1); }
 #rd .hud .joe i { position:absolute; inset:4px; border-radius:50%; background:#2a2745 center/130% no-repeat; box-shadow:inset 0 0 0 2px #14122a; }
 #rd .hud .joe b { position:absolute; right:-8px; bottom:-6px; font:400 15px/1 var(--slab); color:#ffd23c; -webkit-text-stroke:3px #14122a; paint-order:stroke; }
