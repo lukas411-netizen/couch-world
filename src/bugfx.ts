@@ -38,18 +38,19 @@ export function heart(p: number) {
 /** goes into the bug skins next to the face code: cysts that swell in turn, the whole body throbbing with each beat */
 export const GOO_UNI = 'uniform vec4 uCy[3]; uniform float uBeat; uniform float uLump; uniform float uGR; uniform float uGT; varying float vGoo;\n';
 export const GOO_V = `
-{ vec3 gd = normalize(transformed + vec3(1e-4)); float gl = 0.0;
-  for (int i = 0; i < 3; i++) { float c = max(0.0, dot(gd, uCy[i].xyz)); float s = 0.55 + 0.45 * sin(uGT * (1.3 + float(i) * 0.37) + uCy[i].w); gl += exp(-(1.0 - c) * 40.0) * s; }
-  float gs = uBeat * 0.045 + gl * 0.15 * uLump * (0.7 + 0.4 * uBeat);
-  transformed += objectNormal * uGR * gs; vGoo = clamp(gl * uLump * 0.9 + uBeat * 0.1, 0.0, 1.6); }
+{ vec3 gp = transformed / uGR * 3.2;   // the goo inside rolls around under the skin, all over, and every beat pushes the whole skin out
+  float gl = sin(gp.x * 1.7 + uGT * 2.3 + uCy[0].w) * sin(gp.y * 1.9 - uGT * 1.7) * sin(gp.z * 1.5 + uGT * 1.3 + uCy[1].w);
+  gl = gl * 0.5 + 0.5; gl = gl * gl;
+  float gs = uBeat * 0.035 + gl * 0.06 * uLump * (0.6 + 0.5 * uBeat);
+  transformed += objectNormal * uGR * gs; vGoo = clamp(gl * uLump * 0.5 + uBeat * 0.4, 0.0, 1.3); }
 `;
 export const GOO_FU = 'uniform vec3 uGoo; uniform float uGlow; uniform float uWet; varying float vGoo;\n';
 /** the lumps and the thin edges show the goo through the skin */
 export const GOO_COL = `
-diffuseColor.rgb = mix(diffuseColor.rgb, uGoo * 0.85 + vec3(0.22), clamp(vGoo * 0.6, 0.0, 0.6));
+diffuseColor.rgb = mix(diffuseColor.rgb, uGoo * 1.1, clamp(vGoo * 0.35, 0.0, 0.45));
 `;
 export const GOO_EM = `
-{ float gF = pow(1.0 - abs(normalize(normal).z), 2.2); totalEmissiveRadiance += uGoo * (0.03 + 0.1 * gF + 0.35 * vGoo * vGoo) * uGlow; }
+{ float gF = pow(1.0 - abs(normalize(normal).z), 1.6); totalEmissiveRadiance += uGoo * (0.04 + 0.4 * gF * (0.3 + vGoo) + 0.1 * vGoo) * uGlow; }   // lit from inside: the edges glow like the skin is thin, flaring on each beat
 `;
 /** wet: small sharp highlights, so they look slick without going shiny-plastic all over */
 export const GOO_WET = `
