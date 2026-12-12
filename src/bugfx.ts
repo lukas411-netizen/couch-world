@@ -129,3 +129,44 @@ export const LAND: Record<Land, LandK> = {
   stab: { feet: 0.04, flat: 0.1, deep: 0.4, amp: 0.18, wob: 42, damp: 5, slide: 0, dizzy: 0, hit: 0.9, jig: 0.5, stars: false },    // spikes in, quivers
   roll: { feet: 0.08, flat: 0.3, deep: 0.8, amp: 0.45, wob: 16, damp: 4, slide: 0, dizzy: 2.6, hit: 0.8, jig: 1, stars: true },     // rolls round on the glass
 };
+
+// ---------------------------------------------------------------- the magic belly (Luke 2026-12-12: "a semi transparent belly that looks like magic happening in there that might explode")
+const BELLY_V = `
+varying vec3 vP; varying vec3 vN; varying vec3 vV;
+void main() { vP = position; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }
+`;
+const BELLY_F = `
+uniform vec3 uCol; uniform float uT; uniform float uBeat; uniform float uSeed; uniform float uA;
+varying vec3 vP; varying vec3 vN; varying vec3 vV;
+float h3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+void main() {
+  vec3 N = normalize(vN), V = normalize(vV); float ndv = max(dot(N, V), 0.0), fr = pow(1.0 - ndv, 2.0);
+  float t = uT + uSeed;
+  // look a little way into it: goo swirling round in layers
+  float acc = 0.0, spk = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float d = float(i);
+    vec3 q = vP * (0.92 - d * 0.22) - V * d * 0.12;
+    float a = t * (0.7 + d * 0.25) + length(q.xy) * 4.0;
+    q.xy = mat2(cos(a), -sin(a), sin(a), cos(a)) * q.xy;
+    float n = sin(q.x * 7.0 + t * 1.7) * sin(q.y * 6.0 - t * 1.3 + d) * sin(q.z * 5.0 + t + d * 2.0);
+    acc += pow(smoothstep(0.05, 0.85, n), 1.5) * (0.85 - d * 0.2);
+    // little bubbles and sparks drifting up inside
+    vec3 g = q * 6.0 + vec3(0.0, -t * (1.1 + d * 0.4), d * 7.0); vec3 c = floor(g), f = fract(g) - 0.5;
+    float r = h3(c + uSeed);
+    if (r > 0.72) { float s = max(0.0, 1.0 - length(f) / (0.16 + 0.2 * (r - 0.72) * 3.5)); spk += s * (0.6 + 0.4 * sin(t * 9.0 + r * 40.0)) * (1.0 - d * 0.3); }
+  }
+  float core = 1.0 - smoothstep(0.0, 1.0, length(vP.xy));
+  vec3 col = uCol * 0.18 + uCol * acc * (1.1 + 0.6 * uBeat) + (uCol * 0.6 + vec3(0.4)) * core * core * (0.45 + 0.7 * uBeat);   // dark goo with bright streaks curling through it and a glow at the heart
+  col += mix(vec3(1.0), uCol, 0.25) * spk * 2.0;
+  col = mix(col, uCol * 0.2, fr * 0.6);   // the edge is deeper, like looking through more goo
+  vec3 H = normalize(normalize(vec3(-0.45, 0.75, 0.55)) + V); col += vec3(1.0) * (pow(max(dot(N, H), 0.0), 40.0) * 1.1 + fr * 0.18);   // a wet glassy skin over it
+  col *= 1.5; float a = clamp(0.72 + 0.2 * fr + acc * 0.1 + spk * 0.5, 0.0, 0.96) * uA;
+  gl_FragColor = vec4(col, a);
+  #include <colorspace_fragment>
+}
+`;
+export function bellyMat(col: number) {
+  return new THREE.ShaderMaterial({ vertexShader: BELLY_V, fragmentShader: BELLY_F, transparent: true, depthWrite: false,
+    uniforms: { uCol: { value: (() => { const c = new THREE.Color(col), h = { h: 0, s: 0, l: 0 }; c.getHSL(h); return c.setHSL(h.h, 1, 0.6); })() }, uT: { value: 0 }, uBeat: { value: 0 }, uSeed: { value: Math.random() * 50 }, uA: { value: 1 } } });
+}
