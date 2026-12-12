@@ -2312,6 +2312,7 @@ export class RoadTrip {
   }
   /** the guide: every thing you have met so far, its picture and what to do about it. One tap away from the map */
   private showGuide() {
+    this.toastT++; this.ui.toast.classList.remove('on');
     const s = this.save, met = (k: string) => (s.taught[k] || 0) > 0 || s.beaten.includes(MET[k]) || (k === 'sq' && s.tools.includes('SQUEEGEE'));
     const all = Object.keys(MET), seen = all.filter(met), sec = (t: string, ks: string[]) => ks.length ? `<h3>${t}</h3>${ks.map((k) => this.chip(k)).join('')}` : '';
     this.ui.guide.innerHTML = `<div class="gc"><h2>HOW IT WORKS</h2>${sec('DAD', ['flick', 'tap', 'ring', 'splat', 'red'])}${sec('ON THE ROAD', seen)}${all.length > seen.length ? `<p>+ ${all.length - seen.length} more to meet down the road</p>` : ''}${sec('THE TRIP', ['jar', 'bank', 'spare', 'star'])}<small>TAP TO CLOSE</small></div>`;
