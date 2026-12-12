@@ -240,6 +240,7 @@ function rr(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: num
 /** each stop is its own world behind the glass: the sky, the light, the ground, the haze */
 interface World { sky: [number, string][]; gnd: number; fog: [number, number, number]; hemi: [number, number, number]; key: [number, number]; road: number }
 // the sky behind the glass catches the edges of Dad and the bugs, a stop at a time: [colour, strength, which side the sun is]
+const DOG = [0.0997, 0.6821, 0.0785, 0.2364, 0.52, 0.184];   // the bobblehead's head on the dash picture: neck x, y; head wide, tall; the neck across and up the head picture (art/pipeline/world/dog.py prints these)
 const RIMS: [number, number, number][] = [[0xffe8c0, 1.1, -0.6], [0xff8a3c, 2.0, 0.6], [0xffffff, 0.9, -0.3], [0x8fd8c8, 1.1, 0.5]];
 const RIM = { c: { value: new THREE.Color(0, 0, 0) }, d: { value: new THREE.Vector3(-0.6, 0.75, -0.15).normalize() } };
 function rimLit(sh: { uniforms: Record<string, THREE.IUniform>; fragmentShader: string }) {
@@ -650,7 +651,7 @@ function ensureCss() { if (document.getElementById('roadCss')) return; const st 
 
 type Phase = 'ready' | 'hang' | 'jump' | 'fall' | 'wiped' | 'over' | 'out';
 interface Thing { m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; col?: number; aim?: boolean; thud?: boolean; nw?: number }
-interface Mark { m: THREE.Mesh; t: number; life: number; kind: 'ring' | 'fog' | 'wave' | 'smear' | 'crack' }
+interface Mark { m: THREE.Mesh; t: number; life: number; kind: 'ring' | 'fog' | 'wave' | 'smear' | 'crack' | 'pow'; s?: number }
 
 export class RoadTrip {
   scene = new THREE.Scene();
@@ -665,7 +666,7 @@ export class RoadTrip {
   private wiper = new THREE.Group(); private fan: THREE.Mesh; private wp = { phase: 'rest' as 'rest' | 'warn' | 'sweep', t: 0, ang: 0.07, dir: 1, next: 8, len: 10, cue: false };
   private layer = new THREE.Group(); private ground!: THREE.Mesh; private wld = -1; private hemi!: THREE.HemisphereLight; private keyL!: THREE.DirectionalLight; private roadM!: THREE.MeshStandardMaterial; private hillsM!: THREE.MeshBasicMaterial; private skies: THREE.Texture[] = []; private hillT: THREE.Texture[] = []; private bolt: THREE.Mesh | null = null; private boltT = 4; private carV = 26; private stopSign: THREE.Object3D | null = null;
   private ghost = new THREE.Mesh(new THREE.RingGeometry(CUP * 0.7, CUP * 0.82, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false, toneMapped: false }));
-  private bg = new THREE.Scene(); private bgHemi!: THREE.HemisphereLight; private bgKey!: THREE.DirectionalLight; private hood: THREE.Mesh | null = null;   // the world behind the glass is drawn first, on its own
+  private bg = new THREE.Scene(); private bgHemi!: THREE.HemisphereLight; private bgKey!: THREE.DirectionalLight; private hood: THREE.Mesh | null = null; private blur!: THREE.Mesh; private dog: THREE.Mesh | null = null; private dogA = 0; private dogV = 0; private dogS = 0;   // the dashboard dog's head, on its spring   // the world behind the glass is drawn first, on its own
   private art: Street | null = null; private arts: (Street | undefined)[] = []; private artP: (Promise<void> | undefined)[] = []; private artOn = false; private odo = 0; private oldRoad!: THREE.Mesh; private hills!: THREE.Mesh; ready: Promise<void>;
   things: Thing[] = []; private marks: Mark[] = [];
   private wideT: THREE.Texture[] = []; private smallT: THREE.Texture[] = [];
@@ -708,12 +709,19 @@ export class RoadTrip {
     for (let i = 0; i < 16; i++) { const o = this.makeProp(i); o.position.z = -15 - i * 15; this.world.add(o); this.props.push(o); }
     this.bg.add(this.world);
     // the studio-look street (roadart.ts) loads beside the old one and takes over the Driveway when it is in
-    const nose = loadNose().then((n) => { const dm = this.dash.material as THREE.MeshBasicMaterial; dm.map = n.dashT; dm.needsUpdate = true; this.hood = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: n.hoodT, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false })); this.hood.renderOrder = 50; this.bg.add(this.hood); this.setWorld(Math.max(0, this.wld), true); }).catch((e) => { console.warn('nose art', e); });
+    const nose = loadNose().then((n) => { const dm = this.dash.material as THREE.MeshBasicMaterial; dm.map = n.dashT; dm.needsUpdate = true; this.hood = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: n.hoodT, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false })); this.hood.renderOrder = 50; this.bg.add(this.hood);
+      { const g = new THREE.PlaneGeometry(DOG[2], DOG[3]); g.translate((0.5 - DOG[4]) * DOG[2], (0.5 - DOG[5]) * DOG[3], 0); this.dog = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: n.dogT, transparent: true, depthWrite: false, toneMapped: false })); this.dog.renderOrder = 9.1; this.scene.add(this.dog); } this.setWorld(Math.max(0, this.wld), true); }).catch((e) => { console.warn('nose art', e); });
     this.ready = Promise.race([Promise.all([nose, this.loadArt(Math.max(0, Math.min(WORLDS.length - 1, LEVELS.findIndex((_, i) => !this.save.beaten.includes(i)))))]).then(() => { }), new Promise<void>((r) => setTimeout(r, 9000))]);
     // the wiper: parked along the bottom, it sweeps right across the glass (be off the glass when it does)
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(1, 0.34, 0.08), mat(0x141416, 0.6)); blade.position.x = 0.5; this.wiper.add(blade);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(1, 0.13, 0.06), mat(0x8a8e96, 0.4, { metalness: 0.6 })); arm.position.set(0.3, 0.02, 0.07); arm.scale.x = 0.6; this.wiper.add(arm);
+    const bar = (stops: [number, string][]) => { const t = canvasTex(8, 64, (g) => { const gr = g.createLinearGradient(0, 0, 0, 64); for (const [o, c] of stops) gr.addColorStop(o, c); g.fillStyle = gr; g.fillRect(0, 0, 8, 64); }); t.colorSpace = THREE.SRGBColorSpace; return t; };
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(1, 0.34, 0.08), mat(0xffffff, 0.45, { map: bar([[0, '#3a3d44'], [0.1, '#1b1d22'], [0.3, '#2c2f36'], [0.36, '#6a707c'], [0.42, '#24262c'], [0.8, '#0c0d10'], [0.86, '#000000'], [1, '#17181c']]) })); blade.position.x = 0.5; this.wiper.add(blade);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(1, 0.15, 0.06), mat(0xffffff, 0.3, { map: bar([[0, '#5d636e'], [0.22, '#e9edf2'], [0.34, '#ffffff'], [0.5, '#aab1bc'], [0.78, '#6c727d'], [1, '#30343b']]) })); arm.position.set(0.3, 0.02, 0.07); arm.scale.x = 0.6; this.wiper.add(arm);
     this.wiper.userData.blade = blade; this.wiper.userData.arm = arm; this.scene.add(this.wiper);
+    { // the blur it leaves as it goes: a thin fan of light behind the blade
+      const N = 14, A = 0.5, pos: number[] = [], colr: number[] = [], idx: number[] = [];
+      for (let i = 0; i <= N; i++) { const a = -A * i / N, f = (1 - i / N) ** 2; pos.push(Math.cos(a) * 0.05, Math.sin(a) * 0.05, 0, Math.cos(a), Math.sin(a), 0); colr.push(1, 1, 1, f * 0.5, 1, 1, 1, f); if (i < N) idx.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(colr, 4)); g.setIndex(idx);
+      this.blur = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xdcecff, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })); this.blur.renderOrder = 3; this.blur.frustumCulled = false; this.scene.add(this.blur); }
     this.fan = new THREE.Mesh(new THREE.CircleGeometry(1, 40, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0xffe14a, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); this.fan.renderOrder = 3; this.scene.add(this.fan);
     this.dash = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: dashTex(), transparent: true, depthWrite: false, toneMapped: false })); this.dash.renderOrder = 9; this.scene.add(this.dash);
     this.glass = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glassArt(), transparent: true, depthWrite: false, toneMapped: false })); this.glass.position.z = GZ; this.glass.renderOrder = 5; this.scene.add(this.glass);
@@ -949,6 +957,7 @@ export class RoadTrip {
     if (this.hood) {   // the painted nose: its bottom edge on the bottom of the screen (on a wide screen it sinks, so it never eats the view)
       const h = dw / NOSE, sink = Math.max(0, h - this.gh * 0.62), y = -this.gh + h / 2 - sink; this.dashH = Math.max(0.6, h * 0.46 - sink);
       this.dash.scale.set(dw, h, 1); this.dash.position.set(0, y, GZ + 0.06); this.hood.scale.set(dw, h, 1); this.hood.position.set(0, y, GZ + 0.06); this.hood.rotation.z = this.dash.rotation.z;
+      if (this.dog) { const r = this.dash.rotation.z, c = Math.cos(r), s = Math.sin(r), lx = (DOG[0] - 0.5) * dw, ly = (0.5 - DOG[1]) * h; this.dog.scale.set(dw, h, 1); this.dog.position.set(lx * c - ly * s, y + lx * s + ly * c, GZ + 0.07); this.dog.rotation.z = r + this.dogA; }
     } else { this.dashH = dw * 0.25 * 0.62; this.dash.scale.set(dw, dw * 0.25, 1); this.dash.position.set(0, -this.gh + dw * 0.125 - 0.05, GZ + 0.06); }
     this.wp.len = Math.hypot(this.gw * 1.3, this.gh * 2) * 1.0;
   }
@@ -972,6 +981,9 @@ export class RoadTrip {
     if (!this.active || !this.dad) return;
     this.shake = Math.max(0, this.shake - dt * 1.6); this.camPunch = Math.max(0, this.camPunch - dt * (this.slow > 0 ? 1.2 : 6));
     if (this.snapAt >= 0) { this.snapAt -= dt; if (this.snapAt < 0) this.snapNow = true; }
+    { // the dashboard dog nods: the hum of the road, every thump on the glass, every swerve
+      const k = this.shake - this.dogS; this.dogS = this.shake; if (k > 0.02) this.dogV += (this.dogA > 0 ? -1 : 1) * Math.min(2.4, 1.1 + k * 3);
+      const e = Math.min(dt, 0.033); this.dogV += (-90 * this.dogA - 2.2 * this.dogV + Math.sin(this.t * 9.1) * 0.75 + Math.sin(this.t * 13.7) * 0.4 - this.swG() * 18) * e; this.dogA = THREE.MathUtils.clamp(this.dogA + this.dogV * e, -0.3, 0.3); }
     if (this.slow > 0) { this.slow -= dt; dt *= 0.25; }   // the plunge that makes the stop plays in slow motion
     this.hush = 0;   // no slow motion on a first-time tag: Luke 2026-12-11 felt it as lag
     this.measure();
@@ -1153,6 +1165,7 @@ export class RoadTrip {
   }
   /** what was inside comes out */
   private guts(x: number, y: number, col: number, n = 11) {
+    this.pow(x, y, col, n);
     for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = 3 + Math.random() * 6, r = 0.06 + Math.random() * 0.11, m = new THREE.Mesh(this.gutG ??= new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: this.dropTex(i % 5 === 4 ? 0xffffff : col), transparent: true, depthWrite: false, depthTest: false, toneMapped: false })); m.scale.set(r, r, 1); m.position.set(x + Math.cos(a) * 0.2, y + Math.sin(a) * 0.2, GZ + 0.4); m.renderOrder = 8; this.layer.add(m); this.starsL.push({ m, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 2.5, t: 0, drop: r }); }
   }
   private dropT: Record<number, THREE.Texture> = {};
@@ -1707,7 +1720,7 @@ export class RoadTrip {
     this.hemi.color.set(W.hemi[0]); this.hemi.groundColor.set(W.hemi[1]); this.hemi.intensity = W.hemi[2]; this.keyL.color.set(W.key[0]); this.keyL.intensity = W.key[1];
     this.bgHemi.color.set(W.hemi[0]); this.bgHemi.groundColor.set(W.hemi[1]); this.bgHemi.intensity = W.hemi[2]; this.bgKey.color.set(W.key[0]); this.bgKey.intensity = W.key[1]; this.bgKey.position.set(-4, 8, 10);
     if (art) { this.bgKey.position.set(art.key[2], art.key[3], art.key[4]); this.bgKey.color.set(art.key[0]); this.bgKey.intensity = art.key[1]; this.bgHemi.color.set(art.hemi[0]); this.bgHemi.groundColor.set(art.hemi[1]); this.bgHemi.intensity = art.hemi[2]; }   // morning sun from the left, the way the painted shadows fall
-    { const c = [0xffffff, 0xffc7a2, 0xffffff, 0x8794a6][w]; (this.dash.material as THREE.MeshBasicMaterial).color.set(c); if (this.hood) (this.hood.material as THREE.MeshBasicMaterial).color.set(c); }   // the car's nose takes the light of the place
+    { const c = [0xffffff, 0xffc7a2, 0xffffff, 0x8794a6][w]; (this.dash.material as THREE.MeshBasicMaterial).color.set(c); if (this.hood) (this.hood.material as THREE.MeshBasicMaterial).color.set(c); if (this.dog) (this.dog.material as THREE.MeshBasicMaterial).color.set(c); }   // the car's nose takes the light of the place
     { const k = RIMS[w]; RIM.c.value.set(k[0]).multiplyScalar(k[1]); RIM.d.value.set(k[2], 0.75, -0.15).normalize(); }
     if (!this.hillT[w]) { this.hillT[w] = hillsTex(w); this.hillT[w].repeat.set(3, 1); } this.hillsM.map = this.hillT[w]; this.hillsM.needsUpdate = true;
     if (this.bolt) this.bolt.visible = false;
@@ -1900,6 +1913,7 @@ export class RoadTrip {
     const p = this.pivot(); this.wiper.position.set(p.x, p.y, GZ - 0.05); this.wiper.rotation.z = w.ang + tw; this.wiper.visible = !this.hood || w.phase !== 'rest';   // parked, it is the pair painted on the hood
     (this.wiper.userData.blade as THREE.Mesh).scale.x = w.len; (this.wiper.userData.blade as THREE.Mesh).position.x = w.len / 2; (this.wiper.userData.arm as THREE.Mesh).scale.x = w.len * 0.62; (this.wiper.userData.arm as THREE.Mesh).position.x = w.len * 0.31;
     this.fan.position.set(p.x, p.y, GZ - 0.06); this.fan.scale.setScalar(w.len);
+    { const u = w.phase === 'sweep' ? Math.min(1, w.t / 0.75) : 0, go = w.dir > 0 ? 1 : -1; this.blur.visible = u > 0 && u < 1; this.blur.position.set(p.x, p.y, GZ - 0.055); this.blur.rotation.z = w.ang; this.blur.scale.set(w.len, go * w.len, 1); (this.blur.material as THREE.MeshBasicMaterial).opacity = 0.6 * Math.min(1, 6 * u * (1 - u)); }
     (this.fan.material as THREE.MeshBasicMaterial).opacity = w.phase === 'warn' ? 0.42 + 0.22 * Math.sin(w.t * 22) : 0;
   }
   /** how long after the sweep starts the blade gets to him */
@@ -2175,10 +2189,23 @@ export class RoadTrip {
     m.scale.setScalar(kind === 'ring' ? CUP * 1.35 : kind === 'smear' ? 0.9 : 0.9); m.position.set(x, y, GZ + 0.012); m.renderOrder = 6; this.layer.add(m);
     this.marks.push({ m, t: 0, life: kind === 'ring' ? 0.9 : kind === 'wave' ? 0.28 : kind === 'smear' ? 2.2 : 2.2, kind });
   }
+  private powT: THREE.Texture | null = null; private powG: THREE.PlaneGeometry | null = null;
+  /** the hit itself: a quick burst of light in the bug's own colour, out from under the cup */
+  private pow(x: number, y: number, col: number, n: number) {
+    this.powT ??= canvasTex(256, 256, (g) => {
+      g.clearRect(0, 0, 256, 256); let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+      const c = g.createRadialGradient(128, 128, 0, 128, 128, 120); c.addColorStop(0, 'rgba(255,255,255,.95)'); c.addColorStop(0.28, 'rgba(255,255,255,.5)'); c.addColorStop(0.6, 'rgba(255,255,255,.12)'); c.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = c; g.fillRect(0, 0, 256, 256);
+      g.translate(128, 128); for (let i = 0; i < 16; i++) { const a = (i + rnd() * 0.7) / 16 * 6.283, r1 = 70 + rnd() * 56, w = 0.05 + rnd() * 0.06, r0 = 22; const sp = g.createLinearGradient(Math.cos(a) * r0, Math.sin(a) * r0, Math.cos(a) * r1, Math.sin(a) * r1); sp.addColorStop(0, 'rgba(255,255,255,.9)'); sp.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = sp; g.beginPath(); g.moveTo(Math.cos(a - w) * r0, Math.sin(a - w) * r0); g.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); g.lineTo(Math.cos(a + w) * r0, Math.sin(a + w) * r0); g.closePath(); g.fill(); }
+    });
+    const m = new THREE.Mesh(this.powG ??= new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.powT, color: new THREE.Color(col).lerp(new THREE.Color(0xffffff), 0.5), transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
+    m.position.set(x, y, GZ + 0.014); m.rotation.z = Math.random() * 6.283; m.renderOrder = 6; m.scale.setScalar(0.1); this.layer.add(m);
+    this.marks.push({ m, t: 0, life: 0.3, kind: 'pow', s: Math.min(6.5, 2.7 + n * 0.09) });
+  }
   private markStep(dt: number) {
     for (let i = this.marks.length - 1; i >= 0; i--) {
       const k = this.marks[i]; k.t += dt; const u = k.t / k.life; const mm = k.m.material as THREE.MeshBasicMaterial;
-      if (k.kind === 'wave') { k.m.scale.setScalar(CUP * (1.3 + u * 2.4)); mm.opacity = 0.9 * (1 - u); }
+      if (k.kind === 'pow') { const e = 1 - (1 - Math.min(1, u)) ** 3; k.m.scale.setScalar((k.s || 3) * (0.35 + 0.65 * e)); mm.opacity = 0.9 * Math.max(0, 1 - u) ** 1.4; }
+      else if (k.kind === 'wave') { k.m.scale.setScalar(CUP * (1.3 + u * 2.4)); mm.opacity = 0.9 * (1 - u); }
       else mm.opacity = (k.kind === 'ring' ? 0.3 : 0.7) * Math.max(0, 1 - u * u);
       if (u >= 1) { this.layer.remove(k.m); this.marks.splice(i, 1); }
     }

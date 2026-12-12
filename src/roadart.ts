@@ -26,7 +26,7 @@ async function tex(file: string, aniso: number) {
 }
 /** the car's own nose: the dashboard this side of the glass, the hood beyond it */
 export async function loadNose() {
-  const [dashT, hoodT] = await Promise.all([tex('dash.webp', 1), tex('hood.webp', 1)]); for (const t of [dashT, hoodT]) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return { dashT, hoodT };
+  const [dashT, hoodT, dogT] = await Promise.all([tex('dash.webp', 1), tex('hood.webp', 1), tex('doghead.webp', 1)]); for (const t of [dashT, hoodT, dogT]) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return { dashT, hoodT, dogT };
 }
 interface Model { geo: THREE.BufferGeometry; mat: THREE.Material; d: THREE.Vector3 }
 const files = new Map<string, Promise<THREE.Mesh>>();
@@ -63,10 +63,10 @@ function words(lines: string[], bg: string, fg: string): Model {
 // where the blank panel sits on the billboard model (board.glb), as parts of its width W: [panel wide, panel tall, middle height, how far forward]
 const PANEL: [number, number, number, number] = [0.84, 0.44, 0.685, 0.105];
 
-interface Item { u: number; m: THREE.Matrix4; sway?: number }
+interface Item { u: number; m: THREE.Matrix4; sway?: number; swayK?: number }
 /** stands things along the road: every kind becomes one instanced mesh (one draw call a kind, however many there are) */
 class Lot {
-  group = new THREE.Group(); puts = new Map<Model, Item[]>(); extras: { o: THREE.Object3D; u: number; spin?: THREE.Object3D }[] = [];
+  group = new THREE.Group(); puts = new Map<Model, Item[]>(); extras: { o: THREE.Object3D; u: number; spin?: THREE.Object3D }[] = []; fx: ((odo: number, t: number) => void)[] = [];
   blob: Model = { geo: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat: new THREE.MeshBasicMaterial({ map: blobTex(), color: 0x16233a, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), d: new THREE.Vector3(1, 0, 1) };
   private q = new THREE.Quaternion(); private kinds: { mesh: THREE.InstancedMesh; list: Item[] }[] = [];
   constructor(public GY: number) { }
@@ -87,10 +87,11 @@ class Lot {
   step(odo: number, t: number) {
     const z = (u: number) => 20 - ((((u - odo) % LOOP) + LOOP) % LOOP);
     for (const k of this.kinds) {
-      k.list.forEach((it, i) => { let m = it.m; if (it.sway !== undefined) { m = M2.multiplyMatrices(it.m, M1.makeRotationZ(Math.sin(t * 2.1 + it.sway) * 0.03 + Math.sin(t * 5.3 + it.sway * 3) * 0.008)); } m.elements[14] = z(it.u); k.mesh.setMatrixAt(i, m); });
+      k.list.forEach((it, i) => { let m = it.m; if (it.sway !== undefined) { m = M2.multiplyMatrices(it.m, M1.makeRotationZ((Math.sin(t * 2.1 + it.sway) * 0.03 + Math.sin(t * 5.3 + it.sway * 3) * 0.008) * (it.swayK ?? 1))); } m.elements[14] = z(it.u); k.mesh.setMatrixAt(i, m); });
       k.mesh.instanceMatrix.needsUpdate = true;
     }
     for (const e of this.extras) { e.o.position.z = z(e.u); if (e.spin) e.spin.rotation.z = t * 1.6 + e.u; }
+    for (const f of this.fx) f(odo, t);
   }
 }
 const UP = new THREE.Vector3(0, 1, 0), M1 = new THREE.Matrix4(), M2 = new THREE.Matrix4();
@@ -98,6 +99,37 @@ const h01 = (n: number) => { const v = Math.sin(n * 127.1) * 43758.5453; return 
 const R = -Math.PI / 2, L = Math.PI / 2;
 const lightMat = (color: number, opacity = 1) => new THREE.MeshBasicMaterial({ map: glowTex(), color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false });
 const lightOf = (color: number, opacity = 1): Model => ({ geo: new THREE.PlaneGeometry(1, 1), mat: lightMat(color, opacity), d: new THREE.Vector3(1, 1, 0) });
+
+/** small things in the air that make a place feel alive: leaves, fireflies, chaff, birds, mist. One instanced mesh, a few dozen quads */
+interface Drift {
+  n: number; tex: THREE.Texture; cols: number[]; size: [number, number]; tall?: number;      // how many, their picture, their colours, how big (tall = height for its width)
+  x: [number, number]; y: [number, number]; far: [number, number];                           // where: across, up, how far ahead
+  ride: number;                 // 1 = it belongs to the road (we drive past it), 0 = it keeps its distance (things in the sky)
+  wind?: number; bob?: number; spin?: number; flap?: number; blink?: number;                 // drift across, bob up and down, tumble, flap, pulse
+  glow?: boolean; opacity?: number; fog?: boolean;
+}
+function drift(lot: Lot, o: Drift) {
+  const mat = new THREE.MeshBasicMaterial({ map: o.tex, transparent: true, opacity: o.opacity ?? 1, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, fog: o.fog ?? !o.glow, blending: o.glow ? THREE.AdditiveBlending : THREE.NormalBlending });
+  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), mat, o.n); mesh.frustumCulled = false; mesh.renderOrder = o.glow ? 3 : 2; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  const P = Array.from({ length: o.n }, (_, i) => ({ x: h01(i * 3.1 + o.n), y: h01(i * 5.7 + 1), d: h01(i * 7.3 + 2), s: o.size[0] + h01(i * 9.1 + 3) * (o.size[1] - o.size[0]), ph: h01(i * 11.9 + 4) * 6.283, k: 0.6 + h01(i * 13.3 + 5) * 0.8 }));
+  const c = new THREE.Color(); P.forEach((_, i) => mesh.setColorAt(i, c.set(o.cols[i % o.cols.length])));
+  const pos = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), e = new THREE.Euler(), m = new THREE.Matrix4(), W = o.x[1] - o.x[0], D = o.far[1] - o.far[0], wrap = (v: number) => v - Math.floor(v);
+  lot.group.add(mesh);
+  lot.fx.push((odo, t) => {
+    P.forEach((p, i) => {
+      const d = o.far[0] + wrap(p.d - (odo * o.ride) / D) * D, edge = Math.min(1, (d - o.far[0]) / (D * 0.12), (o.far[1] - d) / (D * 0.12));       // fades in far off, and out before it reaches the glass
+      pos.set(o.x[0] + wrap(p.x + ((o.wind ?? 0) * p.k * t) / W) * W, lot.GY + o.y[0] + p.y * (o.y[1] - o.y[0]) + Math.sin(t * 1.3 * p.k + p.ph) * (o.bob ?? 0), -d);
+      e.set(0, 0, o.spin ? t * o.spin * p.k + p.ph : Math.sin(t * 0.7 + p.ph) * 0.15); q.setFromEuler(e);
+      const s = p.s * Math.max(0, edge) * (o.blink ? 0.35 + 0.65 * Math.max(0, Math.sin(t * o.blink * p.k + p.ph)) : 1);
+      sc.set(s, s * (o.tall ?? 1) * (o.flap ? 0.25 + 0.75 * Math.abs(Math.sin(t * o.flap * p.k + p.ph)) : o.spin ? Math.cos(t * o.spin * 1.7 * p.k + p.ph) : 1), 1);
+      mesh.setMatrixAt(i, m.compose(pos, q, sc));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  });
+}
+const leafTex = () => canvas(64, 64, (g) => { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(6, 32); g.quadraticCurveTo(30, 4, 58, 32); g.quadraticCurveTo(30, 60, 6, 32); g.fill(); g.strokeStyle = 'rgba(0,0,0,.28)'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(8, 32); g.lineTo(56, 32); g.stroke(); });
+const birdTex = () => canvas(64, 32, (g) => { g.strokeStyle = '#fff'; g.lineWidth = 5; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(4, 8); g.quadraticCurveTo(20, 6, 32, 24); g.quadraticCurveTo(44, 6, 60, 8); g.stroke(); });
+const dotTex = () => canvas(32, 32, (g) => { const r = g.createRadialGradient(16, 16, 1, 16, 16, 15); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.5, 'rgba(255,255,255,.7)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); });
 
 export async function loadStreet(renderer: THREE.WebGLRenderer, GY: number, w: number): Promise<Street> {
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -148,13 +180,15 @@ async function driveway(lot: Lot) {
     });
     // young street trees on the grass strips, big old ones behind the houses
     const trees: [number, number, number][] = [[31, 7.8, 0.5], [14, -15.8, 0.52], [46, -15.8, 0.56], [33, 40, 1.5], [37, -49, 1.5]];
-    trees.forEach(([a, x, big], j) => lot.put(tree, u0 + a, x, h01(k * 17 + j) * 6.283, big * (0.85 + h01(k * 13 + j * 7) * 0.3)));
+    trees.forEach(([a, x, big], j) => { const it = lot.put(tree, u0 + a, x, h01(k * 17 + j) * 6.283, big * (0.85 + h01(k * 13 + j * 7) * 0.3)); it.sway = h01(k * 3 + j) * 6.283; it.swayK = 0.45; });
     if (k % 2 === 0) lot.put(bins, u0 + 6.2, 7.7, R + 0.2, 1, [4.4, 3, 0.9]); else lot.put(hydrant, u0 + 36.5, 7.4, k, 1, [2.2, 2.2, 0.5]);
     if (k % 2 === 0) lot.put(van, u0 + 44, -11.6, 0, 1, [7.5, 13, 1.3]);                              // parked across the street, facing us
     if (k % 3 === 2) lot.put(hoop, u0 + 13.4, 14, 0.5, 1, [3, 3, 0.9]);
     if (k % 2 === 1) for (let i = 0; i < 4; i++) { if (i === 1) continue; lot.put(fence, u0 + 42 + 2.6 + i * 4.4, 12.3, L); }     // a picket fence along one front yard (a gap for the path)
     if (k % 2 === 0) for (let i = 0; i < 4; i++) { if (i === 1) continue; lot.put(fence, u0 + 26 - 2.6 - i * 4.4, -20.3, L); }
   }
+  drift(lot, { n: 30, tex: leafTex(), cols: [0xe08a2a, 0xf2c23c, 0xc4622a, 0x9cb84a, 0xe0a030], size: [0.5, 1.0], tall: 0.6, x: [-18, 12], y: [0.15, 5], far: [6, 120], ride: 1, wind: 1.6, bob: 0.5, spin: 2.6 });
+  drift(lot, { n: 5, tex: birdTex(), cols: [0x2a3344], size: [5, 8], tall: 0.5, x: [-150, 150], y: [58, 95], far: [330, 400], ride: 0, wind: 3.5, bob: 2, flap: 7, fog: false, opacity: 0.8 });
   return () => { const g = new THREE.Group(), m = new THREE.Mesh(stop.geo, stop.mat), sh = new THREE.Mesh(lot.blob.geo, lot.blob.mat); sh.scale.set(3, 1, 3); sh.position.set(0.8, 0.08, 0); g.add(m, sh); g.rotation.y = -0.25; g.position.set(8.0, lot.GY, -36); return g; };
 }
 
@@ -180,6 +214,8 @@ async function town(lot: Lot) {
     lot.put(bush, u0 + 30, 10.6, k, 1.1); lot.put(bush, u0 + 63, -18.4, k * 2, 1.2);
     if (k % 2) lot.put(hydrant, u0 + 28.5, 7.5, k, 1, [2.2, 2.2, -0.5]); else lot.put(bins, u0 + 62, 10.4, R, 1, [4.4, 3, -0.9]);
   }
+  { const sun = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), lightMat(0xffa850, 0.55)); sun.scale.set(300, 190, 1); sun.position.set(46, lot.GY + 26, -420); lot.group.add(sun); }       // the sun going down behind the town
+  drift(lot, { n: 26, tex: dotTex(), cols: [0xfff0a0, 0xffd870, 0xe8ff9a], size: [0.9, 1.8], x: [-30, 24], y: [0.8, 8], far: [8, 130], ride: 1, wind: 0.25, bob: 0.9, blink: 1.6, glow: true });
   return () => { const g = new THREE.Group(), m = new THREE.Mesh(gas.geo, gas.mat); m.scale.setScalar(1.15); const l = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), lightMat(0xffb04a, 0.55)); l.scale.setScalar(22); l.position.set(-2, 4, 4); g.add(m, l); g.rotation.y = -0.55; g.position.set(17.5, lot.GY, -165); return g; };
 }
 // where the lamp's light hangs, as parts of the lamp's height: [out to the side, up]
@@ -214,6 +250,8 @@ async function farm(lot: Lot) {
     const sp = new THREE.Group(); for (let j = 0; j < 3; j++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(0.9, 13, 0.14), white); bl.geometry.translate(0, 6.5, 0); bl.rotation.z = j * 2.094; sp.add(bl); } sp.position.set(0, 30, 1.8);
     g.add(p, hub, sp); g.position.set(x, lot.GY, 0); lot.extras.push({ o: g, u, spin: sp });
   }
+  drift(lot, { n: 34, tex: dotTex(), cols: [0xfff2c0, 0xffe090, 0xffffff], size: [0.2, 0.42], x: [-22, 16], y: [0.4, 8], far: [6, 110], ride: 1, wind: 2.4, bob: 0.6, blink: 2.2, opacity: 0.9 });
+  drift(lot, { n: 6, tex: birdTex(), cols: [0x2a3344], size: [5, 8], tall: 0.5, x: [-160, 160], y: [50, 100], far: [340, 420], ride: 0, wind: -3, bob: 2, flap: 6.5, fog: false, opacity: 0.8 });
   const rest = words(['REST AREA', 'CLEAN-ISH WASHROOMS'], '#2f7a4c', '#fbf8f0');
   return () => arrivalBoard(lot, board, rest);
 }
@@ -239,6 +277,8 @@ async function storm(lot: Lot) {
     else { lot.put(rocks, u0 + 12, -18.5, k, 0.8); for (let i = 0; i < 4; i++) lot.put(guard, u0 + 44 + i * 5.2, -15.4, L); }
     const p = lot.put(pole, u0 + 33, -17, k); p.m.multiply(M1.makeRotationZ(0.07));
   }
+  drift(lot, { n: 28, tex: leafTex(), cols: [0x2e4a32, 0x4a3a26, 0x3a5a3a, 0x5a4a2a], size: [0.45, 0.9], tall: 0.6, x: [-22, 16], y: [0.2, 7], far: [6, 100], ride: 1, wind: -9, bob: 1.2, spin: 5 });
+  drift(lot, { n: 5, tex: blobTex(), cols: [0x8aa394], size: [60, 95], tall: 0.16, x: [-60, 60], y: [2.5, 7], far: [40, 200], ride: 0.5, wind: -1.5, bob: 0.6, opacity: 0.2, fog: false });
   const motel = words(['MOTEL', 'POOL-SHAPED AREA'], '#1c1830', '#ff6a8a');
   return () => arrivalBoard(lot, board, motel);
 }
