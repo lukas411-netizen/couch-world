@@ -2292,7 +2292,8 @@ export class RoadTrip {
   }
   /** the first couple of times a thing turns up, time slows for a beat and a tag points at it: its picture and a few words */
   private teach(key: string, x: number, y: number, slow = true, flat = false) {
-    const n = this.save.taught[key] || 0, h = HELP[key]; if (n >= 2 || !h || (this.auto && !this.autoTips) || this.result || performance.now() < this.tipT || this.stopT > 0 || this.ui.warn.classList.contains('on')) return false;
+    const n = this.save.taught[key] || 0, h = HELP[key]; if (n >= 2 || !h || (this.auto && !this.autoTips) || this.result || this.stopT > 0 || this.ui.warn.classList.contains('on')) return false;
+    if (performance.now() < this.tipT) { if (key !== 'red') return false; this.ui.tips.querySelectorAll('.tip').forEach((e) => e.remove()); }   // the one that can hurt right now goes first
     this.save.taught[key] = n + 1; store(this.save);
     const p = this.scr(new THREE.Vector3(x, y, GZ)), r = this.el.getBoundingClientRect(), px = p.x - r.left, py = p.y - r.top, e = document.createElement('div'), dn = py < 250;
     e.className = 'tip' + (flat ? ' flat' : dn ? ' dn' : ''); e.innerHTML = `${this.ic(h.ic)}<span><b>${h.t}</b>${h.s}</span>`; e.style.top = `${py}px`; this.ui.tips.appendChild(e);

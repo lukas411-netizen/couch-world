@@ -26,6 +26,10 @@ const fs = require('fs'); const OUT = process.env.OUT || '/tmp/r8'; fs.mkdirSync
     await P(() => { const p = window.__phone.p; const k = window.__sp; if (k) p.jumpTo(k.x, k.y); }); await page.clock.runFor(420); await shot('splat-tag'); await page.clock.runFor(3500);
     await shot('after-splat');
   }
+  if (part === 'red') {
+    await P(() => { window.__phone.p.flickNow(0.9, 0.4); }); await page.clock.runFor(700); await safe();
+    await P(() => { const p = window.__phone.p; p.got = 7; p.addBug(false, false, undefined, { aim: true }); }); await page.clock.runFor(450); await shot('red-ring-tag'); await page.clock.runFor(900); await shot('red-ring-tag2');
+  }
   if (part === 'cards') {
     // lose card: a bug landed on him
     await P(() => { window.__phone.p.flickNow(0.9, 0.4); }); await page.clock.runFor(600);
