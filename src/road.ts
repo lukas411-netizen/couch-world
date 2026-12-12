@@ -240,6 +240,8 @@ function rr(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: num
 /** each stop is its own world behind the glass: the sky, the light, the ground, the haze */
 interface World { sky: [number, string][]; gnd: number; fog: [number, number, number]; hemi: [number, number, number]; key: [number, number]; road: number }
 // the sky behind the glass catches the edges of Dad and the bugs, a stop at a time: [colour, strength, which side the sun is]
+const V2 = new THREE.Vector2();
+const SOFT = [3.2, 0.82];   // the world behind the glass: how soft (the blur's reach, in dots of its half-size picture) and how much of its colour it keeps
 const DOG = [0.0997, 0.6821, 0.0785, 0.2364, 0.52, 0.184];   // the bobblehead's head on the dash picture: neck x, y; head wide, tall; the neck across and up the head picture (art/pipeline/world/dog.py prints these)
 const RIMS: [number, number, number][] = [[0xffe8c0, 1.1, -0.6], [0xff8a3c, 2.0, 0.6], [0xffffff, 0.9, -0.3], [0x8fd8c8, 1.1, 0.5]];
 const RIM = { c: { value: new THREE.Color(0, 0, 0) }, d: { value: new THREE.Vector3(-0.6, 0.75, -0.15).normalize() } };
@@ -698,6 +700,15 @@ const CSS5 = `
 #rd .guide .gc { background:linear-gradient(#fffbf1,#f5ebd3); box-shadow:inset 0 0 0 2px rgba(255,255,255,.9), inset 0 0 30px rgba(150,105,45,.18), 0 0 0 2.5px #231a1a, 0 9px 0 2.5px rgba(20,12,8,.6), 0 26px 50px rgba(0,0,0,.5); }
 #rd .guide h2 { background:linear-gradient(#33282a,#191112); box-shadow:0 4px 0 rgba(0,0,0,.3); }
 #rd .guide .chip { background:linear-gradient(#f4ecd8,#ebe0c6); box-shadow:inset 0 0 0 1.5px rgba(35,26,26,.14), 0 2px 0 rgba(35,26,26,.12); }
+#rd { --type:'Nunito',system-ui,sans-serif; }
+#rd .tk p, #rd .say, #rd .car { font:800 16px/1.25 'Nunito',system-ui,sans-serif; background:#fbf8f0; border:3px solid #14122a; border-radius:14px; box-shadow:0 4px 0 rgba(0,0,0,.3); }
+#rd .tk { margin:9px 0 0; } #rd .tk p { padding:7px 13px 8px; max-width:88%; border-radius:14px 14px 14px 5px; }
+#rd .tk.me p { background:#ffe9a8; border-radius:14px 14px 5px 14px; }
+#rd .tk p b, #rd .car b { font:900 10px/1 'Nunito',system-ui,sans-serif; letter-spacing:.14em; }
+#rd .say { font-size:15px; padding:6px 12px 6px; }
+#rd .car { font-size:17px; padding:9px 15px; } #rd .car .re { border-top:2px dashed #cfc4ad; }
+#rd .over .q .tk p { font-size:15px; border-width:2.5px; box-shadow:0 3px 0 rgba(0,0,0,.2); background:#fffdf6; } #rd .over .q .tk.me p { background:#ffe9a8; }
+#rd .over .k, #rd .over .b, #rd .over .why, #rd .over .lost small, #rd .ready .tag, #rd .hint, #rd .goal, #rd .warn small, #rd .stop small, #rd .map .more, #rd .guide h3, #rd .guide small { font-weight:800; }
 #rd .warn { box-shadow:0 6px 0 #14122a, 0 18px 30px rgba(0,0,0,.4), inset 0 3px 0 rgba(255,255,255,.55); }
 #rd .stop { box-shadow:0 6px 0 rgba(0,0,0,.4), 0 16px 30px rgba(0,0,0,.35), inset 0 0 0 2px #2f8a4f, inset 0 0 0 4px rgba(255,255,255,.35); background:linear-gradient(#37a05c,#257443); }
 `;
@@ -720,7 +731,7 @@ export class RoadTrip {
   private wiper = new THREE.Group(); private fan: THREE.Mesh; private wp = { phase: 'rest' as 'rest' | 'warn' | 'sweep', t: 0, ang: 0.07, dir: 1, next: 8, len: 10, cue: false };
   private layer = new THREE.Group(); private ground!: THREE.Mesh; private wld = -1; private hemi!: THREE.HemisphereLight; private keyL!: THREE.DirectionalLight; private roadM!: THREE.MeshStandardMaterial; private hillsM!: THREE.MeshBasicMaterial; private skies: THREE.Texture[] = []; private hillT: THREE.Texture[] = []; private bolt: THREE.Mesh | null = null; private boltT = 4; private carV = 26; private stopSign: THREE.Object3D | null = null;
   private ghost = new THREE.Mesh(new THREE.RingGeometry(CUP * 0.7, CUP * 0.82, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false, toneMapped: false }));
-  private bg = new THREE.Scene(); private bgHemi!: THREE.HemisphereLight; private bgKey!: THREE.DirectionalLight; private hood: THREE.Mesh | null = null; private blur!: THREE.Mesh; private dog: THREE.Mesh | null = null; private dogA = 0; private dogV = 0; private dogS = 0;   // the dashboard dog's head, on its spring   // the world behind the glass is drawn first, on its own
+  private bg = new THREE.Scene(); private bgHemi!: THREE.HemisphereLight; private bgKey!: THREE.DirectionalLight; private hood: THREE.Mesh | null = null; private blur!: THREE.Mesh; private soft: { rt: THREE.WebGLRenderTarget; quad: THREE.Mesh; scene: THREE.Scene; cam: THREE.OrthographicCamera; mid: THREE.Scene; on: boolean } | null = null; private dog: THREE.Mesh | null = null; private dogA = 0; private dogV = 0; private dogS = 0;   // the dashboard dog's head, on its spring   // the world behind the glass is drawn first, on its own
   private art: Street | null = null; private arts: (Street | undefined)[] = []; private artP: (Promise<void> | undefined)[] = []; private artOn = false; private odo = 0; private oldRoad!: THREE.Mesh; private hills!: THREE.Mesh; ready: Promise<void>;
   things: Thing[] = []; private marks: Mark[] = [];
   private wideT: THREE.Texture[] = []; private smallT: THREE.Texture[] = [];
@@ -763,7 +774,7 @@ export class RoadTrip {
     for (let i = 0; i < 16; i++) { const o = this.makeProp(i); o.position.z = -15 - i * 15; this.world.add(o); this.props.push(o); }
     this.bg.add(this.world);
     // the studio-look street (roadart.ts) loads beside the old one and takes over the Driveway when it is in
-    const nose = loadNose().then((n) => { const dm = this.dash.material as THREE.MeshBasicMaterial; dm.map = n.dashT; dm.needsUpdate = true; this.hood = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: n.hoodT, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false })); this.hood.renderOrder = 50; this.bg.add(this.hood);
+    const nose = loadNose().then((n) => { const dm = this.dash.material as THREE.MeshBasicMaterial; dm.map = n.dashT; dm.needsUpdate = true; this.hood = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: n.hoodT, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false })); this.hood.renderOrder = 50; (this.soft ? this.soft.mid : this.bg).add(this.hood);
       { const g = new THREE.PlaneGeometry(DOG[2], DOG[3]); g.translate((0.5 - DOG[4]) * DOG[2], (0.5 - DOG[5]) * DOG[3], 0); this.dog = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: n.dogT, transparent: true, depthWrite: false, toneMapped: false })); this.dog.renderOrder = 9.1; this.scene.add(this.dog); } this.setWorld(Math.max(0, this.wld), true); }).catch((e) => { console.warn('nose art', e); });
     this.ready = Promise.race([Promise.all([nose, this.loadArt(Math.max(0, Math.min(WORLDS.length - 1, LEVELS.findIndex((_, i) => !this.save.beaten.includes(i)))))]).then(() => { }), new Promise<void>((r) => setTimeout(r, 9000))]);
     // the wiper: parked along the bottom, it sweeps right across the glass (be off the glass when it does)
@@ -771,6 +782,27 @@ export class RoadTrip {
     const blade = new THREE.Mesh(new THREE.BoxGeometry(1, 0.34, 0.08), mat(0xffffff, 0.45, { map: bar([[0, '#3a3d44'], [0.1, '#1b1d22'], [0.3, '#2c2f36'], [0.36, '#6a707c'], [0.42, '#24262c'], [0.8, '#0c0d10'], [0.86, '#000000'], [1, '#17181c']]) })); blade.position.x = 0.5; this.wiper.add(blade);
     const arm = new THREE.Mesh(new THREE.BoxGeometry(1, 0.15, 0.06), mat(0xffffff, 0.3, { map: bar([[0, '#5d636e'], [0.22, '#e9edf2'], [0.34, '#ffffff'], [0.5, '#aab1bc'], [0.78, '#6c727d'], [1, '#30343b']]) })); arm.position.set(0.3, 0.02, 0.07); arm.scale.x = 0.6; this.wiper.add(arm);
     this.wiper.userData.blade = blade; this.wiper.userData.arm = arm; this.scene.add(this.wiper);
+    { // the world behind the glass is drawn small and soft, with a wash of haze, so the eye stays on Dad and the bugs (Luke, 2026-12-12: "borrow from the backgrounds in Angry Birds").
+      // It is drawn into its own picture at half size (cheaper than before), then laid over the screen through a blur. The car's hood goes on after, sharp.
+      const rt = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: true, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, colorSpace: THREE.SRGBColorSpace });
+      (rt as unknown as { isXRRenderTarget: boolean }).isXRRenderTarget = true;   // so three paints it exactly as it paints the screen (same tone mapping, same colours)
+      const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+        uniforms: { tD: { value: rt.texture }, px: { value: new THREE.Vector2(1, 1) }, haze: { value: new THREE.Color(1, 1, 1) }, amt: { value: 0 }, blur: { value: 0 }, sat: { value: 1 } }, depthTest: false, depthWrite: false, toneMapped: false,
+        vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+        fragmentShader: `uniform sampler2D tD; uniform vec2 px; uniform vec3 haze; uniform float amt; uniform float blur; uniform float sat; varying vec2 vUv;
+          void main() {
+            float y = vUv.y, far = smoothstep(0.0, 0.4, y), sky = smoothstep(0.52, 0.72, y);
+            float R = blur * mix(0.45, 1.0, far) * mix(1.0, 0.4, sky), lod = log2(max(R, 1.0)) * 0.75;
+            vec3 c = texture2D(tD, vUv, lod).rgb * 0.2;
+            for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854 + 0.39, r = (i - (i / 2) * 2 == 0) ? R : R * 0.55; c += texture2D(tD, vUv + vec2(cos(a), sin(a)) * r * px, lod).rgb * 0.1; }
+            float g = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(g), c, mix(sat, 1.0, sky));
+            float h = amt * (0.3 + 0.7 * smoothstep(0.1, 0.46, y)) * (1.0 - sky);
+            gl_FragColor = vec4(mix(c, haze, h), 1.0);
+          }`,
+      }));
+      quad.frustumCulled = false; const sc = new THREE.Scene(); sc.add(quad);
+      this.soft = { rt, quad, scene: sc, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), mid: new THREE.Scene(), on: false };
+    }
     { // the blur it leaves as it goes: a thin fan of light behind the blade
       const N = 14, A = 0.5, pos: number[] = [], colr: number[] = [], idx: number[] = [];
       for (let i = 0; i <= N; i++) { const a = -A * i / N, f = (1 - i / N) ** 2; pos.push(Math.cos(a) * 0.05, Math.sin(a) * 0.05, 0, Math.cos(a), Math.sin(a), 0); colr.push(1, 1, 1, f * 0.5, 1, 1, 1, f); if (i < N) idx.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); }
@@ -1016,7 +1048,13 @@ export class RoadTrip {
     this.wp.len = Math.hypot(this.gw * 1.3, this.gh * 2) * 1.0;
   }
   render() {
-    const r = this.host.renderer; r.autoClear = true; r.render(this.bg, this.cam);          // the world, then the car's hood over it
+    const r = this.host.renderer, s = this.soft; r.autoClear = true;
+    if (s && s.on) {   // the world, small and soft; then the car's hood over it, sharp
+      const b = r.getDrawingBufferSize(V2), w = Math.max(2, Math.ceil(b.x / 2)), h = Math.max(2, Math.ceil(b.y / 2));
+      if (s.rt.width !== w || s.rt.height !== h) { s.rt.setSize(w, h); ((s.quad.material as THREE.ShaderMaterial).uniforms.px.value as THREE.Vector2).set(1 / w, 1 / h); }
+      r.setRenderTarget(s.rt); r.render(this.bg, this.cam); r.setRenderTarget(null); r.render(s.scene, s.cam);
+      r.autoClear = false; r.clearDepth(); r.render(s.mid, this.cam);
+    } else { r.render(this.bg, this.cam); if (s) { r.autoClear = false; r.clearDepth(); r.render(s.mid, this.cam); } }
     r.autoClear = false; r.clearDepth(); r.render(this.scene, this.cam); r.autoClear = true;   // then the glass and all that is on it
     if (this.snapNow) { this.snapNow = false; this.takeSnap(); }
   }
@@ -1234,7 +1272,8 @@ export class RoadTrip {
   private gutG: THREE.PlaneGeometry | null = null;
   private leaveSplat(x: number, y: number, col = GOO[0]) {
     this.guts(x, y, col);
-    const sz = LEVELS[this.lv].story ? 1.15 : 1.45; this.addThing('tox', x, sz, sz, col === GOO[0] ? this.toxT! : this.gooTex(col)); const k = this.things[this.things.length - 1]; k.y = y; k.v = 0; k.born = 0; k.fly = 0; k.m.position.set(x, y, GZ - 0.03); k.m.rotation.z = Math.random() * 6.28; if (Math.random() < 0.5) k.m.scale.x *= -1; k.tm = LEVELS[this.lv].wiper ? 14 : LEVELS[this.lv].story ? 3.5 : 5;
+    // a splat about the size of the bug that made it (Luke, 2026-12-12); how close is slippery has not changed
+    const sz = LEVELS[this.lv].story ? 1.55 : 2.0; this.addThing('tox', x, sz, sz, col === GOO[0] ? this.toxT! : this.gooTex(col)); const k = this.things[this.things.length - 1]; k.y = y; k.v = 0; k.born = 0; k.fly = 0; k.m.position.set(x, y, GZ - 0.03); k.m.rotation.z = Math.random() * 6.28; if (Math.random() < 0.5) k.m.scale.x *= -1; k.tm = LEVELS[this.lv].wiper ? 14 : LEVELS[this.lv].story ? 3.5 : 5;
     let n = 0; for (const t of this.things) if (t.kind === 'tox' && t.pop === undefined) n++;
     if (n > 9) { const o = this.things.find((t) => t.kind === 'tox' && t.pop === undefined); if (o) o.pop = 0; }
   }
@@ -1763,6 +1802,7 @@ export class RoadTrip {
     { const gm = this.ground.material as THREE.MeshStandardMaterial; gm.map = art ? art.groundT : null; gm.color.set(art ? 0xffffff : W.gnd); gm.needsUpdate = true; } this.roadM.color.set(W.road);
     this.bg.background = art ? (this.skyC ??= new THREE.Color()).set(art.bgc) : this.skies[w] || (this.skies[w] = skyTex(w));
     const f = this.scene.fog as THREE.Fog, fg = art ? art.fog : W.fog; f.color.set(fg[0]); f.near = fg[1]; f.far = fg[2];
+    if (this.soft) { const u = (this.soft.quad.material as THREE.ShaderMaterial).uniforms; this.soft.on = !!art && !/[?&]sharp\b/.test(location.search); if (art) { (u.haze.value as THREE.Color).set(art.veil[0]).convertLinearToSRGB(); u.amt.value = art.veil[1]; u.blur.value = SOFT[0]; u.sat.value = SOFT[1]; } }
     this.hemi.color.set(W.hemi[0]); this.hemi.groundColor.set(W.hemi[1]); this.hemi.intensity = W.hemi[2]; this.keyL.color.set(W.key[0]); this.keyL.intensity = W.key[1];
     this.bgHemi.color.set(W.hemi[0]); this.bgHemi.groundColor.set(W.hemi[1]); this.bgHemi.intensity = W.hemi[2]; this.bgKey.color.set(W.key[0]); this.bgKey.intensity = W.key[1]; this.bgKey.position.set(-4, 8, 10);
     if (art) { this.bgKey.position.set(art.key[2], art.key[3], art.key[4]); this.bgKey.color.set(art.key[0]); this.bgKey.intensity = art.key[1]; this.bgHemi.color.set(art.hemi[0]); this.bgHemi.groundColor.set(art.hemi[1]); this.bgHemi.intensity = art.hemi[2]; }   // morning sun from the left, the way the painted shadows fall
@@ -2344,7 +2384,7 @@ export class RoadTrip {
   private carSay(who: string, text: string, back = '', secs = 3.8) {
     if (!text) return;
     if (this.phase !== 'over' && this.phase !== 'out') { if (back && !this.moment) this.moment = [who, text, back]; return; }   // nobody can read in the middle of it: it waits for after
-    const c = this.ui.car; c.innerHTML = `<img src="plunge/${who === 'MOM' ? 'mom' : 'kids'}.png" alt=""><div><div><b>${who}</b>${text}</div>` + (back ? `<div class="re"><b>DAD</b>${back}</div>` : '') + '</div>'; c.classList.remove('two'); c.classList.toggle('kids', who !== 'MOM'); c.classList.add('on');
+    const c = this.ui.car; c.innerHTML = `<div><div><b>${who}</b>${text}</div>` + (back ? `<div class="re"><b>DAD</b>${back}</div>` : '') + '</div>'; c.classList.remove('two'); c.classList.toggle('kids', who !== 'MOM'); c.classList.add('on');
     const my = ++this.carT; setTimeout(() => { if (this.carT === my) c.classList.remove('on'); }, (secs + (back ? 1.4 : 0)) * 1000);
     if (back) setTimeout(() => { if (this.carT === my) c.classList.add('two'); }, 1300);
     this.chatT = 16 + Math.random() * 6;
@@ -2358,10 +2398,10 @@ export class RoadTrip {
   }
   /** the next of the car lines Luke kept, in turn, never the same one twice running */
   private nextChat(): [string, string, string] { const c = CHAT[this.save.chat % CHAT.length]; this.save.chat++; store(this.save); return c; }
-  /** somebody in the car and Dad, as two cream bubbles: the family one with their face */
+  /** somebody in the car and Dad, as two bubbles: theirs on the left, his on the right (no faces: Luke, 2026-12-12) */
   private talk(t: [string, string, string]) {
     const [who, q, a] = t; let h = '';
-    if (q) h += `<div class="tk"><img src="plunge/${who === 'MOM' ? 'mom' : 'kids'}.png" alt="" class="${who === 'MOM' ? '' : 'kd'}"><p><b>${who}</b>${q}</p></div>`;
+    if (q) h += `<div class="tk"><p><b>${who}</b>${q}</p></div>`;
     if (a) h += `<div class="tk me"><p><b>DAD</b>${a}</p></div>`;
     return h;
   }

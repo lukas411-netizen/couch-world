@@ -50,15 +50,15 @@ def rect(x0, x1, a0, a1, fill):
     if y1 < y0: d.rectangle([X(x0), y0, X(x1), H], fill=fill); d.rectangle([X(x0), 0, X(x1), y1], fill=fill)
     else: d.rectangle([X(x0), y0, X(x1), y1], fill=fill)
 # a repaved patch, tar seams, a seam down the middle of each lane
-rect(-13, -7.5, 30, 41, (20, 20, 24, 60)); rect(-13, -7.5, 30, 30.25, (10, 10, 12, 120)); rect(-13, -7.5, 40.75, 41, (10, 10, 12, 120)); rect(-7.75, -7.5, 30, 41, (10, 10, 12, 120))
-for i in range(9):
+# (calmed 2026-12-12 for Luke: no repaved patch, fewer and fainter cracks, fewer leaves, no broken tree shade on the road: the eye belongs on Dad and the bugs)
+for i in range(4):
     x = -13 + rng.random() * 18; a = rng.random() * 64; pts = []
     for j in range(14): x += rng.normal(0, 0.35); a += 0.9; pts.append((X(x), Y(a % 64)))
     seg = [pts[0]]
     for p in pts[1:]:
-        if abs(p[1] - seg[-1][1]) > H / 2: d.line(seg, fill=(16, 16, 20, 105), width=3); seg = [p]
+        if abs(p[1] - seg[-1][1]) > H / 2: d.line(seg, fill=(16, 16, 20, 60), width=3); seg = [p]
         else: seg.append(p)
-    d.line(seg, fill=(16, 16, 20, 105), width=3, joint='curve')
+    d.line(seg, fill=(16, 16, 20, 60), width=3, joint='curve')
 # curbs: pale concrete, a bright top edge, a dark wet gutter on the road side
 for a, b, s in ((6, 6.55, 1), (-14.55, -14, -1)):
     full = lambda x0, x1, fill: d.rectangle([X(x0), 0, X(x1), H], fill=fill)
@@ -99,7 +99,7 @@ arr = np.asarray(im).astype(np.float32)
 yl = col(-4.25, -3.75); nz = noise(W, H, 6, 5); base = np.clip(img, 0, 255)
 k = (nz[:, yl] > 0.74)[..., None]; arr[:, yl] = np.where(k, base[:, yl] * 0.6 + arr[:, yl] * 0.4, arr[:, yl])
 im = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(im, 'RGBA')
-for i in range(260):
+for i in range(110):
     s = 1 if rng.random() < 0.5 else -1; x = (5.5 - abs(rng.normal(0, 0.45))) if s > 0 else (-13.5 + abs(rng.normal(0, 0.45))); a = rng.random() * 64; r = 3 + rng.random() * 4
     c = [(196, 120, 40), (214, 160, 50), (150, 90, 40), (120, 150, 60)][int(rng.random() * 4)]
     d.ellipse([X(x) - r, Y(a) - r * 0.6, X(x) + r, Y(a) + r * 0.6], fill=c + (220,))
@@ -115,7 +115,7 @@ for a in (26, 58):                                   # left side: the house's sh
     blob(-27.5, a - 4, 7.5, 15, 235); blob(-20.6, a + 3.4, 1.9, 1.7); blob(-20.8, a - 15, 1.9, 1.7); blob(-14.9, a - 3.6, 0.9, 0.8)
 sh = sh.filter(ImageFilter.GaussianBlur(26))
 dp = Image.new('L', (W, H), 0); dd = ImageDraw.Draw(dp)
-for x, a, r in ((7.8 + 3.4, 31, 5.2), (-15.8 + 4.2, 14, 5.6), (-15.8 + 4.2, 46, 6.0)):      # broken shade under the street trees, out over the road
+for x, a, r in ():      # broken shade under the street trees, out over the road
     for i in range(170):
         an = rng.random() * 6.283; dist = math.sqrt(rng.random()) * r; cx = x + math.cos(an) * dist * 1.15; ca = a + math.sin(an) * dist; rr_ = 0.5 + rng.random() * 0.9
         for o in (-H, 0, H): dd.ellipse([X(cx - rr_), Y(ca) + o - rr_ * PX * 0.8, X(cx + rr_), Y(ca) + o + rr_ * PX * 0.8], fill=255)

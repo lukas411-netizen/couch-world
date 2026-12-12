@@ -14,6 +14,7 @@ export interface Street {
   step(odo: number, t: number): void;                          // put everything where it stands, `odo` down the road
   streetT: THREE.Texture; groundT: THREE.Texture; gu: number;  // the baked street; the plain ground beyond it and how big one tile of that is
   sky: THREE.Mesh; fog: [number, number, number]; bgc: number; // the painted sky, the haze, the colour behind the sky
+  veil: [number, number];                                      // the world sits back behind Dad and the bugs: the colour of its haze, and how much of it (road.ts softens and washes the picture)
   key: [number, number, number, number, number]; hemi: [number, number, number];   // the sun (colour, strength, where from) and the sky light
   arrival(): THREE.Object3D;                                   // what the car pulls up to at the end of the stop
   flash(k: number): void;                                      // lightning lights the clouds
@@ -145,21 +146,25 @@ export async function loadStreet(renderer: THREE.WebGLRenderer, GY: number, w: n
   // the sky: one painting, far away, never fogged. road.ts sizes it to the screen
   const skyM = new THREE.MeshBasicMaterial({ map: skyT, fog: false, toneMapped: false, depthWrite: false });
   const sky = new THREE.Mesh(new THREE.PlaneGeometry(1376 / 768, 1), skyM); sky.renderOrder = -10;
-  const look: Pick<Street, 'fog' | 'bgc' | 'key' | 'hemi' | 'gu'> = [
-    { fog: [0x86b2c0, 95, 345], bgc: 0x2f7fd0, key: [0xffe9c4, 2.3, -9, 8, 5], hemi: [0xcfe4ff, 0x86955a, 1.05], gu: 4 },          // morning, the sun on the left
-    { fog: [0xe98a52, 80, 350], bgc: 0x292961, key: [0xff9a58, 1.7, 9, 3.4, -3], hemi: [0xb9a0e0, 0x8a5a4a, 0.85], gu: 4 },        // sunset, the sun low ahead on the right
-    { fog: [0xd4e6ee, 150, 460], bgc: 0x005ba7, key: [0xfff6e2, 2.1, -2, 10, 3], hemi: [0xd8ecff, 0xb09a50, 1.0], gu: 8 },        // noon
-    { fog: [0x5f7566, 45, 215], bgc: 0x2a3a44, key: [0xb8d0c8, 0.9, -3, 8, 6], hemi: [0x9ab4b4, 0x2c3a30, 1.0], gu: 8 },           // the storm
-  ][w] as Pick<Street, 'fog' | 'bgc' | 'key' | 'hemi' | 'gu'>;
+  const look: Pick<Street, 'fog' | 'bgc' | 'key' | 'hemi' | 'gu' | 'veil'> = [
+    { fog: [0x86b2c0, 46, 270], veil: [0xd6eaf0, 0.34], bgc: 0x2f7fd0, key: [0xffe9c4, 2.3, -9, 8, 5], hemi: [0xcfe4ff, 0x86955a, 1.05], gu: 4 },          // morning, the sun on the left
+    { fog: [0xe98a52, 44, 265], veil: [0xffc49a, 0.3], bgc: 0x292961, key: [0xff9a58, 1.7, 9, 3.4, -3], hemi: [0xb9a0e0, 0x8a5a4a, 0.85], gu: 4 },        // sunset, the sun low ahead on the right
+    { fog: [0xd4e6ee, 60, 340], veil: [0xeaf4f6, 0.3], bgc: 0x005ba7, key: [0xfff6e2, 2.1, -2, 10, 3], hemi: [0xd8ecff, 0xb09a50, 1.0], gu: 8 },        // noon
+    { fog: [0x5f7566, 40, 200], veil: [0x93a79c, 0.26], bgc: 0x2a3a44, key: [0xb8d0c8, 0.9, -3, 8, 6], hemi: [0x9ab4b4, 0x2c3a30, 1.0], gu: 8 },           // the storm
+  ][w] as Pick<Street, 'fog' | 'bgc' | 'key' | 'hemi' | 'gu' | 'veil'>;
   const maps = new Set<THREE.Texture>([streetT, groundT, skyT]); for (const src of lot.puts.keys()) { const mp = (src.mat as THREE.MeshStandardMaterial).map; if (mp) maps.add(mp); }
   return { group, step: (odo, t) => lot.step(odo, t), streetT, groundT, sky, ...look, arrival: arrive, flash: (k) => { skyM.color.setScalar(1 + k * 1.6); }, sleep: () => { for (const t of maps) t.dispose(); } };
 }
 
+// which way each car model has to be turned so that it points down the road at us (the sculpts all come out lying across it)
+const CAR = { minivan: -Math.PI / 2, pickup: -Math.PI / 2, hatch: -Math.PI / 2 };
+/** a car parked along the far kerb, right in against it, its shadow under it */
+function park(lot: Lot, car: Model, u: number) { const w = Math.min(car.d.x, car.d.z), len = Math.max(car.d.x, car.d.z); lot.put(car, u, -13.75 + w / 2, 0, 1, [w * 1.25, len * 1.12, 0.5]); }
 /** stop 1, our own street in the morning */
 async function driveway(lot: Lot) {
-  const [houseA, houseB, houseC, tree, van, mail, bins, fence, hydrant, hoop, bush, stop] = await Promise.all([
-    model('houseA', 31, 'w'), model('houseB', 29, 'w'), model('houseC', 34, 'w'), model('tree', 20), model('minivan', 11.5, 'w'),
-    model('mailbox', 3.4), model('bins', 3.1), model('fence', 4.4, 'w'), model('hydrant', 2.3), model('hoop', 8.5), model('bush', 2.9), model('stop', 9.5),
+  const [houseA, houseB, houseC, tree, van, mail, bins, fence, hydrant, hoop, bush, stop, hatch] = await Promise.all([
+    model('houseA', 31, 'w'), model('houseB', 29, 'w'), model('houseC', 34, 'w'), model('tree', 20), model('minivan', 10, 'w', 0, CAR.minivan),
+    model('mailbox', 3.4), model('bins', 3.1), model('fence', 4.4, 'w'), model('hydrant', 2.3), model('hoop', 8.5), model('bush', 2.9), model('stop', 9.5), model('hatch', 8.6, 'w', 0, CAR.hatch),
   ]);
   const H = [houseA, houseB, houseC];
   for (let k = 0; k < LOOP / TILE; k++) {
@@ -179,26 +184,29 @@ async function driveway(lot: Lot) {
       lot.put(mail, u0 + a - 3.6, -15.5, L);
     });
     // young street trees on the grass strips, big old ones behind the houses
-    const trees: [number, number, number][] = [[31, 7.8, 0.5], [14, -15.8, 0.52], [46, -15.8, 0.56], [33, 40, 1.5], [37, -49, 1.5]];
-    trees.forEach(([a, x, big], j) => { const it = lot.put(tree, u0 + a, x, h01(k * 17 + j) * 6.283, big * (0.85 + h01(k * 13 + j * 7) * 0.3)); it.sway = h01(k * 3 + j) * 6.283; it.swayK = 0.45; });
-    if (k % 2 === 0) lot.put(bins, u0 + 6.2, 7.7, R + 0.2, 1, [4.4, 3, 0.9]); else lot.put(hydrant, u0 + 36.5, 7.4, k, 1, [2.2, 2.2, 0.5]);
-    if (k % 2 === 0) lot.put(van, u0 + 44, -11.6, 0, 1, [7.5, 13, 1.3]);                              // parked across the street, facing us
+    const trees: [number, number, number][] = [[k % 2 ? 46 : 14, -15.8, 0.54], [33, 40, 1.5], [37, -49, 1.5]];     // one young tree a tile on the far strip (none on ours: they came by too big and too close)
+    trees.forEach(([a, x, big], j) => { const it = lot.put(tree, u0 + a, x, h01(k * 17 + j) * 6.283, big * (0.85 + h01(k * 13 + j * 7) * 0.3), big < 1 ? [9, 8, 2.2] : undefined); it.sway = h01(k * 3 + j) * 6.283; it.swayK = 0.45; });
+    if (k === 0) lot.put(bins, u0 + 6.2, 7.7, R + 0.2, 1, [4.4, 3, 0.9]); if (k === 3) lot.put(hydrant, u0 + 36.5, 7.4, k, 1, [2.2, 2.2, 0.5]);
+    if (k === 0) park(lot, van, u0 + 44); if (k === 3) park(lot, hatch, u0 + 12);                     // two different cars on the whole street, in at the far kerb, facing us
     if (k % 3 === 2) lot.put(hoop, u0 + 13.4, 14, 0.5, 1, [3, 3, 0.9]);
-    if (k % 2 === 1) for (let i = 0; i < 4; i++) { if (i === 1) continue; lot.put(fence, u0 + 42 + 2.6 + i * 4.4, 12.3, L); }     // a picket fence along one front yard (a gap for the path)
-    if (k % 2 === 0) for (let i = 0; i < 4; i++) { if (i === 1) continue; lot.put(fence, u0 + 26 - 2.6 - i * 4.4, -20.3, L); }
+    if (k === 1) for (let i = 0; i < 4; i++) { if (i === 1) continue; lot.put(fence, u0 + 42 + 2.6 + i * 4.4, 12.3, L); }     // a picket fence along one front yard (a gap for the path)
+    if (k === 2 || k === 4) for (let i = 0; i < 4; i++) { if (i === 1) continue; lot.put(fence, u0 + 26 - 2.6 - i * 4.4, -20.3, L); }
   }
-  drift(lot, { n: 30, tex: leafTex(), cols: [0xe08a2a, 0xf2c23c, 0xc4622a, 0x9cb84a, 0xe0a030], size: [0.5, 1.0], tall: 0.6, x: [-18, 12], y: [0.15, 5], far: [6, 120], ride: 1, wind: 1.6, bob: 0.5, spin: 2.6 });
-  drift(lot, { n: 5, tex: birdTex(), cols: [0x2a3344], size: [5, 8], tall: 0.5, x: [-150, 150], y: [58, 95], far: [330, 400], ride: 0, wind: 3.5, bob: 2, flap: 7, fog: false, opacity: 0.8 });
+  drift(lot, { n: 14, tex: leafTex(), cols: [0xe08a2a, 0xf2c23c, 0xc4622a, 0x9cb84a, 0xe0a030], size: [0.5, 1.0], tall: 0.6, x: [-18, 12], y: [0.15, 5], far: [6, 120], ride: 1, wind: 1.6, bob: 0.5, spin: 2.6 });
+  drift(lot, { n: 3, tex: birdTex(), cols: [0x2a3344], size: [5, 8], tall: 0.5, x: [-150, 150], y: [58, 95], far: [330, 400], ride: 0, wind: 3.5, bob: 2, flap: 7, fog: false, opacity: 0.8 });
   return () => { const g = new THREE.Group(), m = new THREE.Mesh(stop.geo, stop.mat), sh = new THREE.Mesh(lot.blob.geo, lot.blob.mat); sh.scale.set(3, 1, 3); sh.position.set(0.8, 0.08, 0); g.add(m, sh); g.rotation.y = -0.25; g.position.set(8.0, lot.GY, -36); return g; };
 }
 
 /** stop 2, the edge of town at sunset: a filling station, a diner, a donut shop, the lamps just coming on */
 async function town(lot: Lot) {
-  const [gas, diner, donut, motel, lamp, board, pickup, pole, bush, hydrant, bins] = await Promise.all([
+  const [gas, diner, donut, motel, lamp, board, pickup, pole, bush, hydrant, bins, hatch] = await Promise.all([
     model('gas', 25, 'w', 0.14), model('diner', 25, 'w', 0.14), model('donut', 17, 'w', 0.14), model('motel', 15, 'h', 0.3), model('lamp', 9.5, 'h', 0.25), model('board', 13, 'w', 0.06),
-    model('pickup', 11, 'w', 0.08), model('pole', 15, 'h', 0.05), model('bush', 2.9, 'h', 0.05), model('hydrant', 2.3, 'h', 0.05), model('bins', 3.1, 'h', 0.05),
+    model('pickup', 10.4, 'w', 0.08, CAR.pickup), model('pole', 15, 'h', 0.05), model('bush', 2.9, 'h', 0.05), model('hydrant', 2.3, 'h', 0.05), model('bins', 3.1, 'h', 0.05), model('hatch', 8.6, 'w', 0.08, CAR.hatch),
   ]);
   const B = [gas, donut, diner], warm = lightOf(0xffc46a, 0.6), win = lightOf(0xff9a3a, 0.26);
+  const pool: Model = { geo: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat: lightMat(0xffb45a, 0.3), d: new THREE.Vector3(1, 0, 1) };      // the light a lamp lays on the pavement
+  const long = (u: number, x: number, L: number) => lot.add(lot.blob, u - L * 0.21, x - L / 2, lot.GY + 0.08, 0.398, L * 1.08, 1, 1.1);                      // a thin evening shadow, back toward us and to the left
+  const LAMPS = [[4], [36], [], [20], [52]], POLES = [[8], [], [30], [], [14]];                                                             // a few, and never at the same step (Luke: too many, too regular)
   const T = [words(['WORLD’S BIGGEST FORK', 'NEXT EXIT'], '#f4ead0', '#b0302a'), words(['LAST GAS', 'WE MEAN IT'], '#ffd23c', '#14122a'), words(['YOU ARE', 'NOT THERE YET'], '#fbf8f0', '#14122a')];
   for (let k = 0; k < LOOP / TILE; k++) {
     const u0 = k * TILE;
@@ -206,16 +214,16 @@ async function town(lot: Lot) {
     lot.put(r1, u0 + 15, 15.5 + r1.d.z * 0.5, -0.62); lot.glow(win, u0 + 12, 15, 3.2, 16);
     lot.put(r2, u0 + 53, 16 + r2.d.z * 0.5, -0.62); lot.glow(win, u0 + 50, 15.5, 3.2, 14);
     lot.put(l1, u0 + 46, -22 - l1.d.z * 0.5, 0.62); lot.glow(win, u0 + 43, -21, 3.2, 16);
-    for (const a of [4, 36]) { lot.put(lamp, u0 + a, 7.6, 0); lot.glow(warm, u0 + a - 0.4, 7.6 + LAMP[0] * lamp.d.y, LAMP[1] * lamp.d.y, 5); }
-    for (const a of [8, 40]) lot.put(pole, u0 + a, -16, 0.2 + k);
-    lot.board(board, T[k % 3], u0 + 36.5, 15.8, -0.3, false);
-    if (k % 2 === 0) { lot.put(motel, u0 + 60, -17.2, 0.45); lot.glow(warm, u0 + 59.6, -17.2, motel.d.y * 0.8, 9); }
-    if (k % 2 === 1) lot.put(pickup, u0 + 21, -11.6, 0, 1, [7, 12, -1.2]);
-    lot.put(bush, u0 + 30, 10.6, k, 1.1); lot.put(bush, u0 + 63, -18.4, k * 2, 1.2);
-    if (k % 2) lot.put(hydrant, u0 + 28.5, 7.5, k, 1, [2.2, 2.2, -0.5]); else lot.put(bins, u0 + 62, 10.4, R, 1, [4.4, 3, -0.9]);
+    for (const a of LAMPS[k]) { lot.put(lamp, u0 + a, 7.6, 0); lot.glow(warm, u0 + a - 0.4, 7.6 + LAMP[0] * lamp.d.y, LAMP[1] * lamp.d.y, 5); lot.add(pool, u0 + a, 5.2, lot.GY + 0.1, 0, 13, 1, 13); long(u0 + a, 7.6, 22); }
+    for (const a of POLES[k]) { lot.put(pole, u0 + a, -16, 0.2 + k); long(u0 + a, -16, 20); }
+    if (k % 2 === 0) { lot.board(board, T[k / 2], u0 + 36.5, 15.8, -0.3, false); lot.add(lot.blob, u0 + 34.5, 11, lot.GY + 0.08, 0.398, 13, 1, 4); }      // three boards on the whole road, each joke once
+    if (k === 0 || k === 3) { lot.put(motel, u0 + 60, -17.2, 0.45); lot.glow(warm, u0 + 59.6, -17.2, motel.d.y * 0.8, 9); }
+    if (k === 1) park(lot, pickup, u0 + 21); if (k === 3) park(lot, hatch, u0 + 12);
+    lot.put(bush, u0 + 30, 10.6, k, 1.1); if (k % 2) lot.put(bush, u0 + 63, -18.4, k * 2, 1.2);
+    if (k === 1) lot.put(hydrant, u0 + 28.5, 7.5, k, 1, [2.2, 2.2, -0.5]); if (k === 4) lot.put(bins, u0 + 62, 10.4, R, 1, [4.4, 3, -0.9]);
   }
   { const sun = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), lightMat(0xffa850, 0.55)); sun.scale.set(300, 190, 1); sun.position.set(46, lot.GY + 26, -420); lot.group.add(sun); }       // the sun going down behind the town
-  drift(lot, { n: 26, tex: dotTex(), cols: [0xfff0a0, 0xffd870, 0xe8ff9a], size: [0.9, 1.8], x: [-30, 24], y: [0.8, 8], far: [8, 130], ride: 1, wind: 0.25, bob: 0.9, blink: 1.6, glow: true });
+  drift(lot, { n: 14, tex: dotTex(), cols: [0xfff0a0, 0xffd870, 0xe8ff9a], size: [0.9, 1.8], x: [-30, 24], y: [0.8, 8], far: [8, 130], ride: 1, wind: 0.25, bob: 0.9, blink: 1.6, glow: true });
   return () => { const g = new THREE.Group(), m = new THREE.Mesh(gas.geo, gas.mat); m.scale.setScalar(1.15); const l = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), lightMat(0xffb04a, 0.55)); l.scale.setScalar(22); l.position.set(-2, 4, 4); g.add(m, l); g.rotation.y = -0.55; g.position.set(17.5, lot.GY, -165); return g; };
 }
 // where the lamp's light hangs, as parts of the lamp's height: [out to the side, up]
@@ -237,8 +245,8 @@ async function farm(lot: Lot) {
     if (k === 1) { lot.put(house, u0 + 14, -22 - house.d.z * 0.55, 0.62, 1, [24, 22, 0.5]); lot.put(windmill, u0 + 1, -23, 0.4, 1, [5, 5, 0.2]); lot.put(tree, u0 + 27, -25, k, 0.8, [13, 13, 0.4]); bales(u0 + 44, 14.5, 1); }
     if (k === 2) { lot.put(tractor, u0 + 9, 15.8, -0.9, 1, [8, 7, 0.3]); lot.put(scare, u0 + 54, 14.4, -0.5, 1, [2.4, 2.4, 0.1]); lot.board(board, T[0], u0 + 30, -25.6, 0.3); }
     if (k === 3) { lot.put(silos, u0 + 22, 24, -0.5, 1, [18, 12, 0.5]); bales(u0 + 40, 15, 1); lot.put(barn, u0 + 46, -22 - barn.d.z * 0.55, 0.62, 1, [26, 22, -0.5]); cows(u0 + 6, -24, -1); lot.board(board, T[1], u0 + 2, 16, -0.3); }
-    if (k === 4) { lot.board(board, T[3], u0 + 34, 15.8, -0.3); lot.put(windmill, u0 + 12, 27, -0.4, 1, [5, 5, 0.2]); lot.put(tractor, u0 + 50, -23, 0.9, 1, [8, 7, 0.3]); bales(u0 + 14, -22, -1); lot.put(scare, u0 + 28, -22.4, 0.5, 1, [2.4, 2.4, 0.1]); lot.put(tree, u0 + 58, 24, k, 0.85, [13, 13, 0.4]); }
-    for (const a of [30, 62]) lot.put(pole, u0 + a, -17.6, k + a);
+    if (k === 4) { lot.board(board, T[3], u0 + 34, 15.8, -0.3); lot.put(windmill, u0 + 12, 27, -0.4, 1, [5, 5, 0.2]); bales(u0 + 14, -22, -1); lot.put(scare, u0 + 28, -22.4, 0.5, 1, [2.4, 2.4, 0.1]); lot.put(tree, u0 + 58, 24, k, 0.85, [13, 13, 0.4]); }
+    for (const a of [[30], [], [62], [], [46]][k]) lot.put(pole, u0 + a, -17.6, k + a, 1, [1.8, 1.6, 0.2]);      // a pole now and then, not a fence of them
     // a rail fence along the verge for a stretch, one side then the other
     if (k % 2 === 0) for (let i = 0; i < 6; i++) lot.put(rail, u0 + 3 + i * 5.2, 12.25, L); else for (let i = 0; i < 6; i++) lot.put(rail, u0 + 30 + i * 5.2, -20.2, L);
     void BIG;
@@ -250,8 +258,8 @@ async function farm(lot: Lot) {
     const sp = new THREE.Group(); for (let j = 0; j < 3; j++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(0.9, 13, 0.14), white); bl.geometry.translate(0, 6.5, 0); bl.rotation.z = j * 2.094; sp.add(bl); } sp.position.set(0, 30, 1.8);
     g.add(p, hub, sp); g.position.set(x, lot.GY, 0); lot.extras.push({ o: g, u, spin: sp });
   }
-  drift(lot, { n: 34, tex: dotTex(), cols: [0xfff2c0, 0xffe090, 0xffffff], size: [0.2, 0.42], x: [-22, 16], y: [0.4, 8], far: [6, 110], ride: 1, wind: 2.4, bob: 0.6, blink: 2.2, opacity: 0.9 });
-  drift(lot, { n: 6, tex: birdTex(), cols: [0x2a3344], size: [5, 8], tall: 0.5, x: [-160, 160], y: [50, 100], far: [340, 420], ride: 0, wind: -3, bob: 2, flap: 6.5, fog: false, opacity: 0.8 });
+  drift(lot, { n: 20, tex: dotTex(), cols: [0xfff2c0, 0xffe090, 0xffffff], size: [0.2, 0.42], x: [-22, 16], y: [0.4, 8], far: [6, 110], ride: 1, wind: 2.4, bob: 0.6, blink: 2.2, opacity: 0.9 });
+  drift(lot, { n: 3, tex: birdTex(), cols: [0x2a3344], size: [5, 8], tall: 0.5, x: [-160, 160], y: [50, 100], far: [340, 420], ride: 0, wind: -3, bob: 2, flap: 6.5, fog: false, opacity: 0.8 });
   const rest = words(['REST AREA', 'CLEAN-ISH WASHROOMS'], '#2f7a4c', '#fbf8f0');
   return () => arrivalBoard(lot, board, rest);
 }
@@ -275,9 +283,9 @@ async function storm(lot: Lot) {
     if (k % 2 === 1) { lot.put(cabin, u0 + 20, 23.5, -0.62); lot.glow(win, u0 + 17.5, 19, 2.6, 6); }
     if (k % 2 === 0) { lot.put(rocks, u0 + 50, 12.5, k, 1); lot.put(snag, u0 + 44, -22, k * 2, 1); lot.put(warn, u0 + 22, 8.2, 0.1); for (let i = 0; i < 4; i++) lot.put(guard, u0 + 26 + i * 5.2, 7.4, L); }
     else { lot.put(rocks, u0 + 12, -18.5, k, 0.8); for (let i = 0; i < 4; i++) lot.put(guard, u0 + 44 + i * 5.2, -15.4, L); }
-    const p = lot.put(pole, u0 + 33, -17, k); p.m.multiply(M1.makeRotationZ(0.07));
+    if (k === 1 || k === 3) { const p = lot.put(pole, u0 + 33, -17, k); p.m.multiply(M1.makeRotationZ(0.07)); }
   }
-  drift(lot, { n: 28, tex: leafTex(), cols: [0x2e4a32, 0x4a3a26, 0x3a5a3a, 0x5a4a2a], size: [0.45, 0.9], tall: 0.6, x: [-22, 16], y: [0.2, 7], far: [6, 100], ride: 1, wind: -9, bob: 1.2, spin: 5 });
+  drift(lot, { n: 16, tex: leafTex(), cols: [0x2e4a32, 0x4a3a26, 0x3a5a3a, 0x5a4a2a], size: [0.45, 0.9], tall: 0.6, x: [-22, 16], y: [0.2, 7], far: [6, 100], ride: 1, wind: -9, bob: 1.2, spin: 5 });
   drift(lot, { n: 5, tex: blobTex(), cols: [0x8aa394], size: [60, 95], tall: 0.16, x: [-60, 60], y: [2.5, 7], far: [40, 200], ride: 0.5, wind: -1.5, bob: 0.6, opacity: 0.2, fog: false });
   const motel = words(['MOTEL', 'POOL-SHAPED AREA'], '#1c1830', '#ff6a8a');
   return () => arrivalBoard(lot, board, motel);

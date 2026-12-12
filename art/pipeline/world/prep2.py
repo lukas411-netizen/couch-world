@@ -94,7 +94,7 @@ def town():
         wear -= 0.06 * np.exp(-((rx - lane) / 0.5) ** 2)
     img[:, m] = road[:, m] * wear[None, :, None] * (0.94 + 0.12 * noise(W, H, 160, 3)[:, m])[..., None]
     base = np.clip(img, 0, 255); p = Paint(img)
-    p.rect(-2.5, 4.5, 12, 26, (20, 20, 24, 55)); cracks(p, rng, 8, -13, 5)
+    cracks(p, rng, 4, -13, 5, (16, 16, 20, 60))
     curbs(p)
     # the forecourt: slab joints, oil under the pumps; the lots: stalls, a worn arrow
     for xx in np.arange(13.5, 26, 6): p.rect(xx - 0.05, xx + 0.05, 2, 28, (128, 122, 112, 200))
@@ -107,7 +107,7 @@ def town():
     # the road paint: a double yellow, white edges, a crosswalk, a manhole
     p.rect(-4.32, -4.08, 0, 64, (238, 184, 40, 255)); p.rect(-3.92, -3.68, 0, 64, (238, 184, 40, 255))
     p.rect(5.2, 5.4, 0, 64, (236, 232, 222, 240)); p.rect(-13.4, -13.2, 0, 64, (236, 232, 222, 240))
-    for xx in np.arange(-13, 5.6, 1.6): p.rect(xx, xx + 0.9, 30.2, 33.2, (238, 234, 224, 245))
+    # (no crosswalk: one in every tile came round too often. Luke, 2026-12-12)
     manhole(p, 1.2, 47); p.rect(5.2, 6.0, 20, 22, (26, 26, 30, 255))
     for k in range(6): p.rect(5.2, 6.0, 20.1 + k * 0.32, 20.25 + k * 0.32, (70, 70, 76, 255))
     arr = p.arr(); paint = col(-13.5, 5.5)
@@ -117,15 +117,12 @@ def town():
     def sh(oval, poly):
         long = lambda x, a, w, L, v=255: poly([(x - w, a + w * 0.4), (x + w, a - w * 0.4), (x + w - L, a - w * 0.4 - L * 0.42), (x - w - L, a + w * 0.4 - L * 0.42)], v)
         def cast(x, a, wx, wa, L, v=225): d_ = L * 0.42; poly([(x + wx, a + wa), (x + wx, a - wa), (x + wx - L, a - wa - d_), (x - wx - L, a - wa - d_), (x - wx - L, a + wa - d_), (x - wx, a + wa)], v)
-        for a in (4, 36): long(7.6, a, 0.28, 26); oval(7.6, a, 0.8, 0.8)                       # the street lamps
-        for a in (8, 40): long(-16, a, 0.32, 24); oval(-16, a, 0.8, 0.8)                       # the poles
+        # (the street lamps and poles differ from tile to tile now, so they carry their own shadows and light: roadart.ts town())
         cast(19.5, 15, 6.5, 5.5, 11); cast(-28, 46, 6, 5, 9); cast(20, 53, 5, 4.5, 9, 215)    # the big buildings
-        cast(15.8, 36.5, 3.2, 0.5, 12, 200);   # the billboard, the motel sign, the pickup
     s1 = mask(sh).filter(ImageFilter.GaussianBlur(7)); s = np.asarray(s1).astype(np.float32)[..., None] / 255
     arr = np.asarray(im).astype(np.float32) * (1 - s * np.array([0.5, 0.47, 0.32], np.float32))
     # and the lamps are already on: a warm pool under each
     def pool(oval, poly):
-        for a in (4, 36): oval(5.4, a, 5.5, 5.5)
         oval(14.5, 14.5, 7, 8, 200); oval(-24.5, 46, 5, 9, 150); oval(16, 53, 4, 7, 150)       # under the canopy, in front of the windows
     g = np.asarray(mask(pool).filter(ImageFilter.GaussianBlur(70))).astype(np.float32)[..., None] / 255
     arr = arr * (1 + g * np.array([0.3, 0.2, 0.04], np.float32)) + g * np.array([16, 9, 0], np.float32)
@@ -158,7 +155,7 @@ def farm():
     for e in (6, -14):                          # gravel creeps onto the edge of the tar
         k = np.clip(1 - np.abs(xs - e) / 0.7, 0, 1) * 0.6; kk = (k[None, :] * (noise(W, H, 5, 9) > 0.45))[..., None]; img[:] = img * (1 - kk) + grv * kk
     base = np.clip(img, 0, 255); p = Paint(img)
-    cracks(p, rng, 7, -13, 5, (20, 20, 22, 110), 3)                    # tar snakes
+    cracks(p, rng, 4, -13, 5, (20, 20, 22, 70), 3)                    # tar snakes
     for a0 in range(0, 64, 4): p.rect(-13.7, 5.7, a0, a0 + 0.07, (30, 30, 34, 60))   # the joints between pours
     p.rect(5.1, 5.38, 0, 64, (244, 242, 236, 245)); p.rect(-13.38, -13.1, 0, 64, (244, 242, 236, 245))
     for a in range(0, 64, 16): p.rect(-4.2, -3.8, a, a + 6.5, (246, 196, 44, 255))
@@ -173,7 +170,7 @@ def farm():
     im = im.filter(ImageFilter.GaussianBlur(0.6))
     # noon: short shadows, almost straight down
     def sh(oval, poly):
-        oval(-17.4, 30, 0.9, 0.8, 200); oval(-17.4, 62, 0.9, 0.8, 200)        # the poles (everything else comes and goes, so it carries its own shadow)
+        pass                                                                  # everything comes and goes from tile to tile, so it carries its own shadow
     s = np.asarray(mask(sh).filter(ImageFilter.GaussianBlur(11))).astype(np.float32)[..., None] / 255
     arr = np.asarray(im).astype(np.float32) * (1 - s * np.array([0.5, 0.45, 0.3], np.float32))
     save('street2.jpg', Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))); sky(2)
@@ -195,7 +192,7 @@ def storm():
     for lane in (-9, 1): sheen += 0.5 * np.exp(-((rx - lane) / 2.6) ** 2)          # where the tyres have polished it the wet road shines
     img[:, m] = road[:, m] * (0.86 + 0.3 * noise(W, H, 180, 3)[:, m])[..., None] * sheen[None, :, None] ** 0.6
     base = np.clip(img, 0, 255); p = Paint(img)
-    cracks(p, rng, 9, -13, 5, (6, 8, 10, 140), 3)
+    cracks(p, rng, 5, -13, 5, (6, 8, 10, 90), 3)
     p.rect(-4.32, -4.08, 0, 64, (206, 164, 46, 255)); p.rect(-3.92, -3.68, 0, 64, (206, 164, 46, 255))
     p.rect(5.1, 5.36, 0, 64, (206, 210, 208, 240)); p.rect(-13.36, -13.1, 0, 64, (206, 210, 208, 240))
     arr = worn(p.arr(), base, col(-13.5, 5.5), 5, 0.72)
