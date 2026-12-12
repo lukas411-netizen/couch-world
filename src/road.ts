@@ -1278,7 +1278,7 @@ export class RoadTrip {
     if (this.smooshT >= 0) this.smooshT += dt;
     const playing = this.phase === 'hang' || this.phase === 'jump' || this.phase === 'fall';
     if (playing) { this.time += dt; this.spawnStep(dt); this.chatStep(dt); if (this.joe > 0) { this.joe -= dt; this.joeDraw(); if (this.joe <= 0) { this.joe = 0; this.host.audio.tone('sine', 660, 330, 0.3, 0.12); this.say('Wearing off.', 1); } if (Math.floor(this.joe) !== Math.floor(this.joe + dt)) this.goalText(); } }
-    this.worldStep(dt); this.wiperStep(dt, playing); this.swerveStep(dt, playing); this.hailStep(dt, playing); this.sprStep(dt, playing);
+    this.worldStep(dt); this.sqStep(dt); this.wiperStep(dt, playing); this.swerveStep(dt, playing); this.hailStep(dt, playing); this.sprStep(dt, playing);
     // everything on the glass slides down
     for (let i = this.things.length - 1; i >= 0; i--) {
       const k = this.things[i]; if (this.phase !== 'ready') k.y -= k.v * dt;
@@ -1914,6 +1914,19 @@ export class RoadTrip {
     const name = LEVELS[this.lv].tool!; if (!this.save.tools.includes(name)) this.save.tools.push(name); store(this.save);
     this.banner('NEW TOOL · ' + name, 'SPLATS HOLD NOW', 2.4); this.host.audio.magic(); this.host.vibrate(80); this.hitStop = 0.25; this.camPunch = 2;
     this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on');
+    this.sqSwipe = 0;   // and right away one big swipe takes every splat off the glass (Luke 2026-12-12)
+  }
+  private sqSwipe = -1; private sqM: THREE.Mesh | null = null;
+  /** the squeegee's first job: a blade the width of the glass sweeps top to bottom, and every splat it passes squeaks off */
+  private sqStep(dt: number) {
+    if (this.sqSwipe < 0) { if (this.sqM) this.sqM.visible = false; return; }
+    const T = 0.75; this.sqSwipe += dt; const u = Math.min(1, this.sqSwipe / T), e = u * u * (3 - 2 * u), top = this.gh + 1, bot = -this.gh + this.dashH - 0.5, y = top + (bot - top) * e;
+    if (!this.sqM) { const c = document.createElement('canvas'); c.width = 512; c.height = 64; const g = c.getContext('2d')!; const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, '#2a2745'); gr.addColorStop(0.45, '#4a4870'); gr.addColorStop(0.55, '#14122a'); gr.addColorStop(1, '#14122a'); g.fillStyle = '#14122a'; g.fillRect(0, 6, 512, 34); g.fillStyle = gr; g.fillRect(4, 9, 504, 28); g.fillStyle = '#ffd23c'; g.fillRect(0, 40, 512, 18); g.fillStyle = 'rgba(255,255,255,.45)'; g.fillRect(14, 14, 484, 5); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+      this.sqM = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false })); this.sqM.renderOrder = 8; this.scene.add(this.sqM); }
+    const m = this.sqM; m.visible = true; m.scale.set(this.gw * 2.1, this.gw * 2.1 / 8, 1); m.position.set(0, y, GZ + 0.1); m.rotation.z = Math.sin(u * 6) * 0.03;
+    for (const k of this.things) if (k.kind === 'tox' && this.live(k) && k.y > y - 0.2) { k.pop = 0; this.host.audio.rubberSqueak(0.5 + Math.random() * 0.4); this.addMark('smear', k.x, y); }
+    if (Math.floor(this.sqSwipe * 14) !== Math.floor((this.sqSwipe - dt) * 14)) this.addMark('smear', (Math.random() - 0.5) * this.gw * 1.6, y + 0.2);
+    if (u >= 1) { this.sqSwipe = -1; m.visible = false; this.host.audio.tone('triangle', 660, 990, 0.2, 0.12); }
   }
   private pickSecret() {
     const name = LEVELS[this.lv].secret!; if (!this.save.secrets.includes(name)) this.save.secrets.push(name); store(this.save);
@@ -2308,7 +2321,7 @@ export class RoadTrip {
   private sy = { gold: 0, goldOut: 0, lost: false, best: 0, stars: 0, spr: { phase: 'rest' as 'rest' | 'warn' | 'go', t: 0, next: 13, dir: -1, said: false, cue: false }, boss: null as Thing | null, bossPh: 'none' as 'none' | 'shadow' | 'on' | 'leave' | 'dead', bossT: 0, bossHp: 3, tx: 0, ty: 0, launched: false, big: 0, lit: 0, had: 0, hailHit: false, cupOut: false, hotSaid: false, blewSaid: false, popSaid: false, puffSaid: false };
   private sprM: THREE.Mesh | null = null; private shadowM: THREE.Mesh | null = null; private shadowR: THREE.Mesh | null = null; private glowT: THREE.Texture | null = null;
   private storyReset() {
-    this.pw = 0; this.pwr = null; this.diveA = 0; this.pq = []; this.pwN = 0; this.pwDraw(); this.el.classList.remove('bam');
+    this.sqSwipe = -1; this.pw = 0; this.pwr = null; this.diveA = 0; this.pq = []; this.pwN = 0; this.pwDraw(); this.el.classList.remove('bam');
     const s = this.sy; s.gold = 0; s.goldOut = 0; s.lost = false; s.best = 0; s.stars = 0; s.big = 0; s.lit = 0; s.had = 0; s.hailHit = false; s.cupOut = false; this.joe = 0; s.hotSaid = false; s.blewSaid = false; s.popSaid = false; s.puffSaid = false; this.bq = []; this.popN = 0; this.puffNext = 0; this.run = 0; s.spr.phase = 'rest'; s.spr.t = 0; s.spr.next = 13; s.boss = null; s.bossPh = 'none'; s.bossT = 0; s.bossHp = 3; s.launched = false;
     if (this.sprM) this.sprM.visible = false; if (this.shadowM) this.shadowM.visible = false; if (this.shadowR) this.shadowR.visible = false;
     if (this.stopSign) { this.world.remove(this.stopSign); this.stopSign = null; }
