@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import type { CastHero } from './cast';
 import type { Audio } from './audio';
 import { ID, ID0, LAND, heart, cysts, splatTex, GOO_UNI, GOO_V, GOO_FU, GOO_COL, GOO_EM, GOO_WET, type BugId } from './bugfx';
+import { Fx } from './vfx';
 import { makeCup, HANG, SLAM, PUSH, FLY, STAB, canvasTex, ringTex, fogTex, type Ov } from './plunge';
 
 export interface RoadHost {
@@ -865,8 +866,9 @@ const CSS6 = `
 #rd .cele.on .ry, #rd .cele.on .gl { animation:rdRays 22s linear infinite, rdRayIn .6s cubic-bezier(.2,1.3,.4,1) backwards; }
 @keyframes rdRays { to { transform:rotate(360deg); } }
 @keyframes rdRayIn { from { transform:scale(.2); opacity:0; } }
-#rd .cele .cf i { position:absolute; top:-20px; border-radius:2px; box-shadow:0 0 0 1px rgba(20,18,42,.35); animation:rdConf 3s cubic-bezier(.3,.6,.6,1) backwards; }
-@keyframes rdConf { from { transform:translate(0,0) rotate(0); opacity:1; } 85% { opacity:1; } to { transform:translate(var(--sx),105vh) rotate(var(--r)); opacity:0; } }
+#rd .cele .cf { perspective:600px; }
+#rd .cele .cf i { position:absolute; top:-20px; border-radius:2px; background-image:linear-gradient(135deg,rgba(255,255,255,.45),rgba(255,255,255,0) 50%,rgba(0,0,0,.18)); animation:rdFall 3s cubic-bezier(.3,.6,.6,1) backwards; }
+@keyframes rdFall { from { transform:translate(0,0) rotate(0) rotateX(0); opacity:1; } 85% { opacity:1; } to { transform:translate(var(--sx),105vh) rotate(var(--r)) rotateX(var(--fx)); opacity:0; } }
 #rd .over.win .stars { gap:2px; margin:6px 0 6px; }
 #rd .over.win .stars b { font-size:58px; color:#e6dcc6; -webkit-text-stroke:3px #c9bea6; paint-order:stroke; }
 #rd .over.win .stars b:nth-child(2) { font-size:70px; transform:translateY(-8px); }
@@ -962,6 +964,7 @@ export class RoadTrip {
   private art: Street | null = null; private arts: (Street | undefined)[] = []; private artP: (Promise<void> | undefined)[] = []; private artOn = false; private odo = 0; private oldRoad!: THREE.Mesh; private hills!: THREE.Mesh; ready: Promise<void>;
   things: Thing[] = []; private marks: Mark[] = [];
   private wideT: THREE.Texture[] = []; private smallT: THREE.Texture[] = [];
+  private fx!: Fx;   // every particle on the glass (vfx.ts): two draw calls for all of them
   private ringT = ringTex(); private fogT = fogTex();
   private el: HTMLElement; private ui: Record<string, HTMLElement> = {};
   private phase: Phase = 'out'; private t = 0; private acc = 0; private time = 0;
@@ -1039,7 +1042,7 @@ export class RoadTrip {
     this.fan = new THREE.Mesh(new THREE.CircleGeometry(1, 40, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0xffe14a, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); this.fan.renderOrder = 3; this.scene.add(this.fan);
     this.dash = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: dashTex(), transparent: true, depthWrite: false, toneMapped: false })); this.dash.renderOrder = 9; this.scene.add(this.dash);
     this.glass = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glassArt(), transparent: true, depthWrite: false, toneMapped: false })); this.glass.position.z = GZ; this.glass.renderOrder = 5; this.scene.add(this.glass);
-    this.scene.add(this.layer); this.ghost.renderOrder = 7; this.ghost.visible = false; this.scene.add(this.ghost);
+    this.scene.add(this.layer); this.fx = new Fx(this.scene, GZ); this.ghost.renderOrder = 7; this.ghost.visible = false; this.scene.add(this.ghost);
     this.handle = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1, 12), mat(0xc4945c, 0.6));
     this.scene.add(this.cup, this.handle, this.hold);
     this.gaugeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false });
@@ -1094,7 +1097,7 @@ export class RoadTrip {
   }
   private reset() {
     for (const k of this.things) { this.layer.remove(k.m); if (k.tongue) this.layer.remove(k.tongue); if (k.sh) this.layer.remove(k.sh); } this.things = [];
-    for (const k of this.marks) this.layer.remove(k.m); this.marks = [];
+    for (const k of this.marks) this.layer.remove(k.m); this.marks = []; this.fx?.clear();
     this.ax = LEVELS[this.lv].story ? -0.9 : 0; this.ay = -0.55; this.th = -0.3; this.w = 0; this.grip = 0; this.z = 0; this.vy = 0; this.vx = 0; this.tilt = 0;
     this.wp.phase = 'rest'; this.wp.dir = 1; this.wp.ang = 0.07; this.wp.next = 8; this.wp.t = 0;
     this.ui.warn?.classList.remove('on'); if (this.ui.fx) this.ui.fx.innerHTML = ''; this.barGot = 0; this.hush = 0; this.tipT = 0; this.pend = null; this.ui.vig?.classList.remove('on', 'hi'); this.ui.guide?.classList.remove('on'); this.ui.toast?.classList.remove('on');
@@ -1215,7 +1218,7 @@ export class RoadTrip {
       const bs = LEVELS[this.lv].boss, story = !!bs, bossOn = story && this.sy.bossPh !== 'none';
       if (!bug.boss) bug.pop = 0; this.chain++; this.score++;
       if (bug.kind === 'small' && !bug.boss) { if (!bossOn) this.got++; this.addBugCoin(bug.x, bug.y, bug.gold ? 5 : 1); this.pwAdd(); }
-      if (bug.gold) { this.sy.gold++; if (!bossOn) this.got++; this.starCheck(); this.host.audio.magic(); this.stars(bug.x, bug.y); this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); this.say(['Shiny.', 'That one’s going in the glovebox.', ''][Math.min(2, this.sy.gold - 1)], 1.6); }
+      if (bug.gold) { this.sy.gold++; if (!bossOn) this.got++; this.starCheck(); this.host.audio.magic(); this.fx.pickup(bug.x, bug.y, 0xffd23c); this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); this.say(['Shiny.', 'That one’s going in the glovebox.', ''][Math.min(2, this.sy.gold - 1)], 1.6); }
       if (bs && !bossOn) this.got = Math.min(this.got, LEVELS[this.lv].need - bs.hp);
       if (bug.kind === 'small') this.pop(bug.x, bug.y + 0.5, bug.gold ? `GOLD ${Math.min(3, this.sy.gold)}/3` : bug.boss ? 'OOF!' : this.chain >= 2 ? 'x' + this.chain : '+1', bug.gold ? 'g' : this.chain >= 2 ? 'c' : '');
       if (bug.kind === 'tox') { this.host.audio.rubberSqueak(1); }
@@ -1403,6 +1406,8 @@ export class RoadTrip {
       case 'over': if (this.result === 'win') this.swing(dt, 0.6); if (this.t > 0.45) (this.ui.over.querySelector('.t') as HTMLElement).classList.add('on'); break;
     }
     this.markStep(dt); this.starStep(dt);
+    if (LEVELS[this.lv].hail && this.phase !== 'over') this.fx.weather(dt, this.gw, this.gh, -this.gh + this.dashH + 1, this.phase !== 'ready');
+    this.fx.step(dt);
   }
   /** the car swerves: a warning, then everything is thrown to one side. Hanging on costs grip fast */
   private sw = { phase: 'rest' as 'rest' | 'warn' | 'go', t: 0, dir: 1, next: 13 };
@@ -1497,9 +1502,7 @@ export class RoadTrip {
   }
   /** what was inside comes out */
   private guts(x: number, y: number, col: number, n = 16) {
-    this.pow(x, y, col, n);
-    for (let i = 0; i < Math.min(4, 1 + n / 8); i++) { const a = Math.random() * 6.283, d = 1.0 + Math.random() * 0.9; this.drip(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.8, col, 0.15 + Math.random() * 0.3, 0.045 + Math.random() * 0.035); }   // flung drops land on the glass and run
-    for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = 3 + Math.random() * 6, r = 0.06 + Math.random() * 0.11, m = new THREE.Mesh(this.gutG ??= new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: this.dropTex(i % 5 === 4 ? 0xffffff : col), transparent: true, depthWrite: false, depthTest: false, toneMapped: false })); m.scale.set(r, r, 1); m.position.set(x + Math.cos(a) * 0.2, y + Math.sin(a) * 0.2, GZ + 0.4); m.renderOrder = 8; this.layer.add(m); this.starsL.push({ m, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 2.5, t: 0, drop: r }); }
+    this.fx.burst(x, y, col, THREE.MathUtils.clamp(0.55 + n / 32, 0.75, 1.9));   // vfx.ts: core, ring, thrown goo (some sticks and runs), mist
   }
   private dropT: Record<number, THREE.Texture> = {};
   /** one wet drop of what was inside: thick, shiny, a bright spot where the light hits it */
@@ -1528,7 +1531,7 @@ export class RoadTrip {
   private sq() { return this.save.tools.includes('SQUEEGEE'); }
   /** it hits the glass */
   private splat(k: Thing) {
-    this.addMark('wave', k.x, k.y); this.shake = Math.max(this.shake, k.kind === 'tox' ? 0.12 : 0.06);
+    this.addMark('wave', k.x, k.y); this.fx.thump(k.x, k.y, k.col ?? (k.sp ? SPGOO[k.sp] : GOO[0]), k.kind === 'tox' ? 1.4 : k.boss !== undefined ? 2 : 0.9); this.shake = Math.max(this.shake, k.kind === 'tox' ? 0.12 : 0.06);
     if (k.kind === 'tox') { this.host.audio.smoosh(); this.host.audio.tone('sawtooth', 120, 60, 0.18, 0.1); } else { this.host.audio.tone('square', 190, 80, 0.05, 0.09); this.host.audio.tone('sine', 520, 160, 0.07, 0.1); }
     this.host.vibrate(k.kind === 'tox' ? 20 : 8);
   }
@@ -1870,7 +1873,7 @@ export class RoadTrip {
     this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on');
     this.el.classList.remove('bam'); void this.el.offsetWidth; this.el.classList.add('bam');
     this.host.audio.tone('sine', 150, 26, 1.0, 1); this.host.audio.tone('square', 95, 38, 0.22, 0.35); this.host.audio.pop(); this.host.audio.plungeOn(1); this.host.audio.thonk(); this.host.vibrate(160);
-    this.pow(p.cx, p.cy, 0xffe14a, 9); for (let i = 0; i < 5; i++) this.addMark('wave', p.cx + (i - 2) * 0.5, p.cy + (i % 2 ? 0.4 : -0.3));
+    this.fx.blast(p.cx, p.cy); for (let i = 0; i < 5; i++) this.addMark('wave', p.cx + (i - 2) * 0.5, p.cy + (i % 2 ? 0.4 : -0.3));
     this.pwN = 0;
     for (const k of this.things) { if (k.kind !== 'small' && k.kind !== 'tox') continue; if (k.pop !== undefined || !this.live(k) || this.bq.some((q) => q.k === k)) continue; this.pq.push({ k, t: 0.05 + Math.hypot(k.x - p.cx, k.y - p.cy) * 0.045 }); }
     this.pop(0, p.cy + 2.6, 'POWER PLUNGE!', 'g');
@@ -1942,8 +1945,7 @@ export class RoadTrip {
   /** little stars knocked out of it */
   private starT: THREE.Texture | null = null; private starsL: { m: THREE.Mesh; vx: number; vy: number; t: number; drop?: number }[] = [];
   private stars(x: number, y: number) {
-    this.starT ??= canvasTex(64, 64, (g) => { g.clearRect(0, 0, 64, 64); g.fillStyle = '#ffe14a'; g.strokeStyle = '#14122a'; g.lineWidth = 4; g.lineJoin = 'round'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 - 1.57, r = i % 2 ? 12 : 28; g.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r); } g.closePath(); g.stroke(); g.fill(); });
-    for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + Math.random(), m = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), new THREE.MeshBasicMaterial({ map: this.starT, transparent: true, depthWrite: false, depthTest: false, toneMapped: false })); m.position.set(x, y, GZ + 0.5); m.renderOrder = 8; this.layer.add(m); this.starsL.push({ m, vx: Math.cos(a) * 5, vy: Math.sin(a) * 5 + 2, t: 0 }); }
+    this.fx.twinkles(x, y);   // soft sparkles, no outlined cartoon stars
   }
   private starStep(dt: number) {
     for (let i = this.starsL.length - 1; i >= 0; i--) { const s = this.starsL[i]; s.t += dt; s.vy -= 14 * dt; s.m.position.x += s.vx * dt; s.m.position.y += s.vy * dt; if (s.drop) { const v = Math.hypot(s.vx, s.vy); s.m.rotation.z = Math.atan2(s.vy, s.vx); s.m.scale.set(s.drop * (1 + v * 0.07), s.drop * (1 - Math.min(0.35, v * 0.025)), 1); (s.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, Math.min(1, (0.6 - s.t) / 0.2)); } else { s.m.rotation.z += dt * 9; (s.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - s.t / 0.6); } if (s.t > 0.6) { this.layer.remove(s.m); this.starsL.splice(i, 1); } }
@@ -2071,13 +2073,13 @@ export class RoadTrip {
     this.host.audio.magic(); if (!this.teach('coffee', x, this.gh - 2.2, false)) this.pop(x, this.gh - 1.6, 'COFFEE!', 'g');
   }
   private drink() {
-    this.joe = 8; this.notes.add('coffee'); this.grip = 0; this.gripMax = GRIP;
+    this.fx.pickup(this.ax, this.ay, 0xd9934a); this.joe = 8; this.notes.add('coffee'); this.grip = 0; this.gripMax = GRIP;
     this.host.audio.slurp(1.2); this.host.audio.magic(); this.host.vibrate(60); this.hitStop = 0.18; this.camPunch = 2;
     this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); if (!this.beat('coffee')) this.say('Coffee.', 1.2); this.goalText();
   }
   private pickTool() {
     const name = LEVELS[this.lv].tool!; if (!this.save.tools.includes(name)) this.save.tools.push(name); store(this.save);
-    this.banner('NEW TOOL · ' + name, 'SPLATS HOLD NOW', 2.4); this.host.audio.magic(); this.host.vibrate(80); this.hitStop = 0.25; this.camPunch = 2;
+    this.fx.pickup(this.ax, this.ay, 0x7fd0ff); this.banner('NEW TOOL · ' + name, 'SPLATS HOLD NOW', 2.4); this.host.audio.magic(); this.host.vibrate(80); this.hitStop = 0.25; this.camPunch = 2;
     this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on');
     this.sqSwipe = 0;   // and right away one big swipe takes every splat off the glass (Luke 2026-12-12)
   }
@@ -2095,7 +2097,7 @@ export class RoadTrip {
   }
   private pickSecret() {
     const name = LEVELS[this.lv].secret!; if (!this.save.secrets.includes(name)) this.save.secrets.push(name); store(this.save);
-    this.banner('SECRET DETOUR', name, 2.2); this.host.audio.magic(); this.host.vibrate(80); this.hitStop = 0.2;
+    this.fx.pickup(this.ax, this.ay, 0x9fe870); this.banner('SECRET DETOUR', name, 2.2); this.host.audio.magic(); this.host.vibrate(80); this.hitStop = 0.2;
   }
   private addSpecial(kind: 'tool' | 'sign') {
     const v = LEVELS[this.lv];
@@ -2117,7 +2119,8 @@ export class RoadTrip {
     store(this.save);
     for (const k of this.things) if (k.kind !== 'wide' && k.pop === undefined) k.pop = 0;
     this.host.audio.magic(); this.host.vibrate(60);
-    { let h = ''; const cs = ['#c8352f', '#ffd23c', '#2f8a4f', '#fbf8f0', '#3f8fd9']; for (let i = 0; i < 36; i++) { const a = Math.random() * 6.28, d = 160 + Math.random() * 260; h += `<i style="background:${cs[i % 5]};--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d + 260}px;--r:${Math.random() * 900 - 450}deg;animation-delay:${Math.random() * 0.15}s"></i>`; } this.ui.fx.innerHTML = h; }
+    this.fx.confetti(this.ax, this.ay, 40, 11); this.fx.confetti(-this.gw, -this.gh + this.dashH + 1.2, 36, 22, 1, -1); this.fx.confetti(this.gw, -this.gh + this.dashH + 1.2, 36, 22, 1, 1); this.fx.pickup(this.ax, this.ay, 0xffd23c);
+    if (0) { let h = ''; const cs = ['#c8352f', '#ffd23c', '#2f8a4f', '#fbf8f0', '#3f8fd9']; for (let i = 0; i < 36; i++) { const a = Math.random() * 6.28, d = 160 + Math.random() * 260; h += `<i style="background:${cs[i % 5]};--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d + 260}px;--r:${Math.random() * 900 - 450}deg;animation-delay:${Math.random() * 0.15}s"></i>`; } this.ui.fx.innerHTML = h; }
     this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); this.shake = 0.4; this.ui.warn.classList.remove('on');
     this.wp.phase = 'rest'; this.gripMax = 1e9;
     { const lv = this.lv; setTimeout(() => { if (this.active && this.result === 'win' && this.lv === lv && this.phase !== 'over') this.end(); }, 1500); }   // the slow-motion plunge lands, then the card
@@ -2444,6 +2447,7 @@ export class RoadTrip {
       const u = Math.min(1, w.t / 0.75), e = u * u * (3 - 2 * u), a0 = w.dir > 0 ? 0.07 : Math.PI - 0.07, a1 = w.dir > 0 ? Math.PI - 0.07 : 0.07;
       w.ang = a0 + (a1 - a0) * e;
       const p = this.pivot(), bx = Math.cos(w.ang), by = Math.sin(w.ang);
+      if (u > 0.04 && u < 0.97) this.fx.wiperSpray(p.x, p.y, bx, by, w.len, w.dir > 0 ? 1 : -1, dt);
       const dist = (px: number, py: number) => { const t = THREE.MathUtils.clamp((px - p.x) * bx + (py - p.y) * by, 0, w.len); return Math.hypot(px - p.x - bx * t, py - p.y - by * t); };
       // it clears the glass: anything it reaches is thrown off sideways
       for (const k of this.things) if ((k.kind === 'wide' || (k.kind === 'tox' && this.live(k))) && !k.fling && dist(k.x, k.y) < 0.8) { k.fling = (w.dir > 0 ? -1 : 1) * 16; }
@@ -2505,8 +2509,7 @@ export class RoadTrip {
     this.ui.pops.appendChild(e); setTimeout(() => e.remove(), 800);
   }
   private twinkle(x: number, y: number) {
-    if (!this.starT) { this.stars(x, y); return; }
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), new THREE.MeshBasicMaterial({ map: this.starT, transparent: true, depthWrite: false, depthTest: false, toneMapped: false })); m.position.set(x, y, GZ + 0.5); m.renderOrder = 8; this.layer.add(m); this.starsL.push({ m, vx: (Math.random() - 0.5) * 1.5, vy: 2.5, t: 0 });
+    this.fx.twinkles(x, y, 3);
   }
   /** the first screen shows a thumb flicking toward the bug */
   private tutOn = false;
@@ -2639,6 +2642,7 @@ export class RoadTrip {
   private crackT: THREE.Texture | null = null;
   private hailClear() { for (const d of this.hl.dots) { this.layer.remove(d.m); this.layer.remove(d.ring); this.layer.remove(d.st); } this.hl.dots = []; }
   /** red dots go down all over the glass. One gap is always big enough for him, and it is never where he is now */
+  private iceM: THREE.MeshStandardMaterial | null = null;
   private hailVolley() {
     const h = this.hl, fin = h.fin === 1, pr = Math.min(1, this.got / LEVELS[this.lv].need), n = fin ? 1 : Math.round(4 + 5 * pr), warn = fin ? 2.5 : 1.9 - 0.65 * pr, gw = this.gw, gh = this.gh;
     const cx = this.phase === 'hang' ? this.ax : this.x, cy = this.phase === 'hang' ? this.ay : this.y + L;
@@ -2653,7 +2657,7 @@ export class RoadTrip {
     for (const q of pts) {
       const m = new THREE.Mesh(new THREE.CircleGeometry(q.r, 36), new THREE.MeshBasicMaterial({ color: 0xff2a1c, transparent: true, opacity: 0.4, depthWrite: false, depthTest: false, toneMapped: false })); m.position.set(q.x, q.y, GZ + 0.008); m.renderOrder = 5; m.scale.setScalar(0.01);
       const ring = new THREE.Mesh(new THREE.RingGeometry(q.r * 0.9, q.r, 44), new THREE.MeshBasicMaterial({ color: 0xff5040, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, toneMapped: false })); ring.position.set(q.x, q.y, GZ + 0.009); ring.renderOrder = 5;
-      const st = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3 * q.r / HR, 1), new THREE.MeshBasicMaterial({ color: 0xf2f8ff, toneMapped: false })); st.visible = false;
+      const st = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3 * q.r / HR, 1), this.iceM ??= new THREE.MeshStandardMaterial({ color: 0xe6f2fc, roughness: 0.18, emissive: 0x6d8aa6, emissiveIntensity: 0.45, flatShading: true })); st.visible = false;
       this.layer.add(m, ring, st); h.dots.push({ m, ring, st, x: q.x, y: q.y, r: q.r, at: warn + (fin ? 0 : Math.random() * 0.45) });
     }
     h.phase = 'warn'; h.t = 0; this.host.vibrate(30); if (!fin) this.teach('hail', pts[0].x, pts[0].y);
@@ -2677,7 +2681,7 @@ export class RoadTrip {
       if (!this.crackT) this.crackT = crackTex();
       const cm = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.crackT, transparent: true, depthWrite: false, toneMapped: false })); cm.scale.setScalar(d.r * 2.5); cm.rotation.z = Math.random() * 6.28; cm.position.set(d.x, d.y, GZ + 0.012); cm.renderOrder = 6; this.layer.add(cm); this.marks.push({ m: cm, t: 0, life: 3.5, kind: 'crack' });
       const bigOne = d.r > HR, finD = d.r > 2; if (finD) { this.shake = 0.9; this.hitStop = 0.2; this.camPunch = 2.4; this.host.audio.clunk(); this.host.vibrate(120); for (let i = 0; i < 6; i++) this.stars((Math.random() * 2 - 1) * d.r * 0.6, d.y + (Math.random() * 2 - 1) * d.r * 0.6); }
-      this.guts(d.x, d.y, 0xe8f4ff, bigOne ? 12 : 5);
+      this.fx.ice(d.x, d.y, d.r);
       this.shake = Math.max(this.shake, bigOne ? 0.4 : 0.14); this.host.audio.tone('triangle', 1300 + Math.random() * 700, 260, 0.07, 0.3); this.host.audio.tone('square', 130, 60, 0.05, 0.16); this.host.vibrate(bigOne ? 40 : 12);
       if (bigOne) { this.host.audio.thonk(); this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); }
       // a bug under it is done for (no points for that)
@@ -2734,7 +2738,7 @@ export class RoadTrip {
   /** made the stop (Luke 2026-12-12, the Angry Birds way of showing it): warm rays behind the card, confetti, the stars pop in one at a time with a ding each, and a spare plunger is shown big on its own first */
   private celebrate() {
     const c = this.ui.cele, cf = c.querySelector('.cf') as HTMLElement, cols = ['#ffd23c', '#e8452f', '#3f8fd9', '#7cc23a', '#ff7aa8', '#fbf8f0'];
-    let h = ''; for (let i = 0; i < 46; i++) { const x = Math.random() * 100, d = Math.random() * 0.9, t = 2.2 + Math.random() * 1.6, w = 6 + Math.random() * 7, r = Math.random() * 720 - 360, sx = (Math.random() - 0.5) * 120; h += `<i style="left:${x.toFixed(1)}%;width:${w.toFixed(0)}px;height:${(w * (0.4 + Math.random() * 0.5)).toFixed(0)}px;background:${cols[i % cols.length]};animation-delay:${d.toFixed(2)}s;animation-duration:${t.toFixed(2)}s;--r:${r.toFixed(0)}deg;--sx:${sx.toFixed(0)}px"></i>`; }
+    let h = ''; for (let i = 0; i < 46; i++) { const x = Math.random() * 100, d = Math.random() * 0.9, t = 2.2 + Math.random() * 1.6, w = 6 + Math.random() * 7, r = Math.random() * 720 - 360, sx = (Math.random() - 0.5) * 120; h += `<i style="left:${x.toFixed(1)}%;width:${w.toFixed(0)}px;height:${(w * (0.4 + Math.random() * 0.5)).toFixed(0)}px;background:${cols[i % cols.length]};animation-delay:${d.toFixed(2)}s;animation-duration:${t.toFixed(2)}s;--r:${r.toFixed(0)}deg;--sx:${sx.toFixed(0)}px;--fx:${Math.round((3 + Math.random() * 7) * 360)}deg"></i>`; }
     cf.innerHTML = h; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on');
     const m = this.save.sg[this.lv] || 0; let k = 0; for (let i = 0; i < 3; i++) if (m >> i & 1) { const f = 660 * Math.pow(2, k * 4 / 12); this.host.audio.tone('triangle', f, f * 1.5, 0.18, 0.16, 0.45 + i * 0.32); this.host.audio.tone('sine', f * 2, f * 2, 0.3, 0.06, 0.45 + i * 0.32); k++; }
     this.host.audio.tone('square', 392, 392, 0.1, 0.05, 0.1); this.host.audio.tone('square', 523, 523, 0.1, 0.05, 0.2); this.host.audio.tone('square', 784, 784, 0.25, 0.06, 0.3);
