@@ -10,6 +10,7 @@ import { loadStreet, loadNose, Street, TILE, NOSE, glassArt } from './roadart';
 import * as THREE from 'three';
 import type { CastHero } from './cast';
 import type { Audio } from './audio';
+import { ID, ID0, LAND, heart, cysts, splatTex, GOO_UNI, GOO_V, GOO_FU, GOO_COL, GOO_EM, GOO_WET, type BugId } from './bugfx';
 import { makeCup, HANG, SLAM, PUSH, FLY, STAB, canvasTex, ringTex, fogTex, type Ov } from './plunge';
 
 export interface RoadHost {
@@ -118,7 +119,7 @@ const WHO = ['Doug', 'Linda', 'Gary', 'Stan', 'Pam', 'Rick', 'Walt'];   // Dad k
 // where the eyes [x, y, z, size] and the mouth [x, y, z, half width, half height] are on each sculpt, so the faces can move
 interface FaceLm { eyes: number[][]; mouth: number[] }
 const FACE: Record<string, FaceLm> = {"grub": {"eyes": [[-0.143, 0.277, 0.79, 0.111], [0.233, 0.277, 0.788, 0.111]], "mouth": [0.035, 0.039, 0.817, 0.238, 0.071]}, "moth": {"eyes": [[-0.236, 0.345, 0.382, 0.087], [0.238, 0.384, 0.345, 0.087], [0.009, 0.483, 0.345, 0.071]], "mouth": [0.021, 0.147, 0.455, 0.218, 0.055]}, "fuzz": {"eyes": [[-0.171, 0.606, 0.65, 0.111], [0.137, 0.606, 0.653, 0.111]], "mouth": [-0.021, 0.364, 0.663, 0.297, 0.071]}, "beetle": {"eyes": [[-0.285, 0.741, 0.825, 0.118], [0.286, 0.788, 0.825, 0.118]], "mouth": [-0.009, 0.047, 0.867, 0.394, 0.118]}, "bee3": {"eyes": [[-0.248, 0.282, 0.454, 0.091], [0.229, 0.282, 0.462, 0.091]], "mouth": [-0.011, 0.141, 0.522, 0.114, 0.03]}, "spider3": {"eyes": [[-0.148, 0.016, 0.785, 0.079], [0.066, 0.049, 0.785, 0.079]], "mouth": [-0.099, -0.166, 0.846, 0.148, 0.04]}, "puff": {"eyes": [[-0.011, 0.344, 0.555, 0.209]], "mouth": [0.016, 0.002, 0.499, 0.304, 0.095]}, "spike": {"eyes": [[-0.182, 0.379, 0.775, 0.152], [0.141, 0.379, 0.743, 0.114]], "mouth": [0.008, 0.006, 0.686, 0.361, 0.133]}, "bean": {"eyes": [[-0.216, 0.293, 0.401, 0.106], [0.229, 0.293, 0.401, 0.106]], "mouth": [0.039, -0.038, 0.441, 0.171, 0.038]}, "frog3": {"eyes": [[-0.183, 0.458, 0.221, 0.084], [0.189, 0.458, 0.22, 0.084]], "mouth": [-0.008, 0.329, 0.381, 0.266, 0.038]}};
-interface FaceU { uBlink: { value: THREE.Vector3 }; uBulge: { value: number }; uJaw: { value: number } }
+interface FaceU { uBlink: { value: THREE.Vector3 }; uBulge: { value: number }; uJaw: { value: number }; uBeat: { value: number }; uGT: { value: number }; uGlow: { value: number }; uWet: { value: number }; uLump: { value: number }; uGoo: { value: THREE.Color } }
 const FACE_GLSL = `
 for (int i = 0; i < 3; i++) { vec4 e = uE[i]; if (e.w > 0.0) { vec3 d = transformed - e.xyz; float w = exp(-dot(d.xy, d.xy) / (e.w * e.w)) * smoothstep(-e.w * 2.4, -e.w * 0.5, d.z);
   transformed.y -= d.y * w * 0.94 * uBlink[i]; transformed.xy += d.xy * w * uBulge * 0.5; transformed.z += w * uBulge * e.w * 0.9; } }
@@ -275,6 +276,20 @@ function rimLit(sh: { uniforms: Record<string, THREE.IUniform>; fragmentShader: 
   sh.fragmentShader = 'uniform vec3 uRimC; uniform vec3 uRimD;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'float rimF = pow(1.0 - abs(normalize(normal).z), 4.5);\nfloat rimS = saturate(dot(normalize(normal), uRimD) * 0.5 + 0.5); outgoingLight += uRimC * rimF * (0.12 + 0.88 * rimS * rimS);\n#include <opaque_fragment>');
 }
 /** give everything in `o` that edge light */
+/** where a kind's goo blisters sit: found once by shooting rays at the sculpt from a belly, a shoulder and up the back (each kind always the same, clear of the face) */
+const BOIL_AT: Record<string, number[][]> = { grub: [[0.3, -0.45, 0.85], [0.85, 0.15, 0.4], [-0.6, 0.6, 0.2]], moth: [[-0.3, -0.5, 0.8], [0.75, -0.15, 0.5]], fuzz: [[0.35, -0.4, 0.85], [-0.8, 0.2, 0.5], [0.6, 0.55, 0.3]], beetle: [[-0.35, -0.55, 0.75], [0.85, -0.1, 0.4]], puff: [[0.4, -0.45, 0.8], [-0.75, -0.1, 0.6], [0.55, 0.65, 0.4]], spike: [[-0.35, -0.5, 0.8], [0.7, 0.35, 0.55]], bean: [[0.5, -0.75, 0.45], [-0.9, -0.25, 0.3], [0.75, 0.55, 0.05]], bee3: [[0.3, -0.5, 0.8], [-0.7, 0.0, 0.6]], spider3: [[-0.3, 0.45, 0.85], [0.6, 0.6, 0.5]], frog3: [[0.35, -0.45, 0.8], [-0.6, -0.4, 0.7]] };
+function boilSpots(top: THREE.Object3D, key: string) {
+  const at = BOIL_AT[key]; if (!at) return undefined;
+  top.updateMatrixWorld(true); const rc = new THREE.Raycaster(), out: { p: THREE.Vector3; n: THREE.Vector3; r: number }[] = [];
+  const box = new THREE.Box3().setFromObject(top), c = box.getCenter(new THREE.Vector3()), R = box.getSize(new THREE.Vector3()).length();
+  at.forEach(([x, y, z], i) => {
+    const d = new THREE.Vector3(x, y, z).normalize(); rc.set(c.clone().addScaledVector(d, R), d.clone().negate());
+    const h = rc.intersectObject(top, true)[0]; if (!h || !h.face) return;
+    const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (n.dot(d) < 0) n.negate();
+    out.push({ p: h.point.clone(), n, r: [0.17, 0.13, 0.11][i] ?? 0.11 });
+  });
+  return out;
+}
 function rimAll(o: THREE.Object3D) { o.traverse((m) => { const mm = (m as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (mm && mm.isMeshStandardMaterial && !mm.userData.rim) { mm.userData.rim = 1; mm.onBeforeCompile = rimLit; mm.customProgramCacheKey = () => 'rim'; mm.needsUpdate = true; } }); }
 const WORLDS: World[] = [
   { sky: [[0, '#3f8fd9'], [0.36, '#8ec6ee'], [0.5, '#e9f1e4']], gnd: 0x86b85e, fog: [0xe2ecdd, 70, 240], hemi: [0xf2f7ff, 0x7a7350, 1.35], key: [0xfff1dc, 1.6], road: 0xffffff },          // our street, morning
@@ -897,8 +912,8 @@ const CSS6 = `
 function ensureCss() { if (document.getElementById('roadCss')) return; const st = document.createElement('style'); st.id = 'roadCss'; st.textContent = CSS + CSS2 + CSS3 + CSS5 + CSS6; document.head.appendChild(st); }
 
 type Phase = 'ready' | 'hang' | 'jump' | 'fall' | 'wiped' | 'over' | 'out';
-interface Thing { m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; col?: number; aim?: boolean; thud?: boolean; nw?: number }
-interface Mark { m: THREE.Mesh; t: number; life: number; kind: 'ring' | 'fog' | 'wave' | 'smear' | 'crack' | 'pow'; s?: number }
+interface Thing { m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; id?: BugId; beatP?: number; press?: number; evT?: number; evS?: number; seal?: THREE.Mesh; trailT?: number; boils?: THREE.Mesh[]; ioff?: number[]; fp?: number[]; col?: number; aim?: boolean; thud?: boolean; nw?: number }
+interface Mark { m: THREE.Mesh; t: number; life: number; kind: 'ring' | 'fog' | 'wave' | 'smear' | 'crack' | 'pow' | 'slime' | 'drip'; s?: number }
 
 export class RoadTrip {
   scene = new THREE.Scene();
@@ -1286,7 +1301,12 @@ export class RoadTrip {
       if (k.kind !== 'wide') {
         if (k.pop !== undefined) {   // sucked into the cup
           if (k.sh) { this.layer.remove(k.sh); k.sh = undefined; }
-          k.pop += dt; const u = Math.min(1, k.pop / 0.16); k.m.position.x = k.x; k.m.scale.setScalar((1 - u) * (1 + 0.5 * Math.sin(u * 3.14))); k.m.rotation.z += dt * 20;
+          k.pop += dt; const D = k.body ? 0.2 : 0.16, u = Math.min(1, k.pop / D); k.m.position.x = k.x;
+          if (k.body && k.kind === 'small') {   // it swells up past bursting, shakes, and goes
+            const a = Math.min(1, u / 0.4), sw = u < 0.4 ? 1 + 0.5 * a * a : Math.max(0, 1.5 * (1 - (u - 0.4) / 0.6) ** 2);
+            k.m.scale.set(sw * (1 + 0.08 * Math.sin(k.pop * 120)), sw * (1 - 0.08 * Math.sin(k.pop * 120)), sw); if (k.face) { k.face.uBeat.value = 2.5 * a; k.face.uGlow.value = 2.5 * a; k.face.uBulge.value = 1.4; k.face.uJaw.value = 1.1; }
+            if (k.seal) k.seal.scale.multiplyScalar(1 + dt * 6);
+          } else { k.m.scale.setScalar((1 - u) * (1 + 0.5 * Math.sin(u * 3.14))); k.m.rotation.z += dt * 20; }
           if (u >= 1) { this.layer.remove(k.m); if (k.tongue) this.layer.remove(k.tongue); if (k.tag) k.tag.remove(); this.things.splice(i, 1); continue; }
         } else if (k.fly && k.born < k.fly) {
           // out of the distance, straight at the glass. Its shadow on the glass shows where
@@ -1446,8 +1466,9 @@ export class RoadTrip {
     g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (this.gooT[col] = t);
   }
   /** what was inside comes out */
-  private guts(x: number, y: number, col: number, n = 11) {
+  private guts(x: number, y: number, col: number, n = 16) {
     this.pow(x, y, col, n);
+    for (let i = 0; i < Math.min(4, 1 + n / 8); i++) { const a = Math.random() * 6.283, d = 1.0 + Math.random() * 0.9; this.drip(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.8, col, 0.15 + Math.random() * 0.3, 0.045 + Math.random() * 0.035); }   // flung drops land on the glass and run
     for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = 3 + Math.random() * 6, r = 0.06 + Math.random() * 0.11, m = new THREE.Mesh(this.gutG ??= new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: this.dropTex(i % 5 === 4 ? 0xffffff : col), transparent: true, depthWrite: false, depthTest: false, toneMapped: false })); m.scale.set(r, r, 1); m.position.set(x + Math.cos(a) * 0.2, y + Math.sin(a) * 0.2, GZ + 0.4); m.renderOrder = 8; this.layer.add(m); this.starsL.push({ m, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 2.5, t: 0, drop: r }); }
   }
   private dropT: Record<number, THREE.Texture> = {};
@@ -1455,7 +1476,7 @@ export class RoadTrip {
   private dropTex(col: number) {
     return this.dropT[col] ??= canvasTex(64, 64, (g) => {
       const c = new THREE.Color(col), hex = (k: THREE.Color) => '#' + k.getHexString(), lite = c.clone().lerp(new THREE.Color(0xffffff), 0.4), dark = c.clone().multiplyScalar(0.5);
-      g.clearRect(0, 0, 64, 64); const gr = g.createRadialGradient(26, 24, 3, 32, 32, 29); gr.addColorStop(0, hex(lite)); gr.addColorStop(0.55, hex(c)); gr.addColorStop(1, hex(dark)); g.fillStyle = gr; g.beginPath(); g.arc(32, 32, 29, 0, 6.3); g.fill();
+      g.clearRect(0, 0, 64, 64); const gr = g.createRadialGradient(26, 24, 3, 32, 32, 29); gr.addColorStop(0, hex(lite)); gr.addColorStop(0.6, hex(c)); gr.addColorStop(0.92, hex(c.clone().lerp(dark, 0.5))); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(32, 32, 29, 0, 6.3); g.fill();
       g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.ellipse(22, 20, 8, 5, -0.7, 0, 6.3); g.fill(); g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.arc(41, 44, 3, 0, 6.3); g.fill();
     });
   }
@@ -1463,9 +1484,16 @@ export class RoadTrip {
   private leaveSplat(x: number, y: number, col = GOO[0]) {
     this.guts(x, y, col);
     // a splat about the size of the bug that made it (Luke, 2026-12-12); how close is slippery has not changed
-    const sz = LEVELS[this.lv].story ? 1.55 : 2.0; this.addThing('tox', x, sz, sz, col === GOO[0] ? this.toxT! : this.gooTex(col)); const k = this.things[this.things.length - 1]; k.y = y; k.v = 0; k.born = 0; k.fly = 0; k.m.position.set(x, y, GZ - 0.03); k.m.rotation.z = Math.random() * 6.28; if (Math.random() < 0.5) k.m.scale.x *= -1; k.tm = LEVELS[this.lv].wiper ? 14 : LEVELS[this.lv].story ? 3.5 : 5;
+    const sz = LEVELS[this.lv].story ? 1.55 : 2.0; this.addThing('tox', x, sz * 1.12, sz * 1.12, splatTex(col, Math.floor(Math.random() * 3))); const k = this.things[this.things.length - 1]; k.w = sz * 0.92; k.h = sz * 0.72; k.y = y; k.v = 0; k.born = 0; k.fly = 0; k.m.position.set(x, y, GZ - 0.03);
+    for (let i = Math.random() < 0.5 ? 1 : 2; i > 0; i--) this.drip(x + (Math.random() - 0.5) * sz * 0.35, y - sz * 0.4, col, 0.5 + i * 0.6, 0.065);   // it runs k.tm = LEVELS[this.lv].wiper ? 14 : LEVELS[this.lv].story ? 3.5 : 5;
     let n = 0; for (const t of this.things) if (t.kind === 'tox' && t.pop === undefined) n++;
     if (n > 9) { const o = this.things.find((t) => t.kind === 'tox' && t.pop === undefined); if (o) o.pop = 0; }
+  }
+  /** a drop of goo on the glass that runs down slowly, then thins out */
+  private drip(x: number, y: number, col: number, wait = 0, r = 0.2) {
+    const m = new THREE.Mesh(this.gutG ??= new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: this.dropTex(col), transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+    m.position.set(x, y, GZ - 0.02); m.scale.set(r, r * 1.15, 1); m.renderOrder = 4; this.layer.add(m);
+    this.marks.push({ m, t: -wait, life: 2.6 + Math.random(), kind: 'drip', s: r });
   }
   private sq() { return this.save.tools.includes('SQUEEGEE'); }
   /** it hits the glass */
@@ -1486,7 +1514,7 @@ export class RoadTrip {
       const o = g.scene, b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), h = Math.max(b.max.y - b.min.y, (b.max.x - b.min.x) * 0.8);
       o.position.sub(c); const w = new THREE.Group(); w.add(o); w.scale.setScalar(1.75 / h);
       o.traverse((m) => { const mm = (m as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (mm) { mm.metalness = 0; mm.roughness = 0.75; mm.metalnessMap = null; mm.roughnessMap = null; } }); rimAll(o);
-      const top = new THREE.Group(); top.add(w); if (hit) slot.hit = top; else { slot.calm = top; top.userData.face = FACE[file]; const ci = CRIT.indexOf(file); this.shoot(ci >= 0 ? 'c' + ci : file.replace('3', ''), top); if (ci === 0) this.shoot('g0', top, true); this.paintIcons(); }
+      const top = new THREE.Group(); top.add(w); if (hit) slot.hit = top; else { slot.calm = top; top.userData.face = FACE[file]; top.userData.key = file; top.userData.boils = boilSpots(top, file); const ci = CRIT.indexOf(file); this.shoot(ci >= 0 ? 'c' + ci : file.replace('3', ''), top); if (ci === 0) this.shoot('g0', top, true); this.paintIcons(); }
     }, undefined, () => { /* no such model yet: the flat picture stands in */ }); });
   }
   /** swap the flat picture for a live 3D creature */
@@ -1494,13 +1522,16 @@ export class RoadTrip {
     if (!c || !c.calm) return false;
     (k.m.material as THREE.Material).visible = false; k.body = new THREE.Group(); k.sc = sc;
     const a = c.calm.clone(); a.name = 'calm'; k.body.add(a);
-    const lm = c.calm.userData.face as FaceLm | undefined;
+    { const bx = new THREE.Box3().setFromObject(a), v = bx.getSize(new THREE.Vector3()); k.fp = [Math.min(1, v.x / 2), Math.min(1, v.y / 2)]; }   // how much of the glass it covers
+    const lm = c.calm.userData.face as FaceLm | undefined; const idv = ID[c.calm.userData.key as string] ?? ID0; k.id = idv; k.beatP = Math.random(); k.press = 0;
     if (lm && !gold) {   // this one's own copy of the skin, with eyes and a mouth that move
-      const u = { uE: { value: [0, 1, 2].map((i) => new THREE.Vector4(...(lm.eyes[i] || [0, 0, 0, 0]) as [number, number, number, number])) }, uM: { value: new THREE.Vector3(lm.mouth[0], lm.mouth[1], lm.mouth[2]) }, uMR: { value: new THREE.Vector2(lm.mouth[3], lm.mouth[4]) }, uBlink: { value: new THREE.Vector3() }, uBulge: { value: 0 }, uJaw: { value: 0 } };
-      a.traverse((m) => { const me = m as THREE.Mesh; if (!me.isMesh) return; const mm = (me.material as THREE.Material).clone(); mm.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, u); sh.vertexShader = 'uniform vec4 uE[3]; uniform vec3 uM; uniform vec2 uMR; uniform vec3 uBlink; uniform float uBulge; uniform float uJaw;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + FACE_GLSL); rimLit(sh); }; mm.customProgramCacheKey = () => 'face'; me.material = mm; (k.mats ??= []).push(mm as THREE.MeshStandardMaterial); });
+      const u = { uE: { value: [0, 1, 2].map((i) => new THREE.Vector4(...(lm.eyes[i] || [0, 0, 0, 0]) as [number, number, number, number])) }, uM: { value: new THREE.Vector3(lm.mouth[0], lm.mouth[1], lm.mouth[2]) }, uMR: { value: new THREE.Vector2(lm.mouth[3], lm.mouth[4]) }, uBlink: { value: new THREE.Vector3() }, uBulge: { value: 0 }, uJaw: { value: 0 }, uCy: { value: cysts(Math.floor(Math.random() * 1e5)) }, uBeat: { value: 0 }, uLump: { value: idv.lump }, uGR: { value: 1 }, uGT: { value: Math.random() * 9 }, uGoo: { value: new THREE.Color(k.col ?? GOO[0]) }, uGlow: { value: idv.glow }, uWet: { value: 1 } };
+      a.traverse((m) => { const me = m as THREE.Mesh; if (!me.isMesh) return; const mm = (me.material as THREE.Material).clone(); me.geometry.computeBoundingSphere(); const gr = me.geometry.boundingSphere?.radius || 1; mm.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, u, { uGR: { value: gr } }); sh.vertexShader = 'uniform vec4 uE[3]; uniform vec3 uM; uniform vec2 uMR; uniform vec3 uBlink; uniform float uBulge; uniform float uJaw;\n' + GOO_UNI + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + FACE_GLSL + GOO_V); sh.fragmentShader = GOO_FU + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + GOO_COL).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + GOO_EM).replace('#include <opaque_fragment>', GOO_WET + '#include <opaque_fragment>'); rimLit(sh); }; mm.customProgramCacheKey = () => 'face-goo'; me.material = mm; (k.mats ??= []).push(mm as THREE.MeshStandardMaterial); });
       k.face = u; k.blT = 0.6 + Math.random() * 2.5; k.talkT = 2 + Math.random() * 4;
     } if (c.hit) { const h = c.hit.clone(); h.name = 'hit'; h.visible = false; k.body.add(h); }
-    { const ct = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({ map: this.fogT, color: 0x0c1022, transparent: true, opacity: 0.46, depthWrite: false, toneMapped: false })); ct.name = 'contact'; ct.visible = false; ct.position.z = 0.02; ct.renderOrder = 3; k.m.add(ct); }   // where it touches the glass: a soft dark print, so it sits on it
+    const spots = c.calm.userData.boils as { p: THREE.Vector3; n: THREE.Vector3; r: number }[] | undefined;
+    if (spots && !gold && k.col !== undefined) { const mt = this.boilMat(k.col); k.boils = spots.map((q) => { const m = new THREE.Mesh(this.boilG ??= new THREE.SphereGeometry(1, 18, 12), mt); m.position.copy(q.p).addScaledVector(q.n, -q.r * 0.3); m.scale.setScalar(q.r); m.userData.r = q.r; m.userData.n = q.n; k.body!.add(m); return m; }); }   // goo blisters, fit to burst
+    { const ct = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({ map: this.fogT, color: 0x0c1022, transparent: true, opacity: 0.46, depthWrite: false, toneMapped: false })); ct.name = 'contact'; ct.visible = false; (ct.material as THREE.MeshBasicMaterial).opacity = 0.34; ct.position.z = 0.02; ct.renderOrder = 3; k.m.add(ct); }   // where it touches the glass: a soft dark print, so it sits on it
     if (gold) k.body.traverse((m) => { if ((m as THREE.Mesh).isMesh) (m as THREE.Mesh).material = this.goldM; });
     k.m.add(k.body); k.m.rotation.z = 0; return true;
   }
@@ -1514,7 +1545,8 @@ export class RoadTrip {
       const hailOn = this.hl.phase === 'warn' && this.hl.dots.some((d) => Math.hypot(d.x - k.x, d.y - k.y) < d.r + 0.4), fright = near || hailOn || (k.sp === 'bee' && (k.tm || 0) > 1.8);
       // eyes: a blink every few seconds, crossed winks while dizzy, wide when scared
       k.blT = (k.blT ?? 2) - dt; let bl = 0; if (k.blT < 0.14) bl = Math.sin(Math.max(0, k.blT) / 0.14 * Math.PI); if (k.blT <= 0) k.blT = (Math.random() < 0.25 ? 0.32 : 1.6 + Math.random() * 3.4);
-      if (!flying && t0 > 0.95 && t0 < 2.6) f.uBlink.value.set(Math.max(0, Math.sin(t0 * 11)), Math.max(0, -Math.sin(t0 * 11)), Math.max(0, Math.sin(t0 * 7)));
+      const lid = k.id ?? ID0, dzz = LAND[lid.land].dizzy, hitE = !flying && t0 > 0 && t0 < 1.3 ? lid.land : '';
+      if (!flying && dzz > 0 && t0 > Math.max(0.3, lid.hitT) && t0 < Math.max(0.3, lid.hitT) + dzz * 0.8) f.uBlink.value.set(Math.max(0, Math.sin(t0 * 11)), Math.max(0, -Math.sin(t0 * 11)), Math.max(0, Math.sin(t0 * 7)));
       else if (k.sp === 'frog' || k.sp === 'bee') f.uBlink.value.setScalar(Math.max(bl, fright ? 0 : 0.25));   // heavy lids
       else f.uBlink.value.setScalar(fright || flying ? 0 : bl);
       f.uBulge.value += ((flying ? 0.9 : fright ? 1 : 0.06 * Math.sin(k.born * 2.3)) - f.uBulge.value) * Math.min(1, dt * 14);
@@ -1522,33 +1554,86 @@ export class RoadTrip {
       k.talkT = (k.talkT ?? 3) - dt; if (k.talkT < -0.9) k.talkT = 2.5 + Math.random() * 5;
       const jaw = flying ? 0.85 + 0.25 * Math.sin(k.born * 30) : fright ? 0.3 + 0.9 * Math.abs(Math.sin(k.born * 26)) : k.tongue?.visible ? 1.2 : Math.min(1, Math.abs(k.jv || 0) * 0.12) + (k.talkT < 0 ? 0.75 * Math.abs(Math.sin(k.born * 15)) : 0.12 + 0.1 * Math.sin(k.born * 3.1));
       f.uJaw.value += (jaw - f.uJaw.value) * Math.min(1, dt * 22);
+      // how each one takes the hit, on its face
+      if (hitE === 'tap') { f.uBulge.value = 1.3; f.uJaw.value = 0.95; f.uBlink.value.setScalar(0); }                      // "oh!"
+      else if (hitE === 'thunk' && t0 > lid.hitT) { f.uBlink.value.setScalar(0.55); f.uJaw.value = 0.02; f.uBulge.value = 0; }   // unimpressed
+      else if (hitE === 'stab') { f.uBulge.value = 1.35; f.uJaw.value = 0.06 + 0.1 * Math.abs(Math.sin(k.born * 44)); f.uBlink.value.setScalar(0); }   // teeth gritted, eyes out on stalks
+      else if (hitE === 'boing' && t0 > lid.hitT) { f.uJaw.value = 0.9; f.uBulge.value = 0.9; }
     }
     if (flying) { b.rotation.set(-0.85 + Math.sin(k.born * 19) * 0.07, 0, Math.sin(k.born * 13) * 0.12); b.scale.set(sc * 0.92, sc * 1.12, sc); face(false); return; }   // feet first, legs out in front
-    const t = k.born - (k.fly || 0);
+    const t = k.born - (k.fly || 0), id = k.id ?? ID0, LD = LAND[id.land];
+    if (k.ioff) { b.rotation.x -= k.ioff[0]; b.rotation.y -= k.ioff[1]; k.ioff = undefined; }   // last frame's idle turn comes off before anything else moves it
     if (t - dt <= 0) {
-      // WHAM. Everything stops for a beat, the glass rings, stars fly
-      k.thud = false; k.jx = 0; k.jv = (Math.random() - 0.5) * 10; this.hitStop = Math.max(this.hitStop, 0.07); this.shake = Math.max(this.shake, 0.22); this.camPunch = Math.max(this.camPunch, 0.8);
-      this.host.audio.tone('sine', 150, 48, 0.16, 0.6); this.host.audio.thonk(); this.host.vibrate(30); this.stars(k.x, k.y);
+      // WHAM. Everything stops for a beat, the glass rings, stars fly. How hard depends on who it is
+      k.thud = false; k.jx = 0; k.jv = (Math.random() - 0.5) * 10 * LD.jig; this.hitStop = Math.max(this.hitStop, id.land === 'thunk' ? 0.11 : 0.07); this.shake = Math.max(this.shake, 0.22 * LD.hit); this.camPunch = Math.max(this.camPunch, 0.8 * LD.hit);
+      this.host.audio.tone('sine', 150 * id.pitch, 48 * id.pitch, 0.16, 0.6); this.host.audio.thonk(); this.host.vibrate(Math.round(30 * LD.hit)); if (LD.stars) this.stars(k.x, k.y);
+      if (id.land === 'splat' || id.land === 'boing') this.host.audio.smoosh(); else if (id.land === 'tap') this.host.audio.tone('square', 900, 1300, 0.04, 0.05); else if (id.land === 'stab') this.host.audio.tone('square', 1500, 700, 0.06, 0.06);
       for (let i = 0; i < 2; i++) this.addMark('wave', k.x, k.y);
       if (k.boss) this.bossSlam(k);
     }
-    // flat against the glass with the smashed face, then he peels back, slides a little and comes round
-    const feet = t < 0.11, flat = t < 0.45, s = feet ? 0 : flat ? 1 : 0.55 * Math.exp(-(t - 0.45) * 4.2) * Math.cos((t - 0.45) * 19), br = 1 + 0.035 * Math.sin(k.born * 3.1);
-    face(!feet && t < 0.95);
-    if (!feet && !k.thud) { k.thud = true; this.shake = Math.max(this.shake, 0.12); this.host.audio.tone('sine', 220, 70, 0.1, 0.4); this.addMark('wave', k.x, k.y); }   // feet, then face
-    b.scale.set((1 + 0.5 * s) * br * sc, (1 + 0.5 * s) / br * sc, Math.max(0.22, 1 - 0.78 * s) * sc); if (k.off) face(true);
-    if (t > 0.38 && t < 1.2 && !k.sp) { k.y -= dt * 0.9 * (1 - (t - 0.38) / 0.82); if (Math.floor(t * 14) !== Math.floor((t - dt) * 14) && t < 0.9) this.host.audio.rubberSqueak(0.25); }   // squeaks down the glass
+    // flat against the glass, then it comes back its own way: gloops, bounces, shrugs it off, spins...
+    const feet = t < LD.feet, flat = t < LD.flat, tt = t - LD.flat, s = feet ? 0 : flat ? LD.deep : LD.amp * Math.exp(-tt * LD.damp) * Math.cos(tt * LD.wob), br = 1 + 0.035 * Math.sin(k.born * 3.1);
+    face(!feet && t < (k.boss !== undefined ? 0.95 : id.hitT));
+    if (!feet && !k.thud) { k.thud = true; this.shake = Math.max(this.shake, 0.12 * LD.hit); this.host.audio.tone('sine', 220 * id.pitch, 70 * id.pitch, 0.1, 0.4); this.addMark('wave', k.x, k.y); }   // feet, then face
+    const grow = id.land === 'boing' && !flat ? 1 + 0.12 * Math.exp(-tt * 3) * Math.sin(tt * 11) : 1;
+    b.scale.set((1 + 0.5 * s) * br * sc * grow, (1 + 0.5 * s) / br * sc * grow, Math.max(0.22, 1 - 0.78 * s) * sc * 0.86); if (k.off) face(true);   // always a bit pressed into the glass
+    if (LD.slide && t > LD.flat - 0.07 && t < LD.flat + LD.slide && !k.sp) { const u = (t - LD.flat + 0.07) / (LD.slide + 0.07); k.y -= dt * (id.land === 'splat' ? 0.55 : 0.9) * (1 - u); if (id.land !== 'splat' && Math.floor(t * 14) !== Math.floor((t - dt) * 14) && t < LD.flat + LD.slide * 0.7) this.host.audio.rubberSqueak(0.25); }   // squeaks (or oozes) down the glass
     k.jv = (k.jv || 0) + (-(k.jx || 0) * 90 - (k.jv || 0) * 7 - this.swG() * 60) * dt; k.jx = (k.jx || 0) + k.jv * dt;
-    const j = this.jump, scared = this.phase === 'jump' && !this.popJ && Math.hypot(j.cx - k.x, j.cy - k.y) < 1.1; if (scared) face(true);
-    const dizzy = t < 2 ? Math.sin(t * 9) * 0.25 * (1 - t / 2) : 0;
-    const lx = t < 0.95 ? 0 : THREE.MathUtils.clamp((this.x - k.x) * 0.22, -0.7, 0.7) + dizzy, ly = t < 0.95 ? 0 : THREE.MathUtils.clamp(-(this.y + 1 - k.y) * 0.12, -0.4, 0.4), e = Math.min(1, dt * 5);
+    const j = this.jump, scared = this.phase === 'jump' && !this.popJ && Math.hypot(j.cx - k.x, j.cy - k.y) < 1.1; if (scared && id.hitT > 0) face(true);
+    const dz = LD.dizzy, dizzy = t < dz ? Math.sin(t * 9) * 0.25 * (1 - t / dz) : 0;
+    const settle = Math.max(0.6, id.hitT);
+    const lx = t < settle ? 0 : THREE.MathUtils.clamp((this.x - k.x) * 0.16, -0.45, 0.45) + dizzy, ly = t < settle ? 0 : THREE.MathUtils.clamp(-(this.y + 1 - k.y) * 0.09, -0.26, 0.26), e = Math.min(1, dt * 5);
     b.rotation.y += (lx - b.rotation.y) * e; b.rotation.x += (ly - b.rotation.x) * e;
     b.rotation.z = (k.jx || 0) * 0.6 + Math.sin(k.born * 1.7) * 0.05 + dizzy * 0.5 + (scared ? Math.sin(k.born * 70) * 0.22 : 0);
-    b.position.set((k.jx || 0) * 0.22, -Math.abs(k.jx || 0) * 0.05 + (scared ? 0.08 : 0), k.boss !== undefined ? -3.4 : 0.35);
-    if (feet) { const u = t / 0.11, q = Math.sin(u * Math.PI); b.scale.set(sc * (1 + 0.38 * q), sc * (1 - 0.42 * q), sc); b.rotation.set(-0.85 * (1 - u) + 0.3 * u, 0, 0); b.position.y -= 0.36 * q * sc; }   // the legs take it first   // the big one sits behind Dad, so Dad is seen on his face
+    if (id.land === 'roll') b.rotation.z += 6.283 * (1 - Math.exp(-Math.max(0, t - LD.feet) * 4.5));   // lands rolling and spins round on the glass
+    b.position.set((k.jx || 0) * 0.22, -Math.abs(k.jx || 0) * 0.05 + (scared ? 0.08 : 0), k.boss !== undefined ? -3.4 : 0.28);
+    if (id.land === 'tap' && !flat) b.position.z += 0.32 * Math.abs(Math.sin(tt * Math.PI / 0.17)) * Math.exp(-tt * 6);   // tap-tap: two little bounces and it grips
+    if (feet) { const u = t / LD.feet, q = Math.sin(u * Math.PI); b.scale.set(sc * (1 + 0.38 * q), sc * (1 - 0.42 * q), sc); b.rotation.set(-0.85 * (1 - u) + 0.3 * u, 0, 0); b.position.y -= 0.36 * q * sc; }   // the legs take it first   // the big one sits behind Dad, so Dad is seen on his face
+    // the goo inside: a heartbeat that gets faster and harder the longer it sits there. A ticking time bomb, begging to be popped
+    if (k.boss === undefined && !k.gold) {
+      k.press = Math.min(1, (k.press ?? 0) + dt / 11); const p = k.press, fr = scared ? 2.2 : 1;
+      k.beatP = (k.beatP ?? 0) + dt * id.beat * (1 + 1.4 * p) * fr; const hb = heart(k.beatP) * (0.55 + 0.7 * p) * (scared ? 1.5 : 1);
+      b.scale.multiplyScalar(1 + 0.04 * hb);
+      if (p > 0.75 && !k.off) { const q = (p - 0.75) * 4; b.position.x += Math.sin(k.born * 71) * 0.012 * q; b.position.y += Math.sin(k.born * 83) * 0.01 * q; }   // so full it shivers
+      if (k.boils) k.boils.forEach((m, i) => { const r = m.userData.r as number, q = heart(k.beatP! - i * 0.11) * (0.6 + 0.8 * p), w = 0.08 * Math.sin(k.born * (1.7 + i * 0.6) + i * 2); m.scale.set(r * (0.62 + 0.4 * p + 0.28 * q + w), r * (0.62 + 0.4 * p + 0.28 * q - w), r * (0.6 + 0.4 * p + 0.32 * q)); (m.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.2 + 0.3 * Math.max(p, q * 0.7); });
+      if (k.face) { const f = k.face; f.uBeat.value = hb; f.uGT.value += dt * (1 + p * 1.5); f.uGlow.value = id.glow * (0.6 + 0.25 * p + 0.3 * hb); f.uLump.value = id.lump * (0.55 + 0.45 * p); }
+    }
     this.lifeStep(k, dt, t);
     if (k.sp === 'frog') { b.rotation.y *= 0.3; b.rotation.x *= 0.3; }   // flat on the glass: he only turns his head a little
-    const ct = k.m.getObjectByName('contact'); if (ct) { ct.visible = !k.off; ct.scale.set(sc * (k.sp === 'frog' ? 1.25 : 1.02) * (b.scale.x / sc), sc * (k.sp === 'frog' ? 0.9 : 0.94) * (b.scale.y / sc), 1); ct.position.x = b.position.x + 0.09 * sc; ct.position.y = -0.13 * sc; }   // a soft shadow on the glass, a little down and right of it (the light is up on the left)
+    this.sealStep(k, b, sc, dt, t);
+  }
+  /** where it touches the glass: a tight soft print right under it, and the slick of its own goo it is stuck in. A trail when it moves */
+  private sealStep(k: Thing, b: THREE.Object3D, sc: number, dt: number, t: number) {
+    const ct = k.m.getObjectByName('contact'); const fx = k.sp === 'frog' ? 1.25 : 1, fy = k.sp === 'frog' ? 0.9 : 1;
+    const fw = k.fp?.[0] ?? 0.8, fh = k.fp?.[1] ?? 0.8;
+    if (ct) { ct.visible = !k.off; ct.scale.set(fw * 0.8 * fx * b.scale.x, fh * 0.72 * fy * b.scale.y, 1); ct.position.x = b.position.x + 0.03 * sc; ct.position.y = b.position.y - 0.05 * sc; }
+    if (k.boss !== undefined || k.gold) return;
+    if (!k.seal && t > 0) {
+      const m = new THREE.Mesh(this.sealG ??= new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: splatTex(k.col ?? GOO[0], (k.ci ?? 3) + 11, true), transparent: true, depthWrite: false, toneMapped: false }));
+      m.renderOrder = 3; m.position.z = 0.01; m.name = 'seal'; k.m.add(m); k.seal = m;
+    }
+    if (k.seal) {
+      const grow = Math.min(1, t / 0.12), sp = t < 0.6 ? 1 + 0.35 * Math.exp(-t * 6) : 1;   // it spreads out where it hit
+      k.seal.visible = !k.off; k.seal.scale.set(fw * 1.05 * fx * sp * grow * (0.75 + 0.25 * b.scale.x / sc) * sc, fh * 0.95 * fy * sp * grow * (0.75 + 0.25 * b.scale.y / sc) * sc, 1);
+      k.seal.position.set(b.position.x * 0.8, b.position.y * 0.8 - 0.06 * sc, 0.01);
+    }
+    // a slime trail where it has been
+    if (Math.hypot(k.scx || 0, k.scy || 0) > 0.6 || (t > LAND[(k.id ?? ID0).land].flat && t < 1.4 && (k.id ?? ID0).land === 'splat')) { k.trailT = (k.trailT ?? 0) - dt; if (k.trailT <= 0) { k.trailT = 0.07; this.slime(k.x, k.y - 0.15 * sc, k.col ?? GOO[0]); } }
+  }
+  private sealG: THREE.PlaneGeometry | null = null; private boilG: THREE.SphereGeometry | null = null; 
+  /** a blister: tight shiny skin with the goo showing through, lit from inside */
+  private boilMat(col: number) {
+    const c = new THREE.Color(col), m = new THREE.MeshStandardMaterial({ color: c.clone().multiplyScalar(0.9), roughness: 0.3, metalness: 0, emissive: c, emissiveIntensity: 0.25, transparent: true, opacity: 0.94 });
+    m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{ vec3 bN = normalize(normal); vec3 bV = normalize(vViewPosition); float bF = pow(1.0 - abs(bN.z), 2.0);
+      outgoingLight *= mix(1.05, 0.55, bF);   // deeper colour round the edge, like looking through more goo
+      vec3 bH = normalize(normalize(vec3(-0.45, 0.75, 0.55)) + bV); outgoingLight += vec3(1.0) * (pow(max(dot(bN, bH), 0.0), 26.0) * 1.5 + pow(max(dot(bN, normalize(vec3(0.5, -0.4, 0.75) + bV)), 0.0), 80.0) * 0.35); }
+      #include <opaque_fragment>`); rimLit(sh); }; m.customProgramCacheKey = () => 'boil'; return m;
+  }
+  /** a dab of slime left on the glass, fades out */
+  private slime(x: number, y: number, col: number) {
+    const m = new THREE.Mesh(this.sealG ??= new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: splatTex(col, 21, true), transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false }));
+    m.position.set(x, y, GZ - 0.025); m.scale.setScalar(0.32 + Math.random() * 0.12); m.rotation.z = Math.random() * 6.28; m.renderOrder = 2; this.layer.add(m);
+    this.marks.push({ m, t: 0, life: 1.6, kind: 'slime' });
   }
   // ---- the bugs are alive: they see what happens around them and take it personally ----
   private bodies() { return this.things.filter((k) => k.body && k.kind === 'small' && this.live(k) && k.boss === undefined); }
@@ -1606,6 +1691,7 @@ export class RoadTrip {
     if (m && lx !== undefined && ly !== undefined) this.lookAt(b, k, lx, ly, dt); else if (slip) this.lookAt(b, k, this.x, this.y + 1.2, dt); else if (pal) this.lookAt(b, k, pal.x, pal.y, dt);
     if (Math.hypot(k.scx || 0, k.scy || 0) > 0.3) { b.rotation.z += Math.sin(T * 34) * 0.2; b.position.y += Math.abs(Math.sin(T * 34)) * 0.14 * sc; }   // little legs going
     let jaw = -1, bulge = -1, blink = -1;
+    if (!m && !slip && k.boss === undefined && t > 1.2) [jaw, blink, bulge] = this.idle(k, b, T, dt, sc);   // its own way of passing the time
     if (m === 'gasp') { jaw = 1.15; bulge = 1.15; blink = 0; b.rotation.z += Math.sin(T * 60) * 0.07; b.scale.y *= 1.08; }
     else if (m === 'cower') { bulge = 1; blink = 0; jaw = 0.25 + 0.4 * Math.abs(Math.sin(T * 30)); b.scale.y *= 0.84; b.scale.x *= 1.07; b.rotation.z += Math.sin(T * 55) * 0.05; }
     else if (m === 'laugh') { jaw = 0.3 + 0.95 * Math.abs(Math.sin(T * 17)); blink = 0.8; b.position.y += Math.abs(Math.sin(T * 17)) * 0.18 * sc; b.rotation.z += Math.sin(T * 8.5) * 0.18; b.scale.y *= 1 + 0.07 * Math.sin(T * 34); }
@@ -1613,7 +1699,7 @@ export class RoadTrip {
     else if (m === 'slimed') { blink = 0.65; jaw = 0.2; b.rotation.z += Math.sin(T * 3) * 0.1; b.scale.y *= 0.95; }
     else if (m === 'mad') { bulge = 0.15; blink = 0.5; jaw = 0.05 + 0.18 * Math.abs(Math.sin(T * 40)); b.rotation.z += Math.sin(T * 70) * 0.07 * (1 + 2 * (1.6 - Math.max(0, k.fuse ?? 0))); b.scale.multiplyScalar(1 + 0.06 * Math.sin(T * 22)); if (k.dart) b.rotation.z = T * 24; }
     else if (slip) { jaw = 0.7; bulge = 0.6; blink = 0; }
-    else if (pal) { const me = (Math.floor(T / 1.3) + (k.ci ?? 0) + Math.round(k.x)) % 2 === 0; jaw = me ? 0.2 + 0.6 * Math.abs(Math.sin(T * 13)) : 0.12; if (me) b.rotation.z += Math.sin(T * 6) * 0.06; }
+    else if (pal) { const me = (Math.floor(T / 1.3) + (k.ci ?? 0) + Math.round(k.x)) % 2 === 0; if (me) jaw = 0.2 + 0.6 * Math.abs(Math.sin(T * 13)); if (me) b.rotation.z += Math.sin(T * 6) * 0.06; }
     if (k.swell !== undefined) {   // the puffer: swells up, goes red, shakes before it goes
       const w = k.swell; b.scale.multiplyScalar(1 + 0.8 * w * w); if (w > 0.7) { const q = (w - 0.7) / 0.3; b.rotation.z += Math.sin(T * 50) * 0.14 * q; b.position.x += Math.sin(T * 63) * 0.06 * q; }
       bulge = Math.max(bulge, w); if (w > 0.75) jaw = Math.max(jaw, 0.85);
@@ -1623,8 +1709,57 @@ export class RoadTrip {
     if (k.mats) for (const mm of k.mats) { if (!mm.emissive) continue; if (red > 0.01) mm.emissive.setRGB(red, red * 0.06, red * 0.03); else if (mm.emissive.r > 0) mm.emissive.setRGB(0, 0, 0); }
     if (f) { if (jaw >= 0) f.uJaw.value += (jaw - f.uJaw.value) * Math.min(1, dt * 24); if (bulge >= 0) f.uBulge.value += (bulge - f.uBulge.value) * Math.min(1, dt * 16); if (blink >= 0) f.uBlink.value.setScalar(blink); }
   }
+  /** what each one does with itself while nothing is happening. Returns jaw, blink, bulge (-1 = leave it) */
+  private idle(k: Thing, b: THREE.Object3D, T: number, dt: number, sc: number): [number, number, number] {
+    const id = k.id ?? ID0; let jaw = -1, blink = -1, bulge = -1; const rx = b.rotation.x, ry = b.rotation.y;
+    // its next little moment: a hiccup, a flex, a flutter...
+    if (k.evT === undefined) k.evT = T + 1 + Math.random() * 2.5;
+    if (T >= k.evT) { k.evS = T; k.evT = T + ({ ooze: 3.5, flutter: 2.6, groove: 5, flex: 4.5, hold: 3.2, buzz: 1.8, hiccup: 2.2, hover: 3, creep: 3.2, throat: 2.8 }[id.idle]) * (0.7 + Math.random() * 0.7); if (id.idle === 'hiccup') { this.host.audio.tone('square', 520, 760, 0.05, 0.035); } }
+    const e = T - (k.evS ?? -9);
+    const near = Math.hypot(this.ax - k.x, this.ay - k.y) < 2.6;
+    switch (id.idle) {
+      case 'ooze': {   // Doug: shy. A slow wave runs up him; when Dad's close he shrinks down and peeks
+        const w = Math.sin(T * 2.2); b.scale.y *= 1 + 0.06 * w; b.scale.x *= 1 - 0.04 * Math.sin(T * 2.2 - 1.2);
+        if (near) { b.scale.y *= 0.86; b.scale.x *= 1.05; blink = 0.45; b.rotation.y += 0.25 * Math.sign(k.x - this.ax || 1); }
+        else if (e < 0.5) { b.rotation.y += Math.sin(e / 0.5 * Math.PI) * 0.4; blink = 0.3; }   // a nervous look away
+        break; }
+      case 'flutter': {   // Linda: little bursts of flapping, and her head snaps about like a bird's
+        if (e < 0.45) { b.rotation.z += Math.sin(T * 48) * 0.13; b.position.z += Math.abs(Math.sin(T * 48)) * 0.08; b.scale.x *= 1 + 0.06 * Math.sin(T * 48); }
+        const look = Math.floor(T / 0.9 + (k.ci ?? 0)); b.rotation.y += ((look * 7919) % 5 - 2) * 0.12; bulge = 0.35;
+        break; }
+      case 'groove': {   // Gary: grooving to something only he can hear, mouth hanging open
+        const q = T * 4.4; b.rotation.z += Math.sin(q) * 0.15; b.position.y += Math.abs(Math.sin(q)) * 0.07 * sc; b.scale.y *= 1 - 0.05 * Math.abs(Math.cos(q));
+        jaw = 0.4 + 0.12 * Math.sin(q * 2); blink = 0.35 + 0.1 * Math.sin(T * 0.7);
+        if (e < 1.1) { b.rotation.z += Math.sin(e * 20) * 0.08; jaw = 0.3 + 0.7 * Math.abs(Math.sin(e * 15)); blink = 0.8; }   // cracks himself up
+        break; }
+      case 'flex': {   // Stan: barely moves. Big slow breaths, side-eye, a flex now and then
+        b.scale.x *= 1 + 0.04 * Math.sin(T * 1.1); blink = 0.5; jaw = 0.02;
+        if (e < 0.8) { const q = Math.sin(Math.min(1, e / 0.8) * Math.PI); b.scale.x *= 1 + 0.16 * q; b.scale.y *= 1 - 0.06 * q; bulge = 0; jaw = 0; b.rotation.z += Math.sin(e * 60) * 0.02 * q; }
+        break; }
+      case 'hold': {   // Pam: holds her breath (puffs up, cheeks out) and lets it go with a pfff
+        const c = e < 2.2 ? Math.min(1, e / 1.6) : Math.max(0, 1 - (e - 2.2) / 0.25);
+        b.scale.multiplyScalar(1 + 0.1 * c); bulge = 0.25 + 0.5 * c; jaw = e > 2.2 && e < 2.6 ? 0.85 : 0.02; if (e > 2.2 && e < 2.6) b.rotation.z += Math.sin(e * 50) * 0.06;
+        break; }
+      case 'buzz': {   // Rick: never stops vibrating, grinds his teeth, stamps
+        b.rotation.z += Math.sin(T * 58) * 0.04; b.position.x += Math.sin(T * 47) * 0.02; jaw = 0.1 + 0.14 * Math.abs(Math.sin(T * 31)); blink = 0.35;
+        if (e < 0.25) { b.position.y += Math.sin(e / 0.25 * Math.PI) * 0.14 * sc; b.scale.y *= 1 + 0.12 * Math.sin(e / 0.25 * Math.PI); }
+        break; }
+      case 'hiccup': {   // Walt: nodding off, and the hiccups wake him up every time
+        const nod = Math.min(1, Math.max(0, (e - 0.6) / 1.5)); blink = 0.25 + 0.65 * nod; b.rotation.x += 0.25 * nod; b.rotation.z += Math.sin(T * 0.8) * 0.05 * nod;
+        if (e < 0.18) { const q = Math.sin(e / 0.18 * Math.PI); b.position.y += 0.18 * q * sc; b.scale.y *= 1 + 0.2 * q; b.scale.x *= 1 - 0.08 * q; bulge = 1.1; jaw = 0.6; blink = 0; }
+        break; }
+      case 'hover': {   // the bee: a constant fine buzz
+        b.rotation.z += Math.sin(T * 70) * 0.035; b.position.y += Math.sin(T * 9) * 0.03; break; }
+      case 'creep': {   // the spider: slow sway, then a sudden twitch
+        b.rotation.z += Math.sin(T * 1.1) * 0.08; b.position.y += Math.sin(T * 0.8) * 0.05; if (e < 0.12) { b.rotation.z += 0.22 * Math.sin(e / 0.12 * Math.PI); b.position.x += 0.08 * Math.sin(e / 0.12 * Math.PI); } blink = 0.15; break; }
+      case 'throat': {   // the frog: throat going, a slow blink
+        const q = Math.max(0, Math.sin(T * 7.5)); b.scale.x *= 1 + 0.05 * q; jaw = 0.1 + 0.12 * q; if (e < 0.35) blink = Math.sin(e / 0.35 * Math.PI); break; }
+    }
+    k.ioff = [b.rotation.x - rx, b.rotation.y - ry];
+    return [jaw, blink, bulge];
+  }
   private lookAt(b: THREE.Object3D, k: Thing, x: number, y: number, dt: number) {
-    const lx = THREE.MathUtils.clamp((x - k.x) * 0.3, -0.85, 0.85), ly = THREE.MathUtils.clamp(-(y - k.y) * 0.16, -0.45, 0.45), e = Math.min(1, dt * 10);
+    const lx = THREE.MathUtils.clamp((x - k.x) * 0.2, -0.5, 0.5), ly = THREE.MathUtils.clamp(-(y - k.y) * 0.11, -0.28, 0.28), e = Math.min(1, dt * 10);
     b.rotation.y += (lx - b.rotation.y) * e; b.rotation.x += (ly - b.rotation.x) * e;
   }
   // ---- the puffer: it swells. Plunge it and it pops everything inside its ring. Wait too long and it pops by itself ----
@@ -1796,7 +1931,7 @@ export class RoadTrip {
       if (!o.at && this.things.some((k) => (k.kind === 'small' || k.kind === 'tox') && Math.hypot(k.x - x, k.y - y) < (k.kind === 'tox' ? 1.1 : near ? 1.15 : 1.8))) continue;
       const pic = this.nIcon++ % SMALL;
       if (sp === 'frog') { const side = Math.random() < 0.5 ? -1 : 1; this.addThing('small', side * (this.gw - 1.3), 1.9, 1.9, this.spT.frog); const f = this.things[this.things.length - 1]; f.side = side; f.x = side * (this.gw - 1.3); }
-      else if (tox) this.addThing('tox', x, 1.9, 1.9, this.toxV[1] ?? this.toxT!); else this.addThing('small', x, sp ? 1.85 : 1.7, sp ? 1.85 : 1.7, sp ? this.spT[sp] : this.smallT[pic]);
+      else if (tox) this.addThing('tox', x, 1.9, 1.9, splatTex(GOO[0], 5)); else this.addThing('small', x, sp ? 1.85 : 1.7, sp ? 1.85 : 1.7, sp ? this.spT[sp] : this.smallT[pic]);
       const k = this.things[this.things.length - 1]; k.y = y; k.v = 0; k.m.position.y = y; if (!tox && !sp) k.m.rotation.z = (Math.random() - 0.5) * 0.7; k.sp = sp; k.tm = 0;
       if (sp === 'spider') { const w = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 3.5), new THREE.MeshBasicMaterial({ map: this.webT, transparent: true, depthWrite: false, toneMapped: false })); w.position.z = -0.01; w.renderOrder = 3; k.m.add(w); }
       if (quiet) k.born = 1; else {
@@ -2600,6 +2735,7 @@ export class RoadTrip {
   private markStep(dt: number) {
     for (let i = this.marks.length - 1; i >= 0; i--) {
       const k = this.marks[i]; k.t += dt; const u = k.t / k.life; const mm = k.m.material as THREE.MeshBasicMaterial;
+      if (k.kind === 'drip') { if (k.t < 0) { mm.opacity = 0; continue; } const r = k.s || 0.2, sp = 0.18 + 0.5 * Math.min(1, k.t / 0.6) * r; k.m.position.y -= dt * sp * (this.phase === 'ready' ? 0 : 1); k.m.scale.set(r * (1 - 0.35 * u), r * (1.15 + 1.6 * Math.min(1, u * 1.5)), 1); mm.opacity = Math.min(1, k.t * 8) * Math.max(0, 1 - Math.max(0, u - 0.6) / 0.4); if (u >= 1) { this.layer.remove(k.m); this.marks.splice(i, 1); } continue; }
       if (k.kind === 'pow') { const e = 1 - (1 - Math.min(1, u)) ** 3; k.m.scale.setScalar((k.s || 3) * (0.35 + 0.65 * e)); mm.opacity = 0.9 * Math.max(0, 1 - u) ** 1.4; }
       else if (k.kind === 'wave') { k.m.scale.setScalar(CUP * (1.3 + u * 2.4)); mm.opacity = 0.9 * (1 - u); }
       else mm.opacity = (k.kind === 'ring' ? 0.3 : 0.7) * Math.max(0, 1 - u * u);
