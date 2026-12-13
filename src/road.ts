@@ -42,8 +42,9 @@ const TAP_MAX = 0.28;        // less movement than this is a tap: pop straight o
 const POP = 0.52;            // how long a pop keeps him off the glass
 // COFFEE is a stimulant (Luke 2026-12-12, balancing pass): short, and while it lasts he flies faster, plunges harder
 // (the bug next to the one he lands on goes too) and a tap keeps him off the glass half a second longer. The cup never slips.
-/** test (balancing pass): ?wipe2 = the wiper goes up AND back, a double timed hop. Same warning and same sweep speed; it pauses this long between */
-const WIPE2 = /[?&]wipe2\b/.test(location.search), WIPE2_GAP = 0.4;
+/** the double wipe (Luke 2026-12-12: "I like the double wipe but maybe we start it in level 3"): from the Highway on the wiper goes up AND back,
+ *  a double timed hop. Same warning and same sweep speed; it pauses this long between. ?wipe2 forces it on every stop for tests */
+const WIPE2_ALL = /[?&]wipe2\b/.test(location.search), WIPE2_GAP = 0.4;
 // ONE SKILL tests (Luke 2026-12-13, after the nephews' playtest: "something to grab onto, some skill you can hone").
 // ?skill=a BULLSEYE (flick strength, hit dead centre), ?skill=b CLIMB THE GLASS (bug to bug, up), ?skill=c WAVES (clear the glass before the wipe).
 // Each one strips the extras (puffers, hotheads, colour blast, fever, coffee, power, curve, red rings, creatures, hail) and gets the big green GO.
@@ -143,12 +144,12 @@ const STOP_SAY: [string, string, string][] = [
 const SECRETS = false;   // the secret road sign: off until a detour stop exists (a pickup that leads nowhere only confuses)
 const MAXB = 8; const FLYT = 0.8;   // how long a bug takes to come out of the distance and hit the glass   // this many bugs on the glass and nobody can see the road
 interface Boss { ci?: number; sp?: string; move?: 'track' | 'quake'; tip?: string; name: string; hp: number; sc: number; intro: [string, string, string]; slam: string[]; bye: string }
-interface Level { name: string; nu: string[]; to?: string; need: number; puff?: number; pop?: number; gate?: number; wiper: boolean; tox?: number; bee?: number; spider?: number; frog?: boolean; swerve?: boolean; hail?: boolean; open?: boolean; story?: boolean; crit?: number[]; gold?: boolean; boss?: Boss; sp: [number, number]; aim?: number; wg?: [number, number]; swg?: [number, number, number]; hint: string; who: string; q: string; a: string; done: [string, string, string]; tool?: string; secret?: string }
+interface Level { name: string; nu: string[]; to?: string; need: number; puff?: number; pop?: number; gate?: number; wiper: boolean; tox?: number; bee?: number; spider?: number; frog?: boolean; swerve?: boolean; hail?: boolean; open?: boolean; story?: boolean; crit?: number[]; gold?: boolean; boss?: Boss; sp: [number, number]; aim?: number; wg?: [number, number]; swg?: [number, number, number]; wipe2?: boolean; hint: string; who: string; q: string; a: string; done: [string, string, string]; tool?: string; secret?: string }
 /** the stops of the trip: each one is a level with a finish line, and each adds one new thing */
 const LEVELS: Level[] = [
   { name: 'THE DRIVEWAY', nu: ['flick', 'tap'], to: 'YOU GOT OUT OF', need: 24, puff: 9, pop: 4, wiper: false, story: true, gold: true, crit: [0, 7, 3, 13, 1, 15], boss: { ci: 2, name: 'BIG GARY', hp: 3, sc: 2.15, intro: ['', '', ''], slam: ['', '', ''], bye: 'SORRY, GARY' }, sp: [1.5, 0.88], hint: 'FLICK DAD ONTO A BUG<br>POP THE PUFFER WHEN IT’S CROWDED', who: '', q: '', a: '', done: ['', '', ''] },
   { name: 'GAS STATION', nu: ['wiper', 'hot', 'bee'], need: 34, puff: 4, pop: 5, gold: true, crit: [0, 9, 3, 11, 1, 6, 14, 5, 7], boss: { sp: 'bee', move: 'track', tip: 'MOVE LATE', name: 'BIG BARB', hp: 4, sc: 2.0, intro: ['', '', ''], slam: ['', '', ''], bye: 'BYE, BARB' }, wiper: true, swerve: true, tox: 0.18, bee: 0.14, sp: [1.35, 0.85], aim: 0.18, wg: [9, 6], hint: 'SPIKY ONES GET MAD. PLUNGE THEM FIRST<br>SPLATS DON’T HOLD. THE WIPER CLEANS THEM', who: 'KIDS', q: 'Are we there yet?', a: 'I’m on the windshield.', done: ['', '', ''], tool: 'SQUEEGEE', secret: 'WORLD’S BIGGEST FORK' },
-  { name: 'THE HIGHWAY', nu: ['spider', 'frog'], to: 'YOU GOT THROUGH', need: 38, puff: 4, pop: 6, gate: 3, gold: true, crit: [8, 3, 12, 6, 10, 5, 16, 1, 2, 0], boss: { sp: 'frog', move: 'quake', tip: 'TAP WHEN HE LANDS', name: 'KEVIN', hp: 5, sc: 2.1, intro: ['', '', ''], slam: ['', '', ''], bye: 'LATER, KEVIN' }, wiper: true, swerve: true, tox: 0.16, bee: 0.14, spider: 0.14, frog: true, sp: [1.2, 0.78], aim: 0.2, wg: [8.5, 5.5], hint: 'SPIDERS WEB YOU. FROGS GRAB YOU.<br>PLUNGE THEM FIRST', who: '', q: '', a: '', done: ['', '', ''] },
+  { name: 'THE HIGHWAY', nu: ['spider', 'frog'], to: 'YOU GOT THROUGH', need: 38, puff: 4, pop: 6, gate: 3, gold: true, crit: [8, 3, 12, 6, 10, 5, 16, 1, 2, 0], boss: { sp: 'frog', move: 'quake', tip: 'TAP WHEN HE LANDS', name: 'KEVIN', hp: 5, sc: 2.1, intro: ['', '', ''], slam: ['', '', ''], bye: 'LATER, KEVIN' }, wiper: true, swerve: true, tox: 0.16, bee: 0.14, spider: 0.14, frog: true, wipe2: true, sp: [1.2, 0.78], aim: 0.2, wg: [8.5, 5.5], hint: 'SPIDERS WEB YOU. FROGS GRAB YOU.<br>PLUNGE THEM FIRST', who: '', q: '', a: '', done: ['', '', ''] },
   { name: 'HAILSTORM', nu: ['hail'], to: 'YOU GOT THROUGH THE', need: 26, puff: 4, pop: 4, gate: 5, wiper: false, hail: true, crit: [16, 7, 12, 0, 14, 10, 3, 15], swerve: true, swg: [18, 17, 6], bee: 0.14, sp: [1.2, 0.8], aim: 0.32, hint: 'PLUNGE THE BUGS<br>RED DOTS = HAIL. DON’T BE UNDER ONE', who: 'KIDS', q: 'Is that hail?', a: 'It’s fine. It’s small.', done: ['', '', ''] },
 ];
 /** the hailstorm: each wave is a few volleys of red dots, then the ice comes down on them */
@@ -264,7 +265,8 @@ const WHY: Record<string, [string, string, string]> = {
 };
 const INK = '#14122a';
 // ---- POWER PLUNGE (Luke 2026-12-12): earned by plunging bugs, used when you choose. Dad lets go, shoots far out, comes back head first with the plunger out front, and the whole glass goes.
-const FOLK_OFF = /[?&]nofolk/.test(location.search), FOLK_A = +(new URLSearchParams(location.search).get('folka') || 0) || undefined;   // the family's reflection off, for checks
+// Luke 2026-12-12: "lose the family reflections, it's too much" (?folk still shows them for a look)
+const FOLK_OFF = !/[?&]folk\b/.test(location.search), FOLK_A = +(new URLSearchParams(location.search).get('folka') || 0) || undefined;   // the family's reflection off, for checks
 const SUPER: Ov = { ...HANG, Head: [-0.95, 0, 0], Spine: [-0.16, 0, 0], UpperLeg_L: [0.1, 0, 0.06], UpperLeg_R: [0.18, 0, -0.06], LowerLeg_L: [0.1, 0, 0], LowerLeg_R: [0.22, 0, 0], Foot_L: [0.7, 0, 0], Foot_R: [0.7, 0, 0] };
 /** game feel pass (Luke 2026-12-12): streaks, colour blasts, fever, points and stars you can always earn */
 const STREAK_STAR = [8, 10, 10, 8];   // the hailstorm makes you jump to bare glass now and then: 8 there   // star 2: a streak this long, once, anywhere in the run
@@ -2721,7 +2723,7 @@ export class RoadTrip {
       for (const k of this.things) if ((k.kind === 'wide' || (k.kind === 'tox' && this.live(k))) && !k.fling && dist(k.x, k.y) < 0.8) { k.fling = (w.dir > 0 ? -1 : 1) * 16; }
       for (const k of this.things) if (k.body && k.kind === 'small' && this.live(k) && dist(k.x, k.y) < 0.95 && this.time - (k.wsw ?? -9) > 1) { k.wsw = this.time; k.flat = 0.5; this.snd('wiper_squash', () => this.host.audio.rubberSqueak(0.55), { pan: this.panX(k.x) }); }
       if (this.phase === 'hang' && this.t > 0.03) { const sx = Math.sin(this.th), cy = Math.cos(this.th); if (dist(this.ax, this.ay) < 0.42 || dist(this.ax + sx * L * 0.6, this.ay - cy * L * 0.6) < 0.4) { this.wipe(w.dir > 0 ? -1 : 1); } }
-      if (u >= 1 && WIPE2 && !w.back) { w.back = true; w.phase = 'warn'; w.t = 1.4 - WIPE2_GAP; w.dir = -w.dir; }   // the double wipe test: it comes straight back
+      if (u >= 1 && (WIPE2_ALL || LEVELS[this.lv].wipe2) && !w.back) { w.back = true; w.phase = 'warn'; w.t = 1.4 - WIPE2_GAP; w.dir = -w.dir; }   // the double wipe test: it comes straight back
       else if (u >= 1) { if (SKC) this.skWiped(); w.back = false; if (this.phase === 'hang' || this.phase === 'jump') this.beat('dodge', 0.6); w.phase = 'rest'; w.dir = -w.dir; { const g = LEVELS[this.lv].wg ?? [7.5, 4.5]; w.next = this.time + THREE.MathUtils.lerp(g[0], g[1], Math.min(1, this.time / 55)) + Math.random() * 2; } }
     }
     if (w.phase === 'rest') w.ang = w.dir > 0 ? 0.07 : Math.PI - 0.07;
