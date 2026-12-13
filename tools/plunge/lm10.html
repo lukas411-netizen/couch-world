@@ -11,5 +11,6 @@ new GLTFLoader().load(`/plunge/${name}.glb`, (g) => { const o = g.scene, b = new
   window.info = { gr: mesh.geometry.boundingSphere.radius, box: [b.min.toArray(), b.max.toArray()], mw: mesh.matrixWorld.elements };
   window.pick = (pts) => pts.map(([px, py]) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px / 300 - 1, 1 - py / 300), cam); const hit = rc.intersectObject(o, true)[0]; if (!hit) return null; const l = hit.object.worldToLocal(hit.point.clone()); return l.toArray().map((v) => +v.toFixed(3)); });
   window.unit = () => { const p = new THREE.Vector3(0, 0, 0), q = new THREE.Vector3((cam.right - cam.left) / 600, 0, 0); return mesh.worldToLocal(q.clone()).sub(mesh.worldToLocal(p.clone())).length(); };   // mesh units per pixel
+  window.proj = (pts) => pts.map((q) => { const v = mesh.localToWorld(new THREE.Vector3(q[0], q[1], q[2])).project(cam); return [(v.x + 1) * 300, (1 - v.y) * 300]; });   // mesh-local -> pixel
   window.done = true; });
 </script></body></html>

@@ -15,23 +15,16 @@ export const BELLY_CSS = `
 #rd .gbs { display:block; width:var(--s); height:var(--s); background-repeat:no-repeat; background-size:calc(${N} * var(--s)) var(--s); animation:rdGbS 1.6s steps(${N}) infinite; flex:none; }
 @keyframes rdGbS { from { background-position:0 0; } to { background-position:calc(-${N} * var(--s)) 0; } }
 #rd .gbs.sil { filter:brightness(0) opacity(.5); animation-play-state:paused; }
-/* the big moment */
-#rd .gbm { position:absolute; inset:0; z-index:8; pointer-events:none; overflow:hidden; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(14,12,30,.66); animation:rdRwIn .2s ease-out; }
-#rd .gbm.out { background:rgba(14,12,30,0); transition:background .35s; }
-#rd .gbm.out .ry, #rd .gbm.out b, #rd .gbm.out small, #rd .gbm.out .dl, #rd .gbm.out s { opacity:0; transition:opacity .25s; }
-#rd .gbm .ry { position:absolute; left:50%; top:42%; width:200vmax; height:200vmax; margin:-100vmax 0 0 -100vmax; background:repeating-conic-gradient(rgba(255,214,90,.32) 0 8deg, rgba(255,214,90,0) 8deg 20deg); -webkit-mask:radial-gradient(circle, #000 0, transparent 40%); mask:radial-gradient(circle, #000 0, transparent 40%); animation:rdRays 16s linear infinite; }
-#rd .gbm .gl { position:absolute; left:50%; top:42%; width:90vmin; height:90vmin; margin:-45vmin 0 0 -45vmin; background:radial-gradient(circle, var(--c) 0, rgba(0,0,0,0) 55%); opacity:.55; animation:rdGbPulse .8s ease-in-out infinite alternate; }
-@keyframes rdGbPulse { to { opacity:.85; transform:scale(1.08); } }
-#rd .gbm .it { position:relative; margin-top:-8vh; animation:rdGbPop .6s cubic-bezier(.2,1.6,.4,1) backwards; filter:drop-shadow(0 10px 0 rgba(0,0,0,.3)); }
-@keyframes rdGbPop { from { transform:translate(var(--fx), var(--fy)) scale(.15); } }
-#rd .gbm .it.fly { transition:transform .55s cubic-bezier(.5,0,.8,.4); }
-#rd .gbm b { position:relative; margin-top:6px; font:400 40px/1 var(--slab); color:#ffd23c; -webkit-text-stroke:6px #14122a; paint-order:stroke; text-shadow:0 5px 0 #14122a; transform:rotate(-3deg); animation:rdRwPop .5s .25s cubic-bezier(.2,1.6,.4,1) backwards; text-align:center; }
-#rd .gbm small { position:relative; margin-top:12px; font:900 14px/1 'Nunito',system-ui,sans-serif; letter-spacing:.16em; color:#fbf8f0; animation:rdRwIn .4s .45s backwards; }
-#rd .gbm .dl { position:relative; margin-top:22px; max-width:78vw; background:#fbf8f0; color:#231a1a; border:3px solid #14122a; border-radius:14px; padding:8px 13px; font:800 17px/1.25 'Nunito',system-ui,sans-serif; box-shadow:0 4px 0 rgba(0,0,0,.3); animation:rdRwPop .45s .6s cubic-bezier(.2,1.6,.4,1) backwards; }
-#rd .gbm .dl u { display:block; text-decoration:none; font:900 11px/1 'Nunito',system-ui,sans-serif; letter-spacing:.14em; color:#c8352f; margin-bottom:3px; }
-#rd .gbm s { position:absolute; left:50%; top:42%; width:18px; height:18px; margin:-9px; background:#fff4b8; clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%); animation:rdSpk 1.1s ease-out infinite; transform:rotate(var(--a)) translateY(-95px); }
 /* the quick zip home and the count chip */
-#rd .gbz { position:absolute; z-index:7; left:0; top:0; pointer-events:none; filter:drop-shadow(0 0 10px var(--c)); transition:transform .6s cubic-bezier(.45,-0.2,.7,1), opacity .2s .55s; }
+#rd .gbz { position:absolute; z-index:7; left:0; top:0; pointer-events:none; filter:drop-shadow(0 0 12px var(--c)) drop-shadow(0 0 4px #fff); }
+#rd .gbz s { position:absolute; left:50%; top:50%; width:14px; height:14px; margin:-7px; background:#fff4b8; clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%); animation:rdSpk .9s ease-out infinite; transform:rotate(var(--a)) translateY(-50px); }
+/* the end card: the belly you got this run */
+#rd .gbr { display:flex; align-items:center; justify-content:center; gap:6px; margin:8px auto 4px; padding:4px 14px 4px 6px; border-radius:16px; background:radial-gradient(circle at 18% 50%, rgba(255,214,90,.45), rgba(255,214,90,0) 60%), #f3ead2; box-shadow:inset 0 0 0 2px #e2cf96; width:max-content; max-width:100%; animation:rdRwPop .5s .5s cubic-bezier(.2,1.6,.4,1) backwards; }
+#rd .gbr .gbs { margin:-10px -6px -8px; filter:drop-shadow(0 0 8px rgba(255,220,120,.9)); }
+#rd .gbr span { display:flex; flex-direction:column; align-items:flex-start; text-align:left; }
+#rd .gbr small { font:900 11px/1 'Nunito',system-ui,sans-serif; letter-spacing:.14em; color:#2f8a4f; }
+#rd .gbr b { font:400 20px/1.1 var(--slab); color:#231a1a; margin:2px 0; }
+#rd .gbr i { font:900 10px/1 'Nunito',system-ui,sans-serif; letter-spacing:.14em; color:#8a7a68; font-style:normal; }
 #rd .gbc { position:absolute; z-index:7; right:96px; bottom:calc(var(--dash, 120px) + 18px); display:flex; align-items:center; gap:4px; background:#fbf8f0; border-radius:20px; padding:3px 11px 3px 3px; font:400 18px/1 var(--slab); color:#231a1a; box-shadow:0 0 16px 4px var(--c), 0 3px 0 rgba(0,0,0,.3); pointer-events:none; animation:rdRwPop .4s cubic-bezier(.2,1.6,.4,1) backwards; }
 #rd .gbc.out { opacity:0; transform:translateY(10px); transition:opacity .3s, transform .3s; }
 /* the map's glovebox button */
@@ -65,28 +58,19 @@ export const BELLY_CSS = `
 const css = (c: number) => '#' + c.toString(16).padStart(6, '0');
 const SPK = (n: number, d = 0.2) => Array.from({ length: n }, (_, i) => `<s style="--a:${i * (360 / n) + 15}deg;animation-delay:${(d + i * 0.07).toFixed(2)}s"></s>`).join('');
 
-/** the first time you get one: the game holds, the belly swells up big with rays, its name, a Dad line, then it flies down to the dash */
-export function bellyBig(root: HTMLElement, key: BellyKey, n: number, from: { x: number; y: number }, to: { x: number; y: number }, hold = 1.6, done?: () => void) {
-  const d = BELLY_BY[key], r = root.getBoundingClientRect(), px = Math.round(Math.min(r.width * 0.62, 260));
-  const e = document.createElement('div'); e.className = 'gbm'; e.style.setProperty('--c', css(d.col) + 'cc');
-  const cx = r.width / 2, cy = r.height * 0.42 - r.height * 0.08 + px / 2 - px / 2;   // where the sprite sits (centre of the flex column, nudged up)
-  e.innerHTML = `<i class="ry"></i><i class="gl"></i>${SPK(8)}<div class="it" style="--fx:${(from.x - r.left - cx).toFixed(0)}px;--fy:${(from.y - r.top - cy).toFixed(0)}px">${bellySprite(key, px)}</div><b>${d.name}!</b><small>YOU KEEP HIS BELLY · ${n} OF ${bellyTotal()}</small><div class="dl"><u>DAD</u>${d.line}</div>`;
-  root.appendChild(e);
-  setTimeout(() => {
-    e.classList.add('out'); const it = e.querySelector('.it') as HTMLElement, ir = it.getBoundingClientRect();
-    it.classList.add('fly'); it.style.transform = `translate(${(to.x - (ir.left + ir.width / 2)).toFixed(0)}px, ${(to.y - (ir.top + ir.height / 2)).toFixed(0)}px) scale(.16)`;
-    setTimeout(() => { e.remove(); done?.(); }, 600);
-  }, hold * 1000);
-}
-
-/** a repeat catch: the belly pops out of the bug and zips down to the dash, no hold */
+/** you got one: the belly pops out of the bug, spins, and flies down into the glovebox while the game goes on */
 export function bellyZip(root: HTMLElement, key: BellyKey, from: { x: number; y: number }, to: { x: number; y: number }, done?: () => void) {
-  const d = BELLY_BY[key], r = root.getBoundingClientRect(), px = 84;
-  const e = document.createElement('div'); e.className = 'gbz'; e.style.setProperty('--c', css(d.col)); e.innerHTML = bellySprite(key, px);
-  e.style.transform = `translate(${from.x - r.left - px / 2}px, ${from.y - r.top - px / 2}px) scale(.3)`; root.appendChild(e);
-  requestAnimationFrame(() => requestAnimationFrame(() => { e.style.transform = `translate(${from.x - r.left - px / 2}px, ${from.y - r.top - px / 2 - 40}px) scale(1.15)`; e.style.transition = 'transform .22s cubic-bezier(.2,1.6,.4,1)'; }));
-  setTimeout(() => { e.style.transition = ''; e.style.transform = `translate(${to.x - r.left - px / 2}px, ${to.y - r.top - px / 2}px) scale(.3)`; e.style.opacity = '0'; }, 300);
-  setTimeout(() => { e.remove(); done?.(); }, 950);
+  const d = BELLY_BY[key], r = root.getBoundingClientRect(), px = 96, fx = from.x - r.left - px / 2, fy = from.y - r.top - px / 2, tx = to.x - r.left - px / 2, ty = to.y - r.top - px / 2;
+  const e = document.createElement('div'); e.className = 'gbz'; e.style.setProperty('--c', css(d.col)); e.innerHTML = bellySprite(key, px) + SPK(6, 0);
+  root.appendChild(e);
+  e.animate([
+    { transform: `translate(${fx}px, ${fy}px) scale(.2) rotate(0deg)`, opacity: 1 },
+    { transform: `translate(${fx}px, ${fy - 46}px) scale(1.2) rotate(-20deg)`, opacity: 1, offset: 0.22, easing: 'ease-in-out' },
+    { transform: `translate(${fx}px, ${fy - 52}px) scale(1.05) rotate(20deg)`, opacity: 1, offset: 0.38, easing: 'cubic-bezier(.5,0,.8,.5)' },
+    { transform: `translate(${tx}px, ${ty}px) scale(.3) rotate(560deg)`, opacity: 1, offset: 0.94 },
+    { transform: `translate(${tx}px, ${ty}px) scale(.1) rotate(600deg)`, opacity: 0 },
+  ], { duration: 1150, fill: 'forwards' });
+  setTimeout(() => { e.remove(); done?.(); }, 1150);
 }
 
 /** the little chip that lands on the dash: the belly and how many */
