@@ -2371,7 +2371,7 @@ export class RoadTrip {
   private webStick = 0; private stormNext = 9; private storm: Thing | null = null; private silk: THREE.Group | null = null; private shots: Shot[] = []; private webM: THREE.Mesh | null = null; private webIn = 0; private stormN = 0; private silkFall: { g: THREE.Group; a: number } | null = null;
   private stormOn() { return STORM || !!LEVELS[this.lv].dark; }
   private stormReset() {
-    this.webStick = 0; this.webOff(true); this.stormNext = STORM ? 3 : 8 + Math.random() * 5; this.storm = null;
+    this.webStick = 0; if (this.webM) this.layer.remove(this.webM); for (const st of this.wsStr) this.layer.remove(st.m); this.wsStr = []; this.wsGone = -1; this.stormNext = STORM ? 3 : 8 + Math.random() * 5; this.storm = null;
     for (const s of this.shots) { this.layer.remove(s.m); this.layer.remove(s.strand); } this.shots = [];
     if (this.silk) { this.layer.remove(this.silk); this.silk = null; } if (this.silkFall) { this.layer.remove(this.silkFall.g); this.silkFall = null; }
   }
@@ -2381,7 +2381,7 @@ export class RoadTrip {
     if (!this.crit[STORM_CI]?.calm || this.time < this.stormNext || this.sy.bossPh !== 'none' || this.result || this.phase !== 'hang') return;
     this.stormNext = 1e9;   // once a stop, plunged or not (Luke's rule for special bugs)
     const xm = this.gw - 1.7, side = this.ax > 0 ? -1 : 1, x = THREE.MathUtils.clamp(this.ax + side * (2.3 + Math.random() * 1.2), -xm, xm), y1 = THREE.MathUtils.clamp(this.ay + 1.6 + Math.random() * 1.2, -this.gh + L + 2 + this.dashH, this.gh - 2.3);
-    const k = this.addBug(true, false, undefined, { ci: STORM_CI, at: { x, y: y1 }, sc: 1.2 }); if (!k) { this.stormNext = this.time + 0.4; return; }
+    const k = this.addBug(true, false, undefined, { ci: STORM_CI, at: { x, y: y1 }, sc: 0.95 }); if (!k) { this.stormNext = this.time + 0.4; return; }
     k.ci = STORM_CI; k.col = GOO[STORM_CI]; k.y = this.gh + 1.6; k.m.position.set(x, k.y, GZ - 0.02); k.born = 1;
     k.ss = { ph: 'drop', t: 0, y1, shots: 0, tx: 0, ty: 0, life: 14 }; this.storm = k;
     this.zapHaloT ??= canvasTex(128, 128, (g) => { g.clearRect(0, 0, 128, 128); const gr = g.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(210,250,255,.9)'); gr.addColorStop(0.45, 'rgba(80,210,255,.42)'); gr.addColorStop(1, 'rgba(110,90,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); });
@@ -2411,7 +2411,7 @@ export class RoadTrip {
       if (u >= 1) { s.ph = 'hang'; s.t = 0; k.m.scale.setScalar(1); this.fx.arcs(k.x, k.y, 1.3, 3); this.teach('storm', 0, this.gh - 2.9, false, true); }
     } else if (s.ph === 'hang') {
       k.y = s.y1 + Math.sin(this.t * 1.7) * 0.08; k.m.rotation.z = sway;
-      if (s.t > (s.shots ? 1.5 : 1.1) && this.phase === 'hang' && this.webStick <= 0 && this.wp.phase !== 'sweep') { s.ph = 'aim'; s.t = 0; this.stormAim(k); }
+      if (s.t > (s.shots ? 1.3 : 0.12) && this.phase === 'hang' && this.webStick <= 0 && this.wp.phase !== 'sweep') { s.ph = 'aim'; s.t = 0; this.stormAim(k); }
       if (s.shots >= STORM_SHOTS || s.life <= 0) { s.ph = 'up'; s.t = 0; this.snd('zap_hop', () => this.host.audio.tone('sine', 300, 1300, 0.5, 0.08), { pan: this.panX(k.x), rate: 0.7, vol: 0.7 }); }
     } else if (s.ph === 'aim') {   // she turns to him, her belly charges, the ring follows him and then locks
       const u = Math.min(1, s.t / STORM_AIM); k.y = s.y1; k.m.rotation.z = THREE.MathUtils.lerp(k.m.rotation.z, THREE.MathUtils.clamp((this.ax - k.x) * 0.09, -0.45, 0.45), Math.min(1, dt * 8)) + Math.sin(this.t * 60) * 0.03 * u;
@@ -2439,9 +2439,9 @@ export class RoadTrip {
   /** the web flies at where the ring locked. Still there when it lands = stuck */
   private stormFire(k: Thing) {
     const s = k.ss!; if (s.ring) { this.layer.remove(s.ring); s.ring = undefined; }
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.4), new THREE.MeshBasicMaterial({ map: this.webT, color: 0xd8f6ff, transparent: true, depthWrite: false, toneMapped: false })); m.renderOrder = 7;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9), new THREE.MeshBasicMaterial({ map: this.webT, color: 0xd8f6ff, transparent: true, depthWrite: false, toneMapped: false })); m.renderOrder = 7;
     const st = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.silkMat()); st.renderOrder = 6;
-    const gl = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2), new THREE.MeshBasicMaterial({ map: this.zapHaloT, color: 0xbff4ff, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })); gl.position.z = -0.01; m.add(gl);   // a glowing ball of web, easy to see coming
+    const gl = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 3.0), new THREE.MeshBasicMaterial({ map: this.zapHaloT, color: 0xbff4ff, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })); gl.position.z = -0.01; m.add(gl);   // a glowing ball of web, easy to see coming
     const y0 = k.y - 0.5; m.position.set(k.x, y0, GZ + 0.01); this.layer.add(m, st);
     this.shots.push({ m, strand: st, x0: k.x, y0, x1: s.tx, y1: s.ty, t: 0, mark: false });
     k.m.scale.set(0.86, 1.14, 1); this.fx.arcs(k.x, y0, 0.9, 3, 0xbff4ff); this.shake = Math.max(this.shake, 0.15);
@@ -2467,7 +2467,7 @@ export class RoadTrip {
         if (u >= 1) {
           s.mark = true; s.t = 0; this.layer.remove(s.strand);
           if (this.phase === 'hang' && Math.hypot(this.ax - s.x1, this.ay - s.y1) < STORM_R && !this.pwr) { this.layer.remove(s.m); this.shots.splice(i, 1); this.webbed(); continue; }
-          s.m.clear(); s.m.scale.setScalar(1.5); this.snd('bug_tap', undefined, { pan: this.panX(s.x1), vol: 0.5 });
+          s.m.clear(); s.m.scale.setScalar(1.6); this.snd('bug_tap', undefined, { pan: this.panX(s.x1), vol: 0.5 });
           if (this.phase === 'hang' || this.phase === 'jump') this.say(['Missed.', 'Not today, Gail.', 'Ha. Missed me.'][Math.floor(Math.random() * 3)], 0.9);
         }
       } else {   // a miss: the web sticks to the glass where he was and fades
@@ -2476,29 +2476,59 @@ export class RoadTrip {
       }
     }
     if (this.webStick > 0) {
-      if (run) this.webStick -= dt; this.webIn = Math.min(1, this.webIn + dt * 9);
-      const w = this.webM; if (w) { const cx = this.ax + (this.x - this.ax) * 0.5, cy = this.ay + (this.y - this.ay) * 0.5; w.position.set(cx, cy, GZ + 0.03); const b = this.webIn < 1 ? 1.35 - 0.35 * this.webIn : 1 + 0.03 * Math.sin(this.t * 7); w.scale.setScalar(b); (w.material as THREE.MeshBasicMaterial).opacity = 0.95 * Math.min(1, this.webStick / 0.25 + 0.2); }
+      if (run) this.webStick -= dt;
       if (this.webStick < 0.5 && Math.random() < dt * 10) this.fx.arcs(this.ax, this.ay - 0.6, 0.9, 1, 0xd8f6ff);
       if (this.webStick <= 0 || this.phase !== 'hang') { this.webStick = 0; this.webOff(this.phase !== 'hang'); }
     }
+    this.webDraw(dt);
+  }
+  /** the web he is stuck in: a jelly spring (lands big and wobbles in, jiggles when he kicks, sags), held to the glass by silk strands that stretch as he swings */
+  private wsS = 1; private wsV = 0; private wsQ = 0; private wsQV = 0; private wsGone = -1; private wsT = 0;
+  private wsStr: { m: THREE.Mesh; a: number; x: number; y: number }[] = [];
+  private webDraw(dt: number) {
+    const w = this.webM; if (!w || !w.parent) return;
+    const cx = this.ax + (this.x - this.ax) * 0.55, cy = this.ay + (this.y - this.ay) * 0.55; this.wsT += dt;
+    // springs: size (lands at 1.7 and wobbles down to 1) and a squash that runs across it
+    this.wsV += (-(this.wsS - 1) * 160 - this.wsV * 9) * dt; this.wsS += this.wsV * dt;
+    this.wsQV += (-this.wsQ * 220 - this.wsQV * 7) * dt; this.wsQ += this.wsQV * dt;
+    const g = this.wsGone >= 0 ? (this.wsGone += dt) / 0.32 : 0, fade = Math.max(0, 1 - g), sag = Math.min(0.12, this.wsT * 0.05);
+    w.position.set(cx, cy - sag * 0.8, GZ + 0.03); w.rotation.z = 0.06 * Math.sin(this.wsT * 3.1) + (this.x - this.ax) * 0.08;
+    const S = this.wsS * (1 + g * 0.5); w.scale.set(S * (1 + this.wsQ), S * (1 - this.wsQ + sag), 1);
+    (w.material as THREE.MeshBasicMaterial).opacity = 0.95 * fade;
+    const R = 2.1 * S;
+    for (const st of this.wsStr) {   // edge of the web -> its spot on the glass
+      const ex = cx + Math.cos(st.a + w.rotation.z) * R * (1 + this.wsQ * Math.cos(st.a) ** 2), ey = cy + Math.sin(st.a + w.rotation.z) * R * (1 - this.wsQ * Math.sin(st.a) ** 2);
+      const tx = g > 0 ? THREE.MathUtils.lerp(st.x, ex, Math.min(1, g * 1.6)) : st.x, ty = g > 0 ? THREE.MathUtils.lerp(st.y, ey, Math.min(1, g * 1.6)) : st.y;   // when it lets go the strands snap back
+      const dx = tx - ex, dy = ty - ey, len = Math.hypot(dx, dy), thin = THREE.MathUtils.clamp(0.09 - len * 0.012, 0.035, 0.09);
+      st.m.position.set((ex + tx) / 2, (ey + ty) / 2, GZ + 0.028); st.m.rotation.z = Math.atan2(dy, dx); st.m.scale.set(Math.max(0.01, len), thin, 1); (st.m.material as THREE.MeshBasicMaterial).opacity = 0.9 * fade;
+    }
+    if (g >= 1) { this.layer.remove(w); for (const st of this.wsStr) this.layer.remove(st.m); this.wsStr = []; this.wsGone = -1; }
   }
   private webbed() {
     this.webStick = STORM_WEB; this.webIn = 0; this.grip = 0; this.next = null;
-    if (!this.webM) { this.webM = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), new THREE.MeshBasicMaterial({ map: this.webT2(), transparent: true, depthWrite: false, toneMapped: false })); this.webM.renderOrder = 8; }
-    this.layer.add(this.webM); this.shake = 0.45; this.hitStop = Math.max(this.hitStop, 0.06); this.host.vibrate(60);
+    if (!this.webM) { this.webM = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6), new THREE.MeshBasicMaterial({ map: this.webT2(), transparent: true, depthWrite: false, toneMapped: false })); this.webM.renderOrder = 8; }
+    for (const st of this.wsStr) this.layer.remove(st.m); this.wsStr = []; this.wsGone = -1;
+    this.layer.add(this.webM); this.wsS = 1.7; this.wsV = 0; this.wsQ = 0.25; this.wsQV = 0; this.wsT = 0;
+    const cx = this.ax + (this.x - this.ax) * 0.55, cy = this.ay + (this.y - this.ay) * 0.55;
+    for (let i = 0; i < 7; i++) {   // seven strands out to the glass round him
+      const a = i / 7 * 6.283 + (Math.random() - 0.5) * 0.5, d = 3.0 + Math.random() * 0.9;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.silkMat()); m.renderOrder = 8; this.layer.add(m);
+      this.wsStr.push({ m, a, x: THREE.MathUtils.clamp(cx + Math.cos(a) * d, -this.gw + 0.1, this.gw - 0.1), y: cy + Math.sin(a) * d });
+    }
+    this.shake = 0.45; this.hitStop = Math.max(this.hitStop, 0.06); this.host.vibrate(60);
     this.pop(this.ax, this.ay + 1.2, 'WEBBED!', 'e r'); this.fx.arcs(this.ax, this.ay - 0.6, 1.4, 4, 0xd8f6ff);
     this.snd('spider_web', () => this.host.audio.rubberSqueak(0.5), { vol: 1.4 });
     this.say(['Well. I live here now.', 'I’m in a web. In a tunnel. On a windshield.', 'That’s a lot of commitment for a spider.'][(this.stormN + 1) % 3], 1.6);
   }
-  /** a tap while he is webbed: he kicks, the web holds */
+  /** a tap while he is webbed: he kicks, the web stretches and boings back, and holds */
   private webTug() {
     this.shake = 0.14; this.host.vibrate(15); this.snd('peel', () => this.host.audio.rubberSqueak(0.3), { rate: 0.8, vol: 1.2 });
-    if (this.webM) this.webM.scale.multiplyScalar(1.06);
+    this.wsV += 2.4; this.wsQV += (Math.random() < 0.5 ? -1 : 1) * 3;
     this.pop(this.ax + (Math.random() - 0.5) * 0.8, this.ay + 1.2, 'STUCK!', 'e');
   }
   private webOff(quiet = false) {
-    const w = this.webM; if (!w || !w.parent) return; this.layer.remove(w);
-    if (!quiet) { this.fx.arcs(w.position.x, w.position.y, 1.3, 3, 0xd8f6ff); this.snd('letgo', () => this.host.audio.popOff(false), { rate: 1.2, vol: 0.6 }); this.pop(this.ax, this.ay + 1.2, 'FREE!', 'g'); }
+    const w = this.webM; if (!w || !w.parent || this.wsGone >= 0) return; this.wsGone = 0;
+    if (!quiet) { this.fx.arcs(w.position.x, w.position.y, 1.6, 4, 0xd8f6ff); this.snd('letgo', () => this.host.audio.popOff(false), { rate: 1.2, vol: 0.6 }); this.pop(this.ax, this.ay + 1.2, 'FREE!', 'g'); }
   }
   /** the web he is stuck in: thicker and more tangled than the one on her line, and lit blue */
   private webTex2: THREE.Texture | null = null;
