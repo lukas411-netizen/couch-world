@@ -17,7 +17,8 @@ import { CarFolk } from './carfolk';
 import { RoadMusic, type Track } from './roadmusic';
 import { RoadSfx } from './roadsfx';
 import { goCss, GO_HTML, GO_PRESS_MS } from './gobtn';
-import { HOWTO_CSS, HOWTO_HTML, LESSON_HTML, HowTo } from './howto';
+import { HOWTO_CSS, HOWTO_HTML, LESSON_HTML, HowTo, PHOTOS, TH, pol } from './howto';
+import { BELLIES } from './bellies';
 import { GooCover } from './boomgoo';
 import { BELLY_CSS, BELLY_KEYS, bellyZip, bellyChip, bellySprite, glovebox } from './bellyui';
 import { BELLY_BY, type BellyKey } from './bellies';
@@ -1418,7 +1419,7 @@ export class RoadTrip {
       <div class="say"></div><div class="warn"></div><div class="fx"></div><div class="map"></div><div class="car"></div><div class="chain"></div><div class="tut"><i></i></div><div class="vig"></div><div class="fevg"></div><div class="zapg"></div><div class="zapb"><b>ZAPPER</b><u><i></i></u></div><div class="pops"></div><div class="tips"></div><div class="toast"></div><div class="guide"></div><button class="zpb" aria-label="Zapper"><span><svg viewBox="0 0 48 48"><path d="M28 2 L9 27 L22 27 L17 46 L39 18 L26 18 Z" fill="#e8fbff" stroke="#102a4a" stroke-width="3.5" stroke-linejoin="round"/></svg></span><b>ZAP</b></button><button class="pw" aria-label="Power plunge"><span>${svg('power')}</span><b>POWER</b></button>${LESSON_HTML}${HOWTO_HTML}<button class="gobig" aria-label="Go">${GO_HTML}</button>`;
     el.prepend(this.darkCv); document.documentElement.appendChild(el); this.el = el; if (BOOM) this.goo = new GooCover(el, el.querySelector('.quit')); if (SKM) el.classList.add('sk', 'sk' + SKM);
     for (const k of ['flash', 'quit', 'score', 'goal', 'stop', 'ready', 'hint', 'over', 'say', 'car', 'chain', 'hud', 'map', 'warn', 'fx', 'tut', 'pops', 'tips', 'vig', 'toast', 'guide', 'pw', 'cele', 'wedge', 'pts', 'pwo', 'mus', 'mvol', 'gobig', 'lsn']) this.ui[k] = el.querySelector('.' + k) as HTMLElement;
-    this.howto = new HowTo(el, { click: () => this.snd('click', () => this.host.audio.click()), closed: () => { this.save.taught.howto = 1; store(this.save); } });
+    this.howto = new HowTo(el, { click: () => this.snd('click', () => this.host.audio.click()), closed: () => { this.save.taught.howto = 1; store(this.save); }, pages: () => this.manual() });
     this.ui.zap = el.querySelector('.zapb') as HTMLElement; this.ui.zpb = el.querySelector('.zpb') as HTMLElement;
     this.ui.zpb.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.host.audio.unlock(); this.sx.init(); this.mu.init(); this.zapFire(); });
     this.ui.quit.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -1528,6 +1529,37 @@ export class RoadTrip {
    *  start the game yet. Everything holds still, the bug gets a ring, and a real hand flicks from the lower middle toward it,
    *  over and over, until the player flicks too. Any flick then goes for the bug. Off the play screen: nothing is running */
   private lesson = false; private howto!: HowTo;
+  /** THE OWNER'S MANUAL (Luke 2026-12-13: "a more in depth manual. The first page deals with just the thumb flick... the second
+   *  what you are supposed to be doing... character page shows all characters you have discovered and empty slots... glow
+   *  bellies... get it all in there and organized"). Every word and picture comes from the same HELP table as the cards */
+  private manual(): string[] {
+    const rows = (ks: string[]) => `<div class="rows">${ks.filter((k) => HELP[k]).map((k) => this.chip(k)).join('')}</div>`;
+    const note = (t: string) => `<div class="note">${t}</div>`;
+    const P = 'plunge/ui/howto/';
+    // 1 the flick
+    const p1 = `<h4>THE FLICK</h4><div class="ps one">${pol(PHOTOS[0].art, 'flick = fly', -3, 0)}${pol(`<div class="ha-scene"><img src="${P}scene.webp" alt="">${TH.replace('class="th"', 'class="th tap"')}</div>`, 'tap = hop off', 3, 1)}</div>`
+      + note('Flick with your thumb. Dad flies that way.') + note('Longer flick = farther.') + note('Flick again before the cup lets go!');
+    // 2 the job
+    const p2 = `<h4>THE JOB</h4><div class="ps one">${pol(PHOTOS[1].art, 'squish bugs', -2, 0)}${pol(`<div class="ha-road"><i></i><b></b></div>`, 'reach the stop', 2, 1)}</div>`
+      + note('Land the plunger on a bug. Squish!') + `<div style="height:8px"></div>` + rows(['blind', 'spare', 'star']);
+    // 3 watch out
+    const p3 = `<h4>WATCH OUT</h4>` + rows(['red', 'wiper', 'swerve', 'spr', 'hail', 'splat']) + note('Potholes too. Mom’s doing her best.');
+    // 4 goodies
+    const p4 = `<h4>GOODIES</h4>` + rows(['gold', 'coffee', 'power', 'streak', 'jar']);
+    // 5 every bug Dad has met, and empty slots for the rest, in the order you meet them down the road
+    const all: number[] = []; const add = (c?: number) => { if (c !== undefined && c >= 0 && c < CRIT.length && !all.includes(c)) all.push(c); };
+    LEVELS.forEach((v) => { (v.crit ?? []).forEach(add); add(v.boss?.ci); if (v.puff) add(PUFF); });
+    [HOT, PORC_CI, JACK_CI, ZAP_CI, STORM_CI].forEach(add);
+    const seen = (c: number) => this.save.seen.includes(c) || (c === 2 && this.save.beaten.includes(0));
+    const got = all.filter(seen).length;
+    const p5 = `<h4>BUGS <small>${got} of ${all.length} found</small></h4><div class="grid">${all.map((c) => { const u = this.icons['c' + c]; return `<div class="bg${seen(c) ? '' : ' no'}"><i data-ic="c${c}"${u ? ` style="background-image:url(${u})"` : ''}></i><span>${seen(c) ? WHO[c] ?? '' : '?'}</span></div>`; }).join('')}</div>`
+      + note('Dad knows them all by name.');
+    // 6 the goo bellies
+    const bl = this.save.belly ?? {}, bn = BELLIES.filter((b) => (bl[b.key] || 0) > 0).length;
+    const p6 = `<h4>GOO BELLIES <small>${bn} of ${BELLIES.length}</small></h4><div class="shelf">${BELLIES.map((b) => { const h = (bl[b.key] || 0) > 0; return `<div class="${h ? '' : 'no'}">${bellySprite(b.key, 74, h ? '' : 'sil')}<b>${h ? b.name : '???'}</b><small>${h ? b.about : b.hint}</small></div>`; }).join('')}</div>`
+      + note('Special bugs carry a glowing belly. Catch one and it’s yours.');
+    return [p1, p2, p3, p4, p5, p6];
+  }
   private lessonDue() { return this.lv === 0 && !!LEVELS[0].story && !this.save.beaten.includes(0) && !this.save.taught.flick && !SKM && !this.onMap; }
   private lessonBug() { return this.things.find((k) => k.kind === 'small' && this.live(k)); }
   private lessonStart() {
