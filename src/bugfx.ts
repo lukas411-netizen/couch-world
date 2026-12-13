@@ -35,9 +35,12 @@ export const ID: Record<string, BugId> = {
   honey: { beat: 0.9, lump: 1, glow: 1.1, land: 'splat', idle: 'groove', hitT: 0, pitch: 0.9 },
   maggot: { beat: 1.0, lump: 1, glow: 1, land: 'splat', idle: 'groove', hitT: 0, pitch: 1.0 },
   june: { beat: 0.8, lump: 1, glow: 0.9, land: 'thunk', idle: 'flex', hitT: 0, pitch: 0.65 },
-  glowworm: { beat: 0.9, lump: 1, glow: 1.4, land: 'splat', idle: 'ooze', hitT: 0, pitch: 1.0 },
   cricket: { beat: 1.6, lump: 1, glow: 1.1, land: 'boing', idle: 'hiccup', hitT: 0, pitch: 1.3 },
-  lampmoth: { beat: 1.4, lump: 1, glow: 1.3, land: 'tap', idle: 'flutter', hitT: 0, pitch: 1.5 },
+  roach: { beat: 1.3, lump: 1, glow: 1.1, land: 'thunk', idle: 'buzz', hitT: 0, pitch: 0.9 },
+  batbug: { beat: 1.7, lump: 1, glow: 1.2, land: 'tap', idle: 'flutter', hitT: 0, pitch: 1.5 },
+  angler: { beat: 0.9, lump: 1, glow: 1.4, land: 'stab', idle: 'hold', hitT: 0, pitch: 0.8 },
+  pillbug: { beat: 1.0, lump: 1, glow: 1.1, land: 'roll', idle: 'ooze', hitT: 0, pitch: 1.2 },
+  molecricket: { beat: 0.8, lump: 1, glow: 1.2, land: 'thunk', idle: 'flex', hitT: 0, pitch: 0.7 },
   frog3: { beat: 1.2, lump: 0.6, glow: 0.7, land: 'splat', idle: 'throat', hitT: 0.6, pitch: 0.7 },
 };
 export const ID0 = ID.fuzz;
