@@ -3000,7 +3000,7 @@ export class RoadTrip {
         + `<div class="short">${this.sy.bossPh !== 'none' && v.boss ? `${v.boss.name} HAD ${this.sy.bossHp} LEFT` : `${Math.max(0, v.need - this.got - (v.boss?.hp ?? 0))} BUGS SHORT OF THE STOP`}</div>`
         + (this.run ? this.jarHTML(this.save.bugs, this.run, true) : '');
     }
-    (o.querySelector('.q') as HTMLElement).innerHTML = this.talk(tk).replace('class="tk me"', 'class="tk me late"'); this.ui.car.classList.remove('on');
+    (o.querySelector('.q') as HTMLElement).innerHTML = this.talk(tk[1] ? [tk[0], tk[1], ''] : tk); this.ui.car.classList.remove('on');
     (o.querySelector('.t') as HTMLElement).textContent = win ? 'TAP FOR THE MAP' : SKM ? 'GO' : 'TAP TO TRY AGAIN'; this.paintIcons();
     o.classList.toggle('lose', !win); o.classList.remove('all'); clearInterval(this.rpTm);
     if (!win) {   // the title, and the replay flicking through its frames (the last one held a moment)
@@ -3181,7 +3181,7 @@ export class RoadTrip {
     if (this.time > q.until || this.result) { this.quipQ = null; if (!this.moment) this.moment = q.t; return; }
     if (this.time - this.quipT >= 10 && this.calm()) { this.quipQ = null; this.sayNow(q.t); }
   }
-  private sayNow(t: [string, string, string]) { this.quipT = this.time; this.quipN++; this.carSay(t[0], t[1], t[2], 2.2, true); }
+  private sayNow(t: [string, string, string]) { this.quipT = this.time; this.quipN++; this.carSay(t[0], t[1], '', 2.6, true); }   // the family line alone, no answer back (Luke 2026-12-13)
   private carSay(who: string, text: string, back = '', secs = 3.8, now = false) {
     if (!text) return;
     if (!now && this.phase !== 'over' && this.phase !== 'out') { if (back && !this.moment) this.moment = [who, text, back]; return; }   // nobody can read in the middle of it: it waits for after
