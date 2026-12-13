@@ -1,0 +1,16 @@
+<!doctype html><html><body style="margin:0;background:#888"><canvas id="c" width="600" height="600"></canvas>
+<script type="module">
+// face landmark finder: front view of one bug; window.pick([[px,py],...]) -> mesh-local hit points (the space FACE_GLSL works in)
+import * as THREE from 'three'; import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+const name = new URLSearchParams(location.search).get('b') || 'tick';
+const r = new THREE.WebGLRenderer({ canvas: c, antialias: true, preserveDrawingBuffer: true }); const s = new THREE.Scene(); s.background = new THREE.Color(0x888888);
+s.add(new THREE.AmbientLight(0xffffff, 1.2)); const d = new THREE.DirectionalLight(0xffffff, 2); d.position.set(1, 2, 3); s.add(d);
+const cam = new THREE.OrthographicCamera(-1.1, 1.1, 1.1, -1.1, 0.01, 50); cam.position.set(0, 0, 10);
+new GLTFLoader().load(`/plunge/${name}.glb`, (g) => { const o = g.scene, b = new THREE.Box3().setFromObject(o), ce = b.getCenter(new THREE.Vector3()), h = Math.max(b.max.y - b.min.y, b.max.x - b.min.x) / 2; cam.left = ce.x - h * 1.05; cam.right = ce.x + h * 1.05; cam.top = ce.y + h * 1.05; cam.bottom = ce.y - h * 1.05; cam.position.set(ce.x, ce.y, 10); cam.updateProjectionMatrix(); s.add(o); r.render(s, cam);
+  let mesh; o.traverse((m) => { if (m.isMesh) mesh = m; }); mesh.geometry.computeBoundingSphere();
+  window.info = { gr: mesh.geometry.boundingSphere.radius, box: [b.min.toArray(), b.max.toArray()], mw: mesh.matrixWorld.elements };
+  window.pick = (pts) => pts.map(([px, py]) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px / 300 - 1, 1 - py / 300), cam); const hit = rc.intersectObject(o, true)[0]; if (!hit) return null; const l = hit.object.worldToLocal(hit.point.clone()); return l.toArray().map((v) => +v.toFixed(3)); });
+  window.unit = () => { const p = new THREE.Vector3(0, 0, 0), q = new THREE.Vector3((cam.right - cam.left) / 600, 0, 0); return mesh.worldToLocal(q.clone()).sub(mesh.worldToLocal(p.clone())).length(); };   // mesh units per pixel
+  window.proj = (pts) => pts.map((q) => { const v = mesh.localToWorld(new THREE.Vector3(q[0], q[1], q[2])).project(cam); return [(v.x + 1) * 300, (1 - v.y) * 300]; });   // mesh-local -> pixel
+  window.done = true; });
+</script></body></html>

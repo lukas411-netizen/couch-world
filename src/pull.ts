@@ -15,7 +15,7 @@ function write(k: string, v: unknown) { try { localStorage.setItem(k, JSON.strin
 export function rollBest() { return num(read('roll.v1', 0)); }
 export function rollStore(n: number) { if (n > rollBest()) { write('roll.v1', n); return true; } return false; }
 /** what a run pays when it reaches n (every fifth seat, a little more each time) */
-export function rollPay(n: number) { return n > 0 && n % 10 === 0 ? Math.min(5, n / 10) : 0; }   // round 11: pennies are rare (Luke)
+export function rollPay(n: number) { return n > 0 && n % 10 === 0 ? Math.min(5, n / 10) : 0; }   // round 11: buttons are rare (Luke)
 /** the notes the cushions play as a run builds: up a pentatonic scale, two octaves, then it stays at the top */
 export function rollPitch(n: number) { const s = [0, 2, 4, 7, 9], k = Math.min(n, 14); return Math.pow(2, (s[k % 5] + 12 * Math.floor(k / 5)) / 12); }
 
@@ -71,7 +71,7 @@ export const SECRETS: Secret[] = [
   { id: 'roll', hint: 'Never sit in the same seat twice.', name: 'Thirteen Fresh Seats', what: 'A run of thirteen seats, every one of them new.' },
   { id: 'comfy', hint: 'Found a comfy one? Stay a while.', name: 'The Comfy One', what: 'Thirteen bounces on the very same seat.' },
   { id: 'round', hint: 'The couch has no sides.', name: 'Round the Back', what: 'Out one side and in the other, twice in one jump.' },
-  { id: 'skint', hint: 'Leave the money. All of it. For a while.', name: 'Skint', what: 'A hundred metres up without one penny.' },
+  { id: 'skint', hint: 'Leave the money. All of it. For a while.', name: 'Skint', what: 'A hundred metres up without one button.' },
   { id: 'heads', hint: 'Their heads are seats too.', name: 'Stepping Stones', what: 'Three creatures bounced on in a row, no seat between.' },
   { id: 'unlucky', hint: 'Unlucky for some.', name: 'Unlucky for Some', what: 'A climb that ended on a 13.' },
   { id: 'dad', hint: 'Dad is not asleep.', name: 'I Was Watching That', what: 'Poked Dad until he said something.' },

@@ -6,10 +6,15 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { CAST_SCALE, CastHero } from './cast';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 // the couch model is 2.5 m wide with a 0.6 m seat: drawn a little lower and tighter so grown-up feet reach the floor
 const SX = CAST_SCALE * 0.92, SY = CAST_SCALE * 0.78, SZ = CAST_SCALE * 0.92;
 export const SEAT_Y = 0.6 * SY;                 // top of the seat cushions
+/** how far Dad's hips sit above the seat top (he is sunk into it, but his feet must still reach the floor) */
+export const DAD_SIT = 0.07;
+/** Mom sits up on the cushion, her feet on the floor (the clash check measures both) */
+export const MOM_SIT = 0.1;
 export const SEAT_FRONT = 0.53 * SZ;            // front edge of the seat
 export const BACK_Y = 0.99 * SY;                // top of the back
 export const ARM_Y = 0.75 * SY, ARM_X = 1.11 * SX;   // top and middle of an arm
@@ -17,7 +22,10 @@ export const COUCH_HALF = 1.262 * SX;
 /** where things go: the middle of the crack between the seat and the back */
 export const CRACK = new THREE.Vector3(0, SEAT_Y + 0.02, 0.06);
 export const SPOT = {
-  dad: new THREE.Vector3(-0.8, 0, 0.4), mom: new THREE.Vector3(0.82, 0, 0.27),
+  // round 14: moved by the clash check (tools/solo14/clash.cjs): Dad's side went 7 cm into the arm and his feet 10 cm
+  // under the floor; the hem of Mom's dress went into the arm at her end
+  // 2026-12-06 (Luke: "sitting a little too forward ... you can see his red shirt under his bum"): Dad back from 0.4 to 0.22
+  dad: new THREE.Vector3(-0.73, 0, 0.22), mom: new THREE.Vector3(0.76, 0, 0.27),
   kids: [new THREE.Vector3(-0.25, SEAT_Y, 0.15), new THREE.Vector3(0.15, SEAT_Y, 0.38)],
   george: new THREE.Vector3(ARM_X + 0.02, ARM_Y, 0.2),
 };
@@ -36,17 +44,44 @@ export async function loadCouch(url: string): Promise<THREE.Object3D> {
   for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
   const gltf = await new GLTFLoader().parseAsync(buf.buffer, './');
   const g = gltf.scene; g.scale.set(SX, SY, SZ);
-  g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.frustumCulled = false; const mt = m.material as THREE.MeshStandardMaterial; if (mt.map) mt.map.anisotropy = 4; if (mt.name === 'fabric') mt.color.set(0xb5713a).multiplyScalar(1.12); } });
+  g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.frustumCulled = false; const mt = m.material as THREE.MeshStandardMaterial; if (mt.map) mt.map.anisotropy = 4; if (mt.name === 'fabric') { const c20 = new URLSearchParams(location.search).get('couch'); mt.color.set(c20 ? parseInt(c20, 16) : 0xb5713a).multiplyScalar(1.12); } /* ?couch=hex: round 20 picture option */ } });
   // the middle cushion's ring pull and hinges belong to the house's story, not this one
   g.getObjectByName('lid')?.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && (m.material as THREE.Material).name === 'brass') m.visible = false; });   // the old rust corduroy, as in the family's house
+  plainBack(g);
   return g;
 }
 
-/** a can of pop, nobody's brand: orange with a cream band. Sits in Dad's hand. */
+/** round 18 (Luke: "can we change the back rest of the couch. Too many cushions right now"). The model's back was six
+ *  narrow rolls, two behind each seat. Now it is three plain back cushions, one a seat, in the same corduroy. The old
+ *  rolls are part of the couch's one fused shell, so they are not cut out: they are drawn in, and the new cushions sit
+ *  over them. Sizes are in the model's own metres (it is scaled afterwards). */
+function plainBack(g: THREE.Object3D) {
+  const body = g.getObjectByName('body_1') as THREE.Mesh | undefined; if (!body?.isMesh) return;
+  const X = 1.09, Y0 = 0.52, Y1 = 1.0, Z0 = -0.52, Z1 = -0.05;
+  const p = body.geometry.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    if (Math.abs(x) < 1.088 && ((y > 0.6 && z < 0.03) || (y > 0.67 && z < 0.2))) p.setXYZ(i, x * 0.95, Math.min(y, 0.9), Math.min(z, -0.2));
+  }
+  p.needsUpdate = true; body.geometry.computeVertexNormals();
+  const w = (X * 2) / 3, geo = new RoundedBoxGeometry(w - 0.012, Y1 - Y0, Z1 - Z0, 5, 0.085);
+  // the couch's corduroy runs by position, so the new cushions' ribs line up with the seats under them
+  const gp = geo.attributes.position as THREE.BufferAttribute, uv = geo.attributes.uv as THREE.BufferAttribute;
+  for (const [k, cx] of [-w, 0, w].entries()) {
+    const gk = geo.clone(), kp = gk.attributes.position as THREE.BufferAttribute, ku = gk.attributes.uv as THREE.BufferAttribute;
+    for (let i = 0; i < kp.count; i++) ku.setXY(i, (kp.getX(i) + cx) * 1.62, (kp.getY(i) + (Y0 + Y1) / 2 - kp.getZ(i) * 0.6) * 1.62);
+    const m = new THREE.Mesh(gk, body.material); m.name = 'back_' + k; m.position.set(cx, (Y0 + Y1) / 2, (Z0 + Z1) / 2); m.frustumCulled = false;
+    m.castShadow = body.castShadow; m.receiveShadow = body.receiveShadow;
+    body.parent!.add(m);
+  }
+  void gp; void uv; geo.dispose();
+}
+
+/** a can of pop, nobody's brand: forest green with a silver band (Luke 2026-12-06, was orange and cream). Sits in Dad's hand. */
 export function makeCan() {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.031, 0.115, 18), std(0xe2702a, 0.32, { metalness: 0.55 }));
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0316, 0.0316, 0.034, 18), std(0xf3e9d2, 0.4, { metalness: 0.3 })); band.position.y = 0.006;
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.031, 0.115, 18), std(0x2c5a37, 0.32, { metalness: 0.55 }));
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0316, 0.0316, 0.034, 18), std(0xc9cdd3, 0.3, { metalness: 0.85 })); band.position.y = 0.006;
   const top = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.031, 0.008, 18), std(0xc9cdd3, 0.28, { metalness: 0.9 })); top.position.y = 0.061;
   const bot = top.clone(); bot.position.y = -0.061; bot.rotation.x = Math.PI;
   g.add(body, band, top, bot);

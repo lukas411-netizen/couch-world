@@ -89,11 +89,13 @@ export class IntroPlayer {
   /** Fade the black sheet over the scene: 1 = all black, 0 = clear. */
   fadeTo(a: number, seconds: number) { this.blackTo = a; this.blackRate = 1 / Math.max(0.01, seconds); }
 
-  /** A tap: straight on to the next line (a pause between lines cannot be tapped through). */
+  /** A tap: straight on to the next line. Round 21 (Luke: "skip directly to the next dialog box"): the pause before the next
+   *  line is cut short too (never to nothing, so whatever the cue started still gets a moment). */
+  private hurry = false;
   next() {
     if (this.closing || this.done) return;
     const b = this.def.beats[this.i];
-    if (b && 'say' in b && this.left > 0.25) this.left = Math.min(this.left, 0.02);
+    if (b && 'say' in b && this.left > 0.25) { this.left = Math.min(this.left, 0.02); this.hurry = true; }
   }
 
   /** The Skip button: one tap, the story is over and the world starts. */
@@ -127,7 +129,8 @@ export class IntroPlayer {
       this.left = Math.max(2.5, 1.3 + b.say.split(/\s+/).length * 0.38);
       this.host.spoke?.(b.who);
       this.place();
-    } else this.left = b.wait ?? 0;
+      this.hurry = false;
+    } else this.left = this.hurry ? Math.min(b.wait ?? 0, 0.3) : b.wait ?? 0;
   }
 
   private place() {

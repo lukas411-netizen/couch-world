@@ -65,10 +65,16 @@ function zipper() {
 /** 1 The Crumb Layer: most of a cookie */
 function cookie() {
   const g = new THREE.Group(), pts: number[][] = [];
-  for (let i = 0; i < 60; i++) {
-    const a = i / 60 * Math.PI * 2; let r = 3.4 + Math.sin(a * 7) * 0.06;
-    if (a > 0.25 && a < 1.45) r -= 1.25 * Math.pow(Math.abs(Math.sin((a - 0.25) / 1.2 * Math.PI * 2.5)), 0.55) + 0.3;
-    pts.push([Math.cos(a) * r, Math.sin(a) * r]);
+  // round 17 (Luke: "the bite in the cookie in the background looks too jaggedly"): the bite is three round tooth-shaped
+  // scoops out of the rim, drawn with plenty of points, so the edge is smooth curves meeting in two small cusps
+  const BITES = [[0.42, 3.55, 1.05], [0.86, 3.5, 1.15], [1.3, 3.55, 1.0]];   // angle round the rim, how far out, how big
+  for (let i = 0; i < 240; i++) {
+    const a = i / 240 * Math.PI * 2, dx = Math.cos(a), dy = Math.sin(a); let r = 3.4 + Math.sin(a * 7) * 0.06;
+    for (const [ba, bd, br] of BITES) {
+      const cx = Math.cos(ba) * bd, cy = Math.sin(ba) * bd, dc = dx * cx + dy * cy, disc = br * br - (cx * cx + cy * cy) + dc * dc;
+      if (dc > 0 && disc > 0) r = Math.min(r, dc - Math.sqrt(disc));
+    }
+    pts.push([dx * r, dy * r]);
   }
   flat(g, 0xc89a5a, pts, 0.8);
   const chips = [[-1.6, 1.4], [-0.3, -1.9], [1.5, -1.2], [-2.1, -0.8], [0.2, 0.5], [-0.6, 2.4], [1.9, -2.3], [-1.2, -2.6], [2.5, -0.2]];

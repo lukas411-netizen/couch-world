@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#4f7f72">
+<title>Dabbler World</title>
+<link rel="preload" href="fonts/alfa-slab-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/titan-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/abril-fatface-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  /* DABBLER WORLD splash, TEST PAGE (Luke 2026-12-13): the studio screen for all his games, kept out of the games until it works.
+     The Couch World home screen, but the title reads DABBLER WORLD.
+       1. the letters drop onto the wall one by one (a tock each); the last one lands crooked (boing)
+       2. Dad points the TV remote at it (click) and it straightens
+       3. Dad nods off: his nap is the loading. zzz, snores
+       4. loaded: the old TV clicks over (picture squeezes to a line, a dot, gone), and the game comes up on it
+     The room is a short film of the real living room (tools/dabbler/film.cjs), the letters are the game's own title tiles.
+     Tap: play it again (the first tap also turns the sound on; phones do not allow sound before a tap). */
+  @font-face { font-family: 'Alfa Slab One'; src: url(fonts/alfa-slab-one-latin-400-normal.woff2) format('woff2'); font-display: block; }
+  @font-face { font-family: 'Titan One'; src: url(fonts/titan-one-latin-400-normal.woff2) format('woff2'); font-display: block; }
+  @font-face { font-family: 'Abril Fatface'; src: url(fonts/abril-fatface-latin-400-normal.woff2) format('woff2'); font-display: block; }
+  :root { --safe-top: env(safe-area-inset-top, 0px); --slab: 'Alfa Slab One', 'Rockwell', serif; --toy: 'Titan One', 'Arial Black', sans-serif;
+    --lift: 0 3px 0 rgba(0,0,0,.45), 0 8px 14px rgba(0,0,0,.4); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #111; }
+  #tv { position: fixed; inset: 0; background: #4f7f72; transform-origin: 50% 50%; }
+  #tv video, #tv .poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+  .wide { display: none; } @media (min-aspect-ratio: 3/4) { .tall { display: none; } .wide { display: block; } }
+  /* the title, exactly as the Couch World home screen draws it */
+  #title { position: absolute; left: 0; right: 0; top: calc(var(--safe-top) + 62px); text-align: center; pointer-events: none; }
+  .logo2 { margin: 0; font-size: min(9.6vw, 40px); line-height: 1; display: flex; flex-direction: column; align-items: center; gap: .3em; font-weight: 400; }
+  @media (min-aspect-ratio: 56/100) { .logo2 { font-size: min(5vh, 40px); } }
+  .logo2 span { display: block; white-space: nowrap; }
+  .logo2 i { display: inline-block; font-style: normal; position: relative; width: 1.28em; height: 1.4em; line-height: 1.4em; margin: 0 .05em; text-align: center; font-size: 1em; box-shadow: var(--lift); transform: rotate(var(--r, 0deg)); visibility: hidden; }
+  .logo2 i.on { visibility: visible; animation: drop .42s cubic-bezier(.3,1.6,.5,1) both, wob 3.6s .5s ease-in-out infinite alternate; }
+  .logo2 i.crook { visibility: visible; animation: dropCrook .5s cubic-bezier(.3,1.6,.5,1) both; transform: translateY(.34em) rotate(38deg); }
+  .logo2 i.fixed { visibility: visible; animation: fix .45s cubic-bezier(.3,1.8,.5,1) both, wob 3.6s .5s ease-in-out infinite alternate; }
+  @keyframes drop { from { transform: translateY(-3.2em) rotate(calc(var(--r, 0deg) * 4)); opacity: .3; } 70% { opacity: 1; } }
+  @keyframes dropCrook { from { transform: translateY(-3.2em) rotate(-30deg); } 60% { transform: translateY(.1em) rotate(20deg); } }
+  @keyframes fix { from { transform: translateY(.34em) rotate(38deg); } 50% { transform: translateY(-.25em) rotate(calc(var(--r, 0deg) * -2)); } }
+  @keyframes wob { to { transform: rotate(calc(var(--r, 0deg) * -.6)) translateY(-.05em); } }
+  .logo2 .scr { background: #ecd9ae; border-radius: .15em; font-family: var(--slab); color: #2b1d12; box-shadow: inset 0 -.09em 0 #c9b07c, var(--lift); }
+  .logo2 .scr::after { content: attr(data-n); position: absolute; right: .14em; bottom: -.52em; font: 400 .3em 'Courier New', monospace; }
+  .logo2 .mag { font-family: var(--toy); font-size: 1.36em; width: .94em; height: 1.03em; line-height: 1.03em; box-shadow: none; text-shadow: 0 .07em 0 rgba(0,0,0,.45), 0 .2em .3em rgba(0,0,0,.45); }
+  .logo2 .news { background: #f4f1ea; font-family: 'Abril Fatface', serif; color: #111; clip-path: polygon(3% 0,100% 4%,96% 100%,0 94%); }
+  .logo2 .blk { background: #1c1c1c; color: #f4f1ea; font-family: var(--slab); clip-path: polygon(0 5%,97% 0,100% 96%,4% 100%); }
+  .logo2 .btn4 { border-radius: 50%; width: 1.4em; background: radial-gradient(circle at 35% 30%,#b9d4cf,#5c9a90 70%); font-family: var(--toy); color: #12302b; box-shadow: inset 0 0 0 .12em rgba(0,0,0,.14), var(--lift); }
+  .logo2 .btn4.pink { background: radial-gradient(circle at 35% 30%,#f3b1c0,#c46f84 70%); color: #3d1220; }
+  /* zzz off Dad's head */
+  .z { position: absolute; font: 400 30px var(--slab); color: #fff7e6; -webkit-text-stroke: 2px #2b1d12; paint-order: stroke fill; pointer-events: none; animation: zz 2.8s ease-out forwards; }
+  @keyframes zz { from { transform: translate(0, 0) scale(.4); opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } to { transform: translate(-34px, -96px) scale(1.25) rotate(-10deg); opacity: 0; } }
+  /* the old TV clicking over: squeeze to a bright line, then a dot, then dark; the game comes up the same way backwards */
+  #tv.off { animation: tvOff .55s cubic-bezier(.6,0,.9,.4) forwards; }
+  @keyframes tvOff { 0% { transform: scale(1, 1); filter: brightness(1); } 55% { transform: scale(1, .004); filter: brightness(3); } 85% { transform: scale(.02, .004); filter: brightness(4); } 100% { transform: scale(0, 0); filter: brightness(5); } }
+  #game { position: fixed; inset: 0; background: #111 url(game.webp) center / cover no-repeat; transform: scale(0, 0); }
+  #game.on { animation: tvOn .6s .15s cubic-bezier(.1,.6,.4,1) forwards; }
+  @keyframes tvOn { 0% { transform: scale(.02, .004); filter: brightness(4); } 40% { transform: scale(1, .004); filter: brightness(3); } 100% { transform: scale(1, 1); filter: brightness(1); } }
+  #game::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(transparent 0 3px, rgba(0,0,0,.07) 3px 4px); pointer-events: none; }
+  #snd { position: fixed; right: 14px; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); width: 40px; height: 40px; border-radius: 50%; background: rgba(0,0,0,.35); display: grid; place-items: center; animation: pulse 1.6s ease-in-out infinite; }
+  #snd.hide { display: none; } @keyframes pulse { 50% { transform: scale(1.12); } }
+</style>
+</head>
+<body>
+<div id="tv">
+  <video class="tall" muted playsinline preload="auto" poster="home-first.webp"><source src="home.mp4" type="video/mp4"><source src="home.webm" type="video/webm"></video>
+  <video class="wide" muted playsinline preload="auto" poster="home-wide-first.webp"><source src="home-wide.mp4" type="video/mp4"><source src="home-wide.webm" type="video/webm"></video>
+  <div id="title"><h1 class="logo2" aria-label="Dabbler World"><span class="l1"><i class="scr" data-n="3" style="--r:-7deg">D</i><i class="btn4" style="--r:4deg">A</i><i class="mag" style="color:#e2574c;--r:-3deg">B</i><i class="news" style="--r:6deg">B</i><i class="blk" style="--r:-5deg">L</i><i class="mag" style="color:#f2c14e;--r:5deg">E</i><i class="scr" data-n="7" style="--r:-4deg">R</i></span><span class="l2"><i class="mag" style="color:#f2c14e;--r:5deg">W</i><i class="btn4 pink" style="--r:-6deg">O</i><i class="scr" data-n="1" style="--r:4deg">R</i><i class="news" style="--r:-4deg">L</i><i class="mag" style="color:#6fc3b6;--r:7deg">D</i></span></h1></div>
+</div>
+<div id="game"></div>
+<div id="snd"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#fff"/><path d="M17 9l5 6M22 9l-5 6"/></svg></div>
+<script>
+// ---- sound (Web Audio, so the pieces land on the frame they belong to)
+const SND = ['pssht', 'tock', 'boing', 'click', 'snore'], buf = {}; let ac = null;
+function audioOn() {
+  if (ac) return; ac = new (window.AudioContext || window.webkitAudioContext)(); document.getElementById('snd').classList.add('hide');
+  for (const n of SND) fetch('snd/' + n + '.mp3').then((r) => r.arrayBuffer()).then((a) => ac.decodeAudioData(a)).then((b) => { buf[n] = b; }).catch(() => {});
+}
+function play(n, vol = 1, rate = 1) { if (!ac || !buf[n]) return; const s = ac.createBufferSource(); s.buffer = buf[n]; s.playbackRate.value = rate; const g = ac.createGain(); g.gain.value = vol; s.connect(g).connect(ac.destination); s.start(); }
+
+// ---- the show
+const tv = document.getElementById('tv'), game = document.getElementById('game');
+const vid = () => [...document.querySelectorAll('video')].find((v) => getComputedStyle(v).display !== 'none');
+let timers = [], run = 0;
+const at = (s, f) => timers.push(setTimeout(f, s * 1000));
+// where Dad's head is in the film (share of the frame), to send the zzz up from it
+const HEAD = { tall: [0.265, 0.47], wide: [0.426, 0.475] };
+function dadHead() {
+  const v = vid(), wide = v.classList.contains('wide'), [hx, hy] = HEAD[wide ? 'wide' : 'tall'];
+  const vw = v.videoWidth || (wide ? 1280 : 585), vh = v.videoHeight || (wide ? 800 : 1266), W = innerWidth, H = innerHeight, k = Math.max(W / vw, H / vh);
+  return [W / 2 + (hx - 0.5) * vw * k, hy * vh * k];   // object-position: center top
+}
+function zed() { const [x, y] = dadHead(); const e = document.createElement('div'); e.className = 'z'; e.textContent = Math.random() < 0.4 ? 'Z' : 'z'; e.style.left = (x + 10) + 'px'; e.style.top = (y - 46) + 'px'; tv.appendChild(e); setTimeout(() => e.remove(), 2900); }
+function start() {
+  const me = ++run; timers.forEach(clearTimeout); timers = [];
+  tv.classList.remove('off'); game.classList.remove('on'); tv.querySelectorAll('.z').forEach((e) => e.remove());
+  const tiles = [...document.querySelectorAll('#title i')]; tiles.forEach((t) => { t.className = t.className.replace(/ ?\b(on|crook|fixed)\b/g, ''); });
+  const v = vid(); v.currentTime = 0; v.play().catch(() => {});
+  at(0.2, () => play('pssht', 0.8));
+  tiles.forEach((t, i) => { const s = 0.45 + i * 0.13 + (i >= 7 ? 0.18 : 0); const last = i === tiles.length - 1;
+    at(s, () => { t.classList.add(last ? 'crook' : 'on'); if (!last) at(0.12, () => play('tock', 0.7, 0.9 + Math.random() * 0.25)); });
+    if (last) at(s + 0.25, () => play('boing', 0.9)); });
+  // the film: Dad raises the remote at 2.6 s, clicks at 3.2
+  at(3.2, () => play('click', 0.9));
+  at(3.28, () => { const t = tiles[tiles.length - 1]; t.classList.remove('crook'); t.classList.add('fixed'); play('tock', 0.8, 1.2); });
+  // nodding off from 4.0, gone by 5.3: zzz and snores until the game is ready
+  for (let s = 4.9; s < 30; s += 0.9) at(s, zed);
+  for (let s = 5.4; s < 30; s += 2.6) at(s, () => play('snore', 0.6));
+  // TEST: pretend the game is ready a little after he is asleep (a real game calls dabblerReady() when it has loaded)
+  at(6.6 + Math.random() * 0.8, () => { if (me === run) ready(); });
+}
+function ready() { timers.forEach(clearTimeout); timers = []; play('click', 0.9, 0.8); tv.classList.add('off'); game.classList.add('on'); }
+window.dabblerReady = ready;
+addEventListener('pointerdown', () => { audioOn(); start(); });
+// play as soon as the film can
+const canPlay = () => new Promise((r) => { const v = vid(); if (v.readyState >= 3) r(); else { v.addEventListener('canplaythrough', r, { once: true }); setTimeout(r, 2500); } });
+Promise.all([document.fonts ? document.fonts.ready : 0, canPlay()]).then(start);
+</script>
+</body>
+</html>

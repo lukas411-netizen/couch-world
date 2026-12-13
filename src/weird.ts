@@ -202,8 +202,10 @@ export class WeirdScenery {
     // penny and the far popcorn as a kernel seat, so the standalone swaps them for a pencil and a button.
     if (SOLO && (kind === 'door' || kind === 'stairs')) kind = r < 0.1 ? 'card' : 'jelly';   // leftovers from the old eerie world
     if (SOLO && kind === 'coin') kind = 'pencil';
-    if (SOLO && kind === 'popcorn') kind = 'button';
+    if (SOLO && kind === 'popcorn') kind = 'sock';
     if (SOLO && this.mix) { let tot = 0; for (const k in this.mix) tot += this.mix[k]; let pick = Math.random() * tot; for (const k in this.mix) { pick -= this.mix[k]; if (pick <= 0) { kind = k; break; } } }
+    // Luke 2026-12-07: no giant background buttons or cheese puffs: the only button is the red one you pick up, the only puff the one you keep
+    if (SOLO && (kind === 'button' || kind === 'puff' || kind === 'coin')) kind = 'thread';
     const make: Record<string, () => THREE.Object3D> = { spring: giantSpring, jelly: dustClump, pencil: lostPencil, card: lostCard, brick: toyBrick, sock: lostSock, popcorn, button: bigButton, coin: giantCoin, thread, door, stairs, ...EXTRA };
     const obj = make[kind]();
     if (['jelly', 'pencil', 'door', 'stairs'].includes(kind)) this.onSpot?.(kind);
