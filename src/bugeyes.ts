@@ -6,7 +6,9 @@ import * as THREE from 'three';
 const Q = new URLSearchParams(location.search);
 /** which bugs get the new eyes: ?eyes = the four test bugs, ?eyes=all = every bug that has a face */
 export const EYES: Set<string> | 'all' | null = !Q.has('eyes') ? null : Q.get('eyes') === 'all' ? 'all' : new Set((Q.get('eyes') || 'grub,tick,stink,roach').split(','));
-export const hasEyes = (key: string) => !!EYES && (EYES === 'all' || EYES.has(key));
+/** ?bob: the bobblehead-finish remakes (clean glazed vinyl body, goo belly kept) stand in for these bugs, with the big eyes */
+export const BOB = new Set(Q.has('bob') ? (Q.get('bob') || 'stink,roach').split(',') : []);
+export const hasEyes = (key: string) => BOB.has(key) || (!!EYES && (EYES === 'all' || EYES.has(key)));
 
 const scleraM = new THREE.MeshPhysicalMaterial({ color: 0xfffdf4, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05, emissive: 0x2a2822 });
 const pupilM = new THREE.MeshPhysicalMaterial({ color: 0x050407, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
