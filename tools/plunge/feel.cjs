@@ -3,7 +3,7 @@ const { open } = require('/home/user/couch-world/tools/couch-round/lib.cjs');
 const fs = require('fs'); const OUT = process.env.OUT || '/tmp/feel'; fs.mkdirSync(OUT, { recursive: true });
 const TAG = process.env.TAG || 'a', SCENE = process.env.SCENE || 'streak', FR = (process.env.FR || '60,300').split(',').map(Number);
 (async () => {
-  const { browser, page, errors } = await open('?sharp', { page: '/plunger.html', ready: '__phone', w: 390, h: 844, clock: true, dpr: +(process.env.DPR || 1), seed: 5 });
+  const { browser, page, errors } = await open('?sharp' + (process.env.Q || ''), { page: '/plunger.html', ready: '__phone', w: 390, h: 844, clock: true, dpr: +(process.env.DPR || 1), seed: 5 });
   await page.clock.runFor(2500); await page.waitForTimeout(2000);
   const P = (f, a) => page.evaluate(f, a);
   const fast = (on) => P((on) => { const p = window.__phone.p; if (on) { p._r ??= p.render; p.render = () => {}; } else if (p._r) p.render = p._r; }, on);
@@ -24,6 +24,8 @@ const TAG = process.env.TAG || 'a', SCENE = process.env.SCENE || 'streak', FR = 
   if (SCENE === 'power') { await add(grid([0, 3, 1, 0, 3, 1])); await page.clock.runFor(1600); await safe(); await P(() => { const p = window.__phone.p; p.pw = 99; p.power(); }); }
   if (SCENE === 'curve' || SCENE === 'hold') { await add(grid([0, 3, 1])); await page.clock.runFor(1600); await P((hold) => { const p = window.__phone.p; p.gripMax = 1.2; p.grip = -0.6; p.lives = 1; p.sw.next = p.time; if (hold) { const r = p.el.getBoundingClientRect(); p.drag = { id: 7, x: 200, y: 400, cx: 200, cy: 400, t0: performance.now() - 500 }; } }, SCENE === 'hold'); }
   if (SCENE === 'lose') { await P((W) => { const p = window.__phone.p; p.lives = 1; p.save.spare = 0; p.gripMax = W ? 1e9 : 1.2; p.chain = 7; p.setChain(); p.run = 12; p.wp.next = p.time; }, !!process.env.WIPE); }
+  if (SCENE === 'coffee') { await add(grid([0, 3, 1, 0, 3, 1, 0, 3])); await page.clock.runFor(1600); await safe(); await P(() => { const p = window.__phone.p; p.drink(); }); await page.clock.runFor(300); await plunge(); }
+  if (SCENE === 'wipe2') { await add(grid([0, 3, 1, 0])); await page.clock.runFor(1600); await P(() => { const p = window.__phone.p; p.lives = 99; p.gripMax = 1e9; p.wipe = () => {}; p.wp.next = p.time; p.jumpTo(2.2, 3.5); }); }
   if (SCENE === 'win') { await P(() => { const p = window.__phone.p; p.sy.best = 12; p.pts = 99999; p.got = 999; p.win(); }); }
   await frames();
   const rp = await P(() => window.__phone.p.lastRp || []); rp.forEach((u, i) => fs.writeFileSync(`${OUT}/${TAG}-rp${i}.jpg`, Buffer.from(u.split(',')[1], 'base64')));
