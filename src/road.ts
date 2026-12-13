@@ -18,6 +18,8 @@ import { RoadMusic, type Track } from './roadmusic';
 import { RoadSfx } from './roadsfx';
 import { goCss, GO_HTML, GO_PRESS_MS } from './gobtn';
 import { GooCover } from './boomgoo';
+import { BELLY_CSS, BELLY_KEYS, bellyBig, bellyZip, bellyChip, bellyTotal, glovebox } from './bellyui';
+import type { BellyKey } from './bellies';
 import { hasEyes, addEyes, poseEyes, BOB, type EyeState } from './bugeyes';
 import { makeCup, HANG, SLAM, PUSH, FLY, STAB, canvasTex, ringTex, fogTex, type Ov } from './plunge';
 
@@ -402,7 +404,7 @@ const svg = (k: string) => `<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/20
 const FRESH = /[?&]new\b/.test(location.search);
 const SAVE = FRESH ? 'cw.road.new' : 'cw.road.v1';
 if (FRESH) try { localStorage.removeItem(SAVE); } catch { /* blocked */ }
-interface PSave { best: number; plays: number; bugs: number; spare: number; spSeen?: number; beaten: number[]; tools: string[]; secrets: string[]; stars: number[]; chains: number[]; seen: number[]; chat: number; at: number; taught: Record<string, number>; sg: number[] }
+interface PSave { best: number; plays: number; bugs: number; spare: number; spSeen?: number; beaten: number[]; tools: string[]; secrets: string[]; stars: number[]; chains: number[]; seen: number[]; chat: number; at: number; taught: Record<string, number>; sg: number[]; belly?: Record<string, number>; bellyNew?: boolean }
 function load(): PSave { let s: PSave = { best: 0, plays: 0, bugs: 0, spare: 0, beaten: [], tools: [], secrets: [], stars: [], chains: [], seen: [], chat: 0, at: 0, taught: {}, sg: [] }; try { s = { ...s, ...JSON.parse(localStorage.getItem(SAVE) || '{}') }; } catch { /* blocked */ }
   s.stars.forEach((n, i) => { if (s.sg[i] === undefined && n) s.sg[i] = [0, 1, 3, 7][Math.min(3, n)]; });   // saves from before each star was remembered on its own
   return s; }
@@ -1193,6 +1195,7 @@ const CSS7 = `
 /* THE BIG GREEN GO (Luke 2026-12-13, after his nephews played): one word, there straight away, a tap anywhere does the same. Lines still play for whoever waits */
 #rd .over .t { display:none !important; }
 ${goCss('#rd .gobig', 'absolute')}
+${BELLY_CSS}
 #rd.go-up .hint { bottom:calc(min(44vw,184px) + 30px + env(safe-area-inset-bottom)); }
 /* with GO up, the stop's new things sit in one row of picture tiles over it (fewer words, Dad stays in view) */
 #rd.go-up .hint .nu, #rd.go-up .hint .goals { flex-direction:row; flex-wrap:wrap; justify-content:center; width:min(94vw,380px); gap:8px; }
@@ -1312,7 +1315,7 @@ export class RoadTrip {
   private squash = 0; private squashV = 0; private peelSq = 0; private smooshT = -1;
   private spawnT = 0; private nNote = 0; private nIcon = 0; private lastSide = 0;
   private gw = 4; private gh = 8;      // half the screen, measured on the glass
-  private camPunch = 0; private shake = 0; private hitStop = 0;
+  private camPunch = 0; private shake = 0; private hitStop = 0; private gbHold = 0;
   private pw = 0; private pwr: { t: number; x0: number; y0: number; z0: number; x1: number; y1: number; cx: number; cy: number; tw: boolean } | null = null; private diveA = 0; private smQuiet = false; private pwSay = Math.floor(Math.random() * 3); private pq: { k: Thing; t: number }[] = []; private pwN = 0; private pwShown = false;
   private score = 0; private save = load(); private line = '';
   private wipeV = 0; private smearT = 0;
@@ -1411,7 +1414,7 @@ export class RoadTrip {
     this.ui.gobig.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.host.audio.unlock(); this.sx.init(); this.mu.init(); const b = this.ui.gobig; if (b.classList.contains('press')) return; b.classList.add('press'); setTimeout(() => { this.goPress(); setTimeout(() => b.classList.remove('press'), 260); }, GO_PRESS_MS); });   // it squishes and splats first, then go
     this.ui.pw.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.host.audio.unlock(); this.sx.init(); this.mu.init(); this.power(); });
     this.ui.quit.addEventListener('click', (e) => { e.stopPropagation(); if (!this.active) return; if (this.onMap) this.finish(); else { store(this.save); this.showMap(); } });
-    this.ui.map.addEventListener('click', (e) => { const t = e.target as HTMLElement, b = t.closest('.pin.go, .pin.ok') as HTMLElement | null; this.host.audio.unlock(); this.sx.init(); this.mu.init(); if (t.closest('.mm')) { this.musPanel(); return; } if (b) { this.snd('click', () => this.host.audio.click()); this.startLevel(+b.dataset.i!); return; } const no = t.closest('.pin.no') as HTMLElement | null; if (no) { this.whyLocked(+no.dataset.i!, no); return; } if (t.closest('.ms')) { this.snd('click', () => this.host.audio.click()); this.showGuide(); } });
+    this.ui.map.addEventListener('click', (e) => { const t = e.target as HTMLElement, b = t.closest('.pin.go, .pin.ok') as HTMLElement | null; this.host.audio.unlock(); this.sx.init(); this.mu.init(); if (t.closest('.gbx')) { this.snd('click', () => this.host.audio.click()); this.openGlovebox(); return; } if (t.closest('.mm')) { this.musPanel(); return; } if (b) { this.snd('click', () => this.host.audio.click()); this.startLevel(+b.dataset.i!); return; } const no = t.closest('.pin.no') as HTMLElement | null; if (no) { this.whyLocked(+no.dataset.i!, no); return; } if (t.closest('.ms')) { this.snd('click', () => this.host.audio.click()); this.showGuide(); } });
     this.ui.guide.addEventListener('pointerdown', (e) => e.stopPropagation()); this.ui.guide.addEventListener('click', () => { this.snd('click', () => this.host.audio.click()); this.ui.guide.classList.remove('on'); });
     this.ui.map.addEventListener('pointerdown', (e) => e.stopPropagation());
     // one thumb: a flick sends him that way (a longer flick = farther, up to MAXD), a plain tap pops him straight out of the glass and back
@@ -1459,7 +1462,7 @@ export class RoadTrip {
     this.cause = ''; this.moment = null; this.halfSaid = false; this.quipT = -99; this.quipN = 0; this.quipQ = null; this.failLine = null; clearTimeout(this.failTm); this.notes.clear(); this.slow = 0; this.snapAt = -1; this.snapNow = false;
     this.pts = 0; this.ptsShown = -1; this.fev = 0; this.el?.classList.remove('fever'); this.colN = 0; this.colC = -1; this.cq = []; this.chainWas = 0; this.chainKey = ''; this.ptsDraw(); this.ui.pts?.classList.remove('on');
     this.chain = 0; this.got = 0; this.gripMax = GRIP; this.blind = false; this.chatT = 7; this.ui.car?.classList.remove('on'); this.ui.chain?.classList.remove('on');
-    this.score = 0; this.time = 0; this.spawnT = 0.8; this.next = null; this.hitStop = 0; this.shake = 0; this.smooshT = -1; this.squash = 0; this.squashV = 0;
+    this.score = 0; this.time = 0; this.spawnT = 0.8; this.next = null; this.hitStop = 0; this.gbHold = 0; this.shake = 0; this.smooshT = -1; this.squash = 0; this.squashV = 0;
     this.ui.score.textContent = '0'; this.ui.score.style.opacity = '0';
     this.ui.ready.classList.remove('hide'); this.ui.hint.classList.remove('hide');
     this.ui.over.classList.remove('on', 'win', 'lose', 'all'); clearInterval(this.rpTm); this.rp = null; this.ui.cele.classList.remove('on'); this.el?.querySelector('.rw')?.remove(); (this.ui.over.querySelector('.t') as HTMLElement).classList.remove('on');
@@ -1612,8 +1615,9 @@ export class RoadTrip {
       // got one: the cup sucks it off the glass, the grip is fresh, and the chain goes up
       const bs = LEVELS[this.lv].boss, story = !!bs, bossOn = story && this.sy.bossPh !== 'none';
       if (!bug.boss && !this.jackStomp(bug)) bug.pop = 0; this.chain++; this.score++;
+      if (bug.pop === 0 && !bug.boss) { const bk = this.bellyKey(bug); if (bk) this.bellyGet(bk, bug); }   // a special one: you keep his goo belly
       if (bug.kind === 'small' && !bug.boss) { if (!bossOn) this.got++; this.addBugCoin(bug.x, bug.y, bug.gold ? 5 : 1); this.pwAdd(); }
-      if (bug.gold) { this.sy.gold++; if (!bossOn) this.got++; this.starCheck(); this.snd('gold', () => this.host.audio.magic()); this.fx.pickup(bug.x, bug.y, 0xffd23c); this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); this.say(['Shiny.', 'That one’s going in the glovebox.', ''][Math.min(2, this.sy.gold - 1)], 1.6); }
+      if (bug.gold) { this.sy.gold++; if (!bossOn) this.got++; this.starCheck(); this.snd('gold', () => this.host.audio.magic()); this.fx.pickup(bug.x, bug.y, 0xffd23c); this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); if (!this.el.querySelector('.gbm')) this.say(['Shiny.', 'That one’s going in the glovebox.', ''][Math.min(2, this.sy.gold - 1)], 1.6); }
       if (bs && !bossOn) this.got = Math.min(this.got, LEVELS[this.lv].need - bs.hp);
       if (bug.kind === 'small') { if (bug.gold || bug.boss) this.pop(bug.x, bug.y + 0.5, bug.gold ? `GOLD ${Math.min(3, this.sy.gold)}/3` : 'OOF!', 'g'); this.combo(bug, !bug.gold && !bug.boss); }
       if (bug.kind === 'tox') { this.snd('squeegee', () => this.host.audio.rubberSqueak(1)); }
@@ -1722,6 +1726,7 @@ export class RoadTrip {
     this.hush = 0;   // no slow motion on a first-time tag: Luke 2026-12-11 felt it as lag
     this.measure(); this.darkDraw();
     if (this.pwr && this.phase === 'jump') { this.powerFly(Math.min(dt, 0.05)); this.place(Math.min(dt, 0.05)); return; }   // the power plunge wind-up: time stops for everything but Dad
+    if (this.gbHold > 0) { this.gbHold -= dt; this.place(0); return; }   // a goo belly's big moment holds the game
     if (this.hitStop > 0) { this.hitStop -= dt; this.place(0); return; }
     this.acc += Math.min(dt, 0.1);
     while (this.acc >= STEP) { this.acc -= STEP; this.step(STEP); }
@@ -2619,6 +2624,23 @@ export class RoadTrip {
   }
   private glassT: THREE.Texture[] = [];
   /** Dad lands on Bert: it takes three. The first two flatten him, stop his drilling and send him skidding; true while he is still going */
+  // ---------------------------------------------------------------- goo bellies (Luke 2026-12-13): catch a special bug, keep his belly; they live in the glovebox
+  private bellyKey(k: Thing): BellyKey | undefined { return k.gold ? 'gold' : k.gait === 'jack' ? 'jack' : k.qf !== undefined ? 'porc' : k.zb ? 'zap' : undefined; }
+  private bellyGet(key: BellyKey, k: Thing) {
+    const s = this.save, got = (s.belly ??= {}), first = !got[key]; got[key] = (got[key] || 0) + 1; s.bellyNew = true; store(s);
+    const from = this.scr(new THREE.Vector3(k.x, k.y, GZ)), r = this.el.getBoundingClientRect(), to = { x: r.left + r.width * 0.7, y: r.bottom - Math.max(30, this.dashPx * 0.45) };   // down to the glovebox, passenger side of the dash
+    const have = BELLY_KEYS.filter((b) => got[b]).length;
+    if (first) {
+      this.gbHold = 1.95;
+      bellyBig(this.el, key, have, from, to, 1.6, () => bellyChip(this.el, key, `${have}/${bellyTotal()}`));
+      this.host.audio.magic(); setTimeout(() => this.host.audio.magic(), 260); this.host.vibrate(70);
+    } else {
+      bellyZip(this.el, key, from, to, () => bellyChip(this.el, key, `×${got[key]}`));
+      this.snd('gold', () => [1568, 2093].forEach((f, i) => this.host.audio.tone('triangle', f, f, 0.12, 0.16, i * 0.06)), { vol: 0.6 });
+    }
+  }
+  private gbxHtml() { const got = this.save.belly ?? {}, n = BELLY_KEYS.filter((b) => got[b]).length; return `<span class="gbx${this.save.bellyNew ? ' nw' : ''}">${n ? `<b>${n}</b>` : ''}</span>`; }
+  private openGlovebox() { this.save.bellyNew = false; store(this.save); this.ui.map.querySelector('.gbx')?.classList.remove('nw'); glovebox(this.el, this.save.belly ?? {}, () => {}, () => this.snd('click', () => this.host.audio.click())); }
   private jackStomp(k: Thing): boolean {
     if (k.gait !== 'jack') return false;
     k.jhp = (k.jhp ?? JACK_HP) - 1; if (k.jhp <= 0) return false;
@@ -3163,7 +3185,7 @@ export class RoadTrip {
     const jf = (s.bugs % 100) / 100;
     const h = `<div class="mh"><h2>THE ROAD TRIP</h2><div class="ms"><span class="sb">${svg('star')}<b>${tot}</b></span>`
       + (s.bugs || s.beaten.length ? `<span class="mj">${jarSvg(jf)}<b>${s.bugs % 100}<i>/100</i></b><u>▸</u>${svg('spare')}</span>` : '')
-      + (s.spare ? `<span class="sp">${svg('spare')}<b>×${s.spare}</b></span>` : '') + (s.tools.includes('SQUEEGEE') ? `<span class="tl">${this.ic('sq')}</span>` : '') + `<span class="mm${this.mu.level > 0 ? '' : ' no'}">♪</span><span class="q">?</span></div></div>`
+      + (s.spare ? `<span class="sp">${svg('spare')}<b>×${s.spare}</b></span>` : '') + (s.tools.includes('SQUEEGEE') ? `<span class="tl">${this.ic('sq')}</span>` : '') + this.gbxHtml() + `<span class="mm${this.mu.level > 0 ? '' : ' no'}">♪</span><span class="q">?</span></div></div>`
       + `<div class="mb"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${deco}<path d="${d}" fill="none" stroke="#2a2118" stroke-opacity=".28" stroke-width="19" stroke-linecap="round" transform="translate(0,3)"/><path d="${d}" fill="none" stroke="#f6ecd2" stroke-width="16" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#4d4f5a" stroke-width="12" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#6b6e7a" stroke-width="12" stroke-linecap="round" stroke-dasharray="1 7" opacity=".35"/><path class="rd" d="${d}" fill="none" stroke="#ffd23c" stroke-width="2" stroke-dasharray="7 8"/>${LATER.length ? `<rect width="${W}" height="${veil + 22}" fill="url(#mpv)"/>` : ''}</svg>${pins}<div class="auto"><b></b></div></div>`;
     this.ui.map.innerHTML = h; this.ui.map.classList.add('on'); this.ui.quit.style.display = 'none'; this.paintIcons();
     this.mapAt = at; this.goShow(true);

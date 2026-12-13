@@ -6,6 +6,7 @@ import '@fontsource/nunito/latin-800.css';
 import '@fontsource/nunito/latin-900.css';
 import '@fontsource/alfa-slab-one/latin-400.css';
 import '@fontsource/special-elite/latin-400.css';
+import '@fontsource/permanent-marker/latin-400.css';   // the masking-tape labels in the glovebox
 import { CastHero } from './cast';
 import { Audio } from './audio';
 import { RoadTrip } from './road';
