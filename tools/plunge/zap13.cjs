@@ -1,4 +1,4 @@
-// ?zap (2026-12-13): Rod the zapper bug crackles and hops; plunge him = ZAPPER for 10 s; a tap zaps a bug into a star burst
+// ?zap (2026-12-13): Rod the zapper bug crackles and hops; plunge him = a blue ZAP button (drains over 5 s); press it = lightning to every bug, each bursts like a star
 const { open } = require('../couch-round/lib.cjs');
 const fs = require('fs'); const OUT = process.env.OUT || '/tmp/zap13'; fs.mkdirSync(OUT, { recursive: true });
 (async () => {
@@ -14,11 +14,11 @@ const fs = require('fs'); const OUT = process.env.OUT || '/tmp/zap13'; fs.mkdirS
   for (const t of (process.env.RT || '1400,500,700,200').split(',').map(Number)) { await page.clock.runFor(t); await page.waitForTimeout(200); await shot('rod' + t); }
   await P(() => { const p = window.__phone.p, k = p.things.find((q) => q.zb); k.zb.h = -1; k.pop = 0; p.zapGet(k); });
   for (const t of [16, 120, 260, 500]) { await page.clock.runFor(t); await page.waitForTimeout(200); await shot('get' + t); }
-  const tap = (i) => P((i) => { const p = window.__phone.p, ks = p.things.filter((k) => k.kind === 'small' && p.live(k)); const k = ks[i % ks.length]; if (k) p.zapTap({ x: k.x + 0.3, y: k.y - 0.2 }); return ks.length; }, i);
-  console.log('bugs', await tap(0));
-  for (const t of (process.env.ZT || '16,50,120,250,450').split(',').map(Number)) { await page.clock.runFor(t); await page.waitForTimeout(200); await shot('zap' + t); }
-  await tap(1); await page.clock.runFor(30); await tap(0); await page.clock.runFor(140); await page.waitForTimeout(200); await shot('two');
-  await page.clock.runFor(9000); await page.waitForTimeout(300); await shot('end');
+  await P(() => { const p = window.__phone.p; [[-0.5, 3.4], [1.9, 0.9], [-1.9, 0.6]].forEach(([x, y], i) => p.addBug(true, false, undefined, { at: { x, y }, ci: [9, 12, 15][i] })); });
+  await page.clock.runFor(1500); await page.waitForTimeout(200); await shot('button'); await page.clock.runFor(4000); await page.waitForTimeout(200); await shot('still');
+  await P(() => window.__phone.p.zapFire());
+  for (const t of (process.env.ZT || '16,150,120,150,200,300').split(',').map(Number)) { await page.clock.runFor(t); await page.waitForTimeout(200); await shot('fire' + t); }
+  await page.clock.runFor(1000); await page.waitForTimeout(300); await shot('end');
   console.log('errors', errors.slice(0, 5));
   await browser.close();
 })();
