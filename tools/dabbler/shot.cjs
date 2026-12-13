@@ -4,7 +4,7 @@ const save = `try { const s = (k, v) => localStorage.setItem('cw.' + k, typeof v
   s('km.intros.v1', { family: 1 }); s('ung_runs', '24'); s('entry.v1', '5'); } catch (e) {}`;
 (async () => {
   const takes = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
-  const { browser, page, errors } = await open('?nohint&nointro&dabbler', { w: 390, h: 844, init: save, clock: true, dpr: +(process.env.DPR || 1), seed: 7 });
+  const { browser, page, errors } = await open('?nohint&nointro&dabbler', { w: +(process.env.W || 390), h: +(process.env.H || 844), init: save, clock: true, dpr: +(process.env.DPR || 1), seed: 7 });
   await page.clock.runFor(1500);
   const fn = fs.readFileSync(__dirname + '/scene.js', 'utf8');
   for (const t of takes) {
