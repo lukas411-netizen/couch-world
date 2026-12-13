@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Road Trip sounds</title>
+<style>
+  body { margin: 0; background: #3f8fd9; font: 600 16px system-ui, sans-serif; color: #14122a; }
+  h1 { margin: 16px 14px 4px; color: #fbf8f0; font-size: 22px; }
+  p.s { margin: 0 14px 10px; color: #e8f1ff; font-weight: 500; font-size: 14px; }
+  h2 { margin: 18px 14px 6px; color: #fff; font-size: 15px; letter-spacing: .08em; text-transform: uppercase; }
+  .g { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; padding: 0 12px; }
+  button { min-height: 52px; border: 3px solid #14122a; border-radius: 12px; background: #fbf8f0; font: inherit; text-align: left; padding: 6px 10px; box-shadow: 0 3px 0 rgba(0,0,0,.3); }
+  button small { display: block; font-weight: 500; color: #555; font-size: 12px; }
+  button:active, button.on { background: #ffd23c; transform: translateY(2px); box-shadow: none; }
+  .hero button { background: #c8f59a; }
+</style>
+</head>
+<body>
+<h1>Road Trip sounds</h1>
+<p class="s">Tap to hear. Each tap plays a different take, a little higher or lower, the way the game does.</p>
+<div id="b"></div>
+<script>
+const GROUPS = [
+  ['The plunge (on top of everything)', 'hero', [['plunge_m', 'Plunge', 'most bugs'], ['plunge_s', 'Plunge, small', 'moth, bee, spike'], ['plunge_l', 'Plunge, fat', 'grub, beetle, frog, gold, puffer'], ['squish', 'Squish', 'extra bugs in a blast'], ['land_glass', 'Cup on bare glass'], ['slip', 'Cup on a splat', 'slides off']]],
+  ['Dad', '', [['hop', 'Pop off the glass'], ['flick', 'Flick whoosh'], ['peel', 'Grip going', 'squeaks'], ['letgo', 'Lets go'], ['oof', 'Knocked off'], ['fall', 'Slides off'], ['brace', 'Holding on'], ['wiped', 'Hit by the wiper']]],
+  ['Bugs', '', [['bug_splat', 'Bug hits the glass'], ['bug_tap', 'Light bug lands'], ['bug_thunk', 'Heavy bug lands'], ['bug_boing', 'Puffer lands'], ['bug_stab', 'Spike lands'], ['bug_roll', 'Bean rolls'], ['tox_splat', 'Green goo lands'], ['bee_buzz', 'Bee winds up'], ['bee_dart', 'Bee goes for him'], ['frog_croak', 'Frog'], ['frog_tongue', 'Frog tongue'], ['spider_web', 'Stuck in the web'], ['fuse', 'Hothead fuse'], ['puff_tick', 'Puffer about to go'], ['puff_pop', 'Puffer bursts']]],
+  ['Wiper, curve, storm', '', [['wiper_warn', 'Wiper switches on'], ['wiper_sweep', 'Wiper sweeps'], ['wiper_squash', 'Wiper gets a bug'], ['horn', 'Curve horn'], ['tyres', 'Tyres squeal'], ['hail_warn', 'Hail coming'], ['hail', 'Hail stone'], ['hail_big', 'Big hail'], ['thunder', 'Thunder'], ['sprinkler', 'Sprinkler'], ['boss_in', 'Boss coming']]],
+  ['Streaks and power', '', [['tick', 'Streak tick'], ['coin', 'Bug in the jar'], ['tier', 'x2 x3 x4', 'three takes'], ['chain_break', 'Streak lost'], ['blast', 'Colour blast'], ['fever_on', 'Fever'], ['fever_off', 'Fever ends'], ['power_ready', 'Power ready'], ['power_wind', 'Power wind-up'], ['power_freeze', 'Time stops'], ['power_go', 'Launch'], ['power_bam', 'BAM']]],
+  ['Pickups and cards', '', [['gold', 'Gold bug'], ['slurp', 'Coffee'], ['tool', 'New tool'], ['squeegee', 'Squeegee'], ['sparkle', 'Secret / bonus'], ['spare', 'Spare plunger'], ['star', 'Star', 'three takes'], ['win', 'Made the stop'], ['lose', 'Lost the stop'], ['slam', 'Card title lands'], ['click', 'Button']]],
+];
+let ctx, man = {}; const bufs = {}, last = {};
+const b = document.getElementById('b');
+for (const [t, cls, items] of GROUPS) {
+  const h = document.createElement('h2'); h.textContent = t; b.appendChild(h);
+  const g = document.createElement('div'); g.className = 'g ' + cls; b.appendChild(g);
+  for (const [id, name, sub] of items) { const e = document.createElement('button'); e.innerHTML = name + (sub ? `<small>${sub}</small>` : ''); e.onclick = () => play(id, e); g.appendChild(e); }
+}
+async function load(id) {
+  if (bufs[id]) return bufs[id];
+  if (!Object.keys(man).length) man = await (await fetch('road/manifest.json')).json();
+  bufs[id] = await Promise.all(Array.from({ length: man[id] || 1 }, async (_, i) => { const ab = await (await fetch(`road/${id}_${i}.mp3`)).arrayBuffer(); return new Promise((ok, no) => ctx.decodeAudioData(ab, ok, no)); }));
+  return bufs[id];
+}
+async function play(id, el) {
+  ctx ??= new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running') ctx.resume();
+  const list = await load(id); let i = Math.floor(Math.random() * list.length); if (list.length > 1 && i === last[id]) i = (i + 1) % list.length; last[id] = i;
+  const s = ctx.createBufferSource(); s.buffer = list[i]; s.playbackRate.value = Math.pow(2, (Math.random() * 2 - 1) * 0.8 / 12); s.connect(ctx.destination); s.start();
+  el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 150);
+}
+</script>
+</body>
+</html>
