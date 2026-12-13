@@ -1111,24 +1111,21 @@ ${goCss('#rd .gobig', 'absolute')}
 #rd.go-up .over.lose { top:calc(150px + env(safe-area-inset-top)); }
 #rd.go-up .map { padding-bottom:calc(214px + env(safe-area-inset-bottom)); }
 @media (max-height:740px) { #rd .over.lose { top:calc(150px + env(safe-area-inset-top)); padding-bottom:10px; } #rd .over.lose .rp { top:-118px; width:104px; margin-left:-52px; } #rd .over.lose .rp img { width:90px; height:90px; } #rd .over.lose .bigjar { display:none; } #rd .over.lose .ft { font-size:44px; } }
-/* THE LINES AS COMIC BUBBLES (Luke 2026-12-13 picked A): a big white bubble, a tail toward whoever says it, the name on a coloured tab, a bouncy pop in */
-#rd .car, #rd .tk p, #rd .over .q .tk p, #rd .over .q .tk.me p, #rd .tk.me p { position:relative; font:700 20px/1.2 'Fredoka',system-ui,sans-serif; color:#14122a; background:#fff; border:3.5px solid #14122a; border-radius:20px; padding:14px 18px 11px; box-shadow:0 5px 0 rgba(0,0,0,.28); }
-#rd .car { position:absolute; bottom:calc(96px + env(safe-area-inset-bottom)); max-width:min(86vw,340px); overflow:visible; transform:translate(-50%,0) rotate(-2deg); transition:opacity .15s; }
-#rd .car.on { animation:cbPop .4s cubic-bezier(.2,1.7,.4,1) both; }
-@keyframes cbPop { from { opacity:0; transform:translate(-50%,16px) rotate(-7deg) scale(.45); } to { opacity:1; transform:translate(-50%,0) rotate(-2deg) scale(1); } }
-#rd .car b, #rd .tk p b, #rd .over .q .tk p b { position:absolute; top:-15px; left:14px; margin:0; font:900 11px/1 'Nunito',system-ui,sans-serif; letter-spacing:.14em; color:#fff; background:#e8362c; border:3px solid #14122a; border-radius:8px; padding:4px 8px 3px; }
-#rd .car.kids b, #rd .tk.w-kids p b, #rd .over .q .tk.w-kids p b { background:#3f8fd9; }
-#rd .car.dad b, #rd .tk.me p b, #rd .tk.w-dad p b, #rd .over .q .tk.me p b { background:#ffc928; color:#14122a; }
-#rd .car::after, #rd .tk p::after { content:''; position:absolute; bottom:-14px; left:30px; width:18px; height:18px; background:#fff; border-right:3.5px solid #14122a; border-bottom:3.5px solid #14122a; transform:skewX(-22deg) rotate(45deg); }
-#rd .tk.me p::after { left:auto; right:30px; transform:skewX(22deg) rotate(45deg); }
-#rd .tk { margin:20px 0 10px; } #rd .tk p { max-width:90%; transform:rotate(-1.5deg); } #rd .tk.me p { transform:rotate(1.5deg); }
-#rd .over .q .tk p { font-size:19px; }
-#rd .over.on .q .tk p { animation:cbIn .38s cubic-bezier(.2,1.7,.4,1) .3s both; } #rd .over.lose.on .q .tk p { animation-delay:2.9s; }
-@keyframes cbIn { from { transform:rotate(-6deg) scale(.5); } to { transform:rotate(-1.5deg) scale(1); } }
-/* Dad's own little line next to him: the same bubble, smaller, its tail down at him */
-#rd .say { font:700 17px/1.15 'Fredoka',system-ui,sans-serif; color:#14122a; background:#fff; border:3px solid #14122a; border-radius:16px; padding:8px 13px 7px; box-shadow:0 4px 0 rgba(0,0,0,.28); overflow:visible; }
-#rd .say::after { content:''; position:absolute; bottom:-11px; left:50%; width:14px; height:14px; margin-left:-7px; background:#fff; border-right:3px solid #14122a; border-bottom:3px solid #14122a; transform:rotate(45deg); }
-
+/* THE LINES AS MOVIE SUBTITLES (Luke 2026-12-13 picked B over comic bubbles and a taped note): in a run, white words on a dark strip across the bottom,
+   the name small and coloured above; on a card, a quote with big red quote marks and "— MOM" under it. Read at a glance, no boxes to look at */
+#rd .car { position:absolute; left:0; right:0; width:auto; max-width:none; bottom:calc(84px + env(safe-area-inset-bottom)); transform:translateY(12px); display:block; text-align:center; background:linear-gradient(rgba(14,12,30,0), rgba(14,12,30,.86) 24%, rgba(14,12,30,.86) 76%, rgba(14,12,30,0)); border:0; border-radius:0; box-shadow:none; padding:18px 22px; color:#fff; font:800 22px/1.25 'Nunito',system-ui,sans-serif; text-shadow:0 2px 0 #000; transition:opacity .2s, transform .2s; }
+#rd .car.on { opacity:1; transform:none; }
+#rd .car b { display:block; margin:0 0 6px; font:900 12px/1 'Nunito',system-ui,sans-serif; letter-spacing:.2em; color:#ff7a5c; text-shadow:none; }
+#rd .car.kids b { color:#7cc4ff; } #rd .car.dad b { color:#ffd23c; }
+#rd .tk, #rd .tk.me { display:block; margin:10px 0 4px; text-align:center; }
+#rd .tk p, #rd .tk.me p, #rd .over .q .tk p, #rd .over .q .tk.me p { display:inline-block; max-width:92%; margin:0; padding:2px 4px; background:none; border:0; border-radius:0; box-shadow:none; color:#231a1a; font:800 20px/1.25 'Nunito',system-ui,sans-serif; }
+#rd .tk p q { quotes:'“' '”'; }
+#rd .tk p q::before, #rd .tk p q::after { font:400 30px/0 'Alfa Slab One',serif; color:#e8362c; vertical-align:-9px; margin:0 3px; }
+#rd .tk p b, #rd .over .q .tk p b, #rd .over .q .tk.me p b { position:static; display:block; margin:6px 0 0; font:900 11px/1 'Nunito',system-ui,sans-serif; letter-spacing:.2em; color:#9a8e78; background:none; border:0; padding:0; }
+#rd .tk p b::before { content:'— '; }
+#rd .ready .tk p { color:#fff; text-shadow:0 2px 0 rgba(0,0,0,.6); } #rd .ready .tk p b { color:#e9e2d2; }
+/* Dad's own little line next to him: just the words, white with a dark edge, no box */
+#rd .say { background:none; border:0; box-shadow:none; padding:0; color:#fff; font:900 19px/1.15 'Nunito',system-ui,sans-serif; text-shadow:-2px -2px 0 #14122a, 2px -2px 0 #14122a, -2px 2px 0 #14122a, 2px 2px 0 #14122a, 0 3px 0 #14122a; text-align:center; }
 `;
 function ensureCss() { if (document.getElementById('roadCss')) return; const st = document.createElement('style'); st.id = 'roadCss'; st.textContent = CSS + CSS2 + CSS3 + CSS5 + CSS6 + CSS7; document.head.appendChild(st); }
 
@@ -3451,8 +3448,8 @@ export class RoadTrip {
   /** somebody in the car and Dad, as two bubbles: theirs on the left, his on the right (no faces: Luke, 2026-12-12) */
   private talk(t: [string, string, string]) {
     const [who, q, a] = t; let h = '';
-    if (q) h += `<div class="tk w-${who.toLowerCase()}"><p><b>${who}</b>${q}</p></div>`;
-    if (a) h += `<div class="tk me"><p><b>DAD</b>${a}</p></div>`;
+    if (q) h += `<div class="tk w-${who.toLowerCase()}"><p><q>${q}</q><b>${who}</b></p></div>`;
+    if (a) h += `<div class="tk me"><p><q>${a}</q><b>DAD</b></p></div>`;
     return h;
   }
   // ---------------------------------------------------------------- combos (game feel pass, Luke 2026-12-12: the Candy Crush feeling, no setup needed)
