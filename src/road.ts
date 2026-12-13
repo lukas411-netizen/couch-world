@@ -17,6 +17,7 @@ import { CarFolk } from './carfolk';
 import { RoadMusic, type Track } from './roadmusic';
 import { RoadSfx } from './roadsfx';
 import { goCss, GO_HTML, GO_PRESS_MS } from './gobtn';
+import { HOWTO_CSS, HOWTO_HTML, LESSON_HTML, HowTo } from './howto';
 import { GooCover } from './boomgoo';
 import { BELLY_CSS, BELLY_KEYS, bellyZip, bellyChip, bellySprite, glovebox } from './bellyui';
 import { BELLY_BY, type BellyKey } from './bellies';
@@ -1195,6 +1196,7 @@ const CSS7 = `
 /* THE BIG GREEN GO (Luke 2026-12-13, after his nephews played): one word, there straight away, a tap anywhere does the same. Lines still play for whoever waits */
 #rd .over .t { display:none !important; }
 ${goCss('#rd .gobig', 'absolute')}
+${HOWTO_CSS}
 ${BELLY_CSS}
 #rd.go-up .hint { bottom:calc(min(44vw,184px) + 30px + env(safe-area-inset-bottom)); }
 /* with GO up, the stop's new things sit in one row of picture tiles over it (fewer words, Dad stays in view) */
@@ -1397,9 +1399,10 @@ export class RoadTrip {
       <div class="hint"></div>
       <div class="wedge"></div><div class="cele"><i class="ry"></i><i class="gl"></i><div class="cf"></div></div>
       <div class="over"><div class="rp"><img alt=""><small>INSTANT REPLAY</small></div><div class="ft"></div><div class="k">BUGS PLUNGED</div><div class="n">0</div><div class="b">BEST 0</div><div class="q"><b>DAD</b><span></span></div><div class="t">TAP TO GO AGAIN</div></div>
-      <div class="say"></div><div class="warn"></div><div class="fx"></div><div class="map"></div><div class="car"></div><div class="chain"></div><div class="tut"><i></i></div><div class="vig"></div><div class="fevg"></div><div class="zapg"></div><div class="zapb"><b>ZAPPER</b><u><i></i></u></div><div class="pops"></div><div class="tips"></div><div class="toast"></div><div class="guide"></div><button class="zpb" aria-label="Zapper"><span><svg viewBox="0 0 48 48"><path d="M28 2 L9 27 L22 27 L17 46 L39 18 L26 18 Z" fill="#e8fbff" stroke="#102a4a" stroke-width="3.5" stroke-linejoin="round"/></svg></span><b>ZAP</b></button><button class="pw" aria-label="Power plunge"><span>${svg('power')}</span><b>POWER</b></button><button class="gobig" aria-label="Go">${GO_HTML}</button>`;
+      <div class="say"></div><div class="warn"></div><div class="fx"></div><div class="map"></div><div class="car"></div><div class="chain"></div><div class="tut"><i></i></div><div class="vig"></div><div class="fevg"></div><div class="zapg"></div><div class="zapb"><b>ZAPPER</b><u><i></i></u></div><div class="pops"></div><div class="tips"></div><div class="toast"></div><div class="guide"></div><button class="zpb" aria-label="Zapper"><span><svg viewBox="0 0 48 48"><path d="M28 2 L9 27 L22 27 L17 46 L39 18 L26 18 Z" fill="#e8fbff" stroke="#102a4a" stroke-width="3.5" stroke-linejoin="round"/></svg></span><b>ZAP</b></button><button class="pw" aria-label="Power plunge"><span>${svg('power')}</span><b>POWER</b></button>${LESSON_HTML}${HOWTO_HTML}<button class="gobig" aria-label="Go">${GO_HTML}</button>`;
     el.prepend(this.darkCv); document.documentElement.appendChild(el); this.el = el; if (BOOM) this.goo = new GooCover(el, el.querySelector('.quit')); if (SKM) el.classList.add('sk', 'sk' + SKM);
-    for (const k of ['flash', 'quit', 'score', 'goal', 'stop', 'ready', 'hint', 'over', 'say', 'car', 'chain', 'hud', 'map', 'warn', 'fx', 'tut', 'pops', 'tips', 'vig', 'toast', 'guide', 'pw', 'cele', 'wedge', 'pts', 'pwo', 'mus', 'mvol', 'gobig']) this.ui[k] = el.querySelector('.' + k) as HTMLElement;
+    for (const k of ['flash', 'quit', 'score', 'goal', 'stop', 'ready', 'hint', 'over', 'say', 'car', 'chain', 'hud', 'map', 'warn', 'fx', 'tut', 'pops', 'tips', 'vig', 'toast', 'guide', 'pw', 'cele', 'wedge', 'pts', 'pwo', 'mus', 'mvol', 'gobig', 'lsn']) this.ui[k] = el.querySelector('.' + k) as HTMLElement;
+    this.howto = new HowTo(el, { click: () => this.snd('click', () => this.host.audio.click()), closed: () => { this.save.taught.howto = 1; store(this.save); } });
     this.ui.zap = el.querySelector('.zapb') as HTMLElement; this.ui.zpb = el.querySelector('.zpb') as HTMLElement;
     this.ui.zpb.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.host.audio.unlock(); this.sx.init(); this.mu.init(); this.zapFire(); });
     this.ui.quit.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -1479,6 +1482,8 @@ export class RoadTrip {
     if (SKM) this.skReset();
     else if (LEVELS[this.lv].hail) { for (let i = 0; i < 2; i++) this.addBug(true); } else if (LEVELS[this.lv].story) this.addBug(true, false, undefined, { at: { x: 1.55, y: -0.3 } }); else for (let i = 0; i < 3; i++) this.addBug(true);
     this.goalText();
+    this.lesson = false; this.ui.lsn.classList.remove('on', 'nope');
+    if (this.lessonDue() && !this.save.taught.howto) this.howto.show(); else if (this.howto.open) this.howto.hide();   // HOW TO PLAY opens by itself once, before the very first stop
   }
   /** the stop starts: the card goes, the HUD comes on */
   private begin() {
@@ -1498,7 +1503,39 @@ export class RoadTrip {
     this.snd('click', () => this.host.audio.click()); this.host.vibrate(20);
     if (this.onMap) { this.startLevel(this.mapAt); return; }
     if (this.phase === 'over') { this.overTap(true); return; }
+    if (this.howto.open) this.howto.hide();
+    if (this.phase === 'ready' && this.lesson) return;
+    if (this.phase === 'ready' && this.lessonDue()) { this.lessonStart(); return; }
     if (this.phase === 'ready') { this.begin(); this.act({ pop: true, x: 0, y: 0 }); }
+  }
+  /** THE LESSON (Luke 2026-12-13, kids of 5 and 7 didn't know how to move): the first time ever on the Driveway, GO doesn't
+   *  start the game yet. Everything holds still, the bug gets a ring, and a real hand flicks from the lower middle toward it,
+   *  over and over, until the player flicks too. Any flick then goes for the bug. Off the play screen: nothing is running */
+  private lesson = false; private howto!: HowTo;
+  private lessonDue() { return this.lv === 0 && !!LEVELS[0].story && !this.save.beaten.includes(0) && !this.save.taught.flick && !SKM && !this.onMap; }
+  private lessonBug() { return this.things.find((k) => k.kind === 'small' && this.live(k)); }
+  private lessonStart() {
+    this.lesson = true; this.ui.ready.classList.add('hide'); this.ui.hint.classList.add('hide'); this.goShow(false); this.howto.ask(false);
+    this.lessonPlace(); this.ui.lsn.classList.add('on');
+  }
+  private lessonPlace() {
+    const k = this.lessonBug(), L0 = this.ui.lsn, r = this.host.renderer.domElement.getBoundingClientRect(), W = r.width, H = r.height;
+    const sc = (x: number, y: number) => ({ x: (x / this.gw + 1) / 2 * W, y: (1 - y / this.gh) / 2 * H });
+    const c = sc(this.ax, this.ay), b = k ? sc(k.x, k.y) : { x: c.x + 120, y: c.y };
+    let dx = b.x - c.x, dy = b.y - c.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
+    const len = Math.min(140, W * 0.34), hx = W / 2 - dx * len * 0.45, hy = H * 0.74 - dy * len * 0.3;
+    const set = (n: string, v: string) => L0.style.setProperty(n, v);
+    set('--sx', `${(c.x + b.x) / 2}px`); set('--sy', `${(c.y + b.y) / 2}px`); set('--bx', `${b.x}px`); set('--by', `${b.y}px`);
+    set('--hx', `${hx}px`); set('--hy', `${hy}px`); set('--dx', `${dx * len}px`); set('--dy', `${dy * len}px`); set('--len', `${len}px`);
+    set('--ang', `${Math.atan2(dy, dx) * 180 / Math.PI}deg`); set('--tilt', `${THREE.MathUtils.clamp(-dx * 14, -16, 16)}deg`);
+  }
+  /** they flicked: off he goes at the bug, and the game starts for real */
+  private lessonEnd(flicked: boolean) {
+    if (!this.lesson) return; this.lesson = false; this.ui.lsn.classList.remove('on', 'nope');
+    if (!flicked) return;
+    this.save.taught.flick = 1; store(this.save);
+    const k = this.lessonBug(); this.begin();
+    if (k) { this.act({ pop: false, x: k.x, y: k.y }); const kx = k.x, ky = k.y; setTimeout(() => { if (this.active && !this.result) this.pop(kx, ky + 1.3, 'NICE!', 'g'); }, 420); } else this.act({ pop: true, x: 0, y: 0 });
   }
   /** a tap anywhere on the end card is the same as GO (the kids tap everywhere to get back in); just a beat so the last flick doesn't skip it */
   private overTap(btn = false) {
@@ -1530,6 +1567,8 @@ export class RoadTrip {
     const v = this.flickVec(d), len = Math.hypot(v.x, v.y);
     const act = len < TAP_MAX ? { pop: true, x: 0, y: 0 } : { pop: false, ...this.aim(v) };
     if (this.phase === 'ready') {
+      if (this.lesson) { if (act.pop) { const l = this.ui.lsn; l.classList.remove('nope'); void l.offsetWidth; l.classList.add('nope'); this.snd('hop', () => this.host.audio.popOff(true), { rate: 1.4, vol: 0.5 }); } else this.lessonEnd(true); return; }   // a tap just wiggles the hand: it's a flick we want
+      if (this.lessonDue()) { if (act.pop) this.lessonStart(); else { this.lesson = true; this.lessonEnd(true); } return; }   // flicked straight off the card: they've got it
       this.begin();
       this.act(act); return;
     }
@@ -1556,7 +1595,7 @@ export class RoadTrip {
     if (this.phase === 'over') { this.overTap(); return; }
     const p = this.toGlass(cx, cy);
     if (this.phase === 'ready') {
-      this.begin();
+      this.lessonEnd(false); this.begin();
       this.jumpTo(p.x, p.y); return;
     }
     if (this.webStick > 0 && this.phase === 'hang') { this.webTug(); return; }
@@ -1783,7 +1822,8 @@ export class RoadTrip {
     }
     if (SKM) this.skStep(dt, playing);
     this.quillStep(dt); if (ZAP) this.zapStep(dt, playing); this.stormStep(dt, playing);
-    this.bodyLate(); this.bossStep(dt, playing); this.tutStep(); this.blastStep(dt); this.colStep(dt); if (playing) this.feverStep(dt); this.powerStep(dt); this.pwShow(playing && !this.result);
+    this.bodyLate(); this.howto.ask(this.phase === 'ready' && !this.lesson && !this.onMap && this.active && !this.result); if (this.lesson) this.lessonPlace();
+    this.bossStep(dt, playing); this.tutStep(); this.blastStep(dt); this.colStep(dt); if (playing) this.feverStep(dt); this.powerStep(dt); this.pwShow(playing && !this.result);
     if (this.auto && this.pw >= this.pwNeed() && this.bugs() >= 4) this.power();
     switch (this.phase) {
       case 'ready': this.swing(dt, 0.6); if (Math.abs(this.w) < 0.25 && Math.abs(this.th) < 0.1) this.w = 0.7; break;
@@ -3615,7 +3655,7 @@ export class RoadTrip {
   /** the first screen shows a thumb flicking toward the bug */
   private tutOn = false;
   private tutStep() {
-    const on = this.phase === 'ready' && !!LEVELS[this.lv].story && !this.save.beaten.includes(this.lv) && !this.onMap && this.active;
+    const on = false && this.phase === 'ready' && !!LEVELS[this.lv].story && !this.save.beaten.includes(this.lv) && !this.onMap && this.active;
     if (on !== this.tutOn) { this.tutOn = on; this.ui.tut.classList.toggle('on', on); }
     if (!on) return;
     const k = this.things.find((t) => t.kind === 'small'); if (!k) return;
