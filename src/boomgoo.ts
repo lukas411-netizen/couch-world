@@ -27,10 +27,10 @@ export class GooCover {
     this.el.width = this.W; this.el.height = this.H; this.img = this.g.createImageData(this.W, this.H);
     this.col = [(col >> 16) & 255, (col >> 8) & 255, col & 255];
     const bx = px / S, by = py / S, D = Math.hypot(this.W, this.H);
-    this.blobs = [{ x0: bx, y0: by, x: bx, y: by, r: D * 0.16, t0: 0, fl: 0.12, vy: 0 }];
-    for (let i = 0; i < 46; i++) {   // the throw: big gobs first and nearest, then the far splatter
-      const tx = Math.random() * this.W, ty = Math.random() * this.H, d = Math.hypot(tx - bx, ty - by) / D;
-      this.blobs.push({ x0: bx, y0: by, x: tx, y: ty, r: D * (0.05 + Math.random() * 0.09), t0: d * 0.16 + Math.random() * 0.05, fl: 0.07 + d * 0.12, vy: (0.6 + Math.random() * 2.2) * (Math.random() < 0.45 ? 1 : 0.25) });
+    this.blobs = [{ x0: bx, y0: by, x: bx, y: by, r: D * 0.1, t0: 0, fl: 0.1, vy: 0.8 }];
+    for (let i = 0; i < 22; i++) {   // the throw: big gobs first and nearest, then the far splatter
+      const a = Math.random() * 6.283, rr = D * (0.04 + 0.2 * Math.random() ** 1.5), tx = bx + Math.cos(a) * rr, ty = by + Math.sin(a) * rr * 0.9, d = rr / D;   // a big splat round the bug, not the whole glass (Luke: too big)
+      this.blobs.push({ x0: bx, y0: by, x: tx, y: ty, r: D * (0.025 + Math.random() * 0.045), t0: d * 0.16 + Math.random() * 0.05, fl: 0.07 + d * 0.12, vy: (0.6 + Math.random() * 2.2) * (Math.random() < 0.45 ? 1 : 0.25) });
     }
     this.t = 0; this.on = true; this.el.style.display = 'block'; this.last = performance.now();
     cancelAnimationFrame(this.raf); const tick = () => { if (!this.on) return; const n = performance.now(); this.step(Math.min(0.05, (n - this.last) / 1000)); this.last = n; this.raf = requestAnimationFrame(tick); }; tick();
@@ -49,11 +49,11 @@ export class GooCover {
       const e = Math.min(1, u), f = 1 - (1 - e) ** 3, x = b.x0 + (b.x - b.x0) * f;
       let y = b.y0 + (b.y - b.y0) * f; const land = u - 1;
       let s = e < 1 ? 0.35 + 0.65 * e : 1 + 0.35 * Math.exp(-land * 7) * Math.cos(land * 14);   // smack: it spreads past its size and wobbles back
-      if (land > 0) { y += b.vy * Math.max(0, t - b.t0 - b.fl - 0.25) * 2.2; s *= 1 + Math.min(0.25, land * 0.02); }
+      if (land > 0) { y += b.vy * Math.max(0, t - b.t0 - b.fl - 0.25) * 0.8; s *= 1 + Math.min(0.25, land * 0.02); }
       live.push({ x, y, rr: (b.r * s) ** 2 });
     }
     // the sheet: after the throw the whole glass fills in, thinner between the gobs
-    const sheet = Math.min(1, Math.max(0, (t - 0.12) / 0.35)) ** 2 * 0.85;
+    const sheet = 0;
     const [cr, cg, cb] = this.col, T = 1;
     // light from up-left like the bugs
     const lx = -0.5, ly = -0.65, lz = 0.58;

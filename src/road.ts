@@ -52,7 +52,7 @@ const WIPE2_ALL = /[?&]wipe2\b/.test(location.search), WIPE2_GAP = 0.4;
 const SKM = ((/[?&]skill=([abc])/.exec(location.search) || [])[1] || '') as '' | 'a' | 'b' | 'c';
 const SKA = SKM === 'a', SKB = SKM === 'b', SKC = SKM === 'c';
 // ?boom (Luke 2026-12-13): every bug is a time bomb. Leave one too long and it blows, goo over the whole windshield, start the stop again. ?boom=8 sets every fuse to 8 s
-const BOOM = /[?&]boom\b/.test(location.search) && !SKM, BOOM_S = +(new URLSearchParams(location.search).get('boom') || 0), BOOM_T = [14, 11, 10, 10, 10, 10, 10, 10, 10, 10];
+const BOOM = /[?&]boom\b/.test(location.search) && !SKM, BOOM_S = +(new URLSearchParams(location.search).get('boom') || 0), BOOM_T = [9, 7, 6, 6, 6, 6, 6, 6, 6, 6];   // Luke: shorter (was 14/11/10)
 const A_PERF = 0.3, A_GOOD = 0.66, A_HIT = 1.05;   // bullseye: within this of the middle = PERFECT, GOOD, and the edge (he slips off)
 const C_WAVES = [4, 5, 5, 6, 7];   // waves: bugs in each wave
 const JOE = 6, JOE_FLY = 0.72, JOE_POP = 0.5, JOE_JOLT = 1.8;
@@ -2093,9 +2093,8 @@ export class RoadTrip {
   /** it blew: goo over the whole windshield, Dad can't see a thing and lets go. Game over, start the stop again */
   private boomBlow(k: Thing) {
     const col = k.col ?? GOO[0]; k.pop = 0; if (k.bglow) k.bglow.visible = false;
-    this.guts(k.x, k.y, col, 60); this.shake = 0.9; this.camPunch = 3; this.hitStop = 0.14;
-    this.snd('puff_pop', () => { this.host.audio.tone('sine', 90, 28, 0.8, 0.95); this.host.audio.smoosh(); this.host.audio.pop(); }, { rate: 0.7, vol: 1 }); this.host.audio.smoosh(); this.host.vibrate(220);
-    this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on');
+    this.guts(k.x, k.y, col, 34); this.shake = 0.45; this.camPunch = 1.6; this.hitStop = 0.1;
+    this.snd('puff_pop', () => { this.host.audio.tone('sine', 90, 28, 0.8, 0.95); this.host.audio.smoosh(); this.host.audio.pop(); }, { rate: 0.8, vol: 0.85 }); this.host.vibrate(120);
     const p = this.scr(new THREE.Vector3(k.x, k.y, GZ)), r = this.el.getBoundingClientRect(); this.goo?.blow(p.x - r.left, p.y - r.top, col);
     for (const o of this.bodies()) this.feel(o, 'slimed', 3);
     this.lives = 1; this.blind = true; this.cause = 'boom'; this.next = null; this.ui.warn.classList.remove('on');
