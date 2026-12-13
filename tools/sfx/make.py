@@ -991,6 +991,20 @@ def _():
     return finish(soft_clip(room(y, 0.25, 0.45, 4000) * 1.6, 2.0))
 
 
+@recipe('zap_thunder', 2)       # the ZAP button (Luke 2026-12-13): ONE huge thunderbolt that shocks everyone. A white crack, the tear of the bolt, a body-blow boom, the shock buzzing, then the thunder rolling away
+def _():
+    y = buf(3.6)
+    cr = hpf(noise(0.03), 1500) * env_ad(int(round(0.03 * SR)), 0.0001, 0.006); add(y, cr / np.abs(cr).max(), 0, 1.0)
+    tear = hpf(noise(0.35), 900) * env_pts(int(round(0.35 * SR)), [(0, 1), (0.05, 0.8), (0.12, 0.9), (0.35, 0)]); add(y, tear / np.abs(tear).max(), 0.005, 0.7)
+    add(y, grains(0.35, 2500, 6000, 2500, q=0.6, glen=(0.0002, 0.0012)), 0, 0.6)
+    add(y, seg('punch-impact__841274', 0, 0.6, rate=0.6), 0.01, 1.0)
+    add(y, seg('punch-impact__773739', 0, 0.5, rate=0.75), 0.02, 0.7)
+    add(y, thump(140, 22, 2.0, 1.0, 1.0), 0.01, 1.0)
+    add(y, arc(0.75, dens=lambda u: 1.0 - 0.3 * u, amp=1.0), 0.02, 0.4)   # the shock, while they light up
+    roll = lpf(pink(3.3), 300) * env_pts(int(round(3.3 * SR)), [(0, 0), (0.04, 1), (0.5, 0.55), (0.9, 0.75), (1.6, 0.4), (3.3, 0)]); add(y, roll / np.abs(roll).max(), 0.05, 0.9)
+    return finish(soft_clip(room(y, 0.3, 0.6, 3000) * 2.0, 2.4))
+
+
 @recipe('zap_get', 1)           # ZAPPER! the power comes on: a big charge-up, a crack of thunder, a shimmer
 def _():
     y = buf(2.2)

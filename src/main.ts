@@ -207,7 +207,7 @@ if (BDAY) audio.style = 'weird';
 const save = loadSave();
 const params = new URLSearchParams(location.search);
 /** ?dabbler: the Dabbler Games loading picture (tools/dabbler): everybody sits still on the couch, nobody bounces */
-const DABBLER = params.has('dabbler'); if (DABBLER) (window as any).__THREE = THREE;
+const DABBLER = params.has('dabbler'); if (DABBLER || params.has('three')) (window as any).__THREE = THREE;
 if (params.has('bolts')) { save.bolts = Math.max(save.bolts, parseInt(params.get('bolts')!) || 0); store(save); }
 const autopilot = params.has('autopilot'); const APX = { off: false }; (window as any).__apOff = (v = true) => { APX.off = v; };
 audio.muted = save.muted;
