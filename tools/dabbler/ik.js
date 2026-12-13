@@ -12,7 +12,7 @@
     const fw = new THREE.Vector3(0, 0, 1).applyQuaternion(k.root.getWorldQuaternion(new THREE.Quaternion()));
     const sz = neck.y - chest.y;
     for (const [sd, sg] of [['L', 1], ['R', -1]].filter(([sd]) => !c.hands || c.hands.includes(sd))) {
-      const tgt = chest.clone().addScaledVector(fw, (c.fwd ?? 2.2) * sz).add(new THREE.Vector3(sg * (c.hands && c.hands.length === 1 ? 0 : (c.side ?? 0.35)) * sz * (cfg.mirror ? -1 : 1), (c.up ?? -0.6) * sz, 0));
+      const tgt = chest.clone().addScaledVector(fw, (c.fwd ?? 2.2) * sz).add(new THREE.Vector3(sg * (c.hands && c.hands.length === 1 ? 0 : (c.side ?? 0.35)) * sz * (cfg.mirror ? -1 : 1), (c.up ?? -0.6) * sz, 0)).add(new THREE.Vector3((c.dx ?? 0) * sz, 0, 0));
       const ua = 'UpperArm_' + sd, la = 'LowerArm_' + sd, hn = N['Hand_' + sd];
       let best = [-0.4, 0, sg * 0.2, -1.2, -sg * 0.8, 0], bestE = 1e9;
       const evalP = (p) => { ov[ua] = [p[0], p[1], p[2]]; ov[la] = [p[3], p[4], p[5]]; k.ov = ov; k.update(0); k.root.updateMatrixWorld(true); const h = hn.getWorldPosition(new THREE.Vector3()); const el = N[la].getWorldPosition(new THREE.Vector3());
