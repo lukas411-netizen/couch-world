@@ -60,7 +60,7 @@ const SKL = { good: { lag: 0.18, jit: 0.07, miss: 0.04, think: 0.25 }, avg: { la
     let out = null, bs = 0, bn = 0;
     for (let i = 0; i < 300000 / (+(process.env.STEP||2000)); i++) {
       await page.clock.runFor(2000);
-      out = await page.evaluate(() => { const p = window.__phone.p; if (p.sw && p.sw.phase === 'go' && !p.__hold && Math.random() < 0.85) { p.__hold = 1; } if (p.sw && p.sw.phase !== 'go') p.__hold = 0; const d = p.debug(); return { r: d.result, t: d.time, got: d.got, need: 0, cause: p.cause, pts: p.pts, best: p.sy.best, bugs: d.bugs, stars: p.sy.stars, ph: p.sy.bossPh }; });
+      out = await page.evaluate(() => { const p = window.__phone.p; if (p.sw && p.sw.phase === 'go' && !p.__hold && Math.random() < 0.85) { p.__hold = 1; } if (p.sw && p.sw.phase !== 'go') p.__hold = 0; const d = p.debug(); return { r: d.result, t: d.time, got: d.got, need: 0, esc: p.escN, cause: p.cause, pts: p.pts, best: p.sy.best, bugs: d.bugs, stars: p.sy.stars, ph: p.sy.bossPh }; });
       bs += out.bugs; bn++;
       if (out.r) break;
     }
