@@ -59,8 +59,9 @@ const PORC = /[?&]porc\b/.test(location.search) && !SKM, PORC_T = 3;   // Luke 2
 // (no aim snap onto a crawler or a hopper). Now and then one turns all the way round, so you see them from every side.
 // Bert the jackhammer weevil (Luke's pick C, drill-bit snout) comes too: he walks, rears up and hammers the glass. Three hammerings crack the windshield and the run is over
 const MOVE = /[?&]move\b/.test(location.search) && !SKM, JACK_CI = 25, JACK_WALK = 0.35, JACK_REAR = 0.35, JACK_DRILL = 0.7, JACK_HP = 3;   // Luke 2026-12-13: quicker (all three goes inside ~5 s) and three stomps to squash him
-/** ?zap (Luke 2026-12-13): a rare hopping bug full of electricity. Plunge him and for ZAP_T s a tap on any bug zaps it: it bursts like a star */
-const ZAP = /[?&]zap\b/.test(location.search) && !SKM, ZAP_T = 5;   // Luke 2026-12-13: plunging Rod gives a one-shot blue ZAP button, full, that drains away over ZAP_T s
+/** ?zap (Luke 2026-12-13): Rod, a rare hopping bug full of electricity, once a stop. Plunge him (a small pickup) and a solid blue ZAP button is yours
+ *  until you use it: press it and lightning hits every bug on the glass, each bursts like a star. The big moment is the button, not Rod */
+const ZAP = /[?&]zap\b/.test(location.search) && !SKM;
 const BOOM = /[?&]boom\b/.test(location.search) && !SKM, BOOM_S = +(new URLSearchParams(location.search).get('boom') || 0), BOOM_T = [9, 7, 6, 6, 6, 6, 6, 6, 6, 6];   // Luke: shorter (was 14/11/10)
 // ?waves (Luke 2026-12-13: "things get out of control for awhile but then all of the sudden there's a calm", Plants vs Zombies style).
 // Every stop after the driveway comes in THREE swarms, each a bit nastier. Before one: a buzz builds and the sky goes dark, a cloud of bugs comes up the road,
@@ -1135,7 +1136,7 @@ const CSS7 = `
 @keyframes rdZapT { from { transform:translate(0,0); } to { transform:translate(1px,-1px); } }
 #rd .zapb u { display:block; width:150px; height:12px; border-radius:8px; background:rgba(16,42,74,.85); border:3px solid #102a4a; overflow:hidden; }
 #rd .zapb u i { display:block; height:100%; width:100%; background:linear-gradient(90deg,#7a6bff,#4fd8ff,#fff); box-shadow:0 0 10px #4fd8ff; }
-#rd .zpb { position:absolute; right:12px; bottom:calc(var(--dash, 120px) + 104px); width:80px; height:80px; padding:0; border:0; border-radius:50%; background:conic-gradient(#5fe8ff var(--p, 360deg), rgba(16,42,74,.6) 0); box-shadow:0 0 0 3px #102a4a, 0 5px 0 3px rgba(0,0,0,.35), 0 0 22px 4px rgba(80,220,255,.7); opacity:0; transform:scale(.4) rotate(-30deg); transition:opacity .2s, transform .35s cubic-bezier(.3,1.7,.5,1); pointer-events:none; -webkit-tap-highlight-color:transparent; }
+#rd .zpb { position:absolute; right:12px; bottom:calc(var(--dash, 120px) + 104px); width:80px; height:80px; padding:0; border:0; border-radius:50%; background:#5fe8ff; box-shadow:0 0 0 3px #102a4a, 0 5px 0 3px rgba(0,0,0,.35), 0 0 22px 4px rgba(80,220,255,.7); opacity:0; transform:scale(.4) rotate(-30deg); transition:opacity .2s, transform .35s cubic-bezier(.3,1.7,.5,1); pointer-events:none; -webkit-tap-highlight-color:transparent; }
 #rd .zpb.on { opacity:1; transform:none; pointer-events:auto; animation:rdZpb .45s ease-in-out infinite alternate; }
 #rd .zpb.on:active { transform:scale(.9); animation:none; }
 #rd .zpb span { position:absolute; inset:7px; border-radius:50%; background:radial-gradient(circle at 50% 35%, #e8fbff, #39b8ff 55%, #5a4bff); box-shadow:inset 0 0 0 3px #102a4a; display:flex; align-items:center; justify-content:center; }
@@ -2288,17 +2289,14 @@ export class RoadTrip {
     }
     return false;
   }
-  /** plunged him: the ZAP button is yours, full, and it drains away over ZAP_T s if you sit on it */
+  /** plunged him: a small pickup (Luke 2026-12-13: the big moment belongs to the button). The blue ZAP button is yours until you use it */
   private zapGet(k: Thing) {
-    this.zapT = ZAP_T; this.zapGot++; k.m.visible = false;
-    this.hitStop = 0.3; this.shake = 1.3; this.camPunch = 3;
-    this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on');
-    this.el.classList.remove('bam'); void this.el.offsetWidth; this.el.classList.add('bam');
-    this.fx.star(k.x, k.y, GOO[ZAP_CI], 1.5); for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + Math.random() * 0.4, d = 4 + Math.random() * 3; this.fx.bolt(k.x, k.y, k.x + Math.cos(a) * d, k.y + Math.sin(a) * d, 0x6fe6ff, 0.9, 8, 1); } this.fx.step(0.03);   // the burst shows through the freeze, like a photo
-    if (LEVELS[this.lv].dark) this.dk.flash = 3;
-    this.el.classList.add('zap'); this.ui.zap.classList.add('on'); this.ui.zap.classList.remove('end'); this.ui.zpb.classList.add('on'); this.ui.zpb.classList.remove('end');
-    this.shout('ZAPPER!', '#e8fbff', 'zp'); this.folk.react('gasp'); this.life.kick('tier', 1.3);
-    this.snd('zap_get', () => { this.host.audio.tone('sawtooth', 70, 520, 0.5, 0.2); this.host.audio.tone('sine', 170, 28, 1.0, 0.9, 0.5); }); this.host.vibrate(160);
+    this.zapT = 1; this.zapGot++; k.m.visible = false;
+    this.hitStop = 0.08; this.camPunch = 1.4;
+    this.fx.pickup(k.x, k.y, 0x5fe8ff); this.fx.arcs(k.x, k.y, 1.2, 3); this.fx.step(0.02);
+    this.ui.zpb.classList.add('on');
+    this.pop(k.x, k.y + 1, 'ZAPPER!', 'g');
+    this.snd('sparkle', () => this.host.audio.magic()); this.snd('zap_crackle', undefined, { vol: 0.7 }); this.host.vibrate(40);
     this.say(['This voids the warranty.', 'I am the power company now.', 'Nobody touch Dad.'][(this.zapGot - 1) % 3], 1.8);
   }
   private zq: { k: Thing; t: number }[] = []; private zapN = 0;
@@ -2306,32 +2304,25 @@ export class RoadTrip {
     if (playing) this.zapSpawn();
     this.zapQStep(dt);
     if (this.zapT <= 0) return;
-    if (this.result || !this.active) { this.zapOff(true); return; }
-    const was = this.zapT; this.zapT -= dt; const f = Math.max(0, this.zapT / ZAP_T);
-    const c = this.cupAt(); this.zapCk -= dt; if (this.zapCk <= 0) { this.zapCk = 0.06 + Math.random() * 0.08; this.fx.arcs(c.x, c.y, 0.75, 1); }
-    (this.ui.zap.querySelector('i') as HTMLElement).style.width = `${f * 100}%`; this.ui.zpb.style.setProperty('--p', `${Math.round(f * 360)}deg`);
-    if (this.zapT < 2) { this.ui.zap.classList.add('end'); this.ui.zpb.classList.add('end'); }
-    if (this.zapT < 3 && Math.floor(this.zapT) !== Math.floor(was)) this.snd('tick', () => this.host.audio.tone('square', 1200, 1200, 0.04, 0.05));
-    if (this.zapT <= 0) this.zapOff();
+    if (this.result || !this.active) { this.zapOff(); return; }
+    const c = this.cupAt(); this.zapCk -= dt; if (this.zapCk <= 0) { this.zapCk = 0.12 + Math.random() * 0.15; this.fx.arcs(c.x, c.y, 0.6, 1); }   // a little crackle on the cup: it is charged
   }
-  private zapOff(quiet = false) {
-    this.zapT = 0; this.el.classList.remove('zap'); this.ui.zap.classList.remove('on', 'end'); this.ui.zpb.classList.remove('on', 'end');
-    if (!quiet) { this.snd('zap_end', () => this.host.audio.tone('sawtooth', 420, 45, 0.8, 0.12)); this.say(['Somebody unplugged me.', 'And it’s gone. Like my twenties.', 'Back to plumbing.'][(this.zapGot - 1) % 3], 1.6); }
-  }
+  private zapOff() { this.zapT = 0; this.el.classList.remove('zap'); this.ui.zap.classList.remove('on', 'end'); this.ui.zpb.classList.remove('on', 'end'); }
   /** the button: the cup throws lightning at every bug on the glass, nearest first, and each one goes off like a star */
   zapFire() {
     if (this.zapT <= 0 || this.result || !this.active || this.onMap || this.pwr) return;
     this.zapT = 0; this.el.classList.remove('zap'); this.ui.zap.classList.remove('on', 'end'); this.ui.zpb.classList.remove('on', 'end');
     const c = this.cupAt(), ks = this.things.filter((k) => k.kind === 'small' && this.live(k) && !this.bq.some((q) => q.k === k) && !this.pq.some((q) => q.k === k)).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y));
     this.zq = ks.map((k, i) => ({ k, t: 0.12 + i * 0.075 })); this.zapN = 0;
-    this.hitStop = 0.14; this.shake = 1.2; this.camPunch = 3;
+    this.hitStop = 0.32; this.shake = 1.5; this.camPunch = 3.2; this.mu.muffle(true); setTimeout(() => this.mu.muffle(false), 900);
+    this.el.classList.add('zap'); setTimeout(() => this.el.classList.remove('zap'), 1400);   // the blue edge flickers while it goes off
     this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on');
     this.el.classList.remove('bam'); void this.el.offsetWidth; this.el.classList.add('bam');
     for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + Math.random() * 0.3, d = 2 + Math.random() * 2; this.fx.bolt(c.x, c.y, c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, 0x6fe6ff, 0.8, 6, 1); }
-    this.fx.star(c.x, c.y, 0x5fe8ff, 1.2); this.fx.step(0.03);
+    this.fx.star(c.x, c.y, 0x5fe8ff, 1.8); this.fx.blast(c.x, c.y); this.fx.step(0.03);
     if (LEVELS[this.lv].dark) this.dk.flash = 3;
-    this.shout('ZAP!', '#e8fbff', 'zp'); this.folk.react('gasp');
-    this.snd('zap_fire', () => { this.host.audio.tone('sawtooth', 2400, 120, 0.4, 0.2); this.host.audio.tone('sine', 150, 26, 1.0, 1); }); this.host.vibrate(140);
+    this.shout('ZAP!', '#e8fbff', 'zp'); this.folk.react('gasp'); this.life.kick('tier', 1.3);
+    this.snd('zap_get', undefined, { vol: 0.8 }); this.snd('zap_fire', () => { this.host.audio.tone('sawtooth', 2400, 120, 0.4, 0.2); this.host.audio.tone('sine', 150, 26, 1.0, 1); }); this.host.vibrate(140);
   }
   private zapQStep(dt: number) {
     if (!this.zq.length) return;
