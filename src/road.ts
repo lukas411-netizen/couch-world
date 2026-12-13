@@ -6,6 +6,7 @@
 // glass). Hit while stuck on = wiped down the windshield. The cup only holds a moment. One number: things dodged.
 // Same play as phone.ts (the phone-screen test), new setting.
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { shrinkTextures } from './gltex';
 import { loadStreet, loadNose, Street, TILE, NOSE, glassArt } from './roadart';
 import * as THREE from 'three';
 import type { CastHero } from './cast';
@@ -356,7 +357,7 @@ const PTS = 10;                        // one bug, before the streak multiplies 
 const ptsStar = (need: number) => Math.round(need * PTS * 2.4 / 50) * 50;   // star 3: points (a run with good streaks gets there; a careful one does not)
 const tier = (c: number) => c >= 10 ? 4 : c >= 6 ? 3 : c >= 3 ? 2 : 1;
 const TIER_COL = ['#ffffff', '#ffffff', '#ffd23c', '#ff8a1f', '#ff4fb0'];
-const LOSE_ALL = 2.9;   // the lose card is all in by then (a tap before it shows it all at once)
+const LOSE_ALL = 0.35;   // the lose card is all in by then (a tap before it shows it all at once)
 const RP_AT = [0.02, 0.1, 0.19, 0.28];   // when the replay frames are grabbed, after the hit
 const SW_WARN = 1.5, SW_GO = 2.0;   // the curve: how long the sign shows, how long the car leans
 const PW_T = 1.0, PW_A = 0.2, PW_B = 0.8, PW_FAR = -44, PW_NEED = [14, 18, 18, 14, 12], PW_SAY = ['I’m fine.', 'Felt that one.', 'Nailed it.'];
@@ -440,7 +441,7 @@ const RIMS: [number, number, number][] = [[0xffe8c0, 1.1, -0.6], [0xff8a3c, 2.0,
 const RIM = { c: { value: new THREE.Color(0, 0, 0) }, d: { value: new THREE.Vector3(-0.6, 0.75, -0.15).normalize() } };
 function rimLit(sh: { uniforms: Record<string, THREE.IUniform>; fragmentShader: string }) {
   sh.uniforms.uRimC = RIM.c; sh.uniforms.uRimD = RIM.d;
-  sh.fragmentShader = 'uniform vec3 uRimC; uniform vec3 uRimD;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'float rimF = pow(1.0 - abs(normalize(normal).z), 4.5);\nfloat rimS = saturate(dot(normalize(normal), uRimD) * 0.5 + 0.5); outgoingLight += uRimC * rimF * (0.12 + 0.88 * rimS * rimS);\n#include <opaque_fragment>');
+  sh.fragmentShader = 'uniform vec3 uRimC; uniform vec3 uRimD;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'float rimF = pow(max(0.0, 1.0 - abs(normalize(normal).z)), 4.5);\nfloat rimS = saturate(dot(normalize(normal), uRimD) * 0.5 + 0.5); outgoingLight += uRimC * rimF * (0.12 + 0.88 * rimS * rimS);\n#include <opaque_fragment>');
 }
 /** give everything in `o` that edge light */
 /** where a kind's goo blisters sit: found once by shooting rays at the sculpt from a belly, a shoulder and up the back (each kind always the same, clear of the face) */
@@ -468,6 +469,7 @@ const WORLDS: World[] = [
   { sky: [[0, '#14100c'], [0.5, '#1a140e']], gnd: 0x2a2218, fog: [0x1a140e, 30, 330], hemi: [0xffd2a0, 0x40301e, 0.9], key: [0xffc890, 0.9], road: 0x8a7c66 },   // the tunnel: sodium lamps (the dark itself is a screen over the glass, see darkDraw)
 ];
 /** the light on the glass: bright and white everywhere, so the bugs pop against any world */
+const BUG_TEX = 512;   // a bug's skin, px (they were 768: too much for a phone with every kind loaded twice)
 const BUG_LIGHT = { hemi: [0xfff0dc, 0x6a5440, 1.6] as [number, number, number], key: [0xfff4e4, 2.0] as [number, number] };
 const TUN_W = 4;   // the tunnel's world
 const TUN_N = 12, TUN_GAP = 48, TUN_AT = -2;   // roof lamps a side, how far apart, where one going over lights the glass
@@ -1197,7 +1199,7 @@ const CSS7 = `
 #rd .over.lose.on .ft span { animation:gfLetter .42s cubic-bezier(.2,1.6,.4,1) calc(.05s + var(--i) * .04s) both; }
 @keyframes gfLetter { from { transform:translateY(-60px) scale(2) rotate(-14deg); opacity:0; } to { transform:none; opacity:1; } }
 #rd .over.lose .rp { display:block; position:absolute; left:50%; top:-150px; width:132px; margin-left:-66px; background:#fff; padding:7px 7px 6px; box-shadow:0 6px 18px rgba(0,0,0,.4); transform:rotate(-5deg); }
-#rd .over.lose.on .rp { animation:gfRp .5s cubic-bezier(.2,1.3,.4,1) .25s both; }
+#rd .over.lose.on .rp { animation:gfRp .45s cubic-bezier(.2,1.3,.4,1) both; }
 #rd .over.lose .rp img { display:block; width:118px; height:118px; object-fit:cover; background:#556; }
 #rd .over.lose .rp small { display:block; font:900 10px/1.2 'Nunito',system-ui,sans-serif; color:#c8352f; letter-spacing:.14em; margin-top:4px; text-align:center; }
 #rd .over.lose .rp::after { content:'●'; position:absolute; left:12px; top:11px; color:#ff2a1a; font-size:12px; animation:rdPulse .5s ease-in-out infinite alternate; }
@@ -1205,9 +1207,7 @@ const CSS7 = `
 #rd .over.lose .q { order:5; width:100%; border-top:2px dashed #d9cfbd; margin-top:10px; padding-top:4px; }   /* the line sits at the bottom of the card (Luke 2026-12-13) */
 #rd .over.lose .k { order:2; margin-top:6px; width:100%; }
 #rd .over.lose .n { order:3; } #rd .over.lose .b { order:4; } #rd .over.lose .t { order:6; }
-#rd .over.lose.on .q { animation:gfIn .3s ease-out 2.9s both; }
-#rd .over.lose.on .q .tk.late { animation:tkLate .32s cubic-bezier(.3,1.6,.5,1) 1.9s both; }
-#rd .over.lose.on .k, #rd .over.lose.on .n, #rd .over.lose.on .b { animation:gfIn .35s ease-out 2.5s both; }
+/* Luke 2026-12-13: no staggered reveal, the whole card is there at once; only the title letters and the replay move, in place */
 @keyframes gfIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
 #rd .over.lose.all, #rd .over.lose.all * { animation-delay:0s !important; }
 /* THE BIG GREEN GO (Luke 2026-12-13, after his nephews played): one word, there straight away, a tap anywhere does the same. Lines still play for whoever waits */
@@ -1469,7 +1469,7 @@ export class RoadTrip {
     this.host.done();
   }
   private reset() { this.bugLine = false;
-    for (const k of this.things) { this.layer.remove(k.m); if (k.tongue) this.layer.remove(k.tongue); if (k.sh) this.layer.remove(k.sh); } this.things = [];
+    for (const k of this.things) { this.bye(k); if (k.tongue) this.layer.remove(k.tongue); if (k.sh) this.layer.remove(k.sh); } this.things = [];
     for (const k of this.marks) this.layer.remove(k.m); this.marks = []; this.fx?.clear();
     this.ax = LEVELS[this.lv].story ? -0.9 : 0; this.ay = -0.55; this.th = -0.3; this.w = 0; this.grip = 0; this.z = 0; this.vy = 0; this.vx = 0; this.tilt = 0;
     this.wp.phase = 'rest'; this.wp.dir = 1; this.wp.ang = 0.07; this.wp.next = 8; this.wp.t = 0; this.wp.back = false;
@@ -1590,7 +1590,8 @@ export class RoadTrip {
     const win = this.result === 'win';
     if (this.t < (btn ? 0.2 : win ? 0.45 : 0.35)) return;
     if (!btn) this.snd('click', () => this.host.audio.click());
-    if (win) this.showMap(this.lv); else this.reset();
+    if (win) { this.showMap(this.lv); return; }
+    this.reset(); if (!this.lessonDue()) { this.begin(); this.act({ pop: true, x: 0, y: 0 }); }   // straight into another run, no stop card in between (Luke 2026-12-13: "a bit too many steps")
   }
   private go(p: Phase) { this.phase = p; this.t = 0; if ((p === 'fall' || p === 'wiped') && this.active) { this.life.kick('fall'); this.folk.react('wince'); } if ((p === 'wiped' || p === 'fall') && !this.result && this.lives <= 1 && this.save.spare <= 0 && this.active) this.rp = { t: 0, i: 0, imgs: [] }; }
   /** INSTANT REPLAY: four little frames of Dad going, grabbed as it happens, shown flicking on the lose card */
@@ -1841,7 +1842,7 @@ export class RoadTrip {
             k.m.scale.set(sw * (1 + 0.08 * Math.sin(k.pop * 120)), sw * (1 - 0.08 * Math.sin(k.pop * 120)), sw); if (k.belly) { const bu = (k.belly.material as THREE.ShaderMaterial).uniforms; bu.uBeat.value = 1 + 3 * a; bu.uT.value += dt * 8; } if (k.face) { k.face.uBeat.value = 2.5 * a; k.face.uGlow.value = 2.5 * a; k.face.uBulge.value = 1.4; k.face.uJaw.value = 1.1; }
             if (k.seal) k.seal.scale.multiplyScalar(1 + dt * 6);
           } else { k.m.scale.setScalar((1 - u) * (1 + 0.5 * Math.sin(u * 3.14))); k.m.rotation.z += dt * 20; }
-          if (u >= 1) { this.layer.remove(k.m); if (k.tongue) this.layer.remove(k.tongue); if (k.tag) k.tag.remove(); this.things.splice(i, 1); continue; }
+          if (u >= 1) { this.bye(k); if (k.tongue) this.layer.remove(k.tongue); if (k.tag) k.tag.remove(); this.things.splice(i, 1); continue; }
         } else if (k.fly && k.born < k.fly) {
           // out of the distance, straight at the glass. Its shadow on the glass shows where
           const u = k.born / k.fly, e = u * u * u; if (k.sh) { k.sh.scale.setScalar(0.35 + 0.65 * u); (k.sh.material as THREE.MeshBasicMaterial).opacity = 0.25 + 0.6 * u; } k.m.position.set(k.x * e, 0.4 + (k.y - 0.4) * e, -46 + (GZ - 0.02 + 46) * e); k.m.scale.setScalar(1); if (k.body) this.bodyStep(k, dt, true); continue;
@@ -1853,21 +1854,21 @@ export class RoadTrip {
           if (k.body) { k.m.scale.setScalar(1); this.bodyStep(k, dt, false); }
           if (BOOM && k.kind === 'small' && k.pop === undefined && this.boomStep(k, dt)) continue;
           if (k.qf !== undefined && k.pop === undefined && this.porcStep(k, dt)) continue;
-          if (k.zb && k.pop === undefined && this.zapBugStep(k, dt)) { this.layer.remove(k.m); this.things.splice(i, 1); continue; }
-          if (k.ss && k.pop === undefined) { if (this.stormBugStep(k, dt)) { this.layer.remove(k.m); this.things.splice(i, 1); } continue; }
+          if (k.zb && k.pop === undefined && this.zapBugStep(k, dt)) { this.bye(k); this.things.splice(i, 1); continue; }
+          if (k.ss && k.pop === undefined) { if (this.stormBugStep(k, dt)) { this.bye(k); this.things.splice(i, 1); } continue; }
           if (k.gait && k.pop === undefined && this.moveStep(k, dt)) continue;
-          if (k.kind === 'small' && k.pop === undefined) { this.scootStep(k, dt); if (k.swell !== undefined) this.puffStep(k, dt); if (k.mad && this.hotStep(k, dt)) { this.layer.remove(k.m); this.things.splice(i, 1); continue; } }
+          if (k.kind === 'small' && k.pop === undefined) { this.scootStep(k, dt); if (k.swell !== undefined) this.puffStep(k, dt); if (k.mad && this.hotStep(k, dt)) { this.bye(k); this.things.splice(i, 1); continue; } }
           if (k.kind === 'cup') { k.m.scale.setScalar(1 + 0.12 * Math.sin(k.born * 8)); k.m.rotation.z = 0.2 * Math.sin(k.born * 4); if (Math.floor(k.born * 6) !== Math.floor((k.born - dt) * 6)) this.twinkle(k.x + (Math.random() - 0.5) * 1.4, k.y + (Math.random() - 0.5) * 1.4); }
           if (k.kind === 'tool' && u >= 1) { k.m.scale.setScalar(1 + 0.1 * Math.sin(k.born * 7)); k.m.rotation.z = 0.15 * Math.sin(k.born * 3); }
           if (k.kind === 'tox' && this.phase !== 'ready') { k.tm = (k.tm ?? 14) - dt; if (k.tm <= 0) k.pop = 0; (k.m.material as THREE.MeshBasicMaterial).opacity = Math.min(1, k.tm / 1.5); }
           if (k.kind === 'tox') { const b = 1 + 0.9 * (1 - u) * Math.cos(u * 4), w = 0.11 * Math.sin(k.born * 6); k.m.scale.set(b * (1 + w), b * (1 - w) * (1 + 0.04 * Math.sin(k.born * 2.3)), 1); k.m.rotation.z = 0.08 * Math.sin(k.born * 3.1); }
-          if (k.sp && this.creature(k, dt)) { this.layer.remove(k.m); if (k.tongue) this.layer.remove(k.tongue); this.things.splice(i, 1); continue; }
+          if (k.sp && this.creature(k, dt)) { this.bye(k); if (k.tongue) this.layer.remove(k.tongue); this.things.splice(i, 1); continue; }
           if (k.walk && this.phase !== 'ready') { k.x += k.walk * dt; if (Math.abs(k.x) > this.gw - 0.9) k.walk = -k.walk; k.m.rotation.z = Math.sin(k.born * 14) * 0.12; k.m.scale.x = Math.abs(k.m.scale.x) * (k.walk > 0 ? -1 : 1); }
         }
       }
       if (k.fling) { k.x += k.fling * dt; k.m.rotation.z += k.fling * 0.4 * dt; k.m.position.x = k.x; }   // the wiper got it
       k.m.position.y = k.y;
-      if (k.y < -this.gh - 3 || Math.abs(k.x) > this.gw + 6) { this.layer.remove(k.m); this.things.splice(i, 1); }
+      if (k.y < -this.gh - 3 || Math.abs(k.x) > this.gw + 6) { this.bye(k); this.things.splice(i, 1); }
     }
     this.escStep(dt, playing);
     if (SKM) this.skStep(dt, playing);
@@ -2070,6 +2071,23 @@ export class RoadTrip {
   /** a bug hits the windshield and stays there */
   /** a creature as a real 3D model (life test: the grub with the snail-shell hat stands in for the ladybug) */
   private crit: { calm?: THREE.Object3D; hit?: THREE.Object3D }[] = CRIT.map(() => ({}));
+  /** the phone dropped the graphics and three.js brought them back: every picture uploads again by itself, but the room
+   *  light (rendered, not loaded) is gone, so a fresh one goes everywhere the old one was */
+  swapEnv(n: THREE.Texture) {
+    const old = this.host.env; this.host.env = n;
+    const roots: (THREE.Object3D | null | undefined)[] = [this.scene, this.bg, this.soft?.mid, this.icoSc, ...this.crit.flatMap((c) => [c.calm, c.hit]), ...Object.values(this.sp3).flatMap((c) => [c.calm, c.hit])];
+    for (const r of roots) {
+      if (!r) continue; if ((r as THREE.Scene).isScene && (r as THREE.Scene).environment === old) (r as THREE.Scene).environment = n;
+      r.traverse((o) => { const ms = (o as THREE.Mesh).material; if (!ms) return; for (const m of Array.isArray(ms) ? ms : [ms]) { const mm = m as THREE.MeshStandardMaterial; if (mm.envMap && mm.envMap === old) { mm.envMap = n; mm.needsUpdate = true; } } });
+    }
+  }
+  /** a bug leaves the glass: what was made just for it goes back to the phone (its shadows and its own copy of the skin;
+   *  the shape and the picture are shared with every bug of its kind and stay) */
+  private bye(k: Thing) {
+    this.layer.remove(k.m);
+    for (const nm of ['contact', 'drop']) { const o = k.m.getObjectByName(nm) as THREE.Mesh | undefined; if (o) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } }
+    if (k.mats) { for (const m of k.mats) m.dispose(); k.mats = undefined; }
+  }
   get grub() { return this.crit[0].calm ?? null; }
   private goldM = new THREE.MeshStandardMaterial({ color: 0xffc928, metalness: 1, roughness: 0.2, emissive: 0x8a5200, emissiveIntensity: 0.7 });
   private sp3: Record<string, { calm?: THREE.Object3D; hit?: THREE.Object3D }> = {}; private shG: THREE.RingGeometry | null = null; private shD: THREE.CircleGeometry | null = null;
@@ -2078,7 +2096,7 @@ export class RoadTrip {
     all.forEach(([file, slot, hit]) => { const bob = !hit && BOB.has(file); new GLTFLoader().load(bob ? `plunge/bob/${file}.glb` : `plunge/${file}.glb`, (g) => {
       const o = g.scene, b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), h = Math.max(b.max.y - b.min.y, (b.max.x - b.min.x) * 0.8);
       o.position.sub(c); const w = new THREE.Group(); w.add(o); w.scale.setScalar(1.75 / h * (file.startsWith('porc') ? 1.2 : file.startsWith('zap') ? 1.3 : file.startsWith('storm') ? 1.15 : 1));   // the porcupine's quills make his box big: his body would come out tiny
-      o.traverse((m) => { const mm = (m as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (mm) { if (bob) mm.color.setScalar(0.78); mm.metalness = 0; mm.roughness = bob ? 0.5 : 0.75; mm.metalnessMap = null; mm.roughnessMap = null; } }); rimAll(o);
+      o.traverse((m) => { const mm = (m as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (mm) { if (bob) mm.color.setScalar(0.78); mm.metalness = 0; mm.roughness = bob ? 0.5 : 0.75; mm.metalnessMap = null; mm.roughnessMap = null; } }); shrinkTextures(o, BUG_TEX); rimAll(o);
       const top = new THREE.Group(); top.add(w); if (hit) slot.hit = top; else { slot.calm = top; const fl = bob ? FACE_BOB[file] : FACE[file]; top.userData.face = fl ?? NOFACE; top.userData.bob = bob; top.userData.key = file; top.userData.boils = boilSpots(top, file); if (hasEyes(file) && fl) { addEyes(top, fl, file); top.userData.eyes = true; } const ci = CRIT.indexOf(file); this.shoot(ci >= 0 ? 'c' + ci : file.replace('3', ''), top); if (ci === 0) this.shoot('g0', top, true); this.paintIcons(); }
     }, undefined, () => { /* no such model yet: the flat picture stands in */ }); });
   }
@@ -2217,7 +2235,7 @@ export class RoadTrip {
   /** a blister: tight shiny skin with the goo showing through, lit from inside */
   private boilMat(col: number) {
     const c = new THREE.Color(col), m = new THREE.MeshStandardMaterial({ color: c.clone().multiplyScalar(0.9), roughness: 0.3, metalness: 0, emissive: c, emissiveIntensity: 0.25, transparent: true, opacity: 0.94 });
-    m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{ vec3 bN = normalize(normal); vec3 bV = normalize(vViewPosition); float bF = pow(1.0 - abs(bN.z), 2.0);
+    m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{ vec3 bN = normalize(normal); vec3 bV = normalize(vViewPosition); float bF = pow(max(0.0, 1.0 - abs(bN.z)), 2.0);
       outgoingLight *= mix(1.05, 0.55, bF);   // deeper colour round the edge, like looking through more goo
       vec3 bH = normalize(normalize(vec3(-0.45, 0.75, 0.55)) + bV); outgoingLight += vec3(1.0) * (pow(max(dot(bN, bH), 0.0), 26.0) * 1.5 + pow(max(dot(bN, normalize(vec3(0.5, -0.4, 0.75) + bV)), 0.0), 80.0) * 0.35); }
       #include <opaque_fragment>`); rimLit(sh); }; m.customProgramCacheKey = () => 'boil'; return m;
@@ -3942,7 +3960,7 @@ export class RoadTrip {
         + this.sweepHTML()
         + this.bellyRow() + this.jarHTML(this.save.bugs, this.run);
     } else {
-      b.innerHTML = `<div class="got">${this.ic(why[0])}<span>${why[2]}</span></div>`
+      b.innerHTML = (this.cause === 'wiper' || this.cause === 'spr' ? '' : `<div class="got">${this.ic(why[0])}<span>${why[2]}</span></div>`)   // the wiper tip isn't needed on the card (Luke 2026-12-13)
         + `<div class="short">${this.sy.bossPh !== 'none' && v.boss ? `${v.boss.name} HAD ${this.sy.bossHp} LEFT` : `${Math.max(0, v.need - this.got - (v.boss?.hp ?? 0))} BUGS SHORT OF THE STOP`}</div>`
         + this.bellyRow() + (this.run ? this.jarHTML(this.save.bugs, this.run, true) : '');
     }
@@ -4255,7 +4273,7 @@ export class RoadTrip {
       const k = this.things[i];
       if (k.gone !== undefined) {   // off it goes: up, out and away into the sky
         k.gone += dt; const u = Math.min(1, k.gone / 0.7); k.y += dt * (3 + 12 * u); k.x += dt * (k.x > 0 ? 3 : -3) * u; k.m.position.set(k.x, k.y, GZ - 0.02 - 6 * u * u); k.m.rotation.z += dt * (k.x > 0 ? -4 : 4);
-        if (u >= 1) { this.layer.remove(k.m); if (k.tag) k.tag.remove(); if (k.sh) this.layer.remove(k.sh); this.things.splice(i, 1); }
+        if (u >= 1) { this.bye(k); if (k.tag) k.tag.remove(); if (k.sh) this.layer.remove(k.sh); this.things.splice(i, 1); }
         continue;
       }
       if (!playing || this.result || this.wvRest() || !this.escOk(k) || !this.live(k) || k.fling) continue;
