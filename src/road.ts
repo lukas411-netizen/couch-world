@@ -57,14 +57,14 @@ const SKM = ((/[?&]skill=([abc])/.exec(location.search) || [])[1] || '') as '' |
 const SKA = SKM === 'a', SKB = SKM === 'b', SKC = SKM === 'c';
 // ?boom (Luke 2026-12-13): every bug is a time bomb. Leave one too long and it blows, goo over the whole windshield, start the stop again. ?boom=8 sets every fuse to 8 s
 // ?porc (Luke 2026-12-13): Gus the porcupine bug turns up on every stop but the driveway. 5 s after he lands he fires his quills all round him: a quill that hits Dad knocks him off. For a wilderness stop later
-const PORC = /[?&]porc\b/.test(location.search) && !SKM, PORC_T = 3;   // Luke 2026-12-13: 3 s (was 5)
+const PORC_FORCE = /[?&]porc\b/.test(location.search), PORC = !/[?&]noporc\b/.test(location.search) && !SKM, PORC_LV = 3, PORC_T = 3;   // part of the game (Luke approved 2026-12-13): Gus comes once a stop from the Hailstorm on; ?porc = every stop but the driveway, ?noporc = never   // Luke 2026-12-13: 3 s (was 5)
 // ?move (Luke 2026-12-13): the bugs move on the glass. Crawlers wander, hoppers hop, runners scuttle off when Dad lands near them, so you lead the flick
 // (no aim snap onto a crawler or a hopper). Now and then one turns all the way round, so you see them from every side.
 // Bert the jackhammer weevil (Luke's pick C, drill-bit snout) comes too: he walks, rears up and hammers the glass. Three hammerings crack the windshield and the run is over
 const MOVE = /[?&]move\b/.test(location.search) && !SKM, JACK_CI = 25, JACK_WALK = 0.35, JACK_REAR = 0.35, JACK_DRILL = 0.7, JACK_HP = 3;   // Luke 2026-12-13: quicker (all three goes inside ~5 s) and three stomps to squash him
 /** ?zap (Luke 2026-12-13): Rod, a rare hopping bug full of electricity, once a stop. Plunge him (a small pickup) and a solid blue ZAP button is yours
  *  until you use it: press it and lightning hits every bug on the glass, each bursts like a star. The big moment is the button, not Rod */
-const ZAP = /[?&]zap\b/.test(location.search) && !SKM;
+const ZAP_FORCE = /[?&]zap\b/.test(location.search), ZAP = !/[?&]nozap\b/.test(location.search) && !SKM, ZAP_LV = 1;   // part of the game (Luke approved 2026-12-13): Rod comes once a stop from the Gas Station on; ?zap = every stop, ?nozap = never
 // Gail the storm spider (Luke 2026-12-13): the tunnel's special. Drops on a silk line, shoots a web; a hit sticks Dad to the glass for 2 s (holds through a curve, but the wiper gets him). Once a stop. ?storm = straight to the tunnel, and she comes early
 const STORM = /[?&]storm\b/.test(location.search) && !SKM, STORM_CI = 27, STORM_WEB = 2, STORM_SHOTS = 3, STORM_AIM = 0.85, STORM_LOCK = 0.5, STORM_FLY = 0.42, STORM_R = 1.15;
 const BOOM = /[?&]boom\b/.test(location.search) && !SKM, BOOM_S = +(new URLSearchParams(location.search).get('boom') || 0), BOOM_T = [9, 7, 6, 6, 6, 6, 6, 6, 6, 6];   // Luke: shorter (was 14/11/10)
@@ -2328,7 +2328,7 @@ export class RoadTrip {
   private zapHaloT: THREE.Texture | null = null;
   /** Rod turns up once a stop: not while the zapper is on, not in a boss fight */
   private zapSpawn() {
-    if (!this.crit[ZAP_CI]?.calm || this.zapT > 0 || this.time < this.zapNext || this.sy.bossPh !== 'none' || this.result || this.things.some((k) => k.zb)) return;
+    if ((!ZAP_FORCE && this.lv < ZAP_LV) || !this.crit[ZAP_CI]?.calm || this.zapT > 0 || this.time < this.zapNext || this.sy.bossPh !== 'none' || this.result || this.things.some((k) => k.zb)) return;
     this.zapNext = 1e9;   // once a stop, caught or not (Luke 2026-12-13: special bugs come once a round)
     const k = this.addBug(false, false, undefined, { ci: ZAP_CI }); if (!k) { this.zapNext = this.time + 0.4; return; }
     k.zb = { n: 0.6, h: -1, d: 0.4, x0: 0, y0: 0, x1: 0, y1: 0, ck: 0, dg: 0 }; k.tm = 8;   // Luke 2026-12-13: catch him about half the time (was 9 s, 60% dodge every time)
@@ -3291,7 +3291,7 @@ export class RoadTrip {
     let nt = 0; for (const k of this.things) if (k.kind === 'tox') nt++;
     const cnt = (sp: string) => this.things.filter((k) => k.sp === sp).length, r = Math.random();
     if (MOVE && this.crit[JACK_CI]?.calm && !this.things.some((k) => k.gait === 'jack' && k.pop === undefined) && this.time > this.jackNext && r < 0.4) { this.jackNext = this.time + 8; this.addBug(false, false, undefined, { ci: JACK_CI }); }
-    else if (PORC && this.crit[PORC_CI]?.calm && !this.things.some((k) => k.qf !== undefined && k.pop === undefined) && this.time > this.porcNext && r < 0.35) { this.porcNext = Infinity; this.addBug(false, false, undefined, { ci: PORC_CI }); }   // once a stop (Luke: a special one can't keep coming back)
+    else if (PORC && (PORC_FORCE || this.lv >= PORC_LV) && this.crit[PORC_CI]?.calm && !this.things.some((k) => k.qf !== undefined && k.pop === undefined) && this.time > this.porcNext && r < 0.35) { this.porcNext = Infinity; this.addBug(false, false, undefined, { ci: PORC_CI }); }   // once a stop (Luke: a special one can't keep coming back)
     else if (v.frog && !cnt('frog') && this.got >= 5 && r < 0.3) this.addBug(false, false, 'frog');
     else if (v.spider && !cnt('spider') && this.time > 5 && r < v.spider) this.addBug(false, false, 'spider');
     else if (v.bee && cnt('bee') < 2 && this.time > 5 && Math.random() < v.bee) this.addBug(false, false, 'bee');
