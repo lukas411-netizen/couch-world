@@ -206,6 +206,8 @@ const audio = new Audio();
 if (BDAY) audio.style = 'weird';
 const save = loadSave();
 const params = new URLSearchParams(location.search);
+/** ?dabbler: the Dabbler Games loading picture (tools/dabbler): everybody sits still on the couch, nobody bounces */
+const DABBLER = params.has('dabbler'); if (DABBLER) (window as any).__THREE = THREE;
 if (params.has('bolts')) { save.bolts = Math.max(save.bolts, parseInt(params.get('bolts')!) || 0); store(save); }
 const autopilot = params.has('autopilot'); const APX = { off: false }; (window as any).__apOff = (v = true) => { APX.off = v; };
 audio.muted = save.muted;
@@ -5256,8 +5258,8 @@ function step(dt: number) {
     if (SOLO) roomStep(dt);
     if (BDAY) {
       const busy = jump ? jump.who : outro ? outro.who : -1;   // whoever is on their way into the couch is not bouncing any more
-      if (busy !== 0) kids[0].twirl = 0.3 + Math.sin(time * 0.5) * 0.1;   // Keira turns toward her sister
-      if (busy !== 1) kids[1].twirl = -0.2 + Math.sin(time * 0.8) * 0.1;
+      if (busy !== 0) kids[0].twirl = DABBLER ? 0 : 0.3 + Math.sin(time * 0.5) * 0.1;   // Keira turns toward her sister
+      if (busy !== 1) kids[1].twirl = DABBLER ? 0 : -0.2 + Math.sin(time * 0.8) * 0.1;
       (kids[1] as Kid).splits = false;  // Mila just hangs out on the couch now
       for (let i = 0; i < 2; i++) titleZ[i] += ((i === heroSel ? 0.22 : -0.12) - titleZ[i]) * Math.min(1, dt * 6);   // whoever is picked steps forward
       // they're bouncing on the couch, like they were told not to. Keira keeps exact time;
@@ -5265,7 +5267,7 @@ function step(dt: number) {
       for (let i = 0; i < 2; i++) {
         if (i === busy || (SP.on && i === SP.who)) continue;
         // round 14: in the Catwalk the girls sit down to watch (bouncing, they stood right behind Dad's head)
-        if (SOLO && (SP.on || ACT.kind)) { const k = kids[i] as CastHero; k.seat = 'kid'; k.soft = false; k.airVy = null; k.crouchOv = null; k.spin = 0; if (k.pose !== 'idle') k.play('idle', 0.2); k.root.position.set(SPOT.kids[i].x + 0.08, ROOM_Y + SEAT_Y + 0.07 - hipH[i], SPOT.kids[i].z + 0.12);   /* round 18: a little further from Dad's elbow */ (k as any).sat14 = true; continue; }
+        if (SOLO && (SP.on || ACT.kind || DABBLER)) { const k = kids[i] as CastHero; k.seat = 'kid'; k.soft = false; k.airVy = null; k.crouchOv = null; k.spin = 0; if (k.pose !== 'idle') k.play('idle', 0.2); k.root.position.set(SPOT.kids[i].x + 0.08, ROOM_Y + SEAT_Y + 0.07 - hipH[i], SPOT.kids[i].z + 0.12);   /* round 18: a little further from Dad's elbow */ (k as any).sat14 = true; continue; }
         if ((kids[i] as any).sat14) { (kids[i] as any).sat14 = false; (kids[i] as CastHero).seat = ''; }
         const t = hop[i], k = kids[i] as any, sel = i === heroSel;
         k.soft = true;

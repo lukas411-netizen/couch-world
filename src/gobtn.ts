@@ -7,6 +7,14 @@
 // Both pages sit at the site root, so 'plunge/...' resolves on both.
 export const GO_PRESS_MS = 230;   // squish + splat before the game goes
 const TOP = 'M100 20 C152 20 182 50 182 92 C182 132 150 156 100 156 C50 156 18 132 18 92 C18 50 48 20 100 20 Z';
+// the play triangle pressed into the goo (Luke 2026-12-13: "letters go, a classic play icon embossed into the button"). Luke picked the raised cream one; ?goi=in = pressed into the goo, ?goi=word = the old GO
+const GOI = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('goi') : null;
+const TRI = (dx: number, dy: number, fill: string, extra = '') => `<path d="M86 62 L86 118 L132 90 Z" transform="translate(${dx} ${dy})" fill="${fill}" stroke="${fill}" stroke-width="14" stroke-linejoin="round"${extra}/>`;
+const PLAY = GOI === 'word' ? `<g class="cb-w" font-family="'Alfa Slab One','Londrina Solid',Georgia,serif" font-size="68" text-anchor="middle" letter-spacing="1">
+  <text x="100" y="114" fill="#173f05" stroke="#173f05" stroke-width="11" stroke-linejoin="round">GO</text>
+  <text x="100" y="108" fill="#fffbea" stroke="#173f05" stroke-width="10" stroke-linejoin="round" paint-order="stroke">GO</text>
+ </g>` : GOI !== 'in' ? `<g class="cb-w">${TRI(0, 6, '#173f05')}<path d="M86 62 L86 118 L132 90 Z" fill="#fffbea" stroke="#173f05" stroke-width="22" stroke-linejoin="round" paint-order="stroke"/><path d="M86 62 L86 118 L132 90 Z" fill="#fffbea" stroke="#fffbea" stroke-width="12" stroke-linejoin="round"/><path d="M84 66 L84 92" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".9"/></g>`
+  : `<g class="cb-w">${TRI(2.5, 4, '#efffa8', ' opacity=".9"')}${TRI(-2, -3.5, '#173f05', ' opacity=".9"')}${TRI(0, 0, 'url(#cbPl)')}<path d="M86 62 L86 118 L132 90 Z" fill="url(#cbPs)" stroke="url(#cbPs)" stroke-width="14" stroke-linejoin="round"/></g>`;
 const GOO = `<svg class="cb" viewBox="0 0 200 200" aria-hidden="true"><defs>
 <radialGradient id="cbT" cx="46%" cy="44%" r="66%"><stop offset="0" stop-color="#eaff8a"/><stop offset=".3" stop-color="#c4f23e"/><stop offset=".68" stop-color="#86d21c"/><stop offset=".9" stop-color="#4f9e10"/><stop offset="1" stop-color="#3a840c"/></radialGradient>
 <linearGradient id="cbSd" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2c6e08"/><stop offset=".3" stop-color="#58aa14"/><stop offset=".55" stop-color="#7cc61c"/><stop offset="1" stop-color="#2a6a08"/></linearGradient>
@@ -15,6 +23,8 @@ const GOO = `<svg class="cb" viewBox="0 0 200 200" aria-hidden="true"><defs>
 <radialGradient id="cbSh"><stop offset="0" stop-color="#000" stop-opacity=".6"/><stop offset=".6" stop-color="#000" stop-opacity=".25"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
 <radialGradient id="cbGl"><stop offset="0" stop-color="#d4ff6a" stop-opacity=".95"/><stop offset=".5" stop-color="#9be02a" stop-opacity=".35"/><stop offset="1" stop-color="#9be02a" stop-opacity="0"/></radialGradient>
 <linearGradient id="cbGlint" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<linearGradient id="cbPl" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#2f7408"/><stop offset=".55" stop-color="#4f9e10"/><stop offset="1" stop-color="#7cc61c"/></linearGradient>
+<radialGradient id="cbPs" cx="30%" cy="20%" r="80%"><stop offset="0" stop-color="#0d2e02" stop-opacity=".55"/><stop offset=".5" stop-color="#0d2e02" stop-opacity="0"/></radialGradient>
 <clipPath id="cbTop"><path d="${TOP}"/></clipPath>
 </defs>
 <g class="cb-rp" fill="none" stroke="#d4ff6a" stroke-width="6"><ellipse cx="100" cy="92" rx="84" ry="68"/><ellipse cx="100" cy="92" rx="84" ry="68"/></g>
@@ -36,10 +46,7 @@ const GOO = `<svg class="cb" viewBox="0 0 200 200" aria-hidden="true"><defs>
  <ellipse cx="58" cy="48" rx="13" ry="6" fill="#fff" opacity=".8" transform="rotate(-32 58 48)"/>
  <circle cx="80" cy="36" r="3.4" fill="#fff" opacity=".85"/>
  <g clip-path="url(#cbTop)"><rect class="cb-gl" x="-60" y="0" width="46" height="200" fill="url(#cbGlint)" transform="skewX(-22)"/></g>
- <g class="cb-w" font-family="'Alfa Slab One','Londrina Solid',Georgia,serif" font-size="68" text-anchor="middle" letter-spacing="1">
-  <text x="100" y="114" fill="#173f05" stroke="#173f05" stroke-width="11" stroke-linejoin="round">GO</text>
-  <text x="100" y="108" fill="#fffbea" stroke="#173f05" stroke-width="10" stroke-linejoin="round" paint-order="stroke">GO</text>
- </g>
+ ${PLAY}
 </g></g></svg>`;
 export const GO_HTML = GOO;
 export function goCss(sel: string, pos: string) {
