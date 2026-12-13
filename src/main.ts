@@ -37,7 +37,7 @@ import { makeCrumb } from './lost';
 import { standOut } from './world';
 import { Level, Platform, PLAT_H, CATCH, Hazard, Power, Bolt, setWeirdPlatforms, makePeeper, makeMoth, makeSnapper, makeLantern, makePower, makePlatform, makePenny, SNAP_CYCLE, SNAP_OPEN } from './world';
 import * as clash from './clash';
-import { goCss, GO_HTML } from './gobtn';
+import { goCss, GO_HTML, GO_PRESS_MS } from './gobtn';
 import { SOLO, boxAdd, boxLoad, FAMILY, unlocked, FLOORS, floorAt, goalsLoad, goalsStore, goalsDone, settingsLoad, settingsStore, GEORGE_M, MOM_M, REMOTE_M, JOIN_M, oldPlayer, DAD_ONLY } from './solo';
 import type { GoalKind, Member } from './solo';
 import * as meta from './meta';
@@ -4493,7 +4493,7 @@ html.gobig #again, html.gobig #recap .rc-btns .gobtn { display:none !important; 
 html.gobig #over .rc-btns { margin-bottom:calc(min(44vw,184px) + 22px + env(safe-area-inset-bottom)); }`;
     document.head.appendChild(st);
     b = document.createElement('button'); b.id = 'goBig'; b.innerHTML = GO_HTML; b.setAttribute('aria-label', 'Go');
-    b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); const t = e.currentTarget as HTMLElement; if (t.classList.contains('press')) return; t.classList.add('press'); setTimeout(() => { t.classList.remove('press'); goPress(); }, 120); });   // it sinks into its base first, then go
+    b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); const t = e.currentTarget as HTMLElement; if (t.classList.contains('press')) return; t.classList.add('press'); setTimeout(() => { goPress(); setTimeout(() => t.classList.remove('press'), 260); }, GO_PRESS_MS); });   // it squishes and splats first, then go
     document.body.appendChild(b);
   }
   b.classList.toggle('on', on); document.documentElement.classList.toggle('gobig', on);
