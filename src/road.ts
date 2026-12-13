@@ -59,8 +59,9 @@ const PORC = /[?&]porc\b/.test(location.search) && !SKM, PORC_T = 3;   // Luke 2
 // (no aim snap onto a crawler or a hopper). Now and then one turns all the way round, so you see them from every side.
 // Bert the jackhammer weevil (Luke's pick C, drill-bit snout) comes too: he walks, rears up and hammers the glass. Three hammerings crack the windshield and the run is over
 const MOVE = /[?&]move\b/.test(location.search) && !SKM, JACK_CI = 25, JACK_WALK = 0.35, JACK_REAR = 0.35, JACK_DRILL = 0.7, JACK_HP = 3;   // Luke 2026-12-13: quicker (all three goes inside ~5 s) and three stomps to squash him
-/** ?zap (Luke 2026-12-13): a rare hopping bug full of electricity. Plunge him and for ZAP_T s a tap on any bug zaps it: it bursts like a star */
-const ZAP = /[?&]zap\b/.test(location.search) && !SKM, ZAP_T = 5;   // Luke 2026-12-13: plunging Rod gives a one-shot blue ZAP button, full, that drains away over ZAP_T s
+/** ?zap (Luke 2026-12-13): Rod, a rare hopping bug full of electricity, once a stop. Plunge him (a small pickup) and a solid blue ZAP button is yours
+ *  until you use it: press it and lightning hits every bug on the glass, each bursts like a star. The big moment is the button, not Rod */
+const ZAP = /[?&]zap\b/.test(location.search) && !SKM;
 // Gail the storm spider (Luke 2026-12-13): the tunnel's special. Drops on a silk line, shoots a web; a hit sticks Dad to the glass for 2 s (holds through a curve, but the wiper gets him). Once a stop. ?storm = straight to the tunnel, and she comes early
 const STORM = /[?&]storm\b/.test(location.search) && !SKM, STORM_CI = 27, STORM_WEB = 2, STORM_SHOTS = 3, STORM_AIM = 0.85, STORM_LOCK = 0.5, STORM_FLY = 0.42, STORM_R = 1.15;
 const BOOM = /[?&]boom\b/.test(location.search) && !SKM, BOOM_S = +(new URLSearchParams(location.search).get('boom') || 0), BOOM_T = [9, 7, 6, 6, 6, 6, 6, 6, 6, 6];   // Luke: shorter (was 14/11/10)
@@ -219,7 +220,7 @@ const WHO = ['Doug', 'Linda', 'Gary', 'Stan', 'Pam', 'Rick', 'Walt', 'Gord', 'Dw
 interface FaceLm { eyes: number[][]; mouth: number[] }
 const FACE: Record<string, FaceLm> = {"grub": {"eyes": [[-0.118, 0.563, 0.564, 0.093], [0.115, 0.563, 0.564, 0.093]], "mouth": [-0.001, 0.38, 0.524, 0.166, 0.05]}, "moth": {"eyes": [[-0.243, 0.347, 0.402, 0.093], [0.235, 0.347, 0.403, 0.093], [-0.004, 0.47, 0.419, 0.06]], "mouth": [-0.004, 0.138, 0.442, 0.199, 0.033]}, "fuzz": {"eyes": [[-0.127, 0.565, 0.543, 0.083], [0.116, 0.565, 0.545, 0.083]], "mouth": [0, 0.382, 0.504, 0.15, 0.05]}, "beetle": {"eyes": [[-0.152, 0.746, 0.44, 0.073], [0.147, 0.746, 0.441, 0.073]], "mouth": [-0.003, 0.447, 0.549, 0.15, 0.04]}, "bee3": {"eyes": [[-0.248, 0.282, 0.454, 0.091], [0.229, 0.282, 0.462, 0.091]], "mouth": [-0.011, 0.141, 0.522, 0.114, 0.03]}, "spider3": {"eyes": [[-0.148, 0.016, 0.785, 0.079], [0.066, 0.049, 0.785, 0.079]], "mouth": [-0.099, -0.166, 0.846, 0.148, 0.04]}, "puff": {"eyes": [[-0.009, 0.675, 0.352, 0.15]], "mouth": [-0.003, 0.399, 0.312, 0.133, 0.04]}, "spike": {"eyes": [[-0.121, 0.564, 0.611, 0.083], [0.112, 0.564, 0.611, 0.083]], "mouth": [-0.004, 0.381, 0.571, 0.15, 0.05]}, "bean": {"eyes": [[-0.229, 0.679, 0.692, 0.083], [0.223, 0.679, 0.692, 0.083]], "mouth": [-0.003, 0.479, 0.737, 0.116, 0.04]}, "frog3": {"eyes": [[-0.183, 0.458, 0.221, 0.084], [0.189, 0.458, 0.22, 0.084]], "mouth": [-0.008, 0.329, 0.381, 0.266, 0.038]}, "tick": {"eyes": [[-0.066, -0.137, 0.888, 0.056], [0.075, -0.137, 0.893, 0.056]], "mouth": [-0.002, -0.265, 0.902, 0.102, 0.026]}, "skeeter": {"eyes": [[-0.125, 0.191, 0.877, 0.11], [0.163, 0.191, 0.819, 0.11]], "mouth": [0.04, 0.032, 0.906, 0.096, 0.027]}, "firefly": {"eyes": [[-0.142, 0.318, 0.878, 0.093], [0.279, 0.311, 0.874, 0.093]], "mouth": [-0.017, 0.196, 0.945, 0.14, 0.031]}, "stink": {"eyes": [[-0.151, 0.547, 0.505, 0.083], [0.148, 0.547, 0.505, 0.083]], "mouth": [-0.018, 0.397, 0.591, 0.133, 0.04]}, "dot": {"eyes": [[-0.184, 0.563, 0.742, 0.15], [0.165, 0.563, 0.738, 0.15]], "mouth": [-0.002, 0.38, 0.703, 0.073, 0.033]}, "fly3": {"eyes": [[-0.202, 0.595, 0.684, 0.199], [0.197, 0.595, 0.685, 0.199]], "mouth": [-0.003, 0.263, 0.581, 0.116, 0.05]}, "aphid": {"eyes": [[-0.184, 0.513, 0.386, 0.1], [0.165, 0.513, 0.39, 0.1]], "mouth": [-0.018, 0.314, 0.507, 0.083, 0.027]}, "honey": {"eyes": [[-0.155, -0.002, 0.795, 0.09], [0.144, -0.002, 0.797, 0.09]], "mouth": [-0.002, -0.115, 0.833, 0.079, 0.018]}, "maggot": {"eyes": [[-0.161, 0.513, 0.725, 0.074], [0.146, 0.525, 0.723, 0.074]], "mouth": [-0.001, 0.378, 0.693, 0.098, 0.044]}, "june": {"eyes": [[-0.219, 0.647, 0.668, 0.116], [0.213, 0.647, 0.669, 0.116]], "mouth": [-0.003, 0.448, 0.704, 0.15, 0.05]}, "cricket": {"eyes": [[-0.108, 0.254, 0.648, 0.083], [0.115, 0.254, 0.645, 0.083]], "mouth": [-0.002, 0.101, 0.654, 0.066, 0.027]}, "roach": {"eyes": [[-0.126, 0.518, 0.514, 0.073], [0.132, 0.518, 0.509, 0.073]], "mouth": [0, 0.369, 0.515, 0.133, 0.033]}, "batbug": {"eyes": [[-0.106, 0.25, 0.606, 0.066], [0.101, 0.25, 0.61, 0.066]], "mouth": [0.001, 0.127, 0.629, 0.083, 0.027]}, "angler": {"eyes": [[-0.156, 0.285, 0.312, 0.034], [0.139, 0.285, 0.314, 0.034]], "mouth": [-0.001, -0.095, 0.273, 0.197, 0.113]}, "pillbug": {"eyes": [[-0.237, -0.321, 0.889, 0.082], [0.243, -0.321, 0.888, 0.082]], "mouth": [-0.003, -0.449, 0.921, 0.07, 0.019]}, "molecricket": {"eyes": [[-0.169, 0.589, 0.474, 0.06], [0.163, 0.589, 0.475, 0.06]], "mouth": [-0.003, 0.446, 0.501, 0.1, 0.033]}, "porc": {"eyes": [[-0.117, 0.173, 0.626, 0.046], [0.108, 0.173, 0.626, 0.046]], "mouth": [-0.007, 0.046, 0.644, 0.077, 0.026]}, "thorn": {"eyes": [[-0.186, 0.17, 0.649, 0.076], [0.178, 0.17, 0.651, 0.076]], "mouth": [-0.004, 0.036, 0.707, 0.136, 0.027]}, "jack": {"eyes": [[-0.128, 0.271, 0.372, 0.05], [0.123, 0.28, 0.374, 0.05]], "mouth": [0.0, 0.16, 0.42, 0.09, 0.025]}, "zap": {"eyes": [[-0.2, 0.465, 0.83, 0.08], [0.176, 0.474, 0.837, 0.08]], "mouth": [-0.007, 0.32, 0.861, 0.14, 0.035]}};
 interface FaceU { uBlink: { value: THREE.Vector3 }; uBulge: { value: number }; uJaw: { value: number }; uBeat: { value: number }; uGT: { value: number }; uGlow: { value: number }; uWet: { value: number }; uLump: { value: number }; uGoo: { value: THREE.Color }; uGT2: { value: number }; uSlosh: { value: number } }
-const FACE_BOB: Record<string, FaceLm> = { stink: { eyes: [[-0.207, 0.53, 0.54, 0.083], [0.166, 0.53, 0.546, 0.083]], mouth: [-0.001, 0.364, 0.596, 0.15, 0.04] }, roach: { eyes: [[-0.128, 0.531, 0.516, 0.073], [0.131, 0.531, 0.518, 0.073]], mouth: [-0.002, 0.388, 0.526, 0.15, 0.035] } };   // ?bob remakes (filled once the models exist)
+const FACE_BOB: Record<string, FaceLm> = { grub: { eyes: [[-0.136, 0.564, 0.522, 0.093], [0.097, 0.564, 0.527, 0.093]], mouth: [-0.016, 0.384, 0.5, 0.13, 0.05] }, moth: { eyes: [[-0.235, 0.364, 0.413, 0.1], [0.244, 0.364, 0.402, 0.1], [0.005, 0.53, 0.388, 0.07]], mouth: [0.005, 0.165, 0.441, 0.18, 0.033] }, fuzz: { eyes: [[-0.101, 0.562, 0.546, 0.08], [0.118, 0.562, 0.544, 0.08]], mouth: [0.012, 0.383, 0.505, 0.15, 0.05] }, beetle: { eyes: [[-0.168, 0.731, 0.447, 0.053], [0.051, 0.731, 0.447, 0.053]], mouth: [-0.035, 0.531, 0.558, 0.15, 0.04] }, bean: { eyes: [[-0.203, 0.565, 0.627, 0.08], [0.23, 0.565, 0.618, 0.08]], mouth: [-0.003, 0.365, 0.695, 0.116, 0.04] }, tick: { eyes: [[-0.113, -0.254, 0.921, 0.075], [0.112, -0.254, 0.922, 0.075]], mouth: [-0.001, -0.441, 0.885, 0.1, 0.026] }, dot: { eyes: [[-0.189, 0.563, 0.771, 0.106], [0.184, 0.563, 0.771, 0.106]], mouth: [-0.002, 0.33, 0.759, 0.073, 0.033] }, fly3: { eyes: [[-0.201, 0.629, 0.705, 0.166], [0.198, 0.629, 0.705, 0.166]], mouth: [-0.002, 0.277, 0.643, 0.116, 0.05] }, stink: { eyes: [[-0.207, 0.53, 0.54, 0.083], [0.166, 0.53, 0.546, 0.083]], mouth: [-0.001, 0.364, 0.596, 0.15, 0.04] }, roach: { eyes: [[-0.128, 0.531, 0.516, 0.073], [0.131, 0.531, 0.518, 0.073]], mouth: [-0.002, 0.388, 0.526, 0.15, 0.035] } };   // ?bob remakes (filled once the models exist)
 const NOFACE: FaceLm = { eyes: [], mouth: [0, 0, -99, 0.01, 0.01] };   // no moving face on this sculpt (yet)
 const DROP = 0.38;   // drop shadow strength behind every bug
 const PAINTED = new Set(['grub', 'moth', 'fuzz', 'beetle', 'puff', 'spike', 'bean', 'tick', 'skeeter', 'firefly', 'stink', 'dot', 'fly3', 'aphid', 'honey', 'maggot', 'june', 'cricket', 'roach', 'batbug', 'angler', 'pillbug', 'molecricket', 'porc', 'thorn', 'jack', 'zap', 'storm']);   // every goo bug: goo and cracks painted into the sculpt
@@ -1145,7 +1146,7 @@ const CSS7 = `
 @keyframes rdZapT { from { transform:translate(0,0); } to { transform:translate(1px,-1px); } }
 #rd .zapb u { display:block; width:150px; height:12px; border-radius:8px; background:rgba(16,42,74,.85); border:3px solid #102a4a; overflow:hidden; }
 #rd .zapb u i { display:block; height:100%; width:100%; background:linear-gradient(90deg,#7a6bff,#4fd8ff,#fff); box-shadow:0 0 10px #4fd8ff; }
-#rd .zpb { position:absolute; right:12px; bottom:calc(var(--dash, 120px) + 104px); width:80px; height:80px; padding:0; border:0; border-radius:50%; background:conic-gradient(#5fe8ff var(--p, 360deg), rgba(16,42,74,.6) 0); box-shadow:0 0 0 3px #102a4a, 0 5px 0 3px rgba(0,0,0,.35), 0 0 22px 4px rgba(80,220,255,.7); opacity:0; transform:scale(.4) rotate(-30deg); transition:opacity .2s, transform .35s cubic-bezier(.3,1.7,.5,1); pointer-events:none; -webkit-tap-highlight-color:transparent; }
+#rd .zpb { position:absolute; right:12px; bottom:calc(var(--dash, 120px) + 104px); width:80px; height:80px; padding:0; border:0; border-radius:50%; background:#5fe8ff; box-shadow:0 0 0 3px #102a4a, 0 5px 0 3px rgba(0,0,0,.35), 0 0 22px 4px rgba(80,220,255,.7); opacity:0; transform:scale(.4) rotate(-30deg); transition:opacity .2s, transform .35s cubic-bezier(.3,1.7,.5,1); pointer-events:none; -webkit-tap-highlight-color:transparent; }
 #rd .zpb.on { opacity:1; transform:none; pointer-events:auto; animation:rdZpb .45s ease-in-out infinite alternate; }
 #rd .zpb.on:active { transform:scale(.9); animation:none; }
 #rd .zpb span { position:absolute; inset:7px; border-radius:50%; background:radial-gradient(circle at 50% 35%, #e8fbff, #39b8ff 55%, #5a4bff); box-shadow:inset 0 0 0 3px #102a4a; display:flex; align-items:center; justify-content:center; }
@@ -1984,7 +1985,7 @@ export class RoadTrip {
       const o = g.scene, b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), h = Math.max(b.max.y - b.min.y, (b.max.x - b.min.x) * 0.8);
       o.position.sub(c); const w = new THREE.Group(); w.add(o); w.scale.setScalar(1.75 / h * (file.startsWith('porc') ? 1.2 : file.startsWith('zap') ? 1.3 : file.startsWith('storm') ? 1.15 : 1));   // the porcupine's quills make his box big: his body would come out tiny
       o.traverse((m) => { const mm = (m as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (mm) { if (bob) mm.color.setScalar(0.78); mm.metalness = 0; mm.roughness = bob ? 0.5 : 0.75; mm.metalnessMap = null; mm.roughnessMap = null; } }); rimAll(o);
-      const top = new THREE.Group(); top.add(w); if (hit) slot.hit = top; else { slot.calm = top; const fl = bob ? FACE_BOB[file] : FACE[file]; top.userData.face = fl ?? NOFACE; top.userData.key = file; top.userData.boils = boilSpots(top, file); if (hasEyes(file) && fl) { addEyes(top, fl); top.userData.eyes = true; } const ci = CRIT.indexOf(file); this.shoot(ci >= 0 ? 'c' + ci : file.replace('3', ''), top); if (ci === 0) this.shoot('g0', top, true); this.paintIcons(); }
+      const top = new THREE.Group(); top.add(w); if (hit) slot.hit = top; else { slot.calm = top; const fl = bob ? FACE_BOB[file] : FACE[file]; top.userData.face = fl ?? NOFACE; top.userData.bob = bob; top.userData.key = file; top.userData.boils = boilSpots(top, file); if (hasEyes(file) && fl) { addEyes(top, fl); top.userData.eyes = true; } const ci = CRIT.indexOf(file); this.shoot(ci >= 0 ? 'c' + ci : file.replace('3', ''), top); if (ci === 0) this.shoot('g0', top, true); this.paintIcons(); }
     }, undefined, () => { /* no such model yet: the flat picture stands in */ }); });
   }
   /** swap the flat picture for a live 3D creature */
@@ -2031,7 +2032,7 @@ export class RoadTrip {
   /** soft-body life for a 3D creature: tumbles in, squashes on the glass, jiggles, breathes, watches Dad, leans in a swerve */
   private bodyStep(k: Thing, dt: number, flying: boolean) {
     const b = k.body!, calm = b.getObjectByName('calm')!, hit = b.getObjectByName('hit');
-    const face = (h: boolean) => { if (hit && !k.eyes) { hit.visible = h; calm.visible = !h; } };   // bugs with real eyes keep their own face and go dizzy with it
+    const face = (h: boolean) => { if (hit && !k.eyes && !calm.userData.bob) { hit.visible = h; calm.visible = !h; } };   // bugs with real eyes keep their own face and go dizzy with it
     if (k.eyes) this.eyeStep(k, dt, flying);
     const sc = k.sc || 1;
     if (k.face) {
@@ -2306,17 +2307,14 @@ export class RoadTrip {
     }
     return false;
   }
-  /** plunged him: the ZAP button is yours, full, and it drains away over ZAP_T s if you sit on it */
+  /** plunged him: a small pickup (Luke 2026-12-13: the big moment belongs to the button). The blue ZAP button is yours until you use it */
   private zapGet(k: Thing) {
-    this.zapT = ZAP_T; this.zapGot++; k.m.visible = false;
-    this.hitStop = 0.3; this.shake = 1.3; this.camPunch = 3;
-    this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on');
-    this.el.classList.remove('bam'); void this.el.offsetWidth; this.el.classList.add('bam');
-    this.fx.star(k.x, k.y, GOO[ZAP_CI], 1.5); for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + Math.random() * 0.4, d = 4 + Math.random() * 3; this.fx.bolt(k.x, k.y, k.x + Math.cos(a) * d, k.y + Math.sin(a) * d, 0x6fe6ff, 0.9, 8, 1); } this.fx.step(0.03);   // the burst shows through the freeze, like a photo
-    if (LEVELS[this.lv].dark) this.dk.flash = 3;
-    this.el.classList.add('zap'); this.ui.zap.classList.add('on'); this.ui.zap.classList.remove('end'); this.ui.zpb.classList.add('on'); this.ui.zpb.classList.remove('end');
-    this.shout('ZAPPER!', '#e8fbff', 'zp'); this.folk.react('gasp'); this.life.kick('tier', 1.3);
-    this.snd('zap_get', () => { this.host.audio.tone('sawtooth', 70, 520, 0.5, 0.2); this.host.audio.tone('sine', 170, 28, 1.0, 0.9, 0.5); }); this.host.vibrate(160);
+    this.zapT = 1; this.zapGot++; k.m.visible = false;
+    this.hitStop = 0.08; this.camPunch = 1.4;
+    this.fx.pickup(k.x, k.y, 0x5fe8ff); this.fx.arcs(k.x, k.y, 1.2, 3); this.fx.step(0.02);
+    this.ui.zpb.classList.add('on');
+    this.pop(k.x, k.y + 1, 'ZAPPER!', 'g');
+    this.snd('sparkle', () => this.host.audio.magic()); this.snd('zap_crackle', undefined, { vol: 0.7 }); this.host.vibrate(40);
     this.say(['This voids the warranty.', 'I am the power company now.', 'Nobody touch Dad.'][(this.zapGot - 1) % 3], 1.8);
   }
   private zq: { k: Thing; t: number }[] = []; private zapN = 0;
@@ -2324,32 +2322,25 @@ export class RoadTrip {
     if (playing) this.zapSpawn();
     this.zapQStep(dt);
     if (this.zapT <= 0) return;
-    if (this.result || !this.active) { this.zapOff(true); return; }
-    const was = this.zapT; this.zapT -= dt; const f = Math.max(0, this.zapT / ZAP_T);
-    const c = this.cupAt(); this.zapCk -= dt; if (this.zapCk <= 0) { this.zapCk = 0.06 + Math.random() * 0.08; this.fx.arcs(c.x, c.y, 0.75, 1); }
-    (this.ui.zap.querySelector('i') as HTMLElement).style.width = `${f * 100}%`; this.ui.zpb.style.setProperty('--p', `${Math.round(f * 360)}deg`);
-    if (this.zapT < 2) { this.ui.zap.classList.add('end'); this.ui.zpb.classList.add('end'); }
-    if (this.zapT < 3 && Math.floor(this.zapT) !== Math.floor(was)) this.snd('tick', () => this.host.audio.tone('square', 1200, 1200, 0.04, 0.05));
-    if (this.zapT <= 0) this.zapOff();
+    if (this.result || !this.active) { this.zapOff(); return; }
+    const c = this.cupAt(); this.zapCk -= dt; if (this.zapCk <= 0) { this.zapCk = 0.12 + Math.random() * 0.15; this.fx.arcs(c.x, c.y, 0.6, 1); }   // a little crackle on the cup: it is charged
   }
-  private zapOff(quiet = false) {
-    this.zapT = 0; this.el.classList.remove('zap'); this.ui.zap.classList.remove('on', 'end'); this.ui.zpb.classList.remove('on', 'end');
-    if (!quiet) { this.snd('zap_end', () => this.host.audio.tone('sawtooth', 420, 45, 0.8, 0.12)); this.say(['Somebody unplugged me.', 'And it’s gone. Like my twenties.', 'Back to plumbing.'][(this.zapGot - 1) % 3], 1.6); }
-  }
+  private zapOff() { this.zapT = 0; this.el.classList.remove('zap'); this.ui.zap.classList.remove('on', 'end'); this.ui.zpb.classList.remove('on', 'end'); }
   /** the button: the cup throws lightning at every bug on the glass, nearest first, and each one goes off like a star */
   zapFire() {
     if (this.zapT <= 0 || this.result || !this.active || this.onMap || this.pwr) return;
     this.zapT = 0; this.el.classList.remove('zap'); this.ui.zap.classList.remove('on', 'end'); this.ui.zpb.classList.remove('on', 'end');
     const c = this.cupAt(), ks = this.things.filter((k) => k.kind === 'small' && this.live(k) && !this.bq.some((q) => q.k === k) && !this.pq.some((q) => q.k === k)).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y));
     this.zq = ks.map((k, i) => ({ k, t: 0.12 + i * 0.075 })); this.zapN = 0;
-    this.hitStop = 0.14; this.shake = 1.2; this.camPunch = 3;
+    this.hitStop = 0.32; this.shake = 1.5; this.camPunch = 3.2; this.mu.muffle(true); setTimeout(() => this.mu.muffle(false), 900);
+    this.el.classList.add('zap'); setTimeout(() => this.el.classList.remove('zap'), 1400);   // the blue edge flickers while it goes off
     this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on');
     this.el.classList.remove('bam'); void this.el.offsetWidth; this.el.classList.add('bam');
     for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + Math.random() * 0.3, d = 2 + Math.random() * 2; this.fx.bolt(c.x, c.y, c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, 0x6fe6ff, 0.8, 6, 1); }
-    this.fx.star(c.x, c.y, 0x5fe8ff, 1.2); this.fx.step(0.03);
+    this.fx.star(c.x, c.y, 0x5fe8ff, 1.8); this.fx.blast(c.x, c.y); this.fx.step(0.03);
     if (LEVELS[this.lv].dark) this.dk.flash = 3;
-    this.shout('ZAP!', '#e8fbff', 'zp'); this.folk.react('gasp');
-    this.snd('zap_fire', () => { this.host.audio.tone('sawtooth', 2400, 120, 0.4, 0.2); this.host.audio.tone('sine', 150, 26, 1.0, 1); }); this.host.vibrate(140);
+    this.shout('ZAP!', '#e8fbff', 'zp'); this.folk.react('gasp'); this.life.kick('tier', 1.3);
+    this.snd('zap_get', undefined, { vol: 0.8 }); this.snd('zap_fire', () => { this.host.audio.tone('sawtooth', 2400, 120, 0.4, 0.2); this.host.audio.tone('sine', 150, 26, 1.0, 1); }); this.host.vibrate(140);
   }
   private zapQStep(dt: number) {
     if (!this.zq.length) return;

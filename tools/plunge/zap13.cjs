@@ -15,7 +15,7 @@ const fs = require('fs'); const OUT = process.env.OUT || '/tmp/zap13'; fs.mkdirS
   await P(() => { const p = window.__phone.p, k = p.things.find((q) => q.zb); k.zb.h = -1; k.pop = 0; p.zapGet(k); });
   for (const t of [16, 120, 260, 500]) { await page.clock.runFor(t); await page.waitForTimeout(200); await shot('get' + t); }
   await P(() => { const p = window.__phone.p; [[-0.5, 3.4], [1.9, 0.9], [-1.9, 0.6]].forEach(([x, y], i) => p.addBug(true, false, undefined, { at: { x, y }, ci: [9, 12, 15][i] })); });
-  await page.clock.runFor(1500); await page.waitForTimeout(200); await shot('button');
+  await page.clock.runFor(1500); await page.waitForTimeout(200); await shot('button'); await page.clock.runFor(4000); await page.waitForTimeout(200); await shot('still');
   await P(() => window.__phone.p.zapFire());
   for (const t of (process.env.ZT || '16,150,120,150,200,300').split(',').map(Number)) { await page.clock.runFor(t); await page.waitForTimeout(200); await shot('fire' + t); }
   await page.clock.runFor(1000); await page.waitForTimeout(300); await shot('end');
