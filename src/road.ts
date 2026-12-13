@@ -1898,7 +1898,7 @@ export class RoadTrip {
     const all: [string, { calm?: THREE.Object3D; hit?: THREE.Object3D }, boolean][] = []; CRIT.forEach((n, i) => { all.push([n, this.crit[i], false], [n + '-hit', this.crit[i], true]); }); for (const n of ['bee', 'spider', 'frog']) { this.sp3[n] = {}; all.push([n + '3', this.sp3[n], false], [n + '3-hit', this.sp3[n], true]); }
     all.forEach(([file, slot, hit]) => { new GLTFLoader().load(`plunge/${file}.glb`, (g) => {
       const o = g.scene, b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), h = Math.max(b.max.y - b.min.y, (b.max.x - b.min.x) * 0.8);
-      o.position.sub(c); const w = new THREE.Group(); w.add(o); w.scale.setScalar(1.75 / h * (file.startsWith('porc') ? 1.2 : 1));   // the porcupine's quills make his box big: his body would come out tiny
+      o.position.sub(c); const w = new THREE.Group(); w.add(o); w.scale.setScalar(1.75 / h * (file.startsWith('porc') ? 1.2 : file.startsWith('zap') ? 1.3 : 1));   // the porcupine's quills make his box big: his body would come out tiny
       o.traverse((m) => { const mm = (m as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (mm) { mm.metalness = 0; mm.roughness = 0.75; mm.metalnessMap = null; mm.roughnessMap = null; } }); rimAll(o);
       const top = new THREE.Group(); top.add(w); if (hit) slot.hit = top; else { slot.calm = top; top.userData.face = FACE[file] ?? NOFACE; top.userData.key = file; top.userData.boils = boilSpots(top, file); const ci = CRIT.indexOf(file); this.shoot(ci >= 0 ? 'c' + ci : file.replace('3', ''), top); if (ci === 0) this.shoot('g0', top, true); this.paintIcons(); }
     }, undefined, () => { /* no such model yet: the flat picture stands in */ }); });
