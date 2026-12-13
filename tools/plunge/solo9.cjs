@@ -10,8 +10,8 @@ const fs = require('fs'); const OUT = process.env.OUT || '/tmp/b9'; fs.mkdirSync
   await page.clock.runFor(400); await P(() => { for (const k of ['ready', 'hint', 'tut']) window.__phone.p.ui[k].style.display = 'none'; window.__phone.p.flickNow(0.2, 1.0); });
   await page.clock.runFor(500); await safe();
   await P(() => { const p = window.__phone.p; for (const k of p.things) if (k.kind !== 'wide') k.pop = 0; p.jumpTo(-2.6, -4.2); }); await page.clock.runFor(700); await safe();
-  const list = (process.env.SOLO || '0,3,6').split(',').map(Number);
-  await P((list) => { const p = window.__phone.p; list.forEach((ci, i) => { const k = p.addBug(true, false, undefined, { at: { x: i % 2 ? 1.3 : -1.3, y: 4.6 - i * 3.1 }, ci }); k.sc = 1.6; k.born = 1; }); }, list); await safe();
+  const list = (process.env.SOLO || '0,3,6').split(',').map((v) => isNaN(+v) ? v : +v);   // numbers = CRIT index, bee/spider/frog = the specials
+  await P((list) => { const p = window.__phone.p; list.forEach((ci, i) => { const sp = typeof ci === 'string' ? ci : undefined; const k = p.addBug(true, false, sp, { at: { x: i % 2 ? 1.3 : -1.3, y: 4.6 - i * 3.1 }, ...(sp ? {} : { ci }) }); k.sc = 1.6; k.born = 1; }); }, list); await safe();
   for (const at of (process.env.AT || '3000,6000,12000').split(',').map(Number)) { await page.clock.runFor(at === 3000 ? 3000 : at - 3000); await safe(); await page.screenshot({ path: `${OUT}/${TAG}-${at}.png` }); console.log('shot', at); }
   if (process.env.GIF) for (let i = 0; i < +process.env.GIF; i++) { await page.clock.runFor(60); await safe(); await page.screenshot({ path: `${OUT}/${TAG}-f${String(i).padStart(3, '0')}.png`, clip: { x: 0, y: 40, width: 390, height: 720 } }); }
   console.log(errors.slice(0, 8).join('\n') || 'no errors'); await browser.close();
