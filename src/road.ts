@@ -95,6 +95,7 @@ const WV_LINE: [string, string][] = [
   ['KIDS', 'Is it over?'], ['DAD', 'That’s the last of them. I’m almost sure.'], ['MOM', 'Nobody say anything. You’ll jinx it.'],
   ['KIDS', 'Dad, you missed one. On your face.'], ['MOM', 'Honey, you’ve got something on your… everything.'], ['DAD', 'I’ve made my peace with the bugs.'],
   ['KIDS', 'Can we do that again?'], ['MOM', 'I packed sandwiches. Just saying.'], ['DAD', 'Nobody open a window.'], ['KIDS', 'It’s quiet. Too quiet.'],
+  ['KIDS', 'If anyone asks, we’re adopted.'], ['KIDS', 'This is going in my therapy notes.'],
 ];
 const WV_SAY = ['Here they come.', 'Oh good. More.', 'That’s a lot of bugs.'];   // Dad, under his breath, as the next one comes
 const A_PERF = 0.3, A_GOOD = 0.66, A_HIT = 1.05;   // bullseye: within this of the middle = PERFECT, GOOD, and the edge (he slips off)
@@ -135,6 +136,8 @@ const CHAT: [string, string, string][] = [
   ['KIDS', 'Is this normal?', 'For us.'],
   ['MOM', 'Remind me why we’re driving.', 'Flying’s expensive.'],
   ['MOM', 'Want the radio on?', 'I can hear it from here.'],
+  ['KIDS', 'If anyone asks, we’re adopted.', ''],   // Luke 2026-12-13 picked these two: the kids alone, Dad doesn't answer
+  ['KIDS', 'This is going in my therapy notes.', ''],
 ];
 /** after a run the family says what everybody saw (Luke 2026-12-12: no time to read in the frenzy, so the talk is before and after).
  *  The writing bar (Luke 2026-12-12): OBLIVIOUS understatement. The family is calm and mundane about absurd chaos, Dad states the obvious flat.
