@@ -17,6 +17,7 @@ import { CarFolk } from './carfolk';
 import { RoadMusic, type Track } from './roadmusic';
 import { RoadSfx } from './roadsfx';
 import { goCss, GO_HTML } from './gobtn';
+import { GooCover } from './boomgoo';
 import { makeCup, HANG, SLAM, PUSH, FLY, STAB, canvasTex, ringTex, fogTex, type Ov } from './plunge';
 
 export interface RoadHost {
@@ -50,6 +51,8 @@ const WIPE2_ALL = /[?&]wipe2\b/.test(location.search), WIPE2_GAP = 0.4;
 // Each one strips the extras (puffers, hotheads, colour blast, fever, coffee, power, curve, red rings, creatures, hail) and gets the big green GO.
 const SKM = ((/[?&]skill=([abc])/.exec(location.search) || [])[1] || '') as '' | 'a' | 'b' | 'c';
 const SKA = SKM === 'a', SKB = SKM === 'b', SKC = SKM === 'c';
+// ?boom (Luke 2026-12-13): every bug is a time bomb. Leave one too long and it blows, goo over the whole windshield, start the stop again. ?boom=8 sets every fuse to 8 s
+const BOOM = /[?&]boom\b/.test(location.search) && !SKM, BOOM_S = +(new URLSearchParams(location.search).get('boom') || 0), BOOM_T = [14, 11, 10, 10, 10, 10, 10, 10, 10, 10];
 const A_PERF = 0.3, A_GOOD = 0.66, A_HIT = 1.05;   // bullseye: within this of the middle = PERFECT, GOOD, and the edge (he slips off)
 const C_WAVES = [4, 5, 5, 6, 7];   // waves: bugs in each wave
 const JOE = 6, JOE_FLY = 0.72, JOE_POP = 0.5, JOE_JOLT = 1.8;
@@ -104,6 +107,7 @@ const AFTER: Record<string, [string, string, string][]> = {
   puff: [['MOM', 'Is this covered by insurance?', 'I’m covered in something.'], ['', '', 'I’m covered in something.'], ['KIDS', 'Something popped.', 'Mostly me.']],
   spr: [['MOM', 'You’re soaking wet.', 'I showered already.'], ['', '', 'I showered already.'], ['MOM', 'Is it raining?', 'Just on me.']],
   hail: [['KIDS', 'It got Dad.', 'Ice. Sure. Why not.'], ['', '', 'Ice. Sure. Why not.'], ['KIDS', 'Is Dad okay?', 'I’m dented.']],
+  boom: [['MOM', 'I can’t see anything.', 'I can see everything.'], ['KIDS', 'Dad, it exploded.', 'I was there.'], ['MOM', 'Is that on the inside or the outside?', 'Yes.'], ['', '', 'I’m wearing it now.'], ['KIDS', 'It’s all over the window.', 'It’s all over Dad.']],
   blind: [['MOM', 'I can’t see the road.', 'Neither can I. I’m facing you.'], ['MOM', 'Is it bug season?', 'It is now.']],
   boss: [['KIDS', 'Dad. Big one.', 'I noticed.'], ['MOM', 'Is he gone?', 'I’m gone. He’s fine.']],
   swerve: [['MOM', 'Squirrel!', 'I saw it. Up close.'], ['', '', 'I saw it. Up close.'], ['MOM', 'Sorry! Deer.', 'Deer’s fine.']],
@@ -114,7 +118,7 @@ const AFTER: Record<string, [string, string, string][]> = {
 };
 /** the big lose titles and the line that sits under each one, for the game feel pass (Luke 2026-12-12: "WIPEOUT!" then the punchline).
  *  The card's punchline comes from AFTER[cause]; the title waits for that pass to give it its slam */
-export const FAIL_TITLE: Record<string, string> = { wiper: 'WIPEOUT!', grip: 'LET GO!', fall: 'LET GO!', bug: 'SQUASHED!', bee: 'STUNG!', frog: 'LICKED!', hot: 'HOTHEADED!', puff: 'KABOOM!', spr: 'HOSED!', hail: 'DENTED!', blind: 'BUGGED OUT!', boss: 'FLATTENED!', swerve: 'FLUNG!', splat: 'SLIPPED!' };
+export const FAIL_TITLE: Record<string, string> = { boom: 'KERSPLOOSH!', wiper: 'WIPEOUT!', grip: 'LET GO!', fall: 'LET GO!', bug: 'SQUASHED!', bee: 'STUNG!', frog: 'LICKED!', hot: 'HOTHEADED!', puff: 'KABOOM!', spr: 'HOSED!', hail: 'DENTED!', blind: 'BUGGED OUT!', boss: 'FLATTENED!', swerve: 'FLUNG!', splat: 'SLIPPED!' };
 /** short talk in the middle of a run, only at a calm moment right after something happens, one a while at most (see beat()) */
 const QUIP: Record<string, [string, string, string][]> = {
   dodge: [['MOM', 'Did I get you?', 'No.'], ['MOM', 'Sorry. Wipers.', 'I know where the wipers are.'], ['KIDS', 'Mom almost got you.', 'Mom knows.']],
@@ -267,6 +271,7 @@ const WHY: Record<string, [string, string, string]> = {
   wiper: ['wiper', 'THE WIPER GOT YOU', 'Tap as it reaches you'],
   hail: ['hail', 'THE HAIL GOT YOU', 'Stay off the red dots'],
   blind: ['blind', 'TOO MANY BUGS', 'Mom can’t see past 8. Plunge faster'],
+  boom: ['c4', 'A BUG BLEW UP', 'Plunge the shaky ones first'],
   boss: ['red', 'LANDED ON YOU', 'Stay out of the red ring'],
   swerve: ['swerve', 'THE CURVE THREW YOU', 'Press and HOLD when a curve comes'],
   fall: ['flick', 'DAD FELL OFF', 'Flick onto a bug to hang on'],
@@ -705,6 +710,7 @@ const CSS3 = `
 #rd .chip b, #rd .tip b, #rd .toast b { display:block; font:400 17px/1.05 var(--slab); letter-spacing:.01em; margin-bottom:2px; }
 #rd .hint { bottom:calc(70px + env(safe-area-inset-bottom)); animation:none; display:flex; justify-content:center; letter-spacing:0; }
 #rd .hint .nu, #rd .hint .goals { display:flex; flex-direction:column; gap:7px; width:min(80vw,310px); }
+#rd .hint .boomh { font:400 17px/1.15 var(--type); color:#fff; text-align:center; background:#c8352f; padding:8px 12px; border-radius:10px; letter-spacing:.04em; box-shadow:0 4px 0 rgba(0,0,0,.25); }
 #rd .hint small { font:400 12px/1 var(--type); letter-spacing:.24em; color:#fff; text-shadow:0 1px 3px #000, 0 0 8px rgba(0,0,0,.7); text-align:center; }
 #rd .goals div, #rd .over .why div { display:flex; align-items:center; gap:7px; text-align:left; font:800 13px/1.15 'Nunito',system-ui,sans-serif; color:#8a7f70; }
 #rd .goals div { background:rgba(251,248,240,.93); border:3px solid #14122a; border-radius:12px; padding:3px 12px 3px 8px; box-shadow:0 3px 0 rgba(0,0,0,.3); }
@@ -1103,7 +1109,7 @@ ${goCss('#rd .gobig', 'absolute')}
 function ensureCss() { if (document.getElementById('roadCss')) return; const st = document.createElement('style'); st.id = 'roadCss'; st.textContent = CSS + CSS2 + CSS3 + CSS5 + CSS6 + CSS7; document.head.appendChild(st); }
 
 type Phase = 'ready' | 'hang' | 'jump' | 'fall' | 'wiped' | 'over' | 'out';
-interface Thing { m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; sl?: number; slv?: number; id?: BugId; beatP?: number; press?: number; evT?: number; evS?: number; seal?: THREE.Mesh; trailT?: number; belly?: THREE.Mesh; boils?: THREE.Mesh[]; ioff?: number[]; fp?: number[]; col?: number; aim?: boolean; thud?: boolean; nw?: number; cring?: THREE.Mesh }
+interface Thing { m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; sl?: number; slv?: number; id?: BugId; beatP?: number; press?: number; evT?: number; evS?: number; seal?: THREE.Mesh; trailT?: number; belly?: THREE.Mesh; boils?: THREE.Mesh[]; ioff?: number[]; fp?: number[]; col?: number; aim?: boolean; thud?: boolean; nw?: number; cring?: THREE.Mesh; bt?: number; bt0?: number; bglow?: THREE.Mesh }
 interface Mark { m: THREE.Mesh; t: number; life: number; kind: 'ring' | 'fog' | 'wave' | 'smear' | 'crack' | 'pow' | 'slime' | 'drip'; s?: number }
 
 export class RoadTrip {
@@ -1158,6 +1164,7 @@ export class RoadTrip {
   private joe = 0; private cupT: THREE.Texture | null = null;   // coffee: for a few seconds the cup never slips
   private slow = 0; private snap = ''; private snapAt = -1; private snapNow = false;
   private cause = ''; private moment: [string, string, string] | null = null; private notes = new Set<string>();
+  private goo: GooCover | null = null; private boomTick = 0;
   private chain = 0; private got = 0; private gripMax = GRIP; private blind = false; private stopT = 0;
   private cur: Ov = {}; private target: Ov = HANG; private poseK = 12;
   active = false;
@@ -1232,7 +1239,7 @@ export class RoadTrip {
       <div class="wedge"></div><div class="cele"><i class="ry"></i><i class="gl"></i><div class="cf"></div></div>
       <div class="over"><div class="rp"><img alt=""><small>INSTANT REPLAY</small></div><div class="ft"></div><div class="k">BUGS PLUNGED</div><div class="n">0</div><div class="b">BEST 0</div><div class="q"><b>DAD</b><span></span></div><div class="t">TAP TO GO AGAIN</div></div>
       <div class="say"></div><div class="warn"></div><div class="fx"></div><div class="map"></div><div class="car"></div><div class="chain"></div><div class="tut"><i></i></div><div class="vig"></div><div class="fevg"></div><div class="pops"></div><div class="tips"></div><div class="toast"></div><div class="guide"></div><button class="pw" aria-label="Power plunge"><span>${svg('power')}</span><b>POWER</b></button><button class="gobig" aria-label="Go">${GO_HTML}</button>`;
-    el.prepend(this.darkCv); document.documentElement.appendChild(el); this.el = el; if (SKM) el.classList.add('sk', 'sk' + SKM);
+    el.prepend(this.darkCv); document.documentElement.appendChild(el); this.el = el; if (BOOM) this.goo = new GooCover(el, el.querySelector('.quit')); if (SKM) el.classList.add('sk', 'sk' + SKM);
     for (const k of ['flash', 'quit', 'score', 'goal', 'stop', 'ready', 'hint', 'over', 'say', 'car', 'chain', 'hud', 'map', 'warn', 'fx', 'tut', 'pops', 'tips', 'vig', 'toast', 'guide', 'pw', 'cele', 'wedge', 'pts', 'pwo', 'mus', 'mvol', 'gobig']) this.ui[k] = el.querySelector('.' + k) as HTMLElement;
     this.ui.quit.addEventListener('pointerdown', (e) => e.stopPropagation());
     { // the ♪ button: a slider for the music (all the way left = off), kept on the phone
@@ -1289,6 +1296,7 @@ export class RoadTrip {
     this.sw.phase = 'rest'; this.sw.next = LEVELS[this.lv].swg?.[0] ?? 13; this.sw.t = 0; this.stuckT = 0; this.lives = 1; this.result = ''; this.toolOut = false; this.signOut = false; this.onMap = false; this.ui.map.classList.remove('on');
     { const v = LEVELS[this.lv]; (this.ui.ready.querySelector('.tag') as HTMLElement).textContent = `STOP ${this.lv + 1} OF 10`; (this.ui.ready.querySelector('h2') as HTMLElement).textContent = v.name; (this.ui.ready.querySelector('.mom') as HTMLElement).innerHTML = this.talk(v.q && !this.save.beaten.includes(this.lv) ? [v.who, v.q, v.a] : this.nextChat()); this.ui.hint.innerHTML = this.hintHTML(); }
     this.ui.hud.classList.remove('on'); this.ui.stop.classList.remove('on'); this.ui.goal?.classList.remove('on'); this.ui.quit.style.display = '';
+    this.goo?.clear();
     this.cause = ''; this.moment = null; this.halfSaid = false; this.quipT = -99; this.quipN = 0; this.quipQ = null; this.failLine = null; clearTimeout(this.failTm); this.notes.clear(); this.slow = 0; this.snapAt = -1; this.snapNow = false;
     this.pts = 0; this.ptsShown = -1; this.fev = 0; this.el?.classList.remove('fever'); this.colN = 0; this.colC = -1; this.cq = []; this.chainWas = 0; this.chainKey = ''; this.ptsDraw(); this.ui.pts?.classList.remove('on');
     this.chain = 0; this.got = 0; this.gripMax = GRIP; this.blind = false; this.chatT = 7; this.ui.car?.classList.remove('on'); this.ui.chain?.classList.remove('on');
@@ -1582,6 +1590,7 @@ export class RoadTrip {
           if (k.gold && this.phase !== 'ready') { k.tm = (k.tm ?? 5) - dt; if (k.halo) { k.halo.scale.setScalar(1 + 0.18 * Math.sin(k.born * 9)); k.halo.rotation.z += dt * 1.5; } if (Math.floor(k.born * 5) !== Math.floor((k.born - dt) * 5)) this.twinkle(k.x + (Math.random() - 0.5) * 1.6, k.y + (Math.random() - 0.5) * 1.6); if (k.tm <= 0) { k.pop = 0; this.pop(k.x, k.y, 'GONE', ''); this.snd('fever_off', () => this.host.audio.tone('sine', 900, 300, 0.25, 0.2), { rate: 1.3 }); } }
           const u = Math.min(1, (k.born - (k.fly || 0)) / 0.16); k.m.position.x = k.x; k.m.position.z = GZ - 0.02; k.m.scale.setScalar(1 + 0.7 * (1 - u) * Math.cos(u * 4));
           if (k.body) { k.m.scale.setScalar(1); this.bodyStep(k, dt, false); }
+          if (BOOM && k.kind === 'small' && k.pop === undefined && this.boomStep(k, dt)) continue;
           if (k.kind === 'small' && k.pop === undefined) { this.scootStep(k, dt); if (k.swell !== undefined) this.puffStep(k, dt); if (k.mad && this.hotStep(k, dt)) { this.layer.remove(k.m); this.things.splice(i, 1); continue; } }
           if (k.kind === 'cup') { k.m.scale.setScalar(1 + 0.12 * Math.sin(k.born * 8)); k.m.rotation.z = 0.2 * Math.sin(k.born * 4); if (Math.floor(k.born * 6) !== Math.floor((k.born - dt) * 6)) this.twinkle(k.x + (Math.random() - 0.5) * 1.4, k.y + (Math.random() - 0.5) * 1.4); }
           if (k.kind === 'tool' && u >= 1) { k.m.scale.setScalar(1 + 0.1 * Math.sin(k.born * 7)); k.m.rotation.z = 0.15 * Math.sin(k.born * 3); }
@@ -1880,7 +1889,7 @@ export class RoadTrip {
     if (feet) { const u = t / LD.feet, q = Math.sin(u * Math.PI); b.scale.set(sc * (1 + 0.38 * q), sc * (1 - 0.42 * q), sc); b.rotation.set(-0.85 * (1 - u) + 0.3 * u, 0, 0); b.position.y -= 0.36 * q * sc; }   // the legs take it first   // the big one sits behind Dad, so Dad is seen on his face
     // the goo inside: a heartbeat that gets faster and harder the longer it sits there. A ticking time bomb, begging to be popped
     if (k.boss === undefined && !k.gold) {
-      k.press = 0.5; const p = k.press, fr = scared ? 2.2 : 1;   // the same from the moment it lands (Luke: not a build-up)
+      k.press = BOOM && k.bt !== undefined ? 0.15 + 0.85 * (1 - k.bt / k.bt0!) : 0.5; const p = k.press, fr = scared ? 2.2 : 1;   // the same from the moment it lands (Luke: not a build-up)
       k.beatP = (k.beatP ?? 0) + dt * id.beat * (1 + 1.4 * p) * fr; const hb = heart(k.beatP) * (0.55 + 0.7 * p) * (scared ? 1.5 : 1);
       { const sw = (0.09 + 0.16 * p) * hb, fat = 1 + 0.1 * p; b.scale.x *= fat * (1 + sw * 1.15); b.scale.y *= fat * (1 + sw * 0.8); b.scale.z *= fat * (1 + sw); }   // the whole body swells on every beat, fatter and harder the longer it sits
       if (p > 0.4 && !k.off) { const q = (p - 0.4) / 0.6; b.position.x += Math.sin(k.born * 71) * 0.03 * q; b.position.y += Math.sin(k.born * 83) * 0.022 * q; b.rotation.z += Math.sin(k.born * 59) * 0.04 * q; }   // so full it shakes
@@ -2056,6 +2065,43 @@ export class RoadTrip {
   }
   // ---- the puffer: it swells. Plunge it and it pops everything inside its ring. Wait too long and it pops by itself ----
   private puffT: THREE.Texture | null = null; private puffNext = 0;
+  // ---------------------------------------------------------------- ?boom: every bug a time bomb
+  private boomOk(k: Thing) { return k.boss === undefined && !k.gold && k.swell === undefined && !k.sp && this.live(k); }
+  private boomGlowT: THREE.Texture | null = null;
+  /** the fuse on one bug: its heartbeat speeds up and it swells (bodyStep reads k.press), then a red glow throbs under it and it ticks. True if it blew */
+  private boomStep(k: Thing, dt: number): boolean {
+    if (!this.boomOk(k)) return false;
+    if (k.bt === undefined) { k.bt0 = BOOM_S || (BOOM_T[this.lv] ?? 10) * (LEVELS[this.lv].story ? 1.15 : 1); k.bt = k.bt0; }
+    const play = (this.phase === 'hang' || this.phase === 'jump' || this.phase === 'fall') && !this.result && !this.pwr && !this.blind;
+    if (play) k.bt -= dt;
+    const u = 1 - Math.max(0, k.bt) / k.bt0!, q = Math.max(0, (u - 0.55) / 0.45);
+    if (q > 0) {
+      if (!k.bglow) {
+        this.boomGlowT ??= canvasTex(128, 128, (g) => { g.clearRect(0, 0, 128, 128); const gr = g.createRadialGradient(64, 64, 8, 64, 64, 62); gr.addColorStop(0, 'rgba(255,70,40,.95)'); gr.addColorStop(0.45, 'rgba(255,40,20,.5)'); gr.addColorStop(1, 'rgba(255,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); });
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: this.boomGlowT, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
+        m.renderOrder = 2; m.position.z = -0.04; k.m.add(m); k.bglow = m;
+      }
+      const hz = 1.5 + 6 * q * q, fl = 0.5 + 0.5 * Math.sin(k.born * hz * 6.283);
+      (k.bglow.material as THREE.MeshBasicMaterial).opacity = (0.25 + 0.75 * fl) * Math.min(1, q * 2.2);
+      k.bglow.scale.setScalar(1.25 + 0.45 * q + 0.15 * fl * q);
+      if (play) { const per = 0.55 - 0.42 * q; if (Math.floor(k.bt / per) !== Math.floor((k.bt + dt) / per) && this.time > this.boomTick) { this.boomTick = this.time + 0.09; this.snd('puff_tick', () => this.host.audio.tone('square', 700 + 700 * q, 700 + 700 * q, 0.04, 0.05), { rate: 0.9 + 0.6 * q, pan: this.panX(k.x), vol: 0.5 + 0.4 * q }); } }
+      if (k.body && q > 0.5) for (const o of this.bodies()) if (o !== k && !o.mood && Math.hypot(o.x - k.x, o.y - k.y) < 2.2) this.feel(o, 'cower', 0.3, k.x, k.y);   // the ones next to it know
+    }
+    if (play && k.bt <= 0) { this.boomBlow(k); return true; }
+    return false;
+  }
+  /** it blew: goo over the whole windshield, Dad can't see a thing and lets go. Game over, start the stop again */
+  private boomBlow(k: Thing) {
+    const col = k.col ?? GOO[0]; k.pop = 0; if (k.bglow) k.bglow.visible = false;
+    this.guts(k.x, k.y, col, 60); this.shake = 0.9; this.camPunch = 3; this.hitStop = 0.14;
+    this.snd('puff_pop', () => { this.host.audio.tone('sine', 90, 28, 0.8, 0.95); this.host.audio.smoosh(); this.host.audio.pop(); }, { rate: 0.7, vol: 1 }); this.host.audio.smoosh(); this.host.vibrate(220);
+    this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on');
+    const p = this.scr(new THREE.Vector3(k.x, k.y, GZ)), r = this.el.getBoundingClientRect(); this.goo?.blow(p.x - r.left, p.y - r.top, col);
+    for (const o of this.bodies()) this.feel(o, 'slimed', 3);
+    this.lives = 1; this.blind = true; this.cause = 'boom'; this.next = null; this.ui.warn.classList.remove('on');
+    this.snd('oof', () => this.host.audio.oof()); this.sx.play('fall', { at: 0.05 });
+    this.vx = 0; this.vy = 2; this.target = FLY; this.poseK = 10; this.go('fall');
+  }
   private makePuffer(k: Thing) {
     k.swell = 0;
     this.puffT ??= canvasTex(256, 256, (g) => { g.clearRect(0, 0, 256, 256); const gr = g.createRadialGradient(128, 128, 60, 128, 128, 124); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(255,255,255,.22)'); g.fillStyle = gr; g.beginPath(); g.arc(128, 128, 122, 0, 6.283); g.fill(); g.setLineDash([22, 14]); g.lineWidth = 12; g.strokeStyle = 'rgba(20,18,42,.7)'; g.beginPath(); g.arc(128, 128, 118, 0, 6.283); g.stroke(); g.lineWidth = 7; g.strokeStyle = '#fff'; g.stroke(); });
@@ -2443,7 +2489,7 @@ export class RoadTrip {
     if (this.result === 'win') { this.end(); return; }
     if (this.result === 'lose') return;   // already going: the beat before the card
     this.lives--; this.sy.lost = true;
-    if (this.lives <= 0 && this.save.spare > 0) { this.shout(FAIL_TITLE[this.cause] ?? 'LET GO!', '#ff5a3c', 'ft'); this.flySpare(); this.save.spare--; this.save.spSeen = this.save.spare; this.lives = 1; store(this.save); this.hudDraw(); }
+    if (this.lives <= 0 && this.save.spare > 0 && this.cause !== 'boom') { this.shout(FAIL_TITLE[this.cause] ?? 'LET GO!', '#ff5a3c', 'ft'); this.flySpare(); this.save.spare--; this.save.spSeen = this.save.spare; this.lives = 1; store(this.save); this.hudDraw(); }
     if (this.lives <= 0) {   // the glass goes quiet, somebody in the car says the obvious thing, then the card (Luke: "Should we stop the car?")
       // SELL THE FAILURE (Luke 2026-12-12): one card that plays in order: the big title slams in with the instant replay, a beat, the family's line, Dad's answer, then what got you and the try again
       this.result = 'lose'; store(this.save); this.failLine = next('a.' + (this.cause || 'grip'), AFTER[this.cause] ?? AFTER.grip);
@@ -3593,6 +3639,7 @@ export class RoadTrip {
   private hintHTML() {
     const v = LEVELS[this.lv];
     if (this.save.beaten.includes(this.lv)) { const m = this.save.sg[this.lv] || 0; return `<div class="goals">${this.starGoals().map(([ic, t], i) => `<div class="${m >> i & 1 ? 'y' : ''}"><em>${m >> i & 1 ? '★' : '☆'}</em>${this.ic(ic)}<span>${t}</span></div>`).join('')}</div>`; }
+    if (BOOM) return `<div class="nu"><small>BOOM TEST</small><div class="boomh">EVERY BUG IS A TIME BOMB.<br>THE SHAKY ONES ARE ABOUT TO BLOW</div></div>`;
     return `<div class="nu">${this.lv ? '<small>NEW AT THIS STOP</small>' : ''}${v.nu.map((k, i) => this.demoChip(k, i)).join('')}</div>`;
   }
   /** the first couple of times a thing turns up, time slows for a beat and a tag points at it: its picture and a few words */
