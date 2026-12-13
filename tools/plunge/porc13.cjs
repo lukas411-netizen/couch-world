@@ -11,7 +11,7 @@ const fs = require('fs'); const OUT = process.env.OUT || '/tmp/porc13'; fs.mkdir
   await page.click('#rd .gobig', { force: true }); await page.clock.runFor(500);
   await P(() => { const p = window.__phone.p; p.gripMax = 1e9; p.wp.next = 1e9; p.sw.next = 1e9; p.puffNext = 1e9; p.spawnT = 1e9; p.porcNext = 1e9; });
   await P(() => { const p = window.__phone.p; [[-1.6, 2.4], [1.6, 2.8], [-1.7, -1.6]].forEach(([x, y], i) => p.addBug(false, false, undefined, { at: { x, y }, ci: [0, 7, 11][i] })); window.__g = p.addBug(false, false, undefined, { at: { x: 0.6, y: 1.3 }, ci: 23 }); });
-  for (const t of [1400, 2400, 1150]) { await page.clock.runFor(t); await page.waitForTimeout(200); await shot('t' + t); }
+  for (const t of [1000, 1300, 500]) { await page.clock.runFor(t); await page.waitForTimeout(200); await shot('t' + t); }
   for (const t of [120, 120, 200, 600]) { await page.clock.runFor(t); await page.waitForTimeout(200); await shot('f' + t); }
   await page.clock.runFor(3500); await page.waitForTimeout(400); await shot('card');
   console.log('errors', errors.slice(0, 5));
