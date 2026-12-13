@@ -963,17 +963,32 @@ def arc(d, dens=None, f0=3000, f1=6500, rate=1400, amp=1.0):
     return y / (np.abs(y).max() + 1e-9) * amp
 
 
-@recipe('zap', 5)               # a tap zaps a bug: a lightning crack, a tsew down, then the star bursts with a boom and crackle
+@recipe('zap', 5)               # one bug zapped (Luke: the first ones were lacking): a hard white crack, a real punch, a deep boom, the star crackling out
 def _():
-    y = buf(1.4)
-    add(y, arc(0.12, dens=lambda u: 1.0), 0, 0.9)
-    n = int(round(0.16 * SR)); add(y, osc(sweep(n, rnd(2600, 3400), 380), 'saw') * env_ad(n, 0.002, 0.05) , 0.01, 0.28)
-    add(y, thump(rnd(150, 180), 34, 0.7, 1.0, 0.5), 0.07, 1.0)
-    br = hpf(noise(0.25), 500) * env_ad(int(round(0.25 * SR)), 0.0006, 0.04); add(y, br / np.abs(br).max(), 0.07, 0.55)
-    add(y, grains(0.7, 260, 2500, 1200, q=1.5, glen=(0.001, 0.006), dens=lambda u: (1 - u) ** 1.6), 0.16, 0.45)   # firework crackle as the bits fly
-    for j in range(5):
-        add(y, chime(rnd(2000, 4200), 0.35), 0.1 + j * 0.05 + rnd(0, 0.03), 0.09)
-    return finish(soft_clip(room(y, 0.18, 0.3, 6000) * 1.5, 1.6))
+    y = buf(1.6)
+    cr = hpf(noise(0.05), 2500) * env_ad(int(round(0.05 * SR)), 0.0002, 0.008); add(y, cr / np.abs(cr).max(), 0, 1.0)   # the crack of the bolt
+    add(y, arc(0.1, dens=lambda u: 1.0), 0, 0.8)
+    n = int(round(0.14 * SR)); add(y, osc(sweep(n, rnd(3000, 3800), 300), 'saw') * env_ad(n, 0.001, 0.04), 0.005, 0.3)
+    add(y, seg(['punch-impact__773739', 'punch-impact__841274'][dsp.TAKE % 2], 0, 0.5, rate=rnd(0.85, 1.05)), 0.03, 0.9)
+    add(y, thump(rnd(120, 150), 28, 0.9, 1.0, 0.6), 0.03, 1.0)
+    br = hpf(noise(0.3), 400) * env_ad(int(round(0.3 * SR)), 0.0005, 0.05); add(y, br / np.abs(br).max(), 0.04, 0.6)
+    add(y, grains(0.8, 320, 3200, 1400, q=1.3, glen=(0.0008, 0.005), dens=lambda u: (1 - u) ** 1.4), 0.12, 0.6)   # the star's sparks crackling as they fly
+    for j in range(6):
+        add(y, chime(rnd(2200, 4800), 0.4), 0.1 + j * 0.05 + rnd(0, 0.03), 0.1)
+    return finish(soft_clip(room(y, 0.2, 0.35, 6000) * 1.8, 2.2))
+
+
+@recipe('zap_fire', 2)          # the ZAP button: a charge snapping off, a thunder clap, a long rolling crackle
+def _():
+    y = buf(2.6)
+    n = int(round(0.16 * SR)); add(y, lpf(osc(sweep(n, 200, 1600), 'saw'), 4000) * np.linspace(0.3, 1, n), 0, 0.4)
+    add(y, arc(0.16, dens=lambda u: 0.3 + 0.7 * u), 0, 0.6)
+    cr = hpf(noise(0.08), 1800) * env_ad(int(round(0.08 * SR)), 0.0002, 0.012); add(y, cr / np.abs(cr).max(), 0.16, 1.0)
+    add(y, seg('punch-impact__841274', 0, 0.6, rate=0.7), 0.16, 0.9)
+    add(y, thump(160, 24, 1.6, 1.0, 1.0), 0.16, 1.0)
+    add(y, lpf(pink(2.0), 380) * env_pts(int(round(2.0 * SR)), [(0, 0), (0.02, 1), (0.4, 0.6), (0.9, 0.7), (2.0, 0)]), 0.17, 0.75)   # thunder roll
+    add(y, arc(1.4, dens=lambda u: (1 - u) ** 1.5), 0.2, 0.45)
+    return finish(soft_clip(room(y, 0.25, 0.45, 4000) * 1.6, 2.0))
 
 
 @recipe('zap_get', 1)           # ZAPPER! the power comes on: a big charge-up, a crack of thunder, a shimmer
