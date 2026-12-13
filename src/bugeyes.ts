@@ -7,7 +7,7 @@ const Q = new URLSearchParams(location.search);
 /** which bugs get the new eyes: ?eyes = the four test bugs, ?eyes=all = every bug that has a face */
 export const EYES: Set<string> | 'all' | null = !Q.has('eyes') ? null : Q.get('eyes') === 'all' ? 'all' : new Set((Q.get('eyes') || 'grub,tick,stink,roach').split(','));
 /** ?bob: the bobblehead-finish remakes (clean glazed vinyl body, goo belly kept, big eyes) stand in for these bugs (Luke 2026-12-13) */
-export const BOB = new Set(Q.has('oldbugs') ? [] : (Q.get('bob') || 'grub,moth,fuzz,beetle,puff,spike,bean,tick,skeeter,firefly,stink,dot,fly3,aphid,honey,maggot,june,cricket,roach,batbug,angler,pillbug,molecricket,porc,thorn,jack,zap,storm,bee3,spider3,frog3').split(','));   // the normal look since Luke 2026-12-13 12:31 PM; ?oldbugs = the old sculpts
+export const BOB = new Set(Q.has('oldbugs') ? [] : (Q.get('bob') || 'grub,moth,fuzz,beetle,puff,spike,bean,tick,skeeter,firefly,stink,dot,fly3,aphid,honey,maggot,june,cricket,roach,batbug,angler,pillbug,molecricket,porc,thorn,jack,zap,storm,bee3,spider3,frog3,hopper,stalk,devil,peanut,herc,rosy,leaf').split(','));   // the normal look since Luke 2026-12-13 12:31 PM; ?oldbugs = the old sculpts
 export const hasEyes = (key: string) => BOB.has(key) || (!!EYES && (EYES === 'all' || EYES.has(key)));   // the bobblehead bugs always get the big eyes (Luke: "they look so alive")
 
 const scleraM = new THREE.MeshPhysicalMaterial({ color: 0xfffdf4, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05, emissive: 0x2a2822 });
@@ -73,6 +73,14 @@ const KIND: Record<string, Kind> = {
   bee3:   { size: 1, iris: 0x3a2410, irisR: 0.55, pupil: 0.6, lid0: 0.4, lo0: 0.35, glare0: 0.8, blink: [4, 8], follow: 1, near: 'glare', daze: 'shut' },              // the bee: always furious
   spider3:{ size: 1, iris: 0x50e050, irisR: 0.55, pupil: 0.6, lid0: 0.45, lo0: 0.2, glare0: 0.2, blink: [3, 6], follow: 1, roll: 5, near: 'smug', daze: 'cross' },    // the spider: sly
   frog3:  { size: 1.05, iris: 0xd8b020, irisR: 0.6, pupil: 0.7, lid0: 0.38, lo0: 0.05, blink: [3, 6], jiggle: 0.3, follow: 0.5, near: 'wide', daze: 'swirl' },          // the frog: heavy-lidded, dopey
+  // the weird bugs (Luke 2026-12-13)
+  hopper: { size: 1, iris: 0x8a5a2a, irisR: 0.5, pupil: 0.45, lid0: 0.05, lo0: 0.2, blink: [1, 2.5], dart: 1.6, follow: 0.7, near: 'nervous', daze: 'flutter' },      // Norm the treehopper: worried, that thing on his head
+  stalk:  { size: 1.15, pupil: 0.8, lid0: 0.1, lo0: 0, blink: [2, 4], jiggle: 1.2, indep: true, follow: 1, near: 'wide', daze: 'wobble' },                            // Lyle the stalk-eyed fly: eyes on poles, each its own way
+  devil:  { size: 0.95, iris: 0xff7a20, irisR: 0.55, pupil: 0.5, lid0: 0.42, lo0: 0.25, glare0: 0.5, blink: [4, 8], follow: 1, roll: 6, near: 'smug', daze: 'cross' },   // Rocco the horned devil: up to something
+  peanut: { size: 0.95, iris: 0x7a8a40, irisR: 0.5, pupil: 0.55, lid0: 0.55, lo0: 0.3, blink: [5, 9], doze: true, follow: 0.4, near: 'snap', daze: 'droop' },          // Wade the peanut-head: deadpan
+  herc:   { size: 0.95, iris: 0x5a4a20, irisR: 0.5, pupil: 0.5, lid0: 0.45, lo0: 0.3, glare0: 0.7, blink: [4, 8], follow: 1, near: 'glare', daze: 'shut' },            // Hank the hercules beetle: the big lug
+  rosy:   { size: 1.05, iris: 0xff5aa8, irisR: 0.7, pupil: 0.6, lid0: 0.08, lo0: 0, blink: [1.5, 3.5], flutter: true, drift: true, follow: 0.6, near: 'wide', daze: 'flutter' },   // Rosie the rosy maple moth: sweet, flutters
+  leaf:   { size: 1, iris: 0x5a9a30, irisR: 0.55, pupil: 0.55, lid0: 0.5, lo0: 0.15, blink: [4, 8], drift: true, follow: 0.5, roll: 7, near: 'smug', daze: 'droop' },  // Cliff the walking leaf: laid back
 };
 const K0: Kind = { size: 1, pupil: 1, lid0: 0.3, lo0: 0.1, blink: [2, 5], follow: 1, roll: 8, near: 'glare' };
 const kindOf = (key: string) => KIND[key] ?? K0;
