@@ -69,5 +69,6 @@
 "zap_end": 1,
 "zap_fire": 2,
 "zap_get": 1,
-"zap_hop": 4
+"zap_hop": 4,
+"zap_thunder": 2
 }
