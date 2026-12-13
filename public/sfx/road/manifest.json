@@ -63,5 +63,10 @@
 "wiped": 2,
 "wiper_squash": 3,
 "wiper_sweep": 3,
-"wiper_warn": 2
+"wiper_warn": 2,
+"zap": 5,
+"zap_crackle": 4,
+"zap_end": 1,
+"zap_get": 1,
+"zap_hop": 4
 }
