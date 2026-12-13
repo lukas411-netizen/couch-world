@@ -952,6 +952,66 @@ def _():
     return finish(y, -1)
 
 
+# =================================================================== the zapper (?zap, 2026-12-13): electric, all modelled
+def arc(d, dens=None, f0=3000, f1=6500, rate=1400, amp=1.0):
+    """an electric arc: a fast crackle of tiny grains riding a mains buzz that sputters"""
+    n = int(round(d * SR)); y = buf(d + 0.06)
+    add(y, grains(d, rate, f0, f1, q=0.7, glen=(0.0003, 0.0018), dens=dens), 0, 1.0)
+    bz = osc(np.full(n, 120.0) * (1 + 0.01 * np.sin(np.arange(n) / SR * 37)), 'saw') + 0.5 * osc(np.full(n, 240.0), 'sq')
+    gate = (np.repeat(R.random(n // 220 + 1), 220)[:n] > 0.45).astype(float); gate = lpf(gate, 300)
+    add(y, bpf(bz, 1800, 0.8) * gate * (np.linspace(1, 0.3, n) if dens is None else 1.0), 0, 0.35)
+    return y / (np.abs(y).max() + 1e-9) * amp
+
+
+@recipe('zap', 5)               # a tap zaps a bug: a lightning crack, a tsew down, then the star bursts with a boom and crackle
+def _():
+    y = buf(1.4)
+    add(y, arc(0.12, dens=lambda u: 1.0), 0, 0.9)
+    n = int(round(0.16 * SR)); add(y, osc(sweep(n, rnd(2600, 3400), 380), 'saw') * env_ad(n, 0.002, 0.05) , 0.01, 0.28)
+    add(y, thump(rnd(150, 180), 34, 0.7, 1.0, 0.5), 0.07, 1.0)
+    br = hpf(noise(0.25), 500) * env_ad(int(round(0.25 * SR)), 0.0006, 0.04); add(y, br / np.abs(br).max(), 0.07, 0.55)
+    add(y, grains(0.7, 260, 2500, 1200, q=1.5, glen=(0.001, 0.006), dens=lambda u: (1 - u) ** 1.6), 0.16, 0.45)   # firework crackle as the bits fly
+    for j in range(5):
+        add(y, chime(rnd(2000, 4200), 0.35), 0.1 + j * 0.05 + rnd(0, 0.03), 0.09)
+    return finish(soft_clip(room(y, 0.18, 0.3, 6000) * 1.5, 1.6))
+
+
+@recipe('zap_get', 1)           # ZAPPER! the power comes on: a big charge-up, a crack of thunder, a shimmer
+def _():
+    y = buf(2.2)
+    n = int(round(0.55 * SR)); ch = osc(sweep(n, 70, 520), 'saw') * np.linspace(0.2, 1, n) ** 2
+    add(y, lpf(ch, 2600), 0, 0.45)
+    add(y, arc(0.55, dens=lambda u: 0.2 + 0.8 * u), 0, 0.6)
+    add(y, thump(170, 28, 1.3, 1.0, 1.0), 0.55, 1.0)
+    cr = hpf(noise(0.4), 700) * env_ad(int(round(0.4 * SR)), 0.0005, 0.07); add(y, cr / np.abs(cr).max(), 0.55, 0.7)
+    add(y, lpf(pink(1.4), 400) * env_pts(int(round(1.4 * SR)), [(0, 0), (0.02, 1), (0.3, 0.45), (1.4, 0)]), 0.56, 0.6)
+    for j, s in enumerate([0, 4, 7, 12, 16, 19, 24]):
+        add(y, chime(1046.5 * 2 ** (s / 12), 0.7), 0.62 + j * 0.05, 0.14)
+    return finish(soft_clip(room(y, 0.22, 0.35, 5000) * 1.4, 1.6))
+
+
+@recipe('zap_crackle', 4)       # the zapper bug fizzing / the zapper in Dad's hand
+def _():
+    y = buf(0.3); add(y, arc(rnd(0.12, 0.2)), 0, 1.0)
+    return finish(y, -6)
+
+
+@recipe('zap_hop', 4)           # the zapper bug springs away: a boing with a spark
+def _():
+    y = buf(0.5)
+    n = int(round(0.22 * SR)); add(y, osc(sweep(n, rnd(300, 360), rnd(900, 1100)), 'sine') * env_ad(n, 0.004, 0.08), 0, 0.5)
+    add(y, arc(0.07), 0, 0.5)
+    return finish(y, -4)
+
+
+@recipe('zap_end', 1)           # the zapper runs out: power down and a last fizzle
+def _():
+    y = buf(1.2)
+    n = int(round(0.8 * SR)); add(y, lpf(osc(sweep(n, 420, 45), 'saw'), 1500) * np.linspace(1, 0, n) ** 1.5, 0, 0.6)
+    add(y, arc(0.5, dens=lambda u: (1 - u) ** 2), 0.05, 0.45)
+    return finish(room(y, 0.15, 0.25), -3)
+
+
 def main(only):
     os.makedirs(OUT, exist_ok=True); os.makedirs(WAV, exist_ok=True)
     man_path = os.path.join(OUT, 'manifest.json')
