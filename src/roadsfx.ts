@@ -45,7 +45,7 @@ const D: Record<string, Def> = {
 const BUS_VOL: Record<Bus, number> = { hero: 1, act: 0.8, world: 0.7, ui: 0.62 };
 
 interface Take { b: AudioBuffer; off: number }
-export interface PlayOpts { vol?: number; rate?: number; at?: number; pan?: number; take?: number }
+export interface PlayOpts { vol?: number; rate?: number; at?: number; pan?: number; take?: number; tune?: (take: number, rate: number) => number }
 
 export class RoadSfx {
   private takes = new Map<string, Take[]>();
@@ -117,7 +117,7 @@ export class RoadSfx {
     const t = list[i];
     const src = ctx.createBufferSource(); src.buffer = t.b;
     const semi = (Math.random() * 2 - 1) * (def.jit ?? 0);
-    src.playbackRate.value = (o.rate ?? 1) * Math.pow(2, semi / 12);
+    src.playbackRate.value = o.tune ? o.tune(i, o.rate ?? 1) : (o.rate ?? 1) * Math.pow(2, semi / 12);   // tune: in key with the music, no random nudge
     const g = ctx.createGain(); g.gain.value = def.vol * (o.vol ?? 1) * (1 - Math.random() * (def.vj ?? 0));
     src.connect(g);
     let out: AudioNode = g;

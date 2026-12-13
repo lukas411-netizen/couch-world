@@ -16,7 +16,8 @@ export class RoadMusic {
   private one = new Map<string, Promise<AudioBuffer | null>>();
   private man: Promise<Record<string, { secs: number }>> | null = null;
   private out?: GainNode; private duckG?: GainNode; private lp?: BiquadFilterNode; private vol?: GainNode;
-  private cur: { name: Track; bed: AudioBufferSourceNode; lift?: AudioBufferSourceNode; g: GainNode; lg: GainNode; t0: number } | null = null;
+  private cur: { name: Track; bed: AudioBufferSourceNode; lift?: AudioBufferSourceNode; g: GainNode; lg: GainNode; t0: number; len: number } | null = null;
+  private harm?: Record<string, { bpm: number; bpb: number; beats: number[][] }>;
   private want: Track | null = null;
   private liftOn = false;
   /** 0..1, the ♪ button. 0 = off */
@@ -83,8 +84,17 @@ export class RoadMusic {
       const mk = (l: Loop, to: AudioNode) => { const s = ctx.createBufferSource(); s.buffer = l.b; s.loop = true; s.loopStart = l.start; s.loopEnd = l.start + l.len; s.connect(to); s.start(at, l.start); return s; };
       const lg = ctx.createGain(); lg.gain.value = this.liftOn ? LIFT : 0; lg.connect(g);
       const b = mk(bed, g), lf = lift ? mk(lift, lg) : undefined;
-      this.cur = { name, bed: b, lift: lf, g, lg, t0: at };
+      this.cur = { name, bed: b, lift: lf, g, lg, t0: at, len: bed.len };
+      if (!this.harm) void fetch(this.base() + 'music/harmony.json').then((r) => r.json()).then((h) => { this.harm = h; }).catch(() => { this.harm = {}; });
     });
+  }
+  /** where the song is right now (Luke 2026-12-13, glass hits blend with the music): the notes of the chord playing (pitch
+   *  classes, C = 0, strongest first) and seconds to the next sixteenth note. Null when no theme is playing or it is off */
+  now(): { pcs: number[]; next16: number; beat: number } | null {
+    const ctx = this.audio.ctx, c = this.cur, h = this.harm?.[c?.name ?? '']; if (!ctx || !c || !h || this.level <= 0) return null;
+    const t = ctx.currentTime - c.t0; if (t < 0) return null;
+    const b = ((t % c.len) * h.bpm) / 60, beat = 60 / h.bpm;
+    return { pcs: h.beats[Math.floor(b) % h.beats.length] ?? [], next16: (Math.ceil(b * 4 + 1e-6) / 4 - b) * beat, beat };
   }
   /** fade the music out (seconds) */
   stop(fade = 0.6) {
