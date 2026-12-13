@@ -7,7 +7,7 @@ const Q = new URLSearchParams(location.search);
 /** which bugs get the new eyes: ?eyes = the four test bugs, ?eyes=all = every bug that has a face */
 export const EYES: Set<string> | 'all' | null = !Q.has('eyes') ? null : Q.get('eyes') === 'all' ? 'all' : new Set((Q.get('eyes') || 'grub,tick,stink,roach').split(','));
 /** ?bob: the bobblehead-finish remakes (clean glazed vinyl body, goo belly kept, big eyes) stand in for these bugs (Luke 2026-12-13) */
-export const BOB = new Set(Q.has('bob') ? (Q.get('bob') || 'grub,moth,fuzz,beetle,puff,spike,bean,tick,skeeter,firefly,stink,dot,fly3,aphid,honey,maggot,june,cricket,roach,batbug,angler,pillbug,molecricket,porc,thorn,jack,zap,storm,bee3,spider3,frog3').split(',') : []);
+export const BOB = new Set(Q.has('oldbugs') ? [] : (Q.get('bob') || 'grub,moth,fuzz,beetle,puff,spike,bean,tick,skeeter,firefly,stink,dot,fly3,aphid,honey,maggot,june,cricket,roach,batbug,angler,pillbug,molecricket,porc,thorn,jack,zap,storm,bee3,spider3,frog3').split(','));   // the normal look since Luke 2026-12-13 12:31 PM; ?oldbugs = the old sculpts
 export const hasEyes = (key: string) => BOB.has(key) || (!!EYES && (EYES === 'all' || EYES.has(key)));   // the bobblehead bugs always get the big eyes (Luke: "they look so alive")
 
 const scleraM = new THREE.MeshPhysicalMaterial({ color: 0xfffdf4, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05, emissive: 0x2a2822 });
