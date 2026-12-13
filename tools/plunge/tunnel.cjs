@@ -7,7 +7,7 @@ const TAG = process.env.TAG || 't', SCENE = process.env.SCENE || 'base', FR = (p
   await page.clock.runFor(2500); await page.waitForTimeout(2000);
   const P = (f, a) => page.evaluate(f, a);
   const fast = (on) => P((on) => { const p = window.__phone.p; if (on) { p._r ??= p.render; p.render = () => {}; } else if (p._r) p.render = p._r; }, on);
-  let last = 0; const frames = async () => { last = 0; for (const t of FR) { await page.clock.runFor(Math.max(1, t - last - 34)); await fast(false); await page.clock.runFor(34); last = t; await P(() => document.getAnimations().forEach((a) => { try { a.pause(); } catch (e) {} })); await page.screenshot({ path: `${OUT}/${TAG}-${SCENE}-${String(t).padStart(4, '0')}.png` }); await P(() => document.getAnimations().forEach((a) => { try { a.play(); } catch (e) {} })); await fast(true); console.log('shot', t); } };
+  let last = 0; const frames = async () => { last = 0; for (const t of FR) { await page.clock.runFor(Math.max(1, t - last - 34)); await fast(false); await page.clock.runFor(34); last = t; await P(() => document.getAnimations().forEach((a) => { try { a.pause(); } catch (e) {} })); await page.screenshot({ path: `${OUT}/${TAG}-${SCENE}-${String(t).padStart(4, '0')}.png` }); await P(() => document.getAnimations().forEach((a) => { try { a.play(); } catch (e) {} })); await fast(true); console.log('shot', t, JSON.stringify(await P(() => { const q = window.__phone.p; return { dk: q.dk, lv: q.lv, got: q.got, ph: q.phase, wp: q.wp.phase }; }))); } };
   const safe = () => P(() => { const p = window.__phone.p; p.bugHit = () => {}; for (const k of p.things) if (k.kind === 'tox') k.pop = 0; p.lives = 99; p.gripMax = 1e9; p.wp.next = 1e9; p.sw.next = 1e9; p.sy.spr.next = 1e9; p.puffNext = 1e9; p.spawnT = 1e9; });
   const lv = +(process.env.LV || 2);
   await P((lv) => { const p = window.__phone.p; p.save.beaten = [0, 1, 2, 3]; p.save.plays = 9; p.save.seen = [0,1,2,3,4,5,6]; p.save.spare = 0; p.save.taught = new Proxy({}, { get: () => 9 }); p.startLevel(lv); }, lv);
@@ -19,6 +19,9 @@ const TAG = process.env.TAG || 't', SCENE = process.env.SCENE || 'base', FR = (p
   if (SCENE !== 'none') await add([[-2.3, 4.4, 0], [1.9, 3.9, 3], [-1.6, 1.6, 9], [2.2, 0.6, 12, 1], [0.4, 5.6, 14], [-2.4, -2.4, 7], [2.0, -3.0, 1]]);
   await page.clock.runFor(1600); await safe();
   if (SCENE === 'curve') await P(() => { const p = window.__phone.p; p.gripMax = 1e9; p.sw.next = p.time; p.drag = { id: 7, x: 200, y: 400, cx: 200, cy: 400, t0: performance.now() - 500 }; });
+  if (SCENE === 'black') await P(() => { const p = window.__phone.p; p.got = Math.ceil(p.debug().got + 0) ; p.got = 24; });
+  if (SCENE === 'wiper') await P(() => { const p = window.__phone.p; p.wp.next = p.time; p.wipe = () => {}; });
+  if (SCENE === 'win') await P(() => { const p = window.__phone.p; p.got = 999; p.win(); });
   if (SCENE === 'power') await P(() => { const p = window.__phone.p; p.pw = 99; p.power(); });
   await frames();
   console.log(errors.slice(0, 8).join('\n') || 'no errors'); await browser.close();
