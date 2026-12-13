@@ -2664,6 +2664,46 @@ export class RoadTrip {
     box(0.3, 8, 0.3, 0x9aa0a6, -7, 4, 3); const f = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2), new THREE.MeshBasicMaterial({ map: canvasTex(170, 100, (c) => { c.fillStyle = '#ffd23c'; c.fillRect(0, 0, 170, 100); c.fillStyle = '#14122a'; c.font = '900 54px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('GAS', 85, 40); c.font = '700 20px sans-serif'; c.fillText('JERKY · BAIT · ICE', 85, 82); }), toneMapped: false })); f.position.set(-7, 7.2, 3.2); g.add(f);
     g.scale.setScalar(1.35); g.position.set(21, GY, -78); this.world.add(g); this.stopSign = g;
   }
+  private tun: THREE.Group | null = null; private tunLamps: THREE.Object3D[] = []; private tunWallT: THREE.Texture | null = null;
+  /** the tunnel: a tiled tube around the road with a row of sodium lamps in the roof and daylight at the far end */
+  tunnel(on = true) {
+    if (!on) { if (this.tun) this.tun.visible = false; return; }
+    if (this.art) { this.art.group.visible = false; this.art.sky.visible = false; } this.artOn = false; this.oldRoad.visible = true; this.hills.visible = false;
+    for (const o of this.props) this.world.remove(o); this.props = [];
+    if (this.soft) this.soft.on = false;
+    const R = 15, cx = -4, cy = GY + 4.5, LEN = 640;
+    if (!this.tun) {
+      const g = new THREE.Group(); this.tun = g;
+      const wall = canvasTex(256, 256, (c) => {
+        c.fillStyle = '#b9ae92'; c.fillRect(0, 0, 256, 256);
+        for (let y = 0; y < 256; y += 16) for (let x = 0; x < 256; x += 32) { const o = (y / 16) % 2 ? 16 : 0; c.fillStyle = `rgba(${200 + ((x * 7 + y) % 30)},${190 + ((x + y * 3) % 26)},${160 + ((x * 3) % 20)},1)`; c.fillRect(x + o + 1, y + 1, 30, 14); }
+        const gr = c.createLinearGradient(0, 0, 256, 0); gr.addColorStop(0, 'rgba(30,26,20,.75)'); gr.addColorStop(0.18, 'rgba(30,26,20,0)'); gr.addColorStop(0.82, 'rgba(30,26,20,0)'); gr.addColorStop(1, 'rgba(30,26,20,.75)'); c.fillStyle = gr; c.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(40,34,24,${0.05 + (i % 5) * 0.03})`; c.fillRect((i * 53) % 256, 0, 2 + (i % 3) * 3, 256); }
+        c.fillStyle = '#e8b93a'; c.fillRect(0, 120, 256, 8);
+      });
+      wall.wrapS = wall.wrapT = THREE.RepeatWrapping; wall.repeat.set(1, 40); this.tunWallT = wall;
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(R, R, LEN, 48, 1, true), new THREE.MeshStandardMaterial({ map: wall, side: THREE.BackSide, roughness: 0.55, color: 0xffffff }));
+      tube.rotation.x = Math.PI / 2; tube.rotation.y = Math.PI; tube.position.set(cx, cy, -LEN / 2 + 30); g.add(tube);
+      const lm = new THREE.MeshBasicMaterial({ color: 0xffb54a, toneMapped: false, fog: false }), lg = new THREE.BoxGeometry(1.6, 0.35, 3.2);
+      const halo = new THREE.MeshBasicMaterial({ map: canvasTex(64, 64, (c) => { const r = c.createRadialGradient(32, 32, 1, 32, 32, 31); r.addColorStop(0, 'rgba(255,190,90,.9)'); r.addColorStop(1, 'rgba(255,150,60,0)'); c.fillStyle = r; c.fillRect(0, 0, 64, 64); }), transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, fog: false });
+      for (let i = 0; i < 30; i++) for (const sx of [-1, 1]) { const o = new THREE.Group(); const b = new THREE.Mesh(lg, lm); o.add(b); const h = new THREE.Mesh(new THREE.PlaneGeometry(7, 7), halo); h.position.y = -0.4; h.rotation.x = Math.PI / 2; o.add(h); const a = sx * 0.42; o.position.set(cx + Math.sin(a) * (R - 0.3), cy + Math.cos(a) * (R - 0.3), -10 - i * 18); o.rotation.z = -a; o.userData.z0 = o.position.z; g.add(o); this.tunLamps.push(o); }
+      const exit = new THREE.Mesh(new THREE.PlaneGeometry(R * 3.2, R * 3.2), new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, (c) => { const r = c.createRadialGradient(64, 64, 2, 64, 64, 63); r.addColorStop(0, 'rgba(255,252,236,1)'); r.addColorStop(0.28, 'rgba(255,240,200,.95)'); r.addColorStop(0.5, 'rgba(255,220,160,.35)'); r.addColorStop(1, 'rgba(255,200,140,0)'); c.fillStyle = r; c.fillRect(0, 0, 128, 128); }), transparent: true, depthWrite: false, toneMapped: false, fog: false })); exit.position.set(cx, cy + 2, -390); g.add(exit);
+      const pl = new THREE.PointLight(0xffa84a, 60, 40, 1.6); pl.position.set(cx, cy + 9, -8); g.add(pl);
+      this.world.add(g);
+    }
+    this.tun.visible = true;
+    this.bg.background = new THREE.Color(0x14100c);
+    const f = this.scene.fog as THREE.Fog; f.color.set(0x1a140e); f.near = 30; f.far = 330; if (this.bg.fog) { (this.bg.fog as THREE.Fog).color.set(0x1a140e); (this.bg.fog as THREE.Fog).near = 30; (this.bg.fog as THREE.Fog).far = 330; }
+    this.roadM.color.set(0x8a7c66);
+    this.bgHemi.color.set(0xffb070); this.bgHemi.groundColor.set(0x2a2016); this.bgHemi.intensity = 0.55; this.bgKey.intensity = 0.25;
+    this.hemi.color.set(0xffd2a0); this.hemi.groundColor.set(0x40301e); this.hemi.intensity = 0.9; this.keyL.color.set(0xffc890); this.keyL.intensity = 0.9;
+    { const c = 0xb08a6a; (this.dash.material as THREE.MeshBasicMaterial).color.set(c); if (this.hood) (this.hood.material as THREE.MeshBasicMaterial).color.set(c); if (this.dog) (this.dog.material as THREE.MeshBasicMaterial).color.set(c); }
+  }
+  private tunStep(v: number, dt: number) {
+    if (!this.tun || !this.tun.visible) return;
+    if (this.tunWallT) this.tunWallT.offset.y = (this.tunWallT.offset.y + v * dt / 16) % 1;
+    for (const o of this.tunLamps) { o.position.z += v * dt; if (o.position.z > 6) o.position.z -= 30 * 18; }
+  }
   private makeProp(i: number, storm = false) {
     const g = new THREE.Group(), k = i % 5, side = i % 2 ? 1 : -1;
     if (k === 0 || k === 3) {   // a pine
@@ -2688,6 +2728,7 @@ export class RoadTrip {
     let v = this.phase === 'over' || this.phase === 'ready' ? 26 : 30 + 55 * Math.min(1, this.got / LEVELS[this.lv].need);   // the faster things come, the faster we drive
     if (LEVELS[this.lv].story) { const t = this.phase === 'ready' || this.phase === 'over' ? 0 : 10 + 24 * Math.min(1, this.got / LEVELS[this.lv].need); this.carV += (t - this.carV) * Math.min(1, dt * (t ? 0.9 : 2.2)); v = this.carV; } else if (this.result === 'win') { this.carV += (0 - this.carV) * Math.min(1, dt * 1.6); v = this.carV; } else this.carV = v;   // every stop ends with the car pulling up
     this.roadT.offset.y += v * dt / (700 / 30); this.odo += v * dt;
+    this.tunStep(v, dt);
     if (this.artOn) { const a = this.art!; a.streetT.offset.y = (this.odo / TILE) % 1; a.groundT.offset.y = (this.odo / a.gu) % 1; a.step(this.odo, this.t); }
     for (const o of this.props) { o.position.z += v * dt; if (o.position.z > -3) o.position.z -= 240 + Math.random() * 20; }
     if (this.stopSign) this.stopSign.position.z += v * dt;
