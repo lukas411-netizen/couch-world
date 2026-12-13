@@ -18,8 +18,8 @@ import { RoadMusic, type Track } from './roadmusic';
 import { RoadSfx } from './roadsfx';
 import { goCss, GO_HTML, GO_PRESS_MS } from './gobtn';
 import { GooCover } from './boomgoo';
-import { BELLY_CSS, BELLY_KEYS, bellyBig, bellyZip, bellyChip, bellyTotal, glovebox } from './bellyui';
-import type { BellyKey } from './bellies';
+import { BELLY_CSS, BELLY_KEYS, bellyZip, bellyChip, bellySprite, glovebox } from './bellyui';
+import { BELLY_BY, type BellyKey } from './bellies';
 import { hasEyes, addEyes, driveEyes, newEyes, BOB, type EyeState } from './bugeyes';
 import { makeCup, HANG, SLAM, PUSH, FLY, STAB, canvasTex, ringTex, fogTex, type Ov } from './plunge';
 
@@ -1315,7 +1315,7 @@ export class RoadTrip {
   private squash = 0; private squashV = 0; private peelSq = 0; private smooshT = -1;
   private spawnT = 0; private nNote = 0; private nIcon = 0; private lastSide = 0;
   private gw = 4; private gh = 8;      // half the screen, measured on the glass
-  private camPunch = 0; private shake = 0; private hitStop = 0; private gbHold = 0;
+  private camPunch = 0; private shake = 0; private hitStop = 0; private runBelly: { key: BellyKey; first: boolean }[] = [];
   private pw = 0; private pwr: { t: number; x0: number; y0: number; z0: number; x1: number; y1: number; cx: number; cy: number; tw: boolean } | null = null; private diveA = 0; private smQuiet = false; private pwSay = Math.floor(Math.random() * 3); private pq: { k: Thing; t: number }[] = []; private pwN = 0; private pwShown = false;
   private score = 0; private save = load(); private line = '';
   private wipeV = 0; private smearT = 0;
@@ -1462,7 +1462,7 @@ export class RoadTrip {
     this.cause = ''; this.moment = null; this.halfSaid = false; this.quipT = -99; this.quipN = 0; this.quipQ = null; this.failLine = null; clearTimeout(this.failTm); this.notes.clear(); this.slow = 0; this.snapAt = -1; this.snapNow = false;
     this.pts = 0; this.ptsShown = -1; this.fev = 0; this.el?.classList.remove('fever'); this.colN = 0; this.colC = -1; this.cq = []; this.chainWas = 0; this.chainKey = ''; this.ptsDraw(); this.ui.pts?.classList.remove('on');
     this.chain = 0; this.got = 0; this.gripMax = GRIP; this.blind = false; this.chatT = 7; this.ui.car?.classList.remove('on'); this.ui.chain?.classList.remove('on');
-    this.score = 0; this.time = 0; this.spawnT = 0.8; this.next = null; this.hitStop = 0; this.gbHold = 0; this.shake = 0; this.smooshT = -1; this.squash = 0; this.squashV = 0;
+    this.score = 0; this.time = 0; this.spawnT = 0.8; this.next = null; this.hitStop = 0; this.runBelly = []; this.shake = 0; this.smooshT = -1; this.squash = 0; this.squashV = 0;
     this.ui.score.textContent = '0'; this.ui.score.style.opacity = '0';
     this.ui.ready.classList.remove('hide'); this.ui.hint.classList.remove('hide');
     this.ui.over.classList.remove('on', 'win', 'lose', 'all'); clearInterval(this.rpTm); this.rp = null; this.ui.cele.classList.remove('on'); this.el?.querySelector('.rw')?.remove(); (this.ui.over.querySelector('.t') as HTMLElement).classList.remove('on');
@@ -1726,7 +1726,6 @@ export class RoadTrip {
     this.hush = 0;   // no slow motion on a first-time tag: Luke 2026-12-11 felt it as lag
     this.measure(); this.darkDraw();
     if (this.pwr && this.phase === 'jump') { this.powerFly(Math.min(dt, 0.05)); this.place(Math.min(dt, 0.05)); return; }   // the power plunge wind-up: time stops for everything but Dad
-    if (this.gbHold > 0) { this.gbHold -= dt; this.place(0); return; }   // a goo belly's big moment holds the game
     if (this.hitStop > 0) { this.hitStop -= dt; this.place(0); return; }
     this.acc += Math.min(dt, 0.1);
     while (this.acc >= STEP) { this.acc -= STEP; this.step(STEP); }
@@ -2618,15 +2617,17 @@ export class RoadTrip {
   private bellyGet(key: BellyKey, k: Thing) {
     const s = this.save, got = (s.belly ??= {}), first = !got[key]; got[key] = (got[key] || 0) + 1; s.bellyNew = true; store(s);
     const from = this.scr(new THREE.Vector3(k.x, k.y, GZ)), r = this.el.getBoundingClientRect(), to = { x: r.left + r.width * 0.7, y: r.bottom - Math.max(30, this.dashPx * 0.45) };   // down to the glovebox, passenger side of the dash
-    const have = BELLY_KEYS.filter((b) => got[b]).length;
-    if (first) {
-      this.gbHold = 1.95;
-      bellyBig(this.el, key, have, from, to, 1.6, () => bellyChip(this.el, key, `${have}/${bellyTotal()}`));
-      this.host.audio.magic(); setTimeout(() => this.host.audio.magic(), 260); this.host.vibrate(70);
-    } else {
-      bellyZip(this.el, key, from, to, () => bellyChip(this.el, key, `×${got[key]}`));
-      this.snd('gold', () => [1568, 2093].forEach((f, i) => this.host.audio.tone('triangle', f, f, 0.12, 0.16, i * 0.06)), { vol: 0.6 });
-    }
+    this.runBelly.push({ key, first });
+    // Luke 2026-12-13: no hold, the game goes on. A little burst, the belly spins and flies down into the glovebox; the end card shows it big
+    this.fx.pickup(k.x, k.y, BELLY_BY[key].col); this.pop(k.x, k.y + 1.2, first ? 'GOO BELLY!' : BELLY_BY[key].tag + '!', 'g');
+    bellyZip(this.el, key, from, to, () => bellyChip(this.el, key, first ? 'NEW!' : `×${got[key]}`));
+    this.snd('gold', () => [1568, 2093, 2637].forEach((f, i) => this.host.audio.tone('triangle', f, f, 0.12, 0.16, i * 0.06)), { vol: 0.7 }); this.host.vibrate(first ? 45 : 25);
+  }
+  /** the end card: any belly you got this run, big and glowing */
+  private bellyRow() {
+    if (!this.runBelly.length) return '';
+    const ks = [...new Set(this.runBelly.map((b) => b.key))], nw = this.runBelly.some((b) => b.first), d = BELLY_BY[ks[0]];
+    return `<div class="gbr">${ks.map((k) => bellySprite(k, 74)).join('')}<span><small>${nw ? 'NEW GOO BELLY' : 'GOO BELLY'}</small><b>${ks.length > 1 ? `${ks.length} BELLIES` : d.name}</b><i>IN THE GLOVEBOX</i></span></div>`;
   }
   private gbxHtml() { const got = this.save.belly ?? {}, n = BELLY_KEYS.filter((b) => got[b]).length; return `<span class="gbx${this.save.bellyNew ? ' nw' : ''}">${n ? `<b>${n}</b>` : ''}</span>`; }
   private openGlovebox() { this.save.bellyNew = false; store(this.save); this.ui.map.querySelector('.gbx')?.classList.remove('nw'); glovebox(this.el, this.save.belly ?? {}, () => {}, () => this.snd('click', () => this.host.audio.click())); }
@@ -3813,11 +3814,11 @@ export class RoadTrip {
       b.innerHTML = (this.snap ? `<div class="snap"><img src="${this.snap}" alt=""><small>${v.name.replace('THE ', '')}. ${['NICE.', 'WE WERE THERE.', 'NO FILTER.', 'DAD’S IN THIS ONE.'][this.lv % 4]}</small></div>` : '')
         + `<div class="stars">${[0, 1, 2].map((i) => `<b class="${m >> i & 1 ? 'y' : ''}${(m & ~had) >> i & 1 ? ' nu' : ''}">★</b>`).join('')}</div>`
         + `<div class="why">${g.map(([ic, t], i) => `<div class="${m >> i & 1 ? 'y' : ''}"><em>${m >> i & 1 ? '★' : '☆'}</em>${this.ic(ic)}<span>${t}${m >> i & 1 ? '' : ' <i>' + l[i][1] + '</i>'}</span></div>`).join('')}</div>`
-        + this.jarHTML(this.save.bugs, this.run);
+        + this.bellyRow() + this.jarHTML(this.save.bugs, this.run);
     } else {
       b.innerHTML = `<div class="got">${this.ic(why[0])}<span>${why[2]}</span></div>`
         + `<div class="short">${this.sy.bossPh !== 'none' && v.boss ? `${v.boss.name} HAD ${this.sy.bossHp} LEFT` : `${Math.max(0, v.need - this.got - (v.boss?.hp ?? 0))} BUGS SHORT OF THE STOP`}</div>`
-        + (this.run ? this.jarHTML(this.save.bugs, this.run, true) : '');
+        + this.bellyRow() + (this.run ? this.jarHTML(this.save.bugs, this.run, true) : '');
     }
     (o.querySelector('.q') as HTMLElement).innerHTML = this.talk(tk[1] ? [tk[0], tk[1], ''] : tk); this.ui.car.classList.remove('on');
     (o.querySelector('.t') as HTMLElement).textContent = win ? 'TAP FOR THE MAP' : SKM ? 'GO' : 'TAP TO TRY AGAIN'; this.paintIcons();
