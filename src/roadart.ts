@@ -26,8 +26,8 @@ async function tex(file: string, aniso: number) {
   const t = await new THREE.TextureLoader().loadAsync(DIR + file); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; return t;
 }
 /** the car's own nose: the dashboard this side of the glass, the hood beyond it */
-export async function loadNose() {
-  const [dashT, hoodT, dogT] = await Promise.all([tex('dash.webp', 1), tex('hood.webp', 1), tex('doghead.webp', 1)]); for (const t of [dashT, hoodT, dogT]) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return { dashT, hoodT, dogT };
+export async function loadNose(sub = '') {
+  const [dashT, hoodT, dogT] = await Promise.all([tex(sub + 'dash.webp', 1), tex(sub + 'hood.webp', 1), tex(sub + 'doghead.webp', 1)]); for (const t of [dashT, hoodT, dogT]) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return { dashT, hoodT, dogT };
 }
 interface Model { geo: THREE.BufferGeometry; mat: THREE.Material; d: THREE.Vector3 }
 const files = new Map<string, Promise<THREE.Mesh>>();
