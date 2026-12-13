@@ -1498,7 +1498,7 @@ export class RoadTrip {
     else if (LEVELS[this.lv].hail) { for (let i = 0; i < 2; i++) this.addBug(true); } else if (LEVELS[this.lv].story) this.addBug(true, false, undefined, { at: { x: 1.55, y: -0.3 } }); else for (let i = 0; i < 3; i++) this.addBug(true);
     this.goalText();
     this.lesson = false; this.ui.lsn.classList.remove('on', 'nope');
-    if (this.lessonDue() && !this.save.taught.howto) this.howto.show(); else if (this.howto.open) this.howto.hide();   // HOW TO PLAY opens by itself once, before the very first stop
+    if (this.howto.open) this.howto.hide();
   }
   /** the stop starts: the card goes, the HUD comes on */
   private begin() {
@@ -1839,7 +1839,7 @@ export class RoadTrip {
     this.escStep(dt, playing);
     if (SKM) this.skStep(dt, playing);
     this.quillStep(dt); if (ZAP) this.zapStep(dt, playing); this.stormStep(dt, playing);
-    this.bodyLate(); this.howto.ask(this.phase === 'ready' && !this.lesson && !this.onMap && this.active && !this.result); if (this.lesson) this.lessonPlace();
+    this.bodyLate(); { const card = this.phase === 'ready' && !this.lesson && !this.onMap && this.active && !this.result; this.howto.ask(card); if (card && !this.save.taught.howto && !this.howto.open && !SKM) this.howto.show(); }   // HOW TO PLAY opens by itself once on the first stop card anyone sees, old saves too (Luke didn't get it on his) if (this.lesson) this.lessonPlace();
     this.bossStep(dt, playing); this.tutStep(); this.blastStep(dt); this.colStep(dt); if (playing) this.feverStep(dt); this.powerStep(dt); this.pwShow(playing && !this.result);
     if (this.auto && this.pw >= this.pwNeed() && this.bugs() >= 4) this.power();
     switch (this.phase) {
