@@ -78,7 +78,12 @@ const WV_AT = [0.33, 0.66, 1];       // where each swarm ends (a flag on the bar
 const WV_HUGE = [5, 6, 7];           // the last this many bugs before a flag are the huge swarm
 const WV_FLOW = 1.25, WV_SP = [0.62, 0.56, 0.5];   // the gap between bugs (x the stop's own) in the flow, and in each swarm
 const WV_BURST = [3, 4, 5];          // how many hit the glass at once when a swarm lands
-const WV_BUILD = 2.0, WV_CALM = 1.6, WV_MOP = 6;   // the buzz before, the breath after, the longest the last stragglers get (stops with no wiper)
+const WV_BUILD = 2.0, WV_CALM = 1.6, WV_MOP = 6, WV_GRACE = 3.5;   // the buzz before, the breath after, the longest the last stragglers get (stops with no wiper)
+// GET THEM ALL (Luke 2026-12-13: "you should have to kill all the bugs to pass the level ... you can still finish the level if you don't, but to unlock the next level
+// you have to kill them all. The bugs need to wander off eventually and it gets harder as the levels progress"). A plain bug that sits on the glass this long flies off
+// (it GOT AWAY); one the wiper throws off is gone too, so get them before it comes (the wiper that ends a swarm waits up to WV_GRACE for the glass to clear). Make the stop with none got away = CLEAN SWEEP, and only that opens the next stop (it replaces the star gates).
+// The golden bug, the puffers, Gus, Bert, the creatures and the bosses have their own rules and never count
+const ESC_T = [18, 12, 11, 10, 9, 9, 8, 8, 7, 7], ESC_WARN = 2.2;
 const WV_LINE: [string, string][] = [
   ['KIDS', 'Is it over?'], ['DAD', 'That’s the last of them. I’m almost sure.'], ['MOM', 'Nobody say anything. You’ll jinx it.'],
   ['KIDS', 'Dad, you missed one. On your face.'], ['MOM', 'Honey, you’ve got something on your… everything.'], ['DAD', 'I’ve made my peace with the bugs.'],
@@ -404,8 +409,9 @@ const svg = (k: string) => `<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/20
 const FRESH = /[?&]new\b/.test(location.search);
 const SAVE = FRESH ? 'cw.road.new' : 'cw.road.v1';
 if (FRESH) try { localStorage.removeItem(SAVE); } catch { /* blocked */ }
-interface PSave { best: number; plays: number; bugs: number; spare: number; spSeen?: number; beaten: number[]; tools: string[]; secrets: string[]; stars: number[]; chains: number[]; seen: number[]; chat: number; at: number; taught: Record<string, number>; sg: number[]; belly?: Record<string, number>; bellyNew?: boolean }
+interface PSave { clean?: number[]; escB?: number[]; best: number; plays: number; bugs: number; spare: number; spSeen?: number; beaten: number[]; tools: string[]; secrets: string[]; stars: number[]; chains: number[]; seen: number[]; chat: number; at: number; taught: Record<string, number>; sg: number[]; belly?: Record<string, number>; bellyNew?: boolean }
 function load(): PSave { let s: PSave = { best: 0, plays: 0, bugs: 0, spare: 0, beaten: [], tools: [], secrets: [], stars: [], chains: [], seen: [], chat: 0, at: 0, taught: {}, sg: [] }; try { s = { ...s, ...JSON.parse(localStorage.getItem(SAVE) || '{}') }; } catch { /* blocked */ }
+  if (!s.clean) s.clean = [...s.beaten];   // saves from before the clean-sweep rule keep every stop they had opened
   s.stars.forEach((n, i) => { if (s.sg[i] === undefined && n) s.sg[i] = [0, 1, 3, 7][Math.min(3, n)]; });   // saves from before each star was remembered on its own
   return s; }
 function store(s: PSave) { try { localStorage.setItem(SAVE, JSON.stringify(s)); } catch { /* blocked */ } }
@@ -1094,6 +1100,15 @@ const CSS6 = `
 #rd .mj .jar3 { width:26px; height:31px; display:inline-block; vertical-align:middle; }
 `;
 const CSS7 = `
+#rd .hud .esc { position:absolute; left:0; top:44px; display:none; align-items:center; gap:4px; background:#c8352f; border:2px solid #fff; border-radius:10px; padding:2px 7px 2px 5px; -webkit-text-stroke:0; color:#fff; box-shadow:0 2px 0 rgba(0,0,0,.35); }
+#rd .hud .esc.on { display:inline-flex; }
+#rd .hud .esc b { font:400 20px/1 var(--slab); -webkit-text-stroke:0; }
+#rd .hud .esc small { font:800 8px/1 'Nunito',system-ui,sans-serif; letter-spacing:.06em; -webkit-text-stroke:0; }
+#rd .hud .esc.bump { animation:rdWf .5s cubic-bezier(.2,1.8,.4,1); }
+#rd .over .sweep { margin:8px auto 2px; padding:6px 12px; border-radius:12px; background:#fbe9e7; border:2px solid #c8352f; color:#14122a; text-align:center; max-width:280px; }
+#rd .over .sweep b { display:block; font:400 22px/1.05 var(--slab); color:#c8352f; }
+#rd .over .sweep span { display:block; font:800 11px/1.3 'Nunito',system-ui,sans-serif; letter-spacing:.05em; }
+#rd .over .sweep.y { background:#fff6cf; border-color:#2f8a4f; } #rd .over .sweep.y b { color:#2f8a4f; }
 #rd .hud .bar .wf { position:absolute; top:50%; width:20px; height:20px; margin:-12px 0 0 -12px; border-radius:50%; background:#14122a; border:2px solid #fff; z-index:2; box-shadow:0 2px 0 rgba(0,0,0,.35); }
 #rd .hud .bar .wf i { position:absolute; left:7px; top:3px; width:2px; height:12px; background:#fff; }
 #rd .hud .bar .wf i::after { content:''; position:absolute; left:2px; top:0; border-left:8px solid #c8352f; border-top:4px solid transparent; border-bottom:4px solid transparent; }
@@ -1268,7 +1283,7 @@ type Phase = 'ready' | 'hang' | 'jump' | 'fall' | 'wiped' | 'over' | 'out';
 /** Gail on her silk: drop in, hang, aim (the ring locks on), shoot, a few times, then back up the line */
 interface Storm { ph: 'drop' | 'hang' | 'aim' | 'up'; t: number; y1: number; shots: number; tx: number; ty: number; ring?: THREE.Mesh; life: number }
 interface Shot { m: THREE.Mesh; strand: THREE.Mesh; x0: number; y0: number; x1: number; y1: number; t: number; mark: boolean }
-interface Thing { m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; sl?: number; slv?: number; id?: BugId; beatP?: number; press?: number; evT?: number; evS?: number; seal?: THREE.Mesh; trailT?: number; belly?: THREE.Mesh; boils?: THREE.Mesh[]; ioff?: number[]; fp?: number[]; col?: number; aim?: boolean; thud?: boolean; nw?: number; cring?: THREE.Mesh; bt?: number; bt0?: number; bglow?: THREE.Mesh; qf?: number; gait?: 'crawl' | 'hop' | 'flee' | 'jack'; hd?: number; zb?: { n: number; h: number; d: number; x0: number; y0: number; x1: number; y1: number; dj?: number; out?: boolean; ck: number; dg?: number }; gT?: number; gPh?: number; hop?: { x0: number; y0: number; x1: number; y1: number; t: number; spin: boolean }; spT?: number; spin?: number; mvo?: number[]; mvy?: number; mvx?: number; jk?: { ph: 'walk' | 'rear' | 'drill'; t: number; tick: number }; jhp?: number; daze?: number; eyes?: EyeState; eblT?: number; erollT?: number; glr?: number; ss?: Storm }
+interface Thing { esc?: number; gone?: number; m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; sl?: number; slv?: number; id?: BugId; beatP?: number; press?: number; evT?: number; evS?: number; seal?: THREE.Mesh; trailT?: number; belly?: THREE.Mesh; boils?: THREE.Mesh[]; ioff?: number[]; fp?: number[]; col?: number; aim?: boolean; thud?: boolean; nw?: number; cring?: THREE.Mesh; bt?: number; bt0?: number; bglow?: THREE.Mesh; qf?: number; gait?: 'crawl' | 'hop' | 'flee' | 'jack'; hd?: number; zb?: { n: number; h: number; d: number; x0: number; y0: number; x1: number; y1: number; dj?: number; out?: boolean; ck: number; dg?: number }; gT?: number; gPh?: number; hop?: { x0: number; y0: number; x1: number; y1: number; t: number; spin: boolean }; spT?: number; spin?: number; mvo?: number[]; mvy?: number; mvx?: number; jk?: { ph: 'walk' | 'rear' | 'drill'; t: number; tick: number }; jhp?: number; daze?: number; eyes?: EyeState; eblT?: number; erollT?: number; glr?: number; ss?: Storm }
 interface Mark { m: THREE.Mesh; t: number; life: number; kind: 'ring' | 'fog' | 'wave' | 'smear' | 'crack' | 'pow' | 'slime' | 'drip'; s?: number }
 
 export class RoadTrip {
@@ -1392,7 +1407,7 @@ export class RoadTrip {
 
     const el = document.createElement('div'); el.id = 'rd'; el.className = 'off';
     el.innerHTML = `<div class="flash"></div><button class="quit" aria-label="Go home">✕</button>
-      <div class="score">0</div><div class="hud"><div class="bar"><b class="bz"></b><i></i><s class="cr"></s><u></u></div><div class="row"><span class="lives"></span><span class="joe"><i></i><b></b></span><span class="sg"></span><span class="jar"><span class="gl"></span><em></em></span></div></div><div class="goal"></div><div class="pts"></div><div class="pwo"><i></i><b>POWER<br>PLUNGE!</b></div><button class="mus" aria-label="Music">♪</button><div class="mvol"><b>♪ MUSIC</b><input type="range" min="0" max="100" step="1" aria-label="Music volume"></div><div class="stop"></div>
+      <div class="score">0</div><div class="hud"><div class="bar"><b class="bz"></b><i></i><s class="cr"></s><u></u></div><div class="row"><span class="lives"></span><span class="joe"><i></i><b></b></span><span class="sg"></span><span class="esc"></span><span class="jar"><span class="gl"></span><em></em></span></div></div><div class="goal"></div><div class="pts"></div><div class="pwo"><i></i><b>POWER<br>PLUNGE!</b></div><button class="mus" aria-label="Music">♪</button><div class="mvol"><b>♪ MUSIC</b><input type="range" min="0" max="100" step="1" aria-label="Music volume"></div><div class="stop"></div>
       <div class="ready"><span class="tag">PLUNGER GAME · TEST 4</span><div class="trip"></div><h2><span>ROAD TRIP</span></h2><div class="mom"><b>MOM</b> Why do you have the plunger?<br><b>DAD</b> I’m on the windshield.</div></div>
       <div class="hint"></div>
       <div class="wedge"></div><div class="cele"><i class="ry"></i><i class="gl"></i><div class="cf"></div></div>
@@ -1781,9 +1796,10 @@ export class RoadTrip {
       k.m.position.y = k.y;
       if (k.y < -this.gh - 3 || Math.abs(k.x) > this.gw + 6) { this.layer.remove(k.m); this.things.splice(i, 1); }
     }
+    this.escStep(dt, playing);
     if (SKM) this.skStep(dt, playing);
     this.quillStep(dt); if (ZAP) this.zapStep(dt, playing); this.stormStep(dt, playing);
-    this.bossStep(dt, playing); this.tutStep(); this.blastStep(dt); this.colStep(dt); if (playing) this.feverStep(dt); this.powerStep(dt); this.pwShow(playing && !this.result);
+    this.bodyLate(); this.bossStep(dt, playing); this.tutStep(); this.blastStep(dt); this.colStep(dt); if (playing) this.feverStep(dt); this.powerStep(dt); this.pwShow(playing && !this.result);
     if (this.auto && this.pw >= this.pwNeed() && this.bugs() >= 4) this.power();
     switch (this.phase) {
       case 'ready': this.swing(dt, 0.6); if (Math.abs(this.w) < 0.25 && Math.abs(this.th) < 0.1) this.w = 0.7; break;
@@ -1991,6 +2007,16 @@ export class RoadTrip {
       o.traverse((m) => { const mm = (m as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (mm) { if (bob) mm.color.setScalar(0.78); mm.metalness = 0; mm.roughness = bob ? 0.5 : 0.75; mm.metalnessMap = null; mm.roughnessMap = null; } }); rimAll(o);
       const top = new THREE.Group(); top.add(w); if (hit) slot.hit = top; else { slot.calm = top; const fl = bob ? FACE_BOB[file] : FACE[file]; top.userData.face = fl ?? NOFACE; top.userData.bob = bob; top.userData.key = file; top.userData.boils = boilSpots(top, file); if (hasEyes(file) && fl) { addEyes(top, fl, file); top.userData.eyes = true; } const ci = CRIT.indexOf(file); this.shoot(ci >= 0 ? 'c' + ci : file.replace('3', ''), top); if (ci === 0) this.shoot('g0', top, true); this.paintIcons(); }
     }, undefined, () => { /* no such model yet: the flat picture stands in */ }); });
+  }
+  /** the first bugs of a fresh load came on before their 3D models had loaded and sat there as flat pictures that never moved
+   *  (Luke 2026-12-13: "a couple of static bugs that don't animate for the first couple"). As soon as the model is in, the picture
+   *  turns into the live creature; one still sitting on the glass lands again so it reads as arriving, not swapping */
+  private bodyLate() {
+    for (const k of this.things) {
+      if (k.body || k.kind !== 'small' || k.sp || k.ci === undefined || k.pop !== undefined || k.boss !== undefined || !this.crit[k.ci]?.calm) continue;
+      if (!this.giveBody(k, this.crit[k.ci], 1, !!k.gold)) continue;
+      if (!k.fly || k.born > k.fly) { k.fly = 0; k.born = 0; }
+    }
   }
   /** swap the flat picture for a live 3D creature */
   private giveBody(k: Thing, c: { calm?: THREE.Object3D; hit?: THREE.Object3D } | undefined, sc = 1, gold = false) {
@@ -2938,7 +2964,7 @@ export class RoadTrip {
         if (ci === PUFF && !o.gold && o.sc === undefined) this.makePuffer(k);
         if (ci === PORC_CI && !o.gold && o.sc === undefined) k.qf = PORC_T;
         if (MOVE && !o.gold && o.sc === undefined && ci !== PUFF && ci !== PORC_CI) { k.gait = ci === JACK_CI ? 'jack' : (['crawl', 'hop', 'flee'] as const)[this.mvN++ % 3]; k.hd = Math.random() * 6.283; k.gT = 0.6 + Math.random(); k.gPh = 0; k.spT = 3 + Math.random() * 5; if (k.gait === 'jack') { k.jk = { ph: 'walk', t: 0.2, tick: 0 }; k.jhp = JACK_HP; } }
-        if (!this.giveBody(k, this.crit[ci], o.sc ?? 1, o.gold) && o.gold) (k.m.material as THREE.MeshBasicMaterial).color.set(0xffd23c);
+        if (!this.giveBody(k, this.crit[ci], o.sc ?? 1, o.gold)) { k.gold = o.gold; if (o.gold) (k.m.material as THREE.MeshBasicMaterial).color.set(0xffd23c); }   // its model isn't in yet: the picture stands in until it is (bodyLate)
         if (!quiet && !o.gold && o.sc === undefined && !this.save.seen.includes(ci)) { this.save.seen.push(ci); store(this.save); k.nw = ci; }   // first time this kind has ever shown up
       }
       else if (sp) { k.col = SPGOO[sp]; if (this.sp3[sp]) this.giveBody(k, this.sp3[sp], sp === 'frog' ? 1.0 : 1.05); }
@@ -2998,7 +3024,7 @@ export class RoadTrip {
     const lo = Math.floor(bugs / 100) * 100, f = (bugs - lo) / 100, a = spilled ? 0 : Math.min(f, add / 100);
     return `<div class="bigjar${spilled ? ' spill' : ''}"><div class="gl">${spilled ? jarArt(0, 0, true) + '<b class="pud"></b>' : jarArt(f - a, a)}</div><div class="tx"><b>${spilled ? `${add} BUGS SPILLED` : add ? `+${add} IN THE JAR` : 'THE BUG JAR'}</b><small>${spilled ? 'FINISH THE STOP TO KEEP THEM' : `${bugs - lo} OF 100 FOR A SPARE`}</small></div>${spilled ? '' : `<i class="pz">${svg('spare')}</i>`}</div>`;
   }
-  private run = 0; private runSp = 0;
+  private run = 0; private runSp = 0; private escN = 0;
   /** made it: the bugs from this run go in the jar. Every hundred buys a spare plunger */
   private bank() { const b0 = Math.floor(this.save.bugs / 100); this.save.bugs += this.run; this.runSp = Math.floor(this.save.bugs / 100) - b0; this.save.spare += this.runSp; }
   private puffCan(v: Level, boss = false) { return v.puff !== undefined && this.got >= v.puff && this.time > this.puffNext && this.bugs() < MAXB - 2 && !this.things.some((k) => k.swell !== undefined) && (!boss || Math.random() < 0.5); }
@@ -3083,6 +3109,7 @@ export class RoadTrip {
     void this.loadArt(Math.min(this.lv + 1, WORLDS.length - 1));   // the next stop's world starts loading while the card is up
     if (this.result === 'win') return;
     this.life.kick('win'); this.folk.react('cheer'); this.result = 'win'; if (!this.save.beaten.includes(this.lv)) this.save.beaten.push(this.lv); this.bank();
+    { const c = this.save.clean ??= []; this.sy.wasClean = c.includes(this.lv); if (!this.escN && !c.includes(this.lv)) c.push(this.lv); const e = this.save.escB ??= []; e[this.lv] = Math.min(e[this.lv] ?? 99, this.escN); }
     this.joe = 0; this.slow = 1.25; this.snapAt = 0.1; this.snap = ''; this.camPunch = 2.6; this.hitStop = 0;
     { let m = this.save.sg[this.lv] || 0; this.sy.had = m; this.starList().forEach((q, i) => { if (q[0]) m |= 1 << i; }); this.save.sg[this.lv] = m; const n = (m & 1) + (m >> 1 & 1) + (m >> 2 & 1); this.sy.stars = n; this.save.stars[this.lv] = n; this.save.chains[this.lv] = Math.max(this.save.chains[this.lv] || 0, this.sy.best); this.arrive(); }
     store(this.save);
@@ -3151,7 +3178,7 @@ export class RoadTrip {
   /** the road trip as a real map: a road winding from home to Grandma's, a pin per stop, the family car where you are */
   showMap(from = -1) {
     this.reset(); this.onMap = true; this.ui.ready.classList.add('hide'); this.ui.hint.classList.add('hide'); this.ui.over.classList.remove('on', 'win'); this.ui.cele.classList.remove('on');
-    const s = this.save, tot = s.stars.reduce((a, b) => a + (b || 0), 0), all = /[?&]all\b/.test(location.search), starsOk = (i: number) => tot >= (LEVELS[i].gate ?? 0), open = (i: number) => i < LEVELS.length && (i === 0 || all || s.beaten.includes(i) || (s.beaten.includes(i - 1) && starsOk(i)));   // in order, one stop after the other
+    const s = this.save, tot = s.stars.reduce((a, b) => a + (b || 0), 0), all = /[?&]all\b/.test(location.search), starsOk = (i: number) => (s.clean ?? []).includes(i - 1), open = (i: number) => i < LEVELS.length && (i === 0 || all || s.beaten.includes(i) || (s.beaten.includes(i - 1) && starsOk(i)));   // the next stop opens on a CLEAN SWEEP of this one (Luke 2026-12-13; was a star count)   // in order, one stop after the other
     const names = [...LEVELS.map((v) => v.name), ...LATER], N = names.length, W = 360, H = 640;
     const P: [number, number][] = [[97, 548], [180, 444], [240, 344], [128, 268], [245, 232], [295, 208], [223, 189], [151, 173], [166, 144], [211, 128]];   // on the painted map (plunge/ui/map.webp): suburb, town, wheat, the pines under the cloud, then up into the mountains to Grandma's
     // a smooth road through the pins (Catmull-Rom as curves)
@@ -3162,8 +3189,8 @@ export class RoadTrip {
     let pins = '';
     names.forEach((nm, i) => {
       const [x, y] = P[i], lv = LEVELS[i], ok = s.beaten.includes(i), op = open(i), soon = i >= LEVELS.length, st = s.stars[i] || 0, left = x > W / 2 || i === 3;   // the hailstorm's label goes left: the tunnel's sits on its right
-      const gated = !soon && !op && !!lv.gate && tot < lv.gate && s.beaten.includes(i - 1);
-      const sub = soon ? '' : ok ? `<span class="sr">${'★'.repeat(st)}<i>${'★'.repeat(3 - st)}</i></span>` : op ? '<span class="gob">GO ▸</span>' : gated ? `<span class="need">★ ${tot} OF ${lv.gate}</span>` : '';
+      const gated = !soon && !op && s.beaten.includes(i - 1);
+      const sub = soon ? '' : ok ? `<span class="sr">${'★'.repeat(st)}<i>${'★'.repeat(3 - st)}</i></span>` : op ? '<span class="gob">GO ▸</span>' : gated ? `<span class="need">NEEDS A CLEAN SWEEP</span>` : '';
       pins += `<${op ? 'button' : 'div'} class="pin ${soon ? (i === N - 1 ? 'soon end' : 'soon') : ok ? 'ok' : op ? 'go' : 'no'}${left ? ' l' : ''}" data-i="${i}" style="left:${x / W * 100}%;top:${y / H * 100}%"><em>${soon ? '' : op ? i + 1 : svg('lock')}</em><span><b>${nm}</b>${sub ? `<small>${sub}</small>` : ''}</span></${op ? 'button' : 'div'}>`;
     });
     // clouds over the stops not reached yet (the Angry Birds way: what is ahead stays a mystery). The pins stay on top so a tap still says why
@@ -3537,6 +3564,7 @@ export class RoadTrip {
       for (const k of this.things) if ((k.kind === 'wide' || (k.kind === 'tox' && this.live(k))) && !k.fling && dist(k.x, k.y) < 0.8) { k.fling = (w.dir > 0 ? -1 : 1) * 16; }
       const reach = (px: number, py: number) => { const t = Math.max(0, (px - p.x) * bx + (py - p.y) * by); return Math.hypot(px - p.x - bx * t, py - p.y - by * t); };   // under ?waves the wiper reaches the top of the glass too
       if (this.wv.on) for (const k of this.things) if (k.kind === 'small' && this.live(k) && !k.gold && k.boss === undefined && !k.fling && reach(k.x, k.y) < 1.05) {   // ?waves (Luke 2026-12-13): the wiper does what a wiper does, every bug it reaches goes
+        if (this.escOk(k)) this.gotAway(k, true);
         k.fling = (w.dir > 0 ? -1 : 1) * (15 + Math.random() * 5); k.off = true; this.guts(k.x, k.y, k.col ?? GOO[0], 8); if (k.body) this.feel(k, 'gasp', 1, p.x, p.y);
         this.snd('wiper_squash', () => this.host.audio.rubberSqueak(0.55), { pan: this.panX(k.x), vol: 0.7 });
       }
@@ -3583,12 +3611,12 @@ export class RoadTrip {
     return this.things.some((k) => k.kind === 'wide' && pts.some(([px, py, r]) => this.overlap(k, px, py, r)));
   }
   // ---- level one's story: tutorial flick, golden bugs, the sprinkler, Big Gary ----
-  private sy = { gold: 0, goldOut: 0, lost: false, best: 0, stars: 0, spr: { phase: 'rest' as 'rest' | 'warn' | 'go', t: 0, next: 13, dir: -1, said: false, cue: false }, boss: null as Thing | null, bossPh: 'none' as 'none' | 'shadow' | 'on' | 'leave' | 'dead', bossT: 0, bossHp: 3, tx: 0, ty: 0, launched: false, big: 0, lit: 0, had: 0, hailHit: false, cupOut: false, hotSaid: false, blewSaid: false, popSaid: false, puffSaid: false };
+  private sy = { wasClean: false, gold: 0, goldOut: 0, lost: false, best: 0, stars: 0, spr: { phase: 'rest' as 'rest' | 'warn' | 'go', t: 0, next: 13, dir: -1, said: false, cue: false }, boss: null as Thing | null, bossPh: 'none' as 'none' | 'shadow' | 'on' | 'leave' | 'dead', bossT: 0, bossHp: 3, tx: 0, ty: 0, launched: false, big: 0, lit: 0, had: 0, hailHit: false, cupOut: false, hotSaid: false, blewSaid: false, popSaid: false, puffSaid: false };
   private sprM: THREE.Mesh | null = null; private shadowM: THREE.Mesh | null = null; private shadowR: THREE.Mesh | null = null; private glowT: THREE.Texture | null = null;
   private storyReset() {
     this.sqSwipe = -1; this.pw = 0; this.pwr = null; this.diveA = 0; this.pq = []; this.pwN = 0; this.pwDraw(); this.el.classList.remove('bam', 'pwo', 'fever'); this.ui.pwo?.classList.remove('on', 'go');
     this.dk.band = -1; this.dk.flash = 0; this.dk.black = false; this.dk.out = -1; this.dk.warnA = 0; this.dk.said = false;
-    const s = this.sy; s.gold = 0; s.goldOut = 0; s.lost = false; s.best = 0; s.stars = 0; s.big = 0; s.lit = 0; s.had = 0; s.hailHit = false; s.cupOut = false; this.joe = 0; s.hotSaid = false; s.blewSaid = false; s.popSaid = false; s.puffSaid = false; this.bq = []; this.popN = 0; this.puffNext = 0; this.run = 0; s.spr.phase = 'rest'; s.spr.t = 0; s.spr.next = 13; s.boss = null; s.bossPh = 'none'; s.bossT = 0; s.bossHp = 3; s.launched = false;
+    const s = this.sy; s.gold = 0; s.goldOut = 0; s.lost = false; s.best = 0; s.stars = 0; s.big = 0; s.lit = 0; s.had = 0; s.hailHit = false; s.cupOut = false; this.joe = 0; s.hotSaid = false; s.blewSaid = false; s.popSaid = false; s.puffSaid = false; this.bq = []; this.popN = 0; this.puffNext = 0; this.run = 0; this.escN = 0; this.escDraw(); s.spr.phase = 'rest'; s.spr.t = 0; s.spr.next = 13; s.boss = null; s.bossPh = 'none'; s.bossT = 0; s.bossHp = 3; s.launched = false;
     if (this.sprM) this.sprM.visible = false; if (this.shadowM) this.shadowM.visible = false; if (this.shadowR) this.shadowR.visible = false;
     if (this.stopSign) { this.world.remove(this.stopSign); this.stopSign = null; }
     if (this.ui.pops) this.ui.pops.innerHTML = ''; if (this.ui.tips) this.ui.tips.innerHTML = '';
@@ -3814,6 +3842,7 @@ export class RoadTrip {
       b.innerHTML = (this.snap ? `<div class="snap"><img src="${this.snap}" alt=""><small>${v.name.replace('THE ', '')}. ${['NICE.', 'WE WERE THERE.', 'NO FILTER.', 'DAD’S IN THIS ONE.'][this.lv % 4]}</small></div>` : '')
         + `<div class="stars">${[0, 1, 2].map((i) => `<b class="${m >> i & 1 ? 'y' : ''}${(m & ~had) >> i & 1 ? ' nu' : ''}">★</b>`).join('')}</div>`
         + `<div class="why">${g.map(([ic, t], i) => `<div class="${m >> i & 1 ? 'y' : ''}"><em>${m >> i & 1 ? '★' : '☆'}</em>${this.ic(ic)}<span>${t}${m >> i & 1 ? '' : ' <i>' + l[i][1] + '</i>'}</span></div>`).join('')}</div>`
+        + this.sweepHTML()
         + this.bellyRow() + this.jarHTML(this.save.bugs, this.run);
     } else {
       b.innerHTML = `<div class="got">${this.ic(why[0])}<span>${why[2]}</span></div>`
@@ -4120,6 +4149,43 @@ export class RoadTrip {
 
   // ---------------------------------------------------------------- ONE SKILL tests (?skill=a|b|c)
   private sk = { h: 0, wave: 0, on: false, gap: 0, flicks: 0, miss: 0, perf: 0, best: 0, el: null as HTMLElement | null, tg: new Map<Thing, THREE.Mesh>(), tgT: null as THREE.Texture | null, key: '' };
+  // ---------------------------------------------------------------- GET THEM ALL
+  /** a bug that can get away: a plain one (not gold, not a creature, not a puffer, Gus or Bert, not a boss) */
+  private escOk(k: Thing) { return k.kind === 'small' && !k.gold && !k.sp && k.boss === undefined && k.swell === undefined && k.qf === undefined && k.gait !== 'jack'; }
+  private escStep(dt: number, playing: boolean) {
+    const T = ESC_T[this.lv] ?? 9;
+    for (let i = this.things.length - 1; i >= 0; i--) {
+      const k = this.things[i];
+      if (k.gone !== undefined) {   // off it goes: up, out and away into the sky
+        k.gone += dt; const u = Math.min(1, k.gone / 0.7); k.y += dt * (3 + 12 * u); k.x += dt * (k.x > 0 ? 3 : -3) * u; k.m.position.set(k.x, k.y, GZ - 0.02 - 6 * u * u); k.m.rotation.z += dt * (k.x > 0 ? -4 : 4);
+        if (u >= 1) { this.layer.remove(k.m); if (k.tag) k.tag.remove(); if (k.sh) this.layer.remove(k.sh); this.things.splice(i, 1); }
+        continue;
+      }
+      if (!playing || this.result || this.wvRest() || !this.escOk(k) || !this.live(k) || k.fling) continue;
+      const was = k.esc ?? 0; k.esc = was + dt;
+      if (was < T - ESC_WARN && k.esc >= T - ESC_WARN) { this.emote(k, 'BYE?'); this.feel(k, 'ooh', ESC_WARN, k.x, k.y + 3); }   // it looks up: it is thinking about it
+      if (k.esc > T - ESC_WARN) { const q = (k.esc - (T - ESC_WARN)) / ESC_WARN; k.m.position.x = k.x + Math.sin(k.esc * 40) * 0.06 * q; }   // fidgety, more and more
+      if (k.esc >= T) { this.gotAway(k); k.off = true; k.gone = 0; }
+    }
+  }
+  /** one got away: counted, and everybody hears about it */
+  private gotAway(k: Thing, wiped = false) {
+    this.escN++; this.escDraw(true);
+    this.pop(k.x, k.y + 1.1, wiped ? 'WIPED' : 'GOT AWAY!', 'e r');
+    if (!wiped) this.host.audio.tone('sine', 420, 1300, 0.35, 0.05);
+    if (this.escN === 1) this.say(['One got away.', 'He’ll be back.', 'Rude.'][this.lv % 3], 1.3);
+  }
+  private escDraw(bump = false) {
+    const e = this.ui.hud?.querySelector('.esc') as HTMLElement | null; if (!e) return;
+    e.classList.toggle('on', this.escN > 0); e.innerHTML = this.escN ? `<b>${this.escN}</b><small>GOT<br>AWAY</small>` : '';
+    if (bump) { e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump'); }
+  }
+  /** the win card: a clean sweep opens the next stop; if any got away it says so */
+  private sweepHTML() {
+    const nx = LEVELS[this.lv + 1];
+    if (!this.escN) return `<div class="sweep y"><b>CLEAN SWEEP!</b><span>${nx ? (this.sy.wasClean ? 'EVERY BUG. AGAIN.' : `${nx.name} IS OPEN`) : 'EVERY LAST BUG'}</span></div>`;
+    return `<div class="sweep"><b>${this.escN} GOT AWAY</b><span>${nx && !this.sy.wasClean ? `GET EVERY BUG TO OPEN ${nx.name}` : 'GET THEM ALL NEXT TIME'}</span></div>`;
+  }
   // ---------------------------------------------------------------- WAVES (?waves)
   private wvCap() { const v = LEVELS[this.lv]; return v.need - (v.boss?.hp ?? 0); }
   private wvEnd(i: number) { return Math.round(this.wvCap() * WV_AT[i]); }
@@ -4153,7 +4219,7 @@ export class RoadTrip {
       else if (w.st === 'swarm' && w.i < 2 && this.got >= this.wvEnd(w.i)) { w.st = 'mop'; w.t = 0; w.swept = false; }   // the wiper ends the swarm: it takes the rest of them with it
       else if (w.st === 'mop') {
         const wip = LEVELS[this.lv].wiper;
-        if (wip) { if (this.wp.phase === 'sweep') w.swept = true; else if (!w.swept) this.wp.next = Math.min(this.wp.next, this.time + 0.3); }   // the wiper ends the swarm: it takes the rest of them with it
+        if (wip) { if (this.wp.phase === 'sweep') w.swept = true; else if (!w.swept && (this.bugs() === 0 || w.t > WV_GRACE)) this.wp.next = Math.min(this.wp.next, this.time + 0.3); }   // the wiper ends the swarm: it takes the rest of them with it
         if ((this.phase === 'hang' || this.phase === 'jump') && this.wp.phase === 'rest' && this.sw.phase === 'rest' && this.hl.dots.length === 0 && (this.bugs() === 0 || (wip ? w.swept : w.t > WV_MOP))) this.wvCalm();
       }
       else if (w.st === 'calm') {
@@ -4443,7 +4509,7 @@ export class RoadTrip {
     const s = this.save, lv = LEVELS[i]; if (!lv) return; const tot = s.stars.reduce((a, b) => a + (b || 0), 0);
     el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); this.host.audio.thonk();
     if (!s.beaten.includes(i - 1)) { this.toast(`<i class="ic">${svg('lock')}</i><span><b>${LEVELS[i - 1].name} FIRST</b>One stop after the other</span>`); return; }
-    this.toast(`<i class="ic">${svg('star')}</i><span><b>NEEDS ${lv.gate} STARS</b>You have ${tot}. Go back for the ones you missed</span>`, 3.4);
+    { const e = (s.escB ?? [])[i - 1]; this.toast(`<i class="ic">${svg('lock')}</i><span><b>GET EVERY BUG AT ${LEVELS[i - 1].name}</b>${e ? `${e} got away last time. ` : ''}None can get away</span>`, 3.4); }
     this.ui.map.querySelectorAll<HTMLElement>('.pin.ok').forEach((p) => { if ((s.stars[+p.dataset.i!] || 0) < 3) { p.classList.remove('hey'); void p.offsetWidth; p.classList.add('hey'); } });
   }
   /** the guide: every thing you have met so far, its picture and what to do about it. One tap away from the map */
