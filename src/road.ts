@@ -66,16 +66,20 @@ const BOOM = /[?&]boom\b/.test(location.search) && !SKM, BOOM_S = +(new URLSearc
 // Every stop after the driveway comes in THREE swarms, each a bit nastier. Before one: a buzz builds and the sky goes dark, a cloud of bugs comes up the road,
 // then the swarm hits the glass. Clear it and the sun comes out, the music softens and the family gets ONE line in. No "WAVE 1 OVER" sign: the bar has three bumps
 const WAVES = /[?&]waves\b/.test(location.search) && !SKM;
-const WV_AT = [0.3, 0.64, 1];        // where each swarm ends, a share of the bugs before the boss
-const WV_SP = [1.0, 0.8, 0.66];      // how fast they keep coming in each swarm (x the stop's own gap)
+// Luke 2026-12-13 9:44 AM PT: "a long break in a break with a frantic pace. It needs to be more subtle." So, the way Plants vs Zombies does it: the stop is
+// a steady FLOW (lighter than the plain game), and at each flag a short HUGE swarm spikes it. The wiper ends the swarm, a breath (1.6 s), and the flow is back.
+// The calm is the flow, felt against the spike before it
+const WV_AT = [0.33, 0.66, 1];       // where each swarm ends (a flag on the bar), a share of the bugs before the boss
+const WV_HUGE = [5, 6, 7];           // the last this many bugs before a flag are the huge swarm
+const WV_FLOW = 1.25, WV_SP = [0.62, 0.56, 0.5];   // the gap between bugs (x the stop's own) in the flow, and in each swarm
 const WV_BURST = [3, 4, 5];          // how many hit the glass at once when a swarm lands
-const WV_BUILD = 2.8, WV_CALM = 5.2, WV_MOP = 6;   // the buzz before, the calm after, the longest the last stragglers get
+const WV_BUILD = 2.0, WV_CALM = 1.6, WV_MOP = 6;   // the buzz before, the breath after, the longest the last stragglers get (stops with no wiper)
 const WV_LINE: [string, string][] = [
   ['KIDS', 'Is it over?'], ['DAD', 'That’s the last of them. I’m almost sure.'], ['MOM', 'Nobody say anything. You’ll jinx it.'],
   ['KIDS', 'Dad, you missed one. On your face.'], ['MOM', 'Honey, you’ve got something on your… everything.'], ['DAD', 'I’ve made my peace with the bugs.'],
   ['KIDS', 'Can we do that again?'], ['MOM', 'I packed sandwiches. Just saying.'], ['DAD', 'Nobody open a window.'], ['KIDS', 'It’s quiet. Too quiet.'],
 ];
-const WV_SAY = ['', 'Oh good. More.', 'That’s a lot of bugs.'];   // Dad, under his breath, as the next one comes
+const WV_SAY = ['Here they come.', 'Oh good. More.', 'That’s a lot of bugs.'];   // Dad, under his breath, as the next one comes
 const A_PERF = 0.3, A_GOOD = 0.66, A_HIT = 1.05;   // bullseye: within this of the middle = PERFECT, GOOD, and the edge (he slips off)
 const C_WAVES = [4, 5, 5, 6, 7];   // waves: bugs in each wave
 const JOE = 6, JOE_FLY = 0.72, JOE_POP = 0.5, JOE_JOLT = 1.8;
@@ -3002,7 +3006,7 @@ export class RoadTrip {
     if (v.boss && this.sy.bossPh === 'none' && this.got >= cap) this.bossStart();
     if (this.wv.on && this.wvHold(dt)) return;
     this.spawnT -= dt * this.fevK(); if (this.spawnT > 0) return;
-    this.spawnT = THREE.MathUtils.lerp(v.sp[0], v.sp[1], d) * (0.8 + Math.random() * 0.4) * (this.wv.on && this.sy.bossPh === 'none' ? WV_SP[this.wv.i] : 1);
+    this.spawnT = THREE.MathUtils.lerp(v.sp[0], v.sp[1], d) * (0.8 + Math.random() * 0.4) * (this.wv.on && this.sy.bossPh === 'none' ? (this.wv.st === 'swarm' ? WV_SP[this.wv.i] : WV_FLOW) : 1);
     if (this.sy.bossPh !== 'none') { this.spawnT = 2.4; if (this.puffCan(v, true)) { this.addPuff(); return; } if (this.bugs() < 3) this.addBug(false, false, undefined, { aim: !SKM && Math.random() < 0.3 }); return; }
     if (this.puffCan(v)) { this.addPuff(); return; }
     if (v.gold && this.sy.goldOut < 3 && this.got >= cap * [0.14, 0.42, 0.72][this.sy.goldOut] && !this.things.some((k) => k.gold)) { this.addGold(); return; }
@@ -3338,7 +3342,8 @@ export class RoadTrip {
       const dist = (px: number, py: number) => { const t = THREE.MathUtils.clamp((px - p.x) * bx + (py - p.y) * by, 0, w.len); return Math.hypot(px - p.x - bx * t, py - p.y - by * t); };
       // it clears the glass: anything it reaches is thrown off sideways
       for (const k of this.things) if ((k.kind === 'wide' || (k.kind === 'tox' && this.live(k))) && !k.fling && dist(k.x, k.y) < 0.8) { k.fling = (w.dir > 0 ? -1 : 1) * 16; }
-      if (this.wv.on) for (const k of this.things) if (k.kind === 'small' && this.live(k) && !k.gold && k.boss === undefined && !k.fling && dist(k.x, k.y) < 1.05) {   // ?waves (Luke 2026-12-13): the wiper does what a wiper does, every bug it reaches goes
+      const reach = (px: number, py: number) => { const t = Math.max(0, (px - p.x) * bx + (py - p.y) * by); return Math.hypot(px - p.x - bx * t, py - p.y - by * t); };   // under ?waves the wiper reaches the top of the glass too
+      if (this.wv.on) for (const k of this.things) if (k.kind === 'small' && this.live(k) && !k.gold && k.boss === undefined && !k.fling && reach(k.x, k.y) < 1.05) {   // ?waves (Luke 2026-12-13): the wiper does what a wiper does, every bug it reaches goes
         k.fling = (w.dir > 0 ? -1 : 1) * (15 + Math.random() * 5); k.off = true; this.guts(k.x, k.y, k.col ?? GOO[0], 8); if (k.body) this.feel(k, 'gasp', 1, p.x, p.y);
         this.snd('wiper_squash', () => this.host.audio.rubberSqueak(0.55), { pan: this.panX(k.x), vol: 0.7 });
       }
@@ -3787,7 +3792,7 @@ export class RoadTrip {
   private sayT = 0; private carT = 0; private chatT = 3; private chatN = 0; private chatO: number[] = []; 
   /** somebody in the car says something (a dark bubble down by the dash); Dad may answer a beat later */
   /** the waves: which swarm, what it is doing, how dark the sky is and how much sun */
-  private wv = { on: false, i: 0, st: 'swarm' as 'build' | 'swarm' | 'mop' | 'calm', t: 0, dark: 0, sun: 0, burst: 0, bt: 0, said: false, bz: false };
+  private wv = { on: false, i: 0, st: 'flow' as 'flow' | 'build' | 'swarm' | 'mop' | 'calm', t: 0, dark: 0, sun: 0, burst: 0, bt: 0, said: false, bz: false, mus: false, swept: false };
   private wvQ: { dim: THREE.Mesh; sun: THREE.Mesh; cloud: THREE.Points; seed: Float32Array } | null = null;
   private wvBuzz: { g: GainNode; o: OscillatorNode[] } | null = null;
   private halfSaid = false; private quipT = -99; private quipN = 0; private quipQ: { k: string; t: [string, string, string]; until: number } | null = null;
@@ -3925,10 +3930,10 @@ export class RoadTrip {
   // ---------------------------------------------------------------- WAVES (?waves)
   private wvCap() { const v = LEVELS[this.lv]; return v.need - (v.boss?.hp ?? 0); }
   private wvEnd(i: number) { return Math.round(this.wvCap() * WV_AT[i]); }
-  /** the build-up and the calm: no grip ticking, bare glass holds, nothing new comes */
-  private wvRest() { return this.wv.on && (this.wv.st === 'calm' || this.wv.st === 'build'); }
+  /** the breath after a swarm: no grip ticking, bare glass holds, nothing new comes */
+  private wvRest() { return this.wv.on && (this.wv.st === 'calm' || (this.wv.st === 'flow' && this.wv.t < 4 && this.wv.i > 0 && !this.things.some((k) => k.kind === 'small' && this.live(k)))); }   // and after it, until the first bug is back on the glass
   private wvReset() {
-    const w = this.wv; w.on = WAVES && !LEVELS[this.lv].story; w.i = 0; w.st = 'build'; w.t = WV_BUILD - 1.6; w.dark = 0; w.sun = 0; w.burst = 0; w.bt = 0; w.said = false; w.bz = false;
+    const w = this.wv; w.on = WAVES && !LEVELS[this.lv].story; w.i = 0; w.st = 'flow'; w.t = 0; w.dark = 0; w.sun = 0; w.burst = 0; w.bt = 0; w.said = false; w.bz = false; w.mus = false;
     this.wvBuzzStop(0.05); this.mu.calm(false); this.wvMake(); if (this.wvQ) this.wvQ.cloud.visible = false;
     this.wvBar();
   }
@@ -3936,47 +3941,53 @@ export class RoadTrip {
   private wvHold(dt: number) {
     const w = this.wv;
     if (this.sy.bossPh !== 'none') return false;   // the boss is the end of the last swarm: his fight runs as it always has
-    if (w.st !== 'swarm') return true;
+    if (w.st === 'mop' || w.st === 'calm') return true;
+    if (w.st !== 'swarm' && !(w.st === 'flow' && w.burst > 0)) return false;   // the flow and the build-up: the steady trickle
     if (w.burst > 0) { w.bt -= dt; if (w.bt <= 0) { w.bt = 0.13; w.burst--; if (this.bugs() < MAXB - 2) this.addBug(false, false, undefined, { aim: false }); } return true; }
     return false;
   }
   private wvStep(dt: number, playing: boolean) {
     const w = this.wv; if (!w.on) return; if (playing) w.t += dt;
-    if (this.result && (this.wvBuzz || w.st === 'calm')) { this.wvBuzzStop(0.3); this.mu.calm(false); }
-    const rest = w.st === 'calm' || w.st === 'build';
+    if (this.result && (this.wvBuzz || w.mus)) { this.wvBuzzStop(0.3); this.mu.calm(false); w.mus = false; }
+    const rest = w.st === 'calm';
     if (rest && playing) {   // the clock stands still for the wiper, the curve, the puffers, the porcupine and the hail
       if (this.wp.phase === 'rest') this.wp.next += dt; if (this.sw.phase === 'rest') this.sw.next += dt; this.sy.spr.next += dt; this.porcNext += dt; this.puffNext += dt;
       if (this.hl.phase === 'calm' && !this.hl.fin) this.hl.t = Math.min(this.hl.t, Math.max(0, this.hl.gap - 0.6));
     }
     if (playing && !this.result) {
-      if (w.st === 'swarm' && w.i < 2 && this.got >= this.wvEnd(w.i)) { w.st = 'mop'; w.t = 0; if (LEVELS[this.lv].wiper && this.wp.phase === 'rest') this.wp.next = this.time + 0.3; }   // the wiper ends the swarm: it takes the rest of them with it
-      else if (w.st === 'mop' && (this.phase === 'hang' || this.phase === 'jump') && this.wp.phase === 'rest' && this.sw.phase === 'rest' && this.hl.dots.length === 0 && (this.bugs() === 0 || (w.t > WV_MOP && !LEVELS[this.lv].wiper))) this.wvCalm();
+      if (w.st === 'flow' && w.i < 3 && this.got >= this.wvEnd(w.i) - WV_HUGE[w.i]) { w.st = 'build'; w.t = 0; w.bz = true; this.wvBuzzGo(); if (w.mus) { w.mus = false; this.mu.calm(false); } }
+      else if (w.st === 'flow' && w.mus && w.t > 1.6) { w.mus = false; this.mu.calm(false); }
+      else if (w.st === 'swarm' && w.i < 2 && this.got >= this.wvEnd(w.i)) { w.st = 'mop'; w.t = 0; w.swept = false; }   // the wiper ends the swarm: it takes the rest of them with it
+      else if (w.st === 'mop') {
+        const wip = LEVELS[this.lv].wiper;
+        if (wip) { if (this.wp.phase === 'sweep') w.swept = true; else if (!w.swept) this.wp.next = Math.min(this.wp.next, this.time + 0.3); }   // the wiper ends the swarm: it takes the rest of them with it
+        if ((this.phase === 'hang' || this.phase === 'jump') && this.wp.phase === 'rest' && this.sw.phase === 'rest' && this.hl.dots.length === 0 && (this.bugs() === 0 || (wip ? w.swept : w.t > WV_MOP))) this.wvCalm();
+      }
       else if (w.st === 'calm') {
-        if (!w.said && w.t > 0.7) { w.said = true; const l = next('wv.line', WV_LINE); this.quipT = this.time; this.carSay(l[0], l[1], '', 3.2, true); }
-        if (w.t > WV_CALM) { w.i++; w.st = 'build'; w.t = 0; w.bz = true; this.wvBuzzGo(); }
+        if (!w.said && w.t > 0.3) { w.said = true; const l = next('wv.line', WV_LINE); this.quipT = this.time; this.carSay(l[0], l[1], '', 2.8, true); }
+        if (w.t > WV_CALM) { w.i++; w.st = 'flow'; w.t = 0; this.spawnT = 0.9; w.burst = 2; w.bt = 0; }   // two to grab straight away, then the trickle
       } else if (w.st === 'build') {
-        if (!w.bz) { w.bz = true; this.wvBuzzGo(WV_BUILD - w.t); }
-        if (WV_SAY[w.i] && w.t > 1.2 && w.t - dt <= 1.2) this.say(WV_SAY[w.i], 1.4);
+        if (WV_SAY[w.i] && w.t > 0.7 && w.t - dt <= 0.7) this.say(WV_SAY[w.i], 1.3);
         if (w.t > WV_BUILD) this.wvLand();
       }
     }
     // the sky: dark as it comes, a little dim while it lasts, sun in the calm
-    const dk = !playing || this.result ? 0 : w.st === 'build' ? Math.min(1, w.t / (WV_BUILD * 0.8)) : w.st === 'swarm' || w.st === 'mop' ? 0.28 : 0, sn = w.st === 'calm' ? Math.min(1, w.t / 1.1) * Math.max(0, Math.min(1, (WV_CALM - w.t) / 1.2 + 0.25)) : 0;
+    const dk = !playing || this.result ? 0 : w.st === 'build' ? 0.85 * Math.min(1, w.t / (WV_BUILD * 0.8)) : w.st === 'swarm' || w.st === 'mop' ? 0.25 : 0, sn = w.st === 'calm' ? 0.7 : 0;
     if (!playing && !this.result) { w.dark = 0; w.sun = 0; }
-    w.dark += (dk - w.dark) * Math.min(1, dt * (dk > w.dark ? 2.2 : 0.9)); w.sun += (sn - w.sun) * Math.min(1, dt * 2.5);
+    w.dark += (dk - w.dark) * Math.min(1, dt * (dk > w.dark ? 2.2 : 0.9)); w.sun += (sn - w.sun) * Math.min(1, dt * (sn > w.sun ? 4 : 0.7));   // the sun breaks through fast, then fades back into the flow
     this.wvDraw(dt, playing);
   }
   /** that swarm is gone: the sun, the music steps back, one line from the car, a bump on the bar */
   private wvCalm() {
     const w = this.wv; w.st = 'calm'; w.t = 0; w.said = false; this.goalText();
-    this.mu.calm(true); this.quipQ = null;
+    this.mu.calm(true); w.mus = true; this.quipQ = null;
     this.snd('sparkle', () => this.host.audio.magic(), { vol: 0.5 }); this.host.audio.tone('sine', 523, 523, 0.5, 0.05, 0.05); this.host.audio.tone('sine', 659, 659, 0.6, 0.05, 0.2); this.host.audio.tone('sine', 784, 784, 0.9, 0.05, 0.35);
     this.wvBar(w.i);
   }
   /** the swarm hits the glass */
   private wvLand() {
     const w = this.wv; w.st = 'swarm'; w.t = 0; w.burst = WV_BURST[w.i]; w.bt = 0; this.spawnT = 1.2;
-    this.mu.calm(false); this.wvBuzzStop(1.4, true); this.shake = Math.max(this.shake, 0.25); this.host.vibrate(60);
+    this.wvBuzzStop(1.4, true); this.shake = Math.max(this.shake, 0.25); this.host.vibrate(60);
     this.wvBar();
   }
   /** the buzz of a swarm coming up the road: a few saws a hair apart, swelling as it gets near */
