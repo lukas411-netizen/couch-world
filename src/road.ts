@@ -1072,7 +1072,7 @@ const CSS7 = `
 /* THE BIG GREEN GO (Luke 2026-12-13, after his nephews played): one word, there straight away, a tap anywhere does the same. Lines still play for whoever waits */
 #rd .over .t { display:none !important; }
 ${goCss('#rd .gobig', 'absolute')}
-#rd.go-up .hint { bottom:calc(min(38vw,160px) + 62px + env(safe-area-inset-bottom)); }
+#rd.go-up .hint { bottom:calc(min(40vw,172px) * 1.1 + 34px + env(safe-area-inset-bottom)); }
 /* with GO up, the stop's new things sit in one row of picture tiles over it (fewer words, Dad stays in view) */
 #rd.go-up .hint .nu, #rd.go-up .hint .goals { flex-direction:row; flex-wrap:wrap; justify-content:center; width:min(94vw,380px); gap:8px; }
 #rd.go-up .hint .nu small { flex-basis:100%; }
@@ -1080,7 +1080,7 @@ ${goCss('#rd .gobig', 'absolute')}
 #rd.go-up .hint .chip span { font-size:0; } #rd.go-up .hint .chip b { font-size:15px; margin:0; }
 #rd.go-up .hint .goals > div { flex:1 1 0; min-width:0; flex-direction:column; text-align:center; font-size:11px; padding:6px 4px; }
 #rd.go-up .over.lose { top:calc(150px + env(safe-area-inset-top)); }
-#rd.go-up .map { padding-bottom:calc(200px + env(safe-area-inset-bottom)); }
+#rd.go-up .map { padding-bottom:calc(214px + env(safe-area-inset-bottom)); }
 @media (max-height:740px) { #rd .over.lose { top:calc(150px + env(safe-area-inset-top)); padding-bottom:10px; } #rd .over.lose .rp { top:-118px; width:104px; margin-left:-52px; } #rd .over.lose .rp img { width:90px; height:90px; } #rd .over.lose .bigjar { display:none; } #rd .over.lose .ft { font-size:44px; } }
 `;
 function ensureCss() { if (document.getElementById('roadCss')) return; const st = document.createElement('style'); st.id = 'roadCss'; st.textContent = CSS + CSS2 + CSS3 + CSS5 + CSS6 + CSS7; document.head.appendChild(st); }
