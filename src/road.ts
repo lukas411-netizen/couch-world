@@ -51,9 +51,9 @@ const POP = 0.52;            // how long a pop keeps him off the glass
 // (the bug next to the one he lands on goes too) and a tap keeps him off the glass half a second longer. The cup never slips.
 /** the double wipe (Luke 2026-12-12: "I like the double wipe but maybe we start it in level 3"): from the Highway on the wiper goes up AND back,
  *  a double timed hop. Same warning and same sweep speed; it pauses this long between. ?wipe2 forces it on every stop for tests */
-// ?groove test (Luke 2026-12-13): glass hits tuned to the music's chord and nudged onto the beat. GLASS_F = each take's main
+// GROOVE (Luke 2026-12-13, test liked at 4:59 PM: "Yeah it's good", now the normal game; ?nogroove = off): glass hits tuned to the music's chord and nudged onto the beat. GLASS_F = each take's main
 // note in Hz (tools/sfx/glass.py GAME order) so it can be bent to the chord
-const GROOVE = /[?&]groove\b/.test(location.search), GLASS_F = { glass_big: [196, 262, 72, 330, 148], glass_mid: [180, 210, 310] };
+const GROOVE = !/[?&]nogroove\b/.test(location.search), GLASS_F = { glass_big: [196, 262, 72, 330, 148], glass_mid: [180, 210, 310] };
 const WIPE2_ALL = /[?&]wipe2\b/.test(location.search), WIPE2_GAP = 0.4;
 // ONE SKILL tests (Luke 2026-12-13, after the nephews' playtest: "something to grab onto, some skill you can hone").
 // ?skill=a BULLSEYE (flick strength, hit dead centre), ?skill=b CLIMB THE GLASS (bug to bug, up), ?skill=c WAVES (clear the glass before the wipe).
