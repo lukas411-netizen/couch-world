@@ -1539,11 +1539,11 @@ export class RoadTrip {
     const sc = (x: number, y: number) => ({ x: (x / this.gw + 1) / 2 * W, y: (1 - y / this.gh) / 2 * H });
     const c = sc(this.ax, this.ay), b = k ? sc(k.x, k.y) : { x: c.x + 120, y: c.y };
     let dx = b.x - c.x, dy = b.y - c.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
-    const len = Math.min(140, W * 0.34), hx = W / 2 - dx * len * 0.45, hy = H * 0.74 - dy * len * 0.3;
+    const len = Math.min(140, W * 0.34), hx = W / 2, hy = H * 0.88;   // the thumb's base, lower middle
     const set = (n: string, v: string) => L0.style.setProperty(n, v);
     set('--sx', `${(c.x + b.x) / 2}px`); set('--sy', `${(c.y + b.y) / 2}px`); set('--bx', `${b.x}px`); set('--by', `${b.y}px`);
     set('--hx', `${hx}px`); set('--hy', `${hy}px`); set('--dx', `${dx * len}px`); set('--dy', `${dy * len}px`); set('--len', `${len}px`);
-    set('--ang', `${Math.atan2(dy, dx) * 180 / Math.PI}deg`); set('--tilt', `${THREE.MathUtils.clamp(-dx * 14, -16, 16)}deg`);
+    set('--fx', dx < -0.2 ? '-1' : '1');   // the thumb flicks toward the bug's side
   }
   /** they flicked: off he goes at the bug, and the game starts for real */
   private lessonEnd(flicked: boolean) {

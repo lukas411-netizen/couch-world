@@ -11,14 +11,15 @@ const P = 'plunge/ui/howto/';
 
 /** wiper, hail, curve sign, pothole: little moving icons for the WATCH OUT card */
 const HZ = [
-  ['wiper', '<svg viewBox="0 0 60 60"><g class="hz-w"><path d="M10 50 A 36 36 0 0 1 50 10" fill="none" stroke="#1d1a14" stroke-width="7" stroke-linecap="round"/></g><circle cx="10" cy="50" r="6" fill="#555"/></svg>'],
+  ['wiper', '<svg viewBox="0 0 60 60"><g class="hz-w"><path d="M10 50 L44 16" stroke="#555" stroke-width="3.5" stroke-linecap="round"/><path d="M22 44 L54 12" stroke="#1d1a14" stroke-width="6.5" stroke-linecap="round"/><path d="M38 28 L44 16" stroke="#555" stroke-width="3"/></g><circle cx="10" cy="50" r="6" fill="#555"/></svg>'],
   ['hail', '<svg viewBox="0 0 60 60"><g class="hz-h"><circle cx="18" cy="18" r="8" fill="#fff" stroke="#7a99aa" stroke-width="3"/><circle cx="40" cy="28" r="10" fill="#fff" stroke="#7a99aa" stroke-width="3"/><circle cx="20" cy="42" r="6" fill="#fff" stroke="#7a99aa" stroke-width="3"/></g></svg>'],
   ['curve', '<svg viewBox="0 0 60 60"><g class="hz-c"><rect x="12" y="12" width="36" height="36" rx="5" transform="rotate(45 30 30)" fill="#ff8a1f" stroke="#1d1a14" stroke-width="4"/><path d="M24 41 L24 31 Q24 23 32 23 L36 23" fill="none" stroke="#1d1a14" stroke-width="5"/><path d="M34 16 L42 23 L34 30 Z" fill="#1d1a14"/></g></svg>'],
   ['pothole', '<svg viewBox="0 0 60 60"><g class="hz-p"><ellipse cx="30" cy="36" rx="24" ry="12" fill="#3a3530"/><ellipse cx="30" cy="38" rx="18" ry="8" fill="#14110e"/><path d="M6 32 L2 26 M54 32 L58 24 M30 24 L28 16" stroke="#3a3530" stroke-width="3"/></g></svg>'],
 ];
 
+const TH = `<span class="th"><svg viewBox="-140 -140 280 280"><path d="M-62.5 -108.3 A125 125 0 0 1 62.5 -108.3"/></svg><img src="${P}thumbonly.webp" alt=""><img src="${P}thumbonly.webp" alt=""></span>`;
 const PHOTOS = [
-  { w: 'flick it!', r: -4, art: `<div class="ha-scene"><img src="${P}scene.webp" alt=""><i class="ha-trail"></i><span class="ha-hand"><img src="${P}thumb.webp" alt=""></span></div>` },
+  { w: 'flick it!', r: -4, art: `<div class="ha-scene"><img src="${P}scene.webp" alt="">${TH}</div>` },
   { w: 'squish!', r: 3, art: `<div class="ha-sq"><img class="b" src="${P}bug.webp" alt=""><img class="s" src="${P}splat.webp" alt=""></div>` },
   { w: 'keep the belly', r: 2, art: `<div class="ha-bel"><i style="background-image:url(plunge/belly/gold.webp)"></i><i style="background-image:url(plunge/belly/zap.webp)"></i></div>` },
   { w: 'watch out', r: -3, art: `<div class="ha-hz">${HZ.map(([k, s]) => `<span class="${k}">${s}</span>`).join('')}</div>` },
@@ -36,15 +37,9 @@ export const HOWTO_CSS = `
 #rd .lsn .wd { position:absolute; left:0; right:0; top:17%; text-align:center; font:400 min(64px,16vw)/1 var(--slab); color:#c4f23e; -webkit-text-stroke:10px #173f05; paint-order:stroke fill; filter:drop-shadow(0 5px 0 #173f05) drop-shadow(0 12px 12px rgba(0,0,0,.35)); transform:rotate(-3deg); }
 #rd .lsn .wd em { display:inline-block; font-style:normal; animation:gLet .55s cubic-bezier(.3,1.6,.5,1) calc(.1s + var(--j) * 60ms) backwards, lsnWave 2.4s ease-in-out calc(.8s + var(--j) * 90ms) infinite; }
 @keyframes lsnWave { 0%,70%,100% { transform:translateY(0) scale(1); } 80% { transform:translateY(-8px) scale(1.08,.94); } 90% { transform:translateY(0) scale(.96,1.05); } }
-#rd .lsn .hd { position:absolute; left:var(--hx); top:var(--hy); width:0; height:0; }
-#rd .lsn .hd .tr { position:absolute; left:0; top:-8px; height:16px; width:var(--len); border-radius:8px; transform-origin:8px 8px; transform:rotate(var(--ang)) scaleX(0); background:linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.95)); animation:lsnTr 1.8s ease-in infinite; }
-#rd .lsn .hd .tp { position:absolute; left:-22px; top:-22px; width:44px; height:44px; border-radius:50%; border:4px solid #fff; opacity:0; animation:lsnTap 1.8s ease-out infinite; }
-#rd .lsn .hd .hn { position:absolute; left:0; top:0; width:min(56vw,250px); animation:lsnHand 1.8s cubic-bezier(.45,0,.3,1) infinite; filter:drop-shadow(0 14px 14px rgba(0,0,0,.45)); }
-#rd .lsn .hd .hn img { display:block; width:100%; margin:-8% 0 0 -12%; transform:rotate(var(--tilt)); transform-origin:12% 8%; }
-@keyframes lsnHand { 0% { transform:translate(30px,60px) rotate(6deg); opacity:0; } 14% { transform:translate(0,0) scale(1); opacity:1; } 24% { transform:translate(0,0) scale(.97); } 46% { transform:translate(var(--dx),var(--dy)) scale(.97); opacity:1; } 62% { transform:translate(calc(var(--dx) * 1.15),calc(var(--dy) * 1.15 - 18px)) scale(1.06); opacity:1; } 78%,100% { transform:translate(calc(var(--dx) * 1.15),calc(var(--dy) * 1.15 - 30px)) scale(1.08); opacity:0; } }
-@keyframes lsnTr { 0%,24% { transform:rotate(var(--ang)) scaleX(0); opacity:1; } 46% { transform:rotate(var(--ang)) scaleX(1); opacity:1; } 72%,100% { transform:rotate(var(--ang)) scaleX(1); opacity:0; } }
-@keyframes lsnTap { 0%,14% { transform:scale(.4); opacity:0; } 20% { transform:scale(.8); opacity:.9; } 40%,100% { transform:scale(1.5); opacity:0; } }
-#rd .lsn.nope .hd .hn { animation:lsnNope .4s ease-in-out, lsnHand 1.8s cubic-bezier(.45,0,.3,1) .4s infinite; }
+#rd .lsn .hd { position:absolute; left:var(--hx); top:var(--hy); width:0; height:0; transform:scaleX(var(--fx,1)); --tw:min(26vw,112px); }
+#rd .lsn.nope .hd .th { animation:lsnNope .4s ease-in-out; }
+@keyframes lsnNope { 0%,100% { transform:translate(0,0); } 25% { transform:translate(-12px,0) rotate(-8deg); } 75% { transform:translate(12px,0) rotate(8deg); } }
 @keyframes lsnNope { 0%,100% { transform:translate(0,0); opacity:1; } 25% { transform:translate(-14px,0) rotate(-6deg); } 75% { transform:translate(14px,0) rotate(6deg); } }
 
 /* ---- the "?" on the stop card */
@@ -76,12 +71,17 @@ export const HOWTO_CSS = `
 #rd .hto .man::after { content:''; position:absolute; left:18px; bottom:10px; width:70px; height:70px; border-radius:50%; border:6px solid rgba(120,80,40,.16); box-shadow:inset 0 0 0 2px rgba(120,80,40,.08); transform:scaleY(.9) rotate(20deg); pointer-events:none; }   /* Dad's coffee ring */
 #rd .hto .sig { margin:12px 10px 0 0; text-align:right; font:400 min(16px,4vw)/1 'Permanent Marker',cursive; color:#3a5ea8; transform:rotate(-3deg); }
 /* card 1: the hand flicks across a real moment of the game */
-#rd .ha-scene img { width:100%; height:100%; object-fit:cover; }
-#rd .ha-scene .ha-hand { position:absolute; left:40%; top:66%; width:48%; animation:haHand 1.8s cubic-bezier(.45,0,.3,1) infinite; filter:drop-shadow(0 8px 8px rgba(0,0,0,.4)); }
-#rd .ha-scene .ha-hand img { display:block; width:100%; height:auto; margin:-8% 0 0 -12%; transform-origin:12% 8%; }
-#rd .ha-scene .ha-trail { position:absolute; left:40%; top:66%; width:26%; height:10px; margin-top:-5px; border-radius:6px; transform-origin:0 50%; transform:rotate(-24deg) scaleX(0); background:linear-gradient(90deg, rgba(255,255,255,0), #fff); animation:haTr 1.8s ease-in infinite; }
-@keyframes haHand { 0% { transform:translate(10%,30%) rotate(8deg); opacity:0; } 14% { transform:translate(0,0) rotate(0); opacity:1; } 24% { transform:translate(0,0) scale(.98); } 48% { transform:translate(28%,-26%) rotate(-10deg) scale(.98); opacity:1; } 64% { transform:translate(32%,-30%) rotate(-12deg) scale(1.03); opacity:1; } 80%,100% { transform:translate(40%,0) rotate(-4deg); opacity:0; } }
-@keyframes haTr { 0%,24% { transform:rotate(-24deg) scaleX(0); opacity:1; } 48% { transform:rotate(-24deg) scaleX(1); opacity:1; } 72%,100% { transform:rotate(-24deg) scaleX(1); opacity:0; } }
+#rd .ha-scene > img { width:100%; height:100%; object-fit:cover; }
+#rd .ha-scene .th { position:absolute; left:50%; top:100%; --tw:min(15vw,62px); }
+/* THE THUMB (Luke 2026-12-13: "just the thumb flicking ... a more accurate representation of how it's actually done"): only the
+   thumb, coming up from below, pivots at its base and flicks; a white swoosh follows the tip. Mirrored (--fx) for a left flick */
+.th { position:absolute; width:0; height:0; }
+.th img { position:absolute; left:calc(var(--tw) * -.55); bottom:0; width:var(--tw); transform-origin:55% 100%; animation:thFlick 1.8s cubic-bezier(.5,0,.3,1) infinite; filter:drop-shadow(0 10px 10px rgba(0,0,0,.35)); }
+.th img + img { opacity:.28; animation-delay:.045s; filter:blur(1px); }
+.th svg { position:absolute; left:calc(var(--tw) * -1.4); top:calc(var(--tw) * -1.4); width:calc(var(--tw) * 2.8); height:calc(var(--tw) * 2.8); overflow:visible; pointer-events:none; }
+.th svg path { fill:none; stroke:#fff; stroke-width:9; stroke-linecap:round; stroke-dasharray:140 140; animation:thArc 1.8s cubic-bezier(.5,0,.3,1) infinite; filter:drop-shadow(0 0 4px rgba(255,255,255,.8)); }
+@keyframes thFlick { 0% { transform:translateY(30%) rotate(-30deg); opacity:0; } 14% { transform:translateY(0) rotate(-30deg); opacity:1; } 24% { transform:rotate(-30deg) scale(.96); } 44% { transform:rotate(30deg) scale(.97); opacity:1; } 58% { transform:translateY(-3%) rotate(34deg); opacity:1; } 76%,100% { transform:translateY(6%) rotate(34deg); opacity:0; } }
+@keyframes thArc { 0%,24% { stroke-dashoffset:140; opacity:1; } 44% { stroke-dashoffset:0; opacity:1; } 70%,100% { stroke-dashoffset:0; opacity:0; } }
 /* card 2: bug, then SQUISH */
 #rd .ha-sq { position:absolute; inset:0; background:#cfe4f7; }
 #rd .ha-sq img { position:absolute; left:50%; top:50%; width:auto; height:100%; transform:translate(-50%,-50%); }
@@ -108,7 +108,7 @@ export const HOWTO_CSS = `
 @keyframes hzP { 0%,60%,100% { transform:scale(1); } 70% { transform:scale(1.12,.85); } 80% { transform:scale(.94,1.08); } }
 `;
 
-export const LESSON_HTML = `<div class="lsn"><div class="dim"></div><div class="ring"></div><div class="ring"></div><div class="wd">${[...'FLICK!'].map((c, j) => `<em style="--j:${j}">${c}</em>`).join('')}</div><div class="hd"><i class="tr"></i><i class="tp"></i><span class="hn"><img src="${P}thumb.webp" alt=""></span></div></div>`;
+export const LESSON_HTML = `<div class="lsn"><div class="dim"></div><div class="ring"></div><div class="ring"></div><div class="wd">${[...'FLICK!'].map((c, j) => `<em style="--j:${j}">${c}</em>`).join('')}</div><div class="hd">${TH}</div></div>`;
 export const HOWTO_HTML = `<button class="htq" aria-label="How to play">?</button><div class="hto" role="dialog" aria-label="How to play"><button class="skip">SKIP</button><div class="man"><h3>OWNER’S MANUAL</h3><div class="s">ROAD TRIP · KEEP IN GLOVEBOX</div><div class="ps">${PHOTOS.map((c, i) => `<div class="pol" style="--r:${c.r}deg;--i:${i}"><i class="tape"></i><div class="art">${c.art}</div><p>${c.w}</p></div>`).join('')}</div><div class="sig">— Dad</div></div></div>`;
 
 /** the manual: a tap anywhere or SKIP closes it; the big GO sits on top and starts */
