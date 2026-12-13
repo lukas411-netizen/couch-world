@@ -2991,6 +2991,10 @@ export class RoadTrip {
       const dist = (px: number, py: number) => { const t = THREE.MathUtils.clamp((px - p.x) * bx + (py - p.y) * by, 0, w.len); return Math.hypot(px - p.x - bx * t, py - p.y - by * t); };
       // it clears the glass: anything it reaches is thrown off sideways
       for (const k of this.things) if ((k.kind === 'wide' || (k.kind === 'tox' && this.live(k))) && !k.fling && dist(k.x, k.y) < 0.8) { k.fling = (w.dir > 0 ? -1 : 1) * 16; }
+      if (this.wv.on) for (const k of this.things) if (k.kind === 'small' && this.live(k) && !k.gold && k.boss === undefined && !k.fling && dist(k.x, k.y) < 1.05) {   // ?waves (Luke 2026-12-13): the wiper does what a wiper does, every bug it reaches goes
+        k.fling = (w.dir > 0 ? -1 : 1) * (15 + Math.random() * 5); k.off = true; this.guts(k.x, k.y, k.col ?? GOO[0], 8); if (k.body) this.feel(k, 'gasp', 1, p.x, p.y);
+        this.snd('wiper_squash', () => this.host.audio.rubberSqueak(0.55), { pan: this.panX(k.x), vol: 0.7 });
+      }
       for (const k of this.things) if (k.body && k.kind === 'small' && this.live(k) && dist(k.x, k.y) < 0.95 && this.time - (k.wsw ?? -9) > 1) { k.wsw = this.time; k.flat = 0.5; this.snd('wiper_squash', () => this.host.audio.rubberSqueak(0.55), { pan: this.panX(k.x) }); }
       if (this.phase === 'hang' && this.t > 0.03) { const sx = Math.sin(this.th), cy = Math.cos(this.th); if (dist(this.ax, this.ay) < 0.42 || dist(this.ax + sx * L * 0.6, this.ay - cy * L * 0.6) < 0.4) { this.wipe(w.dir > 0 ? -1 : 1); } }
       if (u >= 1 && (WIPE2_ALL || LEVELS[this.lv].wipe2) && !w.back) { w.back = true; w.phase = 'warn'; w.t = 1.4 - WIPE2_GAP; w.dir = -w.dir; }   // the double wipe test: it comes straight back
@@ -3444,7 +3448,7 @@ export class RoadTrip {
    *  after something happens, only once things are calm enough to read it, never in a rush. Returns true when it is said now */
   private beat(key: string, chance = 1): boolean {
     const l = QUIP[key]; if (!l || Math.random() > chance || this.result) return false;
-    if (this.time - this.quipT < 10 || this.quipN >= 4 || (this.wv.on && this.wv.st === 'calm')) return false;   // a few a stop, so each one lands
+    if (this.time - this.quipT < 10 || this.quipN >= 4 || (this.wv.on && (this.wv.st === 'calm' || this.wv.st === 'mop'))) return false;   // a few a stop, so each one lands
     const t = next('q.' + key, l);
     if (this.calm()) { this.sayNow(t); return true; }
     if (!this.quipQ) this.quipQ = { k: key, t, until: this.time + 2.5 };   // it waits a moment for a calm spot, then it is gone
@@ -3598,8 +3602,8 @@ export class RoadTrip {
       if (this.hl.phase === 'calm' && !this.hl.fin) this.hl.t = Math.min(this.hl.t, Math.max(0, this.hl.gap - 0.6));
     }
     if (playing && !this.result) {
-      if (w.st === 'swarm' && w.i < 2 && this.got >= this.wvEnd(w.i)) { w.st = 'mop'; w.t = 0; }
-      else if (w.st === 'mop' && (this.phase === 'hang' || this.phase === 'jump') && this.wp.phase === 'rest' && this.sw.phase === 'rest' && this.hl.dots.length === 0 && (this.bugs() === 0 || w.t > WV_MOP)) this.wvCalm();
+      if (w.st === 'swarm' && w.i < 2 && this.got >= this.wvEnd(w.i)) { w.st = 'mop'; w.t = 0; if (LEVELS[this.lv].wiper && this.wp.phase === 'rest') this.wp.next = this.time + 0.3; }   // the wiper ends the swarm: it takes the rest of them with it
+      else if (w.st === 'mop' && (this.phase === 'hang' || this.phase === 'jump') && this.wp.phase === 'rest' && this.sw.phase === 'rest' && this.hl.dots.length === 0 && (this.bugs() === 0 || (w.t > WV_MOP && !LEVELS[this.lv].wiper))) this.wvCalm();
       else if (w.st === 'calm') {
         if (!w.said && w.t > 0.7) { w.said = true; const l = next('wv.line', WV_LINE); this.quipT = this.time; this.carSay(l[0], l[1], '', 3.2, true); }
         if (w.t > WV_CALM) { w.i++; w.st = 'build'; w.t = 0; w.bz = true; this.wvBuzzGo(); }

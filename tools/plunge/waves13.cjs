@@ -16,6 +16,11 @@ const TAG = process.env.TAG || 'w', LV = +(process.env.LV || 1);
   await page.clock.runFor(700); await shot('1-start-build');
   await page.clock.runFor(1500); await shot('2-landed');
   await page.clock.runFor(3000); await shot('3-swarm');
+  if (process.env.SCENE === 'wiper') {   // the wiper ends the swarm and takes the bugs with it
+    await P(() => { const p = window.__phone.p; p.got = p.wvEnd(0); });
+    for (const t of [1300, 300, 250, 250, 900]) { await page.clock.runFor(t); await shot('wipe-' + t + '-' + Date.now() % 1000); }
+    await page.clock.runFor(1500); await shot('wipe-calm'); console.log(errors.slice(0, 8).join('\n') || 'no errors'); await browser.close(); return;
+  }
   // finish swarm 1: count it done and clear the glass
   await P(() => { const p = window.__phone.p; p.got = p.wvEnd(0); for (const k of p.things) if (k.kind === 'small') k.pop = 0; }); await safe();
   await page.clock.runFor(1400); await shot('4-calm');
