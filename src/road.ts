@@ -103,20 +103,6 @@ const LINES = [
 const WIDE = 4, SMALL = 5;
 const BUGS = ['fly', 'lady', 'moth', 'beetle', 'mosq'];
 function pic(n: string) { const t = new THREE.TextureLoader().load(`plunge/${n}.png`); t.colorSpace = THREE.SRGBColorSpace; return t; }
-/** the x-ray: a dark blue bug shape with a white skeleton in it (skull and sockets, spine, ribs, six legs of bones), for the zap */
-function skelTex() { return canvasTex(256, 256, (g) => {
-  g.clearRect(0, 0, 256, 256);
-  const gr = g.createRadialGradient(128, 138, 20, 128, 138, 112); gr.addColorStop(0, 'rgba(30,70,140,.95)'); gr.addColorStop(0.8, 'rgba(14,30,70,.9)'); gr.addColorStop(1, 'rgba(14,30,70,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(128, 140, 92, 104, 0, 0, 7); g.fill();
-  g.shadowColor = '#bff4ff'; g.shadowBlur = 10; g.strokeStyle = '#f4fdff'; g.fillStyle = '#f4fdff'; g.lineCap = 'round'; g.lineJoin = 'round';
-  const bone = (x0: number, y0: number, x1: number, y1: number, w: number) => { g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); for (const [x, y] of [[x0, y0], [x1, y1]]) { g.beginPath(); g.arc(x, y, w * 0.85, 0, 7); g.fill(); } };
-  for (const sd of [-1, 1]) for (const [y, a] of [[118, -0.5], [146, 0], [174, 0.5]] as [number, number][]) { const x0 = 128 + sd * 26, kx = 128 + sd * 64, ky = y - 16 + a * 22, fx = 128 + sd * 84, fy = y + 34 + a * 30; bone(x0, y, kx, ky, 7); bone(kx, ky, fx, fy, 6); }   // legs
-  for (let i = 0; i < 7; i++) { g.beginPath(); g.ellipse(128, 104 + i * 15, 9, 6, 0, 0, 7); g.fill(); }   // spine
-  g.lineWidth = 6; for (let i = 0; i < 4; i++) { const y = 118 + i * 16, w = 36 - i * 4; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(128, y); g.quadraticCurveTo(128 + sd * w, y - 8, 128 + sd * (w - 4), y + 12); g.stroke(); } }   // ribs
-  g.beginPath(); g.ellipse(128, 70, 34, 30, 0, 0, 7); g.fill(); g.fillRect(110, 86, 36, 14);   // skull
-  g.shadowBlur = 0; g.fillStyle = '#0e1e46'; for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(128 + sd * 14, 68, 9, 11, 0, 0, 7); g.fill(); } g.beginPath(); g.moveTo(128, 80); g.lineTo(123, 88); g.lineTo(133, 88); g.fill();
-  g.fillRect(116, 92, 24, 3); for (let i = 0; i < 4; i++) g.fillRect(118 + i * 6, 88, 2, 9);   // teeth
-  g.strokeStyle = '#f4fdff'; g.lineWidth = 4; g.shadowBlur = 8; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(128 + sd * 16, 44); g.quadraticCurveTo(128 + sd * 30, 18, 128 + sd * 46, 14); g.stroke(); }   // antennae
-}); }
 function webTex() { return canvasTex(256, 256, (g) => { g.clearRect(0, 0, 256, 256); g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 4; for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + Math.cos(a) * 124, 128 + Math.sin(a) * 124); g.stroke(); } for (let r = 26; r < 126; r += 22) { g.beginPath(); for (let i = 0; i <= 10; i++) { const a = i / 10 * 6.283, a2 = (i - 0.5) / 10 * 6.283; if (!i) g.moveTo(128 + r, 128); else g.quadraticCurveTo(128 + Math.cos(a2) * r * 0.86, 128 + Math.sin(a2) * r * 0.86, 128 + Math.cos(a) * r, 128 + Math.sin(a) * r); } g.stroke(); } }); }
 /** the family in the car, and what Dad says back through the glass */
 const CHAT: [string, string, string][] = [
@@ -2344,13 +2330,12 @@ export class RoadTrip {
   private zapOff() { this.zapT = 0; this.el.classList.remove('zap'); this.ui.zap.classList.remove('on', 'end'); this.ui.zpb.classList.remove('on', 'end'); }
   /** the button (Luke 2026-12-13): every bug on the glass gets a bolt at the same moment, one huge thunderclap, the world freezes in the shock
    *  while they flash between lit up and x-ray skeletons (the cartoon electrocution), then they all go off like stars together */
-  private zs: { t: number; ks: Thing[]; xr: THREE.Mesh[]; bt: number; on: boolean } | null = null; private zapN = 0; private skelT: THREE.Texture | null = null;
+  private zs: { t: number; ks: Thing[]; xr: THREE.Mesh[]; bt: number; on: boolean } | null = null; private zapN = 0;
   zapFire() {
     if (this.zapT <= 0 || this.result || !this.active || this.onMap || this.pwr || this.zs) return;
     this.zapT = 0; this.ui.zap.classList.remove('on', 'end'); this.ui.zpb.classList.remove('on', 'end');
     const ks = this.things.filter((k) => k.kind === 'small' && this.live(k) && !this.bq.some((q) => q.k === k) && !this.pq.some((q) => q.k === k));
-    this.skelT ??= skelTex();
-    const xr = ks.map((k) => { const sc = (k.boss !== undefined ? 2.1 : 1) * (k.sc ?? 1), m = new THREE.Mesh(new THREE.PlaneGeometry(2.3 * sc, 2.3 * sc), new THREE.MeshBasicMaterial({ map: this.skelT, transparent: true, depthWrite: false, depthTest: false, toneMapped: false })); m.position.set(k.x, k.y, GZ + 0.5); m.renderOrder = 7; m.visible = false; this.layer.add(m); return m; });
+    const xr: THREE.Mesh[] = [];   // skeleton flash dropped (Luke 12:36 PM PT: "they're all the same, we just need gooey splats")
     this.zs = { t: 0, ks, xr, bt: 0, on: false };
     this.el.classList.add('zap'); this.mu.muffle(true);
     this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on');
@@ -2370,8 +2355,7 @@ export class RoadTrip {
     const z = this.zs!, SHOCK = 0.75; z.t += dt; z.bt -= dt;
     if (z.bt <= 0) { z.bt = 0.07; this.zapBolts(); }
     this.fx.step(dt * 0.6);
-    const on = Math.floor(z.t / 0.06) % 2 === 1; if (on !== z.on) { z.on = on; z.ks.forEach((k, i) => { k.m.visible = !on; z.xr[i].visible = on; }); }   // flash: lit, skeleton, lit, skeleton
-    z.ks.forEach((k, i) => { if (!on) { k.m.position.x = k.x + (Math.random() - 0.5) * 0.12; } z.xr[i].position.set(k.x + (Math.random() - 0.5) * 0.08, k.y + (Math.random() - 0.5) * 0.08, GZ + 0.5); });
+    z.ks.forEach((k) => { k.m.position.x = k.x + (Math.random() - 0.5) * 0.14; k.m.position.y = k.y + (Math.random() - 0.5) * 0.1; });   // they buzz in the current
     this.shake = Math.max(this.shake, 0.35);
     if (z.t < SHOCK) return;
     // ...and they all go off together
@@ -2381,10 +2365,10 @@ export class RoadTrip {
     this.el.classList.remove('bam'); void this.el.offsetWidth; this.el.classList.add('bam'); this.shake = 1.3; this.camPunch = 3;
     this.zapN = 0;
     for (const k of z.ks) {
-      k.m.visible = true; k.m.position.x = k.x; if (!this.live(k)) continue;
+      k.m.position.x = k.x; k.m.position.y = k.y; if (!this.live(k)) continue;
       const col = k.col ?? (k.sp ? SPGOO[k.sp] : GOO[k.ci ?? 0]), boss = k.boss !== undefined;
-      this.fx.star(k.x, k.y, col, boss ? 0.8 : 1); if (!boss) k.m.visible = false;
-      this.zapN++; this.blastHit(k, false, true, true);
+      this.fx.arcs(k.x, k.y, 0.9, 2);
+      this.zapN++; this.blastHit(k, false, true); if (!boss && k.pop !== undefined) { this.leaveSplat(k.x, k.y, col); }   // they all go splat
     }
     this.fx.step(0.02); this.hitStop = 0.1;
     this.snd('zap', undefined, { vol: 0.9, rate: 0.9 }); this.host.vibrate(120);
