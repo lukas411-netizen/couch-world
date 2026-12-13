@@ -10,11 +10,22 @@ const TOP = 'M100 20 C152 20 182 50 182 92 C182 132 150 156 100 156 C50 156 18 1
 // the play triangle pressed into the goo (Luke 2026-12-13: "letters go, a classic play icon embossed into the button"). Luke picked the raised cream one; ?goi=in = pressed into the goo, ?goi=word = the old GO
 const GOI = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('goi') : null;
 const TRI = (dx: number, dy: number, fill: string, extra = '') => `<path d="M86 62 L86 118 L132 90 Z" transform="translate(${dx} ${dy})" fill="${fill}" stroke="${fill}" stroke-width="14" stroke-linejoin="round"${extra}/>`;
-const PLAY = GOI === 'word' ? `<g class="cb-w" font-family="'Alfa Slab One','Londrina Solid',Georgia,serif" font-size="68" text-anchor="middle" letter-spacing="1">
+// ONE ICON PER ACTION (Luke 2026-12-13): play = first try at a stop, redo = try again / replay a stop you've made, next = on to
+// the next stop. Same raised cream style as the approved play triangle. The button's data-ic picks which one shows (goIcon)
+export type GoIcon = 'play' | 'redo' | 'next';
+const RAISE = (d: string, stroke = false) => stroke
+  ? `<path d="${d}" transform="translate(0 6)" fill="none" stroke="#173f05" stroke-width="25" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#173f05" stroke-width="25" stroke-linecap="round"/>`
+  : `<path d="${d}" transform="translate(0 6)" fill="#173f05" stroke="#173f05" stroke-width="22" stroke-linejoin="round"/><path d="${d}" fill="#173f05" stroke="#173f05" stroke-width="22" stroke-linejoin="round"/>`;
+const ARC = 'M19.9 -16.7 A26 26 0 1 1 -4.5 -25.6', HEAD = 'M8 -27.8 L-2.6 -14.8 L-6.4 -36.4 Z', FF = 'M-30 -22 L-30 22 L-2 0 Z M-2 -22 L-2 22 L26 0 Z';
+const REDO = `<g class="cb-w cb-i" data-i="redo"><g transform="translate(100 90) scale(1.2 1.1)">${RAISE(ARC, true)}${RAISE(HEAD)}<path d="${ARC}" fill="none" stroke="#fffbea" stroke-width="12" stroke-linecap="round"/><path d="${HEAD}" fill="#fffbea" stroke="#fffbea" stroke-width="11" stroke-linejoin="round"/><path d="M-25 -6 A26 26 0 0 1 -14 -21" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".9"/></g></g>`;
+const NEXT = `<g class="cb-w cb-i" data-i="next"><g transform="translate(102 90) scale(1.2 1.1)">${RAISE(FF)}<path d="${FF}" fill="#fffbea" stroke="#fffbea" stroke-width="11" stroke-linejoin="round"/><path d="M-32 -17 L-32 2" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".9"/></g></g>`;
+export function goIcon(btn: HTMLElement, k: GoIcon) { btn.dataset.ic = k; btn.setAttribute('aria-label', k === 'redo' ? 'Try again' : k === 'next' ? 'Next stop' : 'Go'); }
+const PLAY0 = GOI === 'word' ? `<g class="cb-w" font-family="'Alfa Slab One','Londrina Solid',Georgia,serif" font-size="68" text-anchor="middle" letter-spacing="1">
   <text x="100" y="114" fill="#173f05" stroke="#173f05" stroke-width="11" stroke-linejoin="round">GO</text>
   <text x="100" y="108" fill="#fffbea" stroke="#173f05" stroke-width="10" stroke-linejoin="round" paint-order="stroke">GO</text>
  </g>` : GOI !== 'in' ? `<g class="cb-w">${TRI(0, 6, '#173f05')}<path d="M86 62 L86 118 L132 90 Z" fill="#fffbea" stroke="#173f05" stroke-width="22" stroke-linejoin="round" paint-order="stroke"/><path d="M86 62 L86 118 L132 90 Z" fill="#fffbea" stroke="#fffbea" stroke-width="12" stroke-linejoin="round"/><path d="M84 66 L84 92" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".9"/></g>`
   : `<g class="cb-w">${TRI(2.5, 4, '#efffa8', ' opacity=".9"')}${TRI(-2, -3.5, '#173f05', ' opacity=".9"')}${TRI(0, 0, 'url(#cbPl)')}<path d="M86 62 L86 118 L132 90 Z" fill="url(#cbPs)" stroke="url(#cbPs)" stroke-width="14" stroke-linejoin="round"/></g>`;
+const PLAY = PLAY0 + REDO + NEXT;
 const GOO = `<svg class="cb" viewBox="0 0 200 200" aria-hidden="true"><defs>
 <radialGradient id="cbT" cx="46%" cy="44%" r="66%"><stop offset="0" stop-color="#eaff8a"/><stop offset=".3" stop-color="#c4f23e"/><stop offset=".68" stop-color="#86d21c"/><stop offset=".9" stop-color="#4f9e10"/><stop offset="1" stop-color="#3a840c"/></radialGradient>
 <linearGradient id="cbSd" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2c6e08"/><stop offset=".3" stop-color="#58aa14"/><stop offset=".55" stop-color="#7cc61c"/><stop offset="1" stop-color="#2a6a08"/></linearGradient>
@@ -54,6 +65,9 @@ export function goCss(sel: string, pos: string) {
   display:flex; align-items:center; justify-content:center; -webkit-tap-highlight-color:transparent; touch-action:manipulation;
   opacity:0; transform:scale(.3); pointer-events:none; transition:opacity .18s; }
 ${sel}.on { opacity:1; transform:scale(1); pointer-events:auto; animation:cbIn .55s cubic-bezier(.3,1.4,.5,1); }
+${sel} .cb-i { display:none; }
+${sel}[data-ic="redo"] .cb-w:not(.cb-i), ${sel}[data-ic="next"] .cb-w:not(.cb-i) { display:none; }
+${sel}[data-ic="redo"] .cb-i[data-i="redo"], ${sel}[data-ic="next"] .cb-i[data-i="next"] { display:inline; }
 ${sel} .cb { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
 ${sel}.on .cb { animation:cbBoing 1.8s ease-in-out .6s infinite; transform-origin:50% 90%; }
 ${sel} .cb-hov { transform-origin:100px 172px; animation:cbHov 2.2s ease-in-out infinite; }
