@@ -394,6 +394,8 @@ const WORLDS: World[] = [
   { sky: [[0, '#12181e'], [0.3, '#313e48'], [0.44, '#5a675e'], [0.5, '#98a26e']], gnd: 0x3c4a3a, fog: [0x7c8870, 45, 200], hemi: [0xeef3f6, 0x6a7262, 1.45], key: [0xf6f8ff, 1.6], road: 0x8f96a0 },   // the storm (Luke 2026-12-13: the bugs this side of the glass stay in good light; the world behind has its own, from the art)
   { sky: [[0, '#14100c'], [0.5, '#1a140e']], gnd: 0x2a2218, fog: [0x1a140e, 30, 330], hemi: [0xffd2a0, 0x40301e, 0.9], key: [0xffc890, 0.9], road: 0x8a7c66 },   // the tunnel: sodium lamps (the dark itself is a screen over the glass, see darkDraw)
 ];
+/** the light on the glass: bright and white everywhere, so the bugs pop against any world */
+const BUG_LIGHT = { hemi: [0xfff0dc, 0x6a5440, 1.6] as [number, number, number], key: [0xfff4e4, 2.0] as [number, number] };
 const TUN_W = 4;   // the tunnel's world
 const TUN_N = 12, TUN_GAP = 48, TUN_AT = -2;   // roof lamps a side, how far apart, where one going over lights the glass
 const DK_W = [0.42, 0.16];   // how bright the tunnel behind the glass is: lamps on, the blackout
@@ -2671,7 +2673,7 @@ export class RoadTrip {
     this.bg.background = art ? (this.skyC ??= new THREE.Color()).set(art.bgc) : this.skies[w] || (this.skies[w] = skyTex(w));
     const f = this.scene.fog as THREE.Fog, fg = art ? art.fog : W.fog; f.color.set(fg[0]); f.near = fg[1]; f.far = fg[2];
     if (this.soft) { const u = (this.soft.quad.material as THREE.ShaderMaterial).uniforms; this.soft.on = !!art && !/[?&]sharp\b/.test(location.search); if (art) { (u.haze.value as THREE.Color).set(art.veil[0]).convertLinearToSRGB(); u.amt.value = art.veil[1]; u.blur.value = SOFT[0]; u.sat.value = SOFT[1]; } }
-    this.hemi.color.set(W.hemi[0]); this.hemi.groundColor.set(W.hemi[1]); this.hemi.intensity = W.hemi[2]; this.keyL.color.set(W.key[0]); this.keyL.intensity = W.key[1];
+    this.hemi.color.set(BUG_LIGHT.hemi[0]); this.hemi.groundColor.set(BUG_LIGHT.hemi[1]); this.hemi.intensity = BUG_LIGHT.hemi[2]; this.keyL.color.set(BUG_LIGHT.key[0]); this.keyL.intensity = BUG_LIGHT.key[1];   // the bugs (and Dad) get the same bright white light on every stop so they pop (Luke 2026-12-13); the world behind keeps its own
     this.bgHemi.color.set(W.hemi[0]); this.bgHemi.groundColor.set(W.hemi[1]); this.bgHemi.intensity = W.hemi[2]; this.bgKey.color.set(W.key[0]); this.bgKey.intensity = W.key[1]; this.bgKey.position.set(-4, 8, 10);
     if (art) { this.bgKey.position.set(art.key[2], art.key[3], art.key[4]); this.bgKey.color.set(art.key[0]); this.bgKey.intensity = art.key[1]; this.bgHemi.color.set(art.hemi[0]); this.bgHemi.groundColor.set(art.hemi[1]); this.bgHemi.intensity = art.hemi[2]; }   // morning sun from the left, the way the painted shadows fall
     { const c = [0xffffff, 0xffc7a2, 0xffffff, 0x8794a6][w]; (this.dash.material as THREE.MeshBasicMaterial).color.set(c); if (this.hood) (this.hood.material as THREE.MeshBasicMaterial).color.set(c); if (this.dog) (this.dog.material as THREE.MeshBasicMaterial).color.set(c); }   // the car's nose takes the light of the place
@@ -2829,7 +2831,6 @@ export class RoadTrip {
       const pl = new THREE.PointLight(0xffa84a, 60, 40, 1.6); pl.position.set(cx, cy + 9, -8); g.add(pl); this.tunPL = pl;
       this.world.add(g);
     }
-    this.hemi.color.set(0xfff0dc); this.hemi.groundColor.set(0x6a5440); this.hemi.intensity = 1.6; this.keyL.color.set(0xfff4e4); this.keyL.intensity = 2.0;   // the bugs on the glass in full light, bright against the dark
     this.tun.visible = true; this.tunLights(true); this.dk.on = true; this.darkCv.style.display = '';
     this.bg.background = new THREE.Color(0x14100c);
     const f = this.scene.fog as THREE.Fog; f.color.set(0x1a140e); f.near = 30; f.far = 330; if (this.bg.fog) { (this.bg.fog as THREE.Fog).color.set(0x1a140e); (this.bg.fog as THREE.Fog).near = 30; (this.bg.fog as THREE.Fog).far = 330; }
@@ -2945,7 +2946,7 @@ export class RoadTrip {
         this.bolt.position.set((Math.random() * 2 - 1) * 120, GY + 34, -320); this.bolt.scale.x = Math.random() < 0.5 ? 1 : -1; this.bolt.visible = true; this.bolt.userData.t = 0.22;
         this.snd('thunder', () => { this.host.audio.tone('sawtooth', 62, 30, 1.3, 0.22, 0.35); this.host.audio.tone('square', 90, 40, 0.5, 0.12, 0.3); }, { at: 0.3 });
       }
-      if (this.bolt?.visible) { const b = this.bolt; b.userData.t -= dt; const on = b.userData.t > 0; (b.material as THREE.MeshBasicMaterial).opacity = on && Math.sin(b.userData.t * 70) > -0.3 ? 1 : 0; this.hemi.intensity = W.hemi[2] * (on ? 2.1 : 1); this.bgHemi.intensity = (this.art ? this.art.hemi[2] : W.hemi[2]) * (on ? 2.6 : 1); this.art?.flash(on ? 1 : 0); RIM.c.value.set(RIMS[3][0]).multiplyScalar(RIMS[3][1] * (on ? 3.5 : 1)); if (!on) b.visible = false; }
+      if (this.bolt?.visible) { const b = this.bolt; b.userData.t -= dt; const on = b.userData.t > 0; (b.material as THREE.MeshBasicMaterial).opacity = on && Math.sin(b.userData.t * 70) > -0.3 ? 1 : 0; this.hemi.intensity = BUG_LIGHT.hemi[2] * (on ? 1.6 : 1); this.bgHemi.intensity = (this.art ? this.art.hemi[2] : W.hemi[2]) * (on ? 2.6 : 1); this.art?.flash(on ? 1 : 0); RIM.c.value.set(RIMS[3][0]).multiplyScalar(RIMS[3][1] * (on ? 3.5 : 1)); if (!on) b.visible = false; }
     }
     { const r = this.phase === 'hang' || this.phase === 'jump' || this.phase === 'fall' ? 1 + 2 * Math.min(1, this.got / LEVELS[this.lv].need) : 1; this.world.position.y = (Math.sin(this.t * 31) * 0.012 + Math.sin(this.t * 13) * 0.02) * r; }   // road rumble
   }
