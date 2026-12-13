@@ -62,7 +62,7 @@ const PORC = /[?&]porc\b/.test(location.search) && !SKM, PORC_T = 3;   // Luke 2
 // (no aim snap onto a crawler or a hopper). Now and then one turns all the way round, so you see them from every side.
 // Bert the jackhammer weevil (Luke's pick C, drill-bit snout) comes too: he walks, rears up and hammers the glass. Three hammerings crack the windshield and the run is over
 // Luke 2026-12-13 12:23 PM PT: "make them part of the game": moving bugs from the Gas Station (stop 2), Bert from the Highway (stop 3). ?move still turns both on everywhere, the driveway too
-const MOVE = /[?&]move\b/.test(location.search) && !SKM, MOVE_LV = 1, JACK_LV = 2, JACK_CI = 25, JACK_WALK = 0.35, JACK_REAR = 0.35, JACK_DRILL = 0.7, JACK_HP = 3;   // Luke 2026-12-13: quicker (all three goes inside ~5 s) and three stomps to squash him
+const MOVE = /[?&]move\b/.test(location.search) && !SKM, MOVE_LV = 0, JACK_LV = 2, JACK_CI = 25, JACK_WALK = 0.35, JACK_REAR = 0.35, JACK_DRILL = 0.7, JACK_HP = 3;   // Luke 2026-12-13: quicker (all three goes inside ~5 s) and three stomps to squash him
 /** ?zap (Luke 2026-12-13): Rod, a rare hopping bug full of electricity, once a stop. Plunge him (a small pickup) and a solid blue ZAP button is yours
  *  until you use it: press it and lightning hits every bug on the glass, each bursts like a star. The big moment is the button, not Rod */
 const ZAP = /[?&]zap\b/.test(location.search) && !SKM;
@@ -1286,7 +1286,7 @@ type Phase = 'ready' | 'hang' | 'jump' | 'fall' | 'wiped' | 'over' | 'out';
 /** Gail on her silk: drop in, hang, aim (the ring locks on), shoot, a few times, then back up the line */
 interface Storm { ph: 'drop' | 'hang' | 'aim' | 'up'; t: number; y1: number; shots: number; tx: number; ty: number; ring?: THREE.Mesh; life: number }
 interface Shot { m: THREE.Mesh; strand: THREE.Mesh; x0: number; y0: number; x1: number; y1: number; t: number; mark: boolean }
-interface Thing { esc?: number; gone?: number; m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; sl?: number; slv?: number; id?: BugId; beatP?: number; press?: number; evT?: number; evS?: number; seal?: THREE.Mesh; trailT?: number; belly?: THREE.Mesh; boils?: THREE.Mesh[]; ioff?: number[]; fp?: number[]; col?: number; aim?: boolean; thud?: boolean; nw?: number; cring?: THREE.Mesh; bt?: number; bt0?: number; bglow?: THREE.Mesh; qf?: number; gait?: 'crawl' | 'hop' | 'flee' | 'jack'; hd?: number; zb?: { n: number; h: number; d: number; x0: number; y0: number; x1: number; y1: number; dj?: number; out?: boolean; ck: number; dg?: number }; gT?: number; gPh?: number; hop?: { x0: number; y0: number; x1: number; y1: number; t: number; spin: boolean }; spT?: number; spin?: number; mvo?: number[]; mvy?: number; mvx?: number; jk?: { ph: 'walk' | 'rear' | 'drill'; t: number; tick: number }; jhp?: number; daze?: number; eyes?: EyeState; eblT?: number; erollT?: number; glr?: number; ss?: Storm }
+interface Thing { esc?: number; gone?: number; m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; sl?: number; slv?: number; id?: BugId; beatP?: number; press?: number; evT?: number; evS?: number; seal?: THREE.Mesh; trailT?: number; belly?: THREE.Mesh; boils?: THREE.Mesh[]; ioff?: number[]; fp?: number[]; col?: number; aim?: boolean; thud?: boolean; nw?: number; cring?: THREE.Mesh; bt?: number; bt0?: number; bglow?: THREE.Mesh; qf?: number; gait?: 'crawl' | 'hop' | 'flee' | 'jack' | 'zoom'; hd?: number; zb?: { n: number; h: number; d: number; x0: number; y0: number; x1: number; y1: number; dj?: number; out?: boolean; ck: number; dg?: number }; gT?: number; gPh?: number; hop?: { x0: number; y0: number; x1: number; y1: number; t: number; spin: boolean; zoom?: boolean }; spT?: number; spin?: number; mvo?: number[]; mvy?: number; mvx?: number; jk?: { ph: 'walk' | 'rear' | 'drill'; t: number; tick: number }; jhp?: number; daze?: number; eyes?: EyeState; eblT?: number; erollT?: number; glr?: number; ss?: Storm }
 interface Mark { m: THREE.Mesh; t: number; life: number; kind: 'ring' | 'fog' | 'wave' | 'smear' | 'crack' | 'pow' | 'slime' | 'drip'; s?: number }
 
 export class RoadTrip {
@@ -2612,8 +2612,15 @@ export class RoadTrip {
   /** a crawler, hopper or Bert on the go: no aim snap onto it, you lead the flick */
   /** moving bugs on this stop (stop 2 on), and Bert (stop 3 on) */
   private mv() { return MOVE || (!SKM && this.lv >= MOVE_LV); }
+  /** Luke 2026-12-13 12:03 PM PT: moving bugs on every stop, "tempered to the progression": the driveway gentle (slow crawls, little hops, lots of turning round
+   *  so you see the whole bug), runners from the Gas Station, short zooming flights from the Hailstorm, everything a touch quicker each stop */
+  private mvK() { return MOVE && this.lv === 0 ? 0.8 : [0.5, 0.75, 0.9, 1.0][this.lv] ?? 1 + 0.04 * (this.lv - 3); }
+  private gaitPick(): 'crawl' | 'hop' | 'flee' | 'zoom' {
+    const pool: ('crawl' | 'hop' | 'flee' | 'zoom')[] = this.lv === 0 && !MOVE ? ['crawl', 'hop', 'crawl'] : this.lv < 3 ? ['crawl', 'hop', 'flee'] : ['crawl', 'hop', 'flee', 'zoom'];
+    return pool[this.mvN++ % pool.length];
+  }
   private jackOn() { return MOVE || (!SKM && this.lv >= JACK_LV); }
-  private moving(k: Thing) { return this.mv() && (k.gait === 'crawl' || k.gait === 'hop' || k.gait === 'jack'); }
+  private moving(k: Thing) { return this.mv() && (k.gait === 'crawl' || k.gait === 'hop' || k.gait === 'zoom' || k.gait === 'jack'); }
   /** Dad just landed: the runners near him scuttle off the other way */
   private scatter(x: number, y: number) {
     for (const k of this.things) {
@@ -2633,19 +2640,19 @@ export class RoadTrip {
     const steer = () => { if (Math.abs(k.x) > x0 - 0.4 && Math.cos(k.hd!) * k.x > 0) k.hd = Math.PI - k.hd!; if ((k.y < yLo + 0.4 && Math.sin(k.hd!) < 0) || (k.y > yHi - 0.4 && Math.sin(k.hd!) > 0)) k.hd = -k.hd!; };
     const walk = (v: number) => { k.hd! += Math.sin(k.born * 0.9 + (k.ci ?? 0)) * dt * 1.4; steer(); k.x = THREE.MathUtils.clamp(k.x + Math.cos(k.hd!) * v * dt, -x0, x0); k.y = THREE.MathUtils.clamp(k.y + Math.sin(k.hd!) * v * dt, yLo, yHi); };
     // the odd full turn, so every side of him gets seen
-    if (k.spin === undefined && !k.hop && !(k.jk && k.jk.ph !== 'walk')) { k.spT! -= dt; if (k.spT! <= 0) { k.spin = 0; k.spT = 5 + Math.random() * 5; } }
+    if (k.spin === undefined && !k.hop && !(k.jk && k.jk.ph !== 'walk')) { k.spT! -= dt; if (k.spT! <= 0) { k.spin = 0; k.spT = (this.lv === 0 ? 3 : 4.5) + Math.random() * 4; } }
     if (k.spin !== undefined) { k.spin += dt / 1.3; if (k.spin >= 1) k.spin = undefined; }
     k.gT! -= dt;
-    if (k.gait === 'crawl') { if (k.gPh) walk(0.75); if (k.gT! <= 0) { k.gPh = k.gPh ? 0 : 1; k.gT = k.gPh ? 2 + Math.random() * 2.2 : 0.6 + Math.random() * 0.9; } }
+    if (k.gait === 'crawl') { if (k.gPh) walk(0.75 * this.mvK()); if (k.gT! <= 0) { k.gPh = k.gPh ? 0 : 1; k.gT = k.gPh ? 2 + Math.random() * 2.2 : 0.6 + Math.random() * 0.9; } }
     else if (k.gait === 'flee') { if (k.gPh && !k.scx && !k.scy) k.gPh = 0; if (!k.gPh) walk(0.22); }
-    else if (k.gait === 'hop') {
-      const h = k.hop;
+    else if (k.gait === 'hop' || k.gait === 'zoom') {
+      const h = k.hop, zm = k.gait === 'zoom', K = this.mvK();
       if (h) {
-        h.t += dt / 0.46; const u = Math.min(1, h.t), e = u * (2 - u); k.x = h.x0 + (h.x1 - h.x0) * e; k.y = h.y0 + (h.y1 - h.y0) * e;
-        if (u >= 1) { k.hop = undefined; k.gT = 1.1 + Math.random() * 1.1; k.jv = (k.jv || 0) + (Math.random() - 0.5) * 6; this.addMark('wave', k.x, k.y); this.snd('bug_tap', () => this.host.audio.tone('sine', 300, 120, 0.06, 0.25), { pan: this.panX(k.x), vol: 0.5, rate: 1.2 }); }
+        h.t += dt / (h.zoom ? 0.75 : 0.46); const u = Math.min(1, h.t), e = u * (2 - u); k.x = h.x0 + (h.x1 - h.x0) * e; k.y = h.y0 + (h.y1 - h.y0) * e;
+        if (u >= 1) { k.hop = undefined; k.gT = (zm ? 1.6 : 1.1) + Math.random() * 1.1 + (1 - K) * 1.2; k.jv = (k.jv || 0) + (Math.random() - 0.5) * 6; this.addMark('wave', k.x, k.y); this.snd('bug_tap', () => this.host.audio.tone('sine', 300, 120, 0.06, 0.25), { pan: this.panX(k.x), vol: 0.5, rate: 1.2 }); }
       } else if (k.gT! <= 0) {
-        const a = k.hd! + (Math.random() - 0.5) * 2.2, d = 1.5 + Math.random() * 0.9; const x1 = THREE.MathUtils.clamp(k.x + Math.cos(a) * d, -x0, x0), y1 = THREE.MathUtils.clamp(k.y + Math.sin(a) * d, yLo, yHi);
-        k.hd = Math.atan2(y1 - k.y, x1 - k.x); k.hop = { x0: k.x, y0: k.y, x1, y1, t: 0, spin: Math.random() < 0.3 }; this.snd('hop', () => this.host.audio.tone('sine', 400, 900, 0.08, 0.15), { pan: this.panX(k.x), vol: 0.45, rate: 1.4 });
+        const a = k.hd! + (Math.random() - 0.5) * 2.2, d = (zm ? 2.6 + Math.random() * 1.4 : 1.5 + Math.random() * 0.9) * (0.6 + 0.4 * K); const x1 = THREE.MathUtils.clamp(k.x + Math.cos(a) * d, -x0, x0), y1 = THREE.MathUtils.clamp(k.y + Math.sin(a) * d, yLo, yHi);
+        k.hd = Math.atan2(y1 - k.y, x1 - k.x); k.hop = { x0: k.x, y0: k.y, x1, y1, t: 0, spin: Math.random() < (this.lv === 0 ? 0.5 : 0.3), zoom: zm }; if (zm) this.snd('hop', () => this.host.audio.tone('sawtooth', 180, 260, 0.6, 0.05), { pan: this.panX(k.x), vol: 0.4, rate: 0.7 }); else this.snd('hop', () => this.host.audio.tone('sine', 400, 900, 0.08, 0.15), { pan: this.panX(k.x), vol: 0.45, rate: 1.4 });
       }
     }
     else if (k.gait === 'jack') return this.jackStep(k, dt, walk);
@@ -2662,8 +2669,8 @@ export class RoadTrip {
     k.mvy = (k.mvy ?? 0) + (ty - (k.mvy ?? 0)) * e; k.mvx = (k.mvx ?? 0) + (tx - (k.mvx ?? 0)) * e;
     let ry = k.mvy, rx = k.mvx;
     if (k.spin !== undefined) { const u = k.spin, s = u * u * (3 - 2 * u); ry += s * 6.283; b.position.z += 0.35 * Math.sin(u * Math.PI); }
-    if (k.hop) { const u = Math.min(1, k.hop.t); b.position.z += 0.7 * Math.sin(u * Math.PI) * sc; b.scale.y *= 1 + 0.18 * Math.sin(u * Math.PI); if (k.hop.spin) ry += 6.283 * u; rx -= 0.5 * Math.sin(u * Math.PI); }
-    else if (k.gait === 'hop' && (k.gT ?? 1) < 0.22) { const q = 1 - Math.max(0, k.gT!) / 0.22; b.scale.y *= 1 - 0.22 * q; b.scale.x *= 1 + 0.12 * q; }   // crouch before the hop
+    if (k.hop) { const u = Math.min(1, k.hop.t); b.position.z += (k.hop.zoom ? 1.3 : 0.7) * Math.sin(u * Math.PI) * sc; if (k.hop.zoom) { b.rotation.z += Math.sin(k.born * 60) * 0.06; b.position.y += 0.25 * Math.sin(u * Math.PI * 2) * sc; } b.scale.y *= 1 + 0.18 * Math.sin(u * Math.PI); if (k.hop.spin) ry += 6.283 * u; rx -= 0.5 * Math.sin(u * Math.PI); }
+    else if ((k.gait === 'hop' || k.gait === 'zoom') && (k.gT ?? 1) < 0.22) { const q = 1 - Math.max(0, k.gT!) / 0.22; b.scale.y *= 1 - 0.22 * q; b.scale.x *= 1 + 0.12 * q; }   // crouch before the hop
     if (going && !k.hop && (k.gait !== 'flee' || fast)) { const f = fast ? 34 : 15; b.rotation.z += Math.sin(k.born * f) * (fast ? 0.14 : 0.09); b.position.y += Math.abs(Math.sin(k.born * f)) * 0.05 * sc; }   // the little legs going
     if (k.jk) {
       const j = k.jk;
@@ -3021,7 +3028,7 @@ export class RoadTrip {
         const ros = LEVELS[this.lv].crit ?? [0, 1, 2, 3], c0 = o.ci ?? ros[(this.nIcon - 1) % ros.length], ci = this.crit[c0].calm ? c0 : 0; k.col = GOO[ci]; k.ci = ci;
         if (ci === PUFF && !o.gold && o.sc === undefined) this.makePuffer(k);
         if (ci === PORC_CI && !o.gold && o.sc === undefined) k.qf = PORC_T;
-        if (this.mv() && !o.gold && o.sc === undefined && ci !== PUFF && ci !== PORC_CI) { k.gait = ci === JACK_CI ? 'jack' : (['crawl', 'hop', 'flee'] as const)[this.mvN++ % 3]; k.hd = Math.random() * 6.283; k.gT = 0.6 + Math.random(); k.gPh = 0; k.spT = 3 + Math.random() * 5; if (k.gait === 'jack') { k.jk = { ph: 'walk', t: 0.2, tick: 0 }; k.jhp = JACK_HP; } }
+        if (this.mv() && !(this.lv === 0 && !MOVE && this.got < 3) && !o.gold && o.sc === undefined && ci !== PUFF && ci !== PORC_CI) { k.gait = ci === JACK_CI ? 'jack' : this.gaitPick(); k.hd = Math.random() * 6.283; k.gT = 0.6 + Math.random(); k.gPh = 0; k.spT = 3 + Math.random() * 5; if (k.gait === 'jack') { k.jk = { ph: 'walk', t: 0.2, tick: 0 }; k.jhp = JACK_HP; } }
         if (!this.giveBody(k, this.crit[ci], o.sc ?? 1, o.gold)) { k.gold = o.gold; if (o.gold) (k.m.material as THREE.MeshBasicMaterial).color.set(0xffd23c); }   // its model isn't in yet: the picture stands in until it is (bodyLate)
         if (!quiet && !o.gold && o.sc === undefined && !this.save.seen.includes(ci)) { this.save.seen.push(ci); store(this.save); k.nw = ci; }   // first time this kind has ever shown up
       }
