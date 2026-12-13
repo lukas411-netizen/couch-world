@@ -28,7 +28,9 @@ const vibrate = (ms: number) => { try { navigator.vibrate?.(ms); } catch { /* no
   const game = new RoadTrip({ renderer, env, audio, vibrate, done: () => game.start(dad) });
   await game.ready;   // the street art (or 9 s, whichever comes first)
   game.start(dad);
-  document.getElementById('loading')?.remove();
+  // the Dabbler Games loading screen: the battery tops up, it stays up long enough to be seen (2 s from the page opening), then fades
+  { const ld = document.getElementById('loading'); if (ld) { ld.classList.add('full'); const wait = Math.max(350, 2000 - (performance.now() - ((window as any).__dabT0 ?? 0)));
+    setTimeout(() => { ld.classList.add('bye'); setTimeout(() => ld.remove(), 500); }, wait); } }
   (window as any).__phone = { get p() { return game; } };
   let last = performance.now();
   const loop = (now: number) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; game.autoStep(); game.update(dt); game.render(); requestAnimationFrame(loop); };
