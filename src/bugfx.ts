@@ -42,6 +42,7 @@ export const ID: Record<string, BugId> = {
   pillbug: { beat: 1.0, lump: 1, glow: 1.1, land: 'roll', idle: 'ooze', hitT: 0, pitch: 1.2 },
   thorn: { beat: 1.1, lump: 1, glow: 1, land: 'stab', idle: 'flex', hitT: 0, pitch: 0.9 },
   zap: { beat: 1.8, lump: 1, glow: 1.4, land: 'boing', idle: 'buzz', hitT: 0, pitch: 1.3 },   // Rod the zapper bug (?zap)
+  jack: { beat: 1.3, lump: 1, glow: 1.1, land: 'thunk', idle: 'flex', hitT: 0, pitch: 0.75 },
   porc: { beat: 1.4, lump: 1, glow: 1.1, land: 'boing', idle: 'hiccup', hitT: 0, pitch: 1.2 },
   molecricket: { beat: 0.8, lump: 1, glow: 1.2, land: 'thunk', idle: 'flex', hitT: 0, pitch: 0.7 },
   frog3: { beat: 1.2, lump: 0.6, glow: 0.7, land: 'splat', idle: 'throat', hitT: 0.6, pitch: 0.7 },
