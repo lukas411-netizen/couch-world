@@ -1106,6 +1106,24 @@ ${goCss('#rd .gobig', 'absolute')}
 #rd.go-up .over.lose { top:calc(150px + env(safe-area-inset-top)); }
 #rd.go-up .map { padding-bottom:calc(214px + env(safe-area-inset-bottom)); }
 @media (max-height:740px) { #rd .over.lose { top:calc(150px + env(safe-area-inset-top)); padding-bottom:10px; } #rd .over.lose .rp { top:-118px; width:104px; margin-left:-52px; } #rd .over.lose .rp img { width:90px; height:90px; } #rd .over.lose .bigjar { display:none; } #rd .over.lose .ft { font-size:44px; } }
+/* THE LINES AS COMIC BUBBLES (Luke 2026-12-13 picked A): a big white bubble, a tail toward whoever says it, the name on a coloured tab, a bouncy pop in */
+#rd .car, #rd .tk p, #rd .over .q .tk p, #rd .over .q .tk.me p, #rd .tk.me p { position:relative; font:700 20px/1.2 'Fredoka',system-ui,sans-serif; color:#14122a; background:#fff; border:3.5px solid #14122a; border-radius:20px; padding:14px 18px 11px; box-shadow:0 5px 0 rgba(0,0,0,.28); }
+#rd .car { position:absolute; bottom:calc(96px + env(safe-area-inset-bottom)); max-width:min(86vw,340px); overflow:visible; transform:translate(-50%,0) rotate(-2deg); transition:opacity .15s; }
+#rd .car.on { animation:cbPop .4s cubic-bezier(.2,1.7,.4,1) both; }
+@keyframes cbPop { from { opacity:0; transform:translate(-50%,16px) rotate(-7deg) scale(.45); } to { opacity:1; transform:translate(-50%,0) rotate(-2deg) scale(1); } }
+#rd .car b, #rd .tk p b, #rd .over .q .tk p b { position:absolute; top:-15px; left:14px; margin:0; font:900 11px/1 'Nunito',system-ui,sans-serif; letter-spacing:.14em; color:#fff; background:#e8362c; border:3px solid #14122a; border-radius:8px; padding:4px 8px 3px; }
+#rd .car.kids b, #rd .tk.w-kids p b, #rd .over .q .tk.w-kids p b { background:#3f8fd9; }
+#rd .car.dad b, #rd .tk.me p b, #rd .tk.w-dad p b, #rd .over .q .tk.me p b { background:#ffc928; color:#14122a; }
+#rd .car::after, #rd .tk p::after { content:''; position:absolute; bottom:-14px; left:30px; width:18px; height:18px; background:#fff; border-right:3.5px solid #14122a; border-bottom:3.5px solid #14122a; transform:skewX(-22deg) rotate(45deg); }
+#rd .tk.me p::after { left:auto; right:30px; transform:skewX(22deg) rotate(45deg); }
+#rd .tk { margin:20px 0 10px; } #rd .tk p { max-width:90%; transform:rotate(-1.5deg); } #rd .tk.me p { transform:rotate(1.5deg); }
+#rd .over .q .tk p { font-size:19px; }
+#rd .over.on .q .tk p { animation:cbIn .38s cubic-bezier(.2,1.7,.4,1) .3s both; } #rd .over.lose.on .q .tk p { animation-delay:2.9s; }
+@keyframes cbIn { from { transform:rotate(-6deg) scale(.5); } to { transform:rotate(-1.5deg) scale(1); } }
+/* Dad's own little line next to him: the same bubble, smaller, its tail down at him */
+#rd .say { font:700 17px/1.15 'Fredoka',system-ui,sans-serif; color:#14122a; background:#fff; border:3px solid #14122a; border-radius:16px; padding:8px 13px 7px; box-shadow:0 4px 0 rgba(0,0,0,.28); overflow:visible; }
+#rd .say::after { content:''; position:absolute; bottom:-11px; left:50%; width:14px; height:14px; margin-left:-7px; background:#fff; border-right:3px solid #14122a; border-bottom:3px solid #14122a; transform:rotate(45deg); }
+
 `;
 function ensureCss() { if (document.getElementById('roadCss')) return; const st = document.createElement('style'); st.id = 'roadCss'; st.textContent = CSS + CSS2 + CSS3 + CSS5 + CSS6 + CSS7; document.head.appendChild(st); }
 
@@ -3356,7 +3374,7 @@ export class RoadTrip {
   private carSay(who: string, text: string, back = '', secs = 3.8, now = false) {
     if (!text) return;
     if (!now && this.phase !== 'over' && this.phase !== 'out') { if (back && !this.moment) this.moment = [who, text, back]; return; }   // nobody can read in the middle of it: it waits for after
-    this.folk.react('talk', who); const c = this.ui.car; c.innerHTML = `<div><div><b>${who}</b>${text}</div>` + (back ? `<div class="re"><b>DAD</b>${back}</div>` : '') + '</div>'; c.classList.remove('two'); c.classList.toggle('kids', who !== 'MOM'); c.classList.add('on');
+    this.folk.react('talk', who); const c = this.ui.car; c.innerHTML = `<div><div><b>${who}</b>${text}</div>` + (back ? `<div class="re"><b>DAD</b>${back}</div>` : '') + '</div>'; c.classList.remove('two'); c.classList.toggle('kids', who === 'KIDS'); c.classList.toggle('dad', who === 'DAD'); c.classList.add('on');
     const my = ++this.carT; setTimeout(() => { if (this.carT === my) c.classList.remove('on'); }, (secs + (back ? 1.4 : 0)) * 1000);
     if (back) setTimeout(() => { if (this.carT === my) c.classList.add('two'); }, now ? 1000 : 1300);
     this.chatT = 16 + Math.random() * 6;
@@ -3373,7 +3391,7 @@ export class RoadTrip {
   /** somebody in the car and Dad, as two bubbles: theirs on the left, his on the right (no faces: Luke, 2026-12-12) */
   private talk(t: [string, string, string]) {
     const [who, q, a] = t; let h = '';
-    if (q) h += `<div class="tk"><p><b>${who}</b>${q}</p></div>`;
+    if (q) h += `<div class="tk w-${who.toLowerCase()}"><p><b>${who}</b>${q}</p></div>`;
     if (a) h += `<div class="tk me"><p><b>DAD</b>${a}</p></div>`;
     return h;
   }
