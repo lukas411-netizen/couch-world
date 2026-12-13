@@ -66,15 +66,14 @@ float gCrack(vec3 p) {
 /** the lumps and the thin edges show the goo through the skin */
 // a water balloon: goo sloshing in the bottom half, its surface tipping and rolling as the bug moves; lit from inside; glowing cracks
 export const GOO_COL = `
-float gLvl = uLevel + uSlosh * vOP.x + 0.06 * sin(vOP.x * 5.0 + uGT2 * 3.1) + 0.035 * sin(vOP.z * 6.0 - uGT2 * 2.2);
-float gWet = smoothstep(gLvl + 0.03, gLvl - 0.03, vOP.y);
-float gLine = exp(-pow((vOP.y - gLvl) / 0.02, 2.0));
+float gWet = 0.0, gLine = 0.0;   // the goo level slosh inside is gone (Luke 2026-12-12: "not hitting")
 float gCr = uCrack > 0.0 ? gCrack(vOP) * uCrack : 0.0;
-diffuseColor.rgb = mix(diffuseColor.rgb * 0.82, mix(diffuseColor.rgb, uGoo, 0.65) * 1.2, gWet * 0.7);
+{ float gl = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)); diffuseColor.rgb = max(mix(vec3(gl), diffuseColor.rgb, 1.35), 0.0);   // richer colour so it pops off the soft world
+  diffuseColor.rgb *= 0.86 + 0.2 * smoothstep(-0.9, 0.7, vOP.y); }                                                                   // a touch darker underneath: rounder, more solid
 `;
 export const GOO_EM = `
 { float gF = pow(1.0 - abs(normalize(normal).z), 1.8);
-  totalEmissiveRadiance += uGoo * (0.05 + 0.32 * gF * (0.5 + vGoo) + gWet * (0.38 + 0.3 * vGoo)) * uGlow;   // lit from inside: thin edges glow, the goo glows, flaring on the beat
+  totalEmissiveRadiance += uGoo * (0.02 + 0.32 * gF * (0.5 + vGoo) + gWet * (0.38 + 0.3 * vGoo)) * uGlow;   // lit from inside: thin edges glow, the goo glows, flaring on the beat
   totalEmissiveRadiance += (uGoo * 1.25 + vec3(0.12)) * gLine * 0.8 * uGlow;                                  // the shiny surface of the goo inside
   totalEmissiveRadiance += uGoo * 1.8 * gCr * (0.8 + 1.0 * vGoo); diffuseColor.rgb *= 1.0 - gCr * 0.5; }                         // light leaking out of the cracks
 `;
