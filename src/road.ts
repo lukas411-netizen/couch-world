@@ -16,7 +16,7 @@ import { DadLife } from './dadlife';
 import { CarFolk } from './carfolk';
 import { RoadMusic, type Track } from './roadmusic';
 import { RoadSfx } from './roadsfx';
-import { goCss, GO_HTML } from './gobtn';
+import { goCss, GO_HTML, GO_PRESS_MS } from './gobtn';
 import { GooCover } from './boomgoo';
 import { makeCup, HANG, SLAM, PUSH, FLY, STAB, canvasTex, ringTex, fogTex, type Ov } from './plunge';
 
@@ -363,7 +363,7 @@ interface World { sky: [number, string][]; gnd: number; fog: [number, number, nu
 const V2 = new THREE.Vector2();
 const SOFT = [3.2, 0.82];   // the world behind the glass: how soft (the blur's reach, in dots of its half-size picture) and how much of its colour it keeps
 const DOG = [0.0997, 0.6821, 0.0785, 0.2364, 0.52, 0.184];   // the bobblehead's head on the dash picture: neck x, y; head wide, tall; the neck across and up the head picture (art/pipeline/world/dog.py prints these)
-const RIMS: [number, number, number][] = [[0xffe8c0, 1.1, -0.6], [0xff8a3c, 2.0, 0.6], [0xffffff, 0.9, -0.3], [0x8fd8c8, 1.1, 0.5], [0xffa040, 1.6, 0.3]];
+const RIMS: [number, number, number][] = [[0xffe8c0, 1.1, -0.6], [0xff8a3c, 2.0, 0.6], [0xffffff, 0.9, -0.3], [0x8fd8c8, 1.1, 0.5], [0xffc070, 2.4, 0.3]];
 const RIM = { c: { value: new THREE.Color(0, 0, 0) }, d: { value: new THREE.Vector3(-0.6, 0.75, -0.15).normalize() } };
 function rimLit(sh: { uniforms: Record<string, THREE.IUniform>; fragmentShader: string }) {
   sh.uniforms.uRimC = RIM.c; sh.uniforms.uRimD = RIM.d;
@@ -396,6 +396,7 @@ const WORLDS: World[] = [
 ];
 const TUN_W = 4;   // the tunnel's world
 const TUN_N = 12, TUN_GAP = 48, TUN_AT = -2;   // roof lamps a side, how far apart, where one going over lights the glass
+const DK_W = [0.42, 0.16];   // how bright the tunnel behind the glass is: lamps on, the blackout
 const DK_BAND = 0.62, DK_A = [0.86, 0.93], DK_BLACK = 0.78;   // how long a lamp's light takes down the glass; how dark (lamps on, blackout); the blackout starts this far through
 function skyTex(w = 0) {
   // the sky fills the top half of the windshield; the horizon sits in the middle
@@ -1110,6 +1111,24 @@ ${goCss('#rd .gobig', 'absolute')}
 #rd.go-up .over.lose { top:calc(150px + env(safe-area-inset-top)); }
 #rd.go-up .map { padding-bottom:calc(214px + env(safe-area-inset-bottom)); }
 @media (max-height:740px) { #rd .over.lose { top:calc(150px + env(safe-area-inset-top)); padding-bottom:10px; } #rd .over.lose .rp { top:-118px; width:104px; margin-left:-52px; } #rd .over.lose .rp img { width:90px; height:90px; } #rd .over.lose .bigjar { display:none; } #rd .over.lose .ft { font-size:44px; } }
+/* THE LINES AS COMIC BUBBLES (Luke 2026-12-13 picked A): a big white bubble, a tail toward whoever says it, the name on a coloured tab, a bouncy pop in */
+#rd .car, #rd .tk p, #rd .over .q .tk p, #rd .over .q .tk.me p, #rd .tk.me p { position:relative; font:700 20px/1.2 'Fredoka',system-ui,sans-serif; color:#14122a; background:#fff; border:3.5px solid #14122a; border-radius:20px; padding:14px 18px 11px; box-shadow:0 5px 0 rgba(0,0,0,.28); }
+#rd .car { position:absolute; bottom:calc(96px + env(safe-area-inset-bottom)); max-width:min(86vw,340px); overflow:visible; transform:translate(-50%,0) rotate(-2deg); transition:opacity .15s; }
+#rd .car.on { animation:cbPop .4s cubic-bezier(.2,1.7,.4,1) both; }
+@keyframes cbPop { from { opacity:0; transform:translate(-50%,16px) rotate(-7deg) scale(.45); } to { opacity:1; transform:translate(-50%,0) rotate(-2deg) scale(1); } }
+#rd .car b, #rd .tk p b, #rd .over .q .tk p b { position:absolute; top:-15px; left:14px; margin:0; font:900 11px/1 'Nunito',system-ui,sans-serif; letter-spacing:.14em; color:#fff; background:#e8362c; border:3px solid #14122a; border-radius:8px; padding:4px 8px 3px; }
+#rd .car.kids b, #rd .tk.w-kids p b, #rd .over .q .tk.w-kids p b { background:#3f8fd9; }
+#rd .car.dad b, #rd .tk.me p b, #rd .tk.w-dad p b, #rd .over .q .tk.me p b { background:#ffc928; color:#14122a; }
+#rd .car::after, #rd .tk p::after { content:''; position:absolute; bottom:-14px; left:30px; width:18px; height:18px; background:#fff; border-right:3.5px solid #14122a; border-bottom:3.5px solid #14122a; transform:skewX(-22deg) rotate(45deg); }
+#rd .tk.me p::after { left:auto; right:30px; transform:skewX(22deg) rotate(45deg); }
+#rd .tk { margin:20px 0 10px; } #rd .tk p { max-width:90%; transform:rotate(-1.5deg); } #rd .tk.me p { transform:rotate(1.5deg); }
+#rd .over .q .tk p { font-size:19px; }
+#rd .over.on .q .tk p { animation:cbIn .38s cubic-bezier(.2,1.7,.4,1) .3s both; } #rd .over.lose.on .q .tk p { animation-delay:2.9s; }
+@keyframes cbIn { from { transform:rotate(-6deg) scale(.5); } to { transform:rotate(-1.5deg) scale(1); } }
+/* Dad's own little line next to him: the same bubble, smaller, its tail down at him */
+#rd .say { font:700 17px/1.15 'Fredoka',system-ui,sans-serif; color:#14122a; background:#fff; border:3px solid #14122a; border-radius:16px; padding:8px 13px 7px; box-shadow:0 4px 0 rgba(0,0,0,.28); overflow:visible; }
+#rd .say::after { content:''; position:absolute; bottom:-11px; left:50%; width:14px; height:14px; margin-left:-7px; background:#fff; border-right:3px solid #14122a; border-bottom:3px solid #14122a; transform:rotate(45deg); }
+
 `;
 function ensureCss() { if (document.getElementById('roadCss')) return; const st = document.createElement('style'); st.id = 'roadCss'; st.textContent = CSS + CSS2 + CSS3 + CSS5 + CSS6 + CSS7; document.head.appendChild(st); }
 
@@ -1255,7 +1274,7 @@ export class RoadTrip {
       inp.addEventListener('input', () => { this.host.audio.unlock(); this.mu.init(); this.mu.setLevel(+inp.value / 100); this.musMark(); });
       this.musMark();
     }
-    this.ui.gobig.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.host.audio.unlock(); this.sx.init(); this.mu.init(); const b = this.ui.gobig; if (b.classList.contains('press')) return; b.classList.add('press'); setTimeout(() => { b.classList.remove('press'); this.goPress(); }, 120); });   // it sinks into its base first, then go
+    this.ui.gobig.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.host.audio.unlock(); this.sx.init(); this.mu.init(); const b = this.ui.gobig; if (b.classList.contains('press')) return; b.classList.add('press'); setTimeout(() => { this.goPress(); setTimeout(() => b.classList.remove('press'), 260); }, GO_PRESS_MS); });   // it squishes and splats first, then go
     this.ui.pw.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.host.audio.unlock(); this.sx.init(); this.mu.init(); this.power(); });
     this.ui.quit.addEventListener('click', (e) => { e.stopPropagation(); if (!this.active) return; if (this.onMap) this.finish(); else { store(this.save); this.showMap(); } });
     this.ui.map.addEventListener('click', (e) => { const t = e.target as HTMLElement, b = t.closest('.pin.go, .pin.ok') as HTMLElement | null; this.host.audio.unlock(); this.sx.init(); this.mu.init(); if (t.closest('.mm')) { this.musPanel(); return; } if (b) { this.snd('click', () => this.host.audio.click()); this.startLevel(+b.dataset.i!); return; } const no = t.closest('.pin.no') as HTMLElement | null; if (no) { this.whyLocked(+no.dataset.i!, no); return; } if (t.closest('.ms')) { this.snd('click', () => this.host.audio.click()); this.showGuide(); } });
@@ -2786,7 +2805,7 @@ export class RoadTrip {
     box(0.3, 8, 0.3, 0x9aa0a6, -7, 4, 3); const f = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2), new THREE.MeshBasicMaterial({ map: canvasTex(170, 100, (c) => { c.fillStyle = '#ffd23c'; c.fillRect(0, 0, 170, 100); c.fillStyle = '#14122a'; c.font = '900 54px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('GAS', 85, 40); c.font = '700 20px sans-serif'; c.fillText('JERKY · BAIT · ICE', 85, 82); }), toneMapped: false })); f.position.set(-7, 7.2, 3.2); g.add(f);
     g.scale.setScalar(1.35); g.position.set(21, GY, -78); this.world.add(g); this.stopSign = g;
   }
-  private tun: THREE.Group | null = null; private tunLamps: THREE.Object3D[] = []; private tunWallT: THREE.Texture | null = null; private tunLampM: THREE.MeshBasicMaterial | null = null; private tunHalo: THREE.Mesh[] = []; private tunExit: THREE.Mesh | null = null;
+  private tun: THREE.Group | null = null; private tunLamps: THREE.Object3D[] = []; private tunWallT: THREE.Texture | null = null; private tunLampM: THREE.MeshBasicMaterial | null = null; private tunHalo: THREE.Mesh[] = []; private tunExit: THREE.Mesh | null = null; private tunWallM: THREE.MeshStandardMaterial | null = null; private tunPL: THREE.PointLight | null = null;
   /** the tunnel: a tiled tube around the road with a row of sodium lamps in the roof and daylight at the far end */
   tunnel(on = true) {
     if (!on) { if (this.tun) this.tun.visible = false; this.dk.on = false; this.darkCv.style.display = 'none'; return; }
@@ -2804,15 +2823,16 @@ export class RoadTrip {
         c.fillStyle = '#e8b93a'; c.fillRect(0, 120, 256, 8);
       });
       wall.wrapS = wall.wrapT = THREE.RepeatWrapping; wall.repeat.set(1, 40); this.tunWallT = wall;
-      const tube = new THREE.Mesh(new THREE.CylinderGeometry(R, R, LEN, 48, 1, true), new THREE.MeshStandardMaterial({ map: wall, side: THREE.BackSide, roughness: 0.55, color: 0xffffff }));
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(R, R, LEN, 48, 1, true), new THREE.MeshStandardMaterial({ map: wall, side: THREE.BackSide, roughness: 0.55, color: 0xffffff })); this.tunWallM = tube.material as THREE.MeshStandardMaterial;
       tube.rotation.x = Math.PI / 2; tube.rotation.y = Math.PI; tube.position.set(cx, cy, -LEN / 2 + 30); g.add(tube);
       const lm = new THREE.MeshBasicMaterial({ color: 0xffb54a, toneMapped: false, fog: false }), lg = new THREE.BoxGeometry(1.6, 0.35, 3.2); this.tunLampM = lm;
       const halo = new THREE.MeshBasicMaterial({ map: canvasTex(64, 64, (c) => { const r = c.createRadialGradient(32, 32, 1, 32, 32, 31); r.addColorStop(0, 'rgba(255,190,90,.9)'); r.addColorStop(1, 'rgba(255,150,60,0)'); c.fillStyle = r; c.fillRect(0, 0, 64, 64); }), transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, fog: false });
       for (let i = 0; i < TUN_N; i++) for (const sx of [-1, 1]) { const o = new THREE.Group(); const b = new THREE.Mesh(lg, lm); o.add(b); const h = new THREE.Mesh(new THREE.PlaneGeometry(7, 7), halo); h.position.y = -0.4; h.rotation.x = Math.PI / 2; o.add(h); this.tunHalo.push(h); const a = sx * 0.42; o.position.set(cx + Math.sin(a) * (R - 0.3), cy + Math.cos(a) * (R - 0.3), -10 - i * TUN_GAP); o.rotation.z = -a; o.userData.lead = sx < 0; g.add(o); this.tunLamps.push(o); }
       const exit = new THREE.Mesh(new THREE.PlaneGeometry(R * 3.2, R * 3.2), new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, (c) => { const r = c.createRadialGradient(64, 64, 2, 64, 64, 63); r.addColorStop(0, 'rgba(255,252,236,1)'); r.addColorStop(0.28, 'rgba(255,240,200,.95)'); r.addColorStop(0.5, 'rgba(255,220,160,.35)'); r.addColorStop(1, 'rgba(255,200,140,0)'); c.fillStyle = r; c.fillRect(0, 0, 128, 128); }), transparent: true, depthWrite: false, toneMapped: false, fog: false })); exit.position.set(cx, cy + 2, -390); g.add(exit); this.tunExit = exit;
-      const pl = new THREE.PointLight(0xffa84a, 60, 40, 1.6); pl.position.set(cx, cy + 9, -8); g.add(pl);
+      const pl = new THREE.PointLight(0xffa84a, 60, 40, 1.6); pl.position.set(cx, cy + 9, -8); g.add(pl); this.tunPL = pl;
       this.world.add(g);
     }
+    this.hemi.color.set(0xfff0dc); this.hemi.groundColor.set(0x6a5440); this.hemi.intensity = 1.6; this.keyL.color.set(0xfff4e4); this.keyL.intensity = 2.0;   // the bugs on the glass in full light, bright against the dark
     this.tun.visible = true; this.tunLights(true); this.dk.on = true; this.darkCv.style.display = '';
     this.bg.background = new THREE.Color(0x14100c);
     const f = this.scene.fog as THREE.Fog; f.color.set(0x1a140e); f.near = 30; f.far = 330; if (this.bg.fog) { (this.bg.fog as THREE.Fog).color.set(0x1a140e); (this.bg.fog as THREE.Fog).near = 30; (this.bg.fog as THREE.Fog).far = 330; }
@@ -2835,7 +2855,7 @@ export class RoadTrip {
   private darkCv: HTMLCanvasElement = (() => { const c = document.createElement('canvas'); c.className = 'dark'; c.style.display = 'none'; return c; })();
   private lampPass() {
     if (!this.dk.on || this.dk.black || this.dk.out >= 0) return;
-    this.dk.band = 0;
+    this.dk.band = -1;   // no light strip down the glass any more (Luke 2026-12-13: the flashing was too much)
     if (this.phase === 'hang' || this.phase === 'jump') this.snd('lamp', () => this.host.audio.tone('sine', 140, 96, 0.22, 0.05), { vol: 0.5 });
   }
   private darkStep(dt: number) {
@@ -2843,7 +2863,8 @@ export class RoadTrip {
     const prog = Math.min(1, this.got / LEVELS[this.lv].need), playing = this.phase === 'hang' || this.phase === 'jump' || this.phase === 'fall';
     if (d.band >= 0) { d.band += dt / DK_BAND; if (d.band > 1) d.band = -1; }
     d.flash = Math.max(0, d.flash - dt);
-    d.warnA = this.wp.phase === 'warn' ? Math.min(1, d.warnA + dt * 8) : Math.max(0, d.warnA - dt * 4);
+    d.warnA = 0;
+    if (d.out < 0 && this.tun?.visible) { const fl = d.flash > 0 ? Math.min(1, d.flash / 0.6) : 0, k = (d.black ? DK_W[1] : DK_W[0]) + fl * 1.2; this.tunWallM?.color.setScalar(k); if (this.tunPL) this.tunPL.intensity = 60 * k; this.bgHemi.intensity = 0.55 * k; this.roadM.color.set(0x8a7c66).multiplyScalar(k); }   // the dark is the tunnel itself now: the bugs this side of the glass stay bright
     if (!d.black && playing && !this.result && prog >= DK_BLACK) {   // THE BLACKOUT
       d.black = true; d.band = -1; this.tunLights(false); this.shake = Math.max(this.shake, 0.3);
       this.snd('fever_off', () => this.host.audio.tone('sawtooth', 220, 55, 0.5, 0.12), { rate: 0.6 });
@@ -2864,6 +2885,7 @@ export class RoadTrip {
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     const g = cv.getContext('2d')!; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H);
     if (d.out >= 0) { const u = d.out, a = u < 0.45 ? u / 0.45 : 1 - (u - 0.45) / 0.55; g.fillStyle = `rgba(255,250,232,${(a * 0.95).toFixed(3)})`; g.fillRect(0, 0, W, H); return; }   // the light at the end
+    return;   // Luke 2026-12-13: nothing paints over the bugs. The dark is the tunnel behind the glass (darkStep); this canvas is only the light at the end
     const fl = d.flash > 0 ? Math.min(1, d.flash / 0.6) : 0;
     let A = (d.black ? DK_A[1] : DK_A[0]) * (1 - fl * 0.92);
     if (this.phase === 'ready' || this.onMap) A *= 0.55;
@@ -3412,7 +3434,7 @@ export class RoadTrip {
   private carSay(who: string, text: string, back = '', secs = 3.8, now = false) {
     if (!text) return;
     if (!now && this.phase !== 'over' && this.phase !== 'out') { if (back && !this.moment) this.moment = [who, text, back]; return; }   // nobody can read in the middle of it: it waits for after
-    this.folk.react('talk', who); const c = this.ui.car; c.innerHTML = `<div><div><b>${who}</b>${text}</div>` + (back ? `<div class="re"><b>DAD</b>${back}</div>` : '') + '</div>'; c.classList.remove('two'); c.classList.toggle('kids', who !== 'MOM'); c.classList.add('on');
+    this.folk.react('talk', who); const c = this.ui.car; c.innerHTML = `<div><div><b>${who}</b>${text}</div>` + (back ? `<div class="re"><b>DAD</b>${back}</div>` : '') + '</div>'; c.classList.remove('two'); c.classList.toggle('kids', who === 'KIDS'); c.classList.toggle('dad', who === 'DAD'); c.classList.add('on');
     const my = ++this.carT; setTimeout(() => { if (this.carT === my) c.classList.remove('on'); }, (secs + (back ? 1.4 : 0)) * 1000);
     if (back) setTimeout(() => { if (this.carT === my) c.classList.add('two'); }, now ? 1000 : 1300);
     this.chatT = 16 + Math.random() * 6;
@@ -3429,7 +3451,7 @@ export class RoadTrip {
   /** somebody in the car and Dad, as two bubbles: theirs on the left, his on the right (no faces: Luke, 2026-12-12) */
   private talk(t: [string, string, string]) {
     const [who, q, a] = t; let h = '';
-    if (q) h += `<div class="tk"><p><b>${who}</b>${q}</p></div>`;
+    if (q) h += `<div class="tk w-${who.toLowerCase()}"><p><b>${who}</b>${q}</p></div>`;
     if (a) h += `<div class="tk me"><p><b>DAD</b>${a}</p></div>`;
     return h;
   }
