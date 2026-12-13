@@ -1268,7 +1268,7 @@ type Phase = 'ready' | 'hang' | 'jump' | 'fall' | 'wiped' | 'over' | 'out';
 /** Gail on her silk: drop in, hang, aim (the ring locks on), shoot, a few times, then back up the line */
 interface Storm { ph: 'drop' | 'hang' | 'aim' | 'up'; t: number; y1: number; shots: number; tx: number; ty: number; ring?: THREE.Mesh; life: number }
 interface Shot { m: THREE.Mesh; strand: THREE.Mesh; x0: number; y0: number; x1: number; y1: number; t: number; mark: boolean }
-interface Thing { m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; sl?: number; slv?: number; id?: BugId; beatP?: number; press?: number; evT?: number; evS?: number; seal?: THREE.Mesh; trailT?: number; belly?: THREE.Mesh; boils?: THREE.Mesh[]; ioff?: number[]; fp?: number[]; col?: number; aim?: boolean; thud?: boolean; nw?: number; cring?: THREE.Mesh; bt?: number; bt0?: number; bglow?: THREE.Mesh; qf?: number; gait?: 'crawl' | 'hop' | 'flee' | 'jack'; hd?: number; zb?: { n: number; h: number; d: number; x0: number; y0: number; x1: number; y1: number; dj?: number; out?: boolean; ck: number }; gT?: number; gPh?: number; hop?: { x0: number; y0: number; x1: number; y1: number; t: number; spin: boolean }; spT?: number; spin?: number; mvo?: number[]; mvy?: number; mvx?: number; jk?: { ph: 'walk' | 'rear' | 'drill'; t: number; tick: number }; jhp?: number; daze?: number; eyes?: EyeState; eblT?: number; erollT?: number; glr?: number; ss?: Storm }
+interface Thing { m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; sl?: number; slv?: number; id?: BugId; beatP?: number; press?: number; evT?: number; evS?: number; seal?: THREE.Mesh; trailT?: number; belly?: THREE.Mesh; boils?: THREE.Mesh[]; ioff?: number[]; fp?: number[]; col?: number; aim?: boolean; thud?: boolean; nw?: number; cring?: THREE.Mesh; bt?: number; bt0?: number; bglow?: THREE.Mesh; qf?: number; gait?: 'crawl' | 'hop' | 'flee' | 'jack'; hd?: number; zb?: { n: number; h: number; d: number; x0: number; y0: number; x1: number; y1: number; dj?: number; out?: boolean; ck: number; dg?: number }; gT?: number; gPh?: number; hop?: { x0: number; y0: number; x1: number; y1: number; t: number; spin: boolean }; spT?: number; spin?: number; mvo?: number[]; mvy?: number; mvx?: number; jk?: { ph: 'walk' | 'rear' | 'drill'; t: number; tick: number }; jhp?: number; daze?: number; eyes?: EyeState; eblT?: number; erollT?: number; glr?: number; ss?: Storm }
 interface Mark { m: THREE.Mesh; t: number; life: number; kind: 'ring' | 'fog' | 'wave' | 'smear' | 'crack' | 'pow' | 'slime' | 'drip'; s?: number }
 
 export class RoadTrip {
@@ -2276,7 +2276,7 @@ export class RoadTrip {
     if (!this.crit[ZAP_CI]?.calm || this.zapT > 0 || this.time < this.zapNext || this.sy.bossPh !== 'none' || this.result || this.things.some((k) => k.zb)) return;
     this.zapNext = 1e9;   // once a stop, caught or not (Luke 2026-12-13: special bugs come once a round)
     const k = this.addBug(false, false, undefined, { ci: ZAP_CI }); if (!k) { this.zapNext = this.time + 0.4; return; }
-    k.zb = { n: 0.9, h: -1, d: 0.4, x0: 0, y0: 0, x1: 0, y1: 0, ck: 0 }; k.tm = 9;
+    k.zb = { n: 0.6, h: -1, d: 0.4, x0: 0, y0: 0, x1: 0, y1: 0, ck: 0, dg: 0 }; k.tm = 12;   // Luke 2026-12-13: challenging but catchable (was 9 s, 60% dodge every time)
     this.zapHaloT ??= canvasTex(128, 128, (g) => { g.clearRect(0, 0, 128, 128); const gr = g.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(210,250,255,.9)'); gr.addColorStop(0.45, 'rgba(80,210,255,.42)'); gr.addColorStop(1, 'rgba(110,90,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); });
     const h = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), new THREE.MeshBasicMaterial({ map: this.zapHaloT, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })); h.position.z = -0.4; h.renderOrder = 3; k.m.add(h); k.halo = h;
     const bg = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.35), h.material); bg.position.set(0, -0.38, 0.75); bg.renderOrder = 6; k.m.add(bg); k.m.userData.zg = bg;   // his battery belly, lit up
@@ -2298,16 +2298,16 @@ export class RoadTrip {
       z.h += dt; const u = Math.min(1, z.h / z.d), e = u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) ** 2, up = Math.sin(Math.PI * u);
       k.x = THREE.MathUtils.lerp(z.x0, z.x1, e); k.y = THREE.MathUtils.lerp(z.y0, z.y1, e); k.m.position.x = k.x; k.m.position.z = GZ - 0.02 + up * 2.4;
       k.m.rotation.z = THREE.MathUtils.clamp((z.x1 - z.x0) * -0.12, -0.6, 0.6) * up; k.m.scale.set(1 - 0.12 * up, 1 + 0.22 * up, 1);
-      if (u >= 1) { z.h = -1; if (z.out) return true; k.m.rotation.z = 0; k.m.scale.setScalar(1); this.fx.thump(k.x, k.y, GOO[ZAP_CI], 0.6); this.fx.arcs(k.x, k.y, 1.3, 3); this.snd('bug_boing', undefined, { pan: this.panX(k.x), vol: 0.5, rate: 1.3 }); z.n = 0.7 + Math.random() * 0.5; }
+      if (u >= 1) { z.h = -1; if (z.out) return true; k.m.rotation.z = 0; k.m.scale.setScalar(1); this.fx.thump(k.x, k.y, GOO[ZAP_CI], 0.6); this.fx.arcs(k.x, k.y, 1.3, 3); this.snd('bug_boing', undefined, { pan: this.panX(k.x), vol: 0.5, rate: 1.3 }); z.n = 1.0 + Math.random() * 0.6; }
       return false;
     }
     k.tm = (k.tm ?? 9) - dt; z.n -= dt;
     const j = this.jump, key = j.cx * 1000 + j.cy;
-    if (this.phase === 'jump' && !this.pwr && z.dj !== key && Math.hypot(j.cx - k.x, j.cy - k.y) < 1.7) { z.dj = key; if (Math.random() < 0.6) z.n = Math.min(z.n, 0.1 + Math.random() * 0.12); }   // he sees Dad coming
+    if (this.phase === 'jump' && !this.pwr && z.dj !== key && Math.hypot(j.cx - k.x, j.cy - k.y) < 1.7) { z.dj = key; if ((z.dg ?? 0) < 2 && Math.random() < 0.35) { z.dg = (z.dg ?? 0) + 1; z.n = Math.min(z.n, 0.1 + Math.random() * 0.12); } }   // he sees Dad coming (a couple of times, then he gets cocky)
     if (k.tm <= 0) { z.out = true; const sd = k.x > 0 ? 1 : -1; this.pop(k.x, k.y + 1.1, 'GONE', ''); this.zapHop(k, sd * (this.gw + 7), k.y + 2.5, 0.55); return false; }
     if (z.n <= 0) {
       const yLo = -this.gh + L + 1.2 + this.dashH, yHi = this.gh - 2, xm = this.gw - 0.9; let bx = k.x, by = k.y;
-      for (let n = 0; n < 12; n++) { const a = Math.random() * 6.283, d = 2.2 + Math.random() * 1.6, x = THREE.MathUtils.clamp(k.x + Math.cos(a) * d, -xm, xm), y = THREE.MathUtils.clamp(k.y + Math.sin(a) * d, yLo, yHi); bx = x; by = y; if (Math.hypot(x - this.ax, y - this.ay) > 1.8 && Math.hypot(x - k.x, y - k.y) > 1.5) break; }
+      for (let n = 0; n < 12; n++) { const a = Math.random() * 6.283, d = 1.7 + Math.random() * 1.3, x = THREE.MathUtils.clamp(k.x + Math.cos(a) * d, -xm, xm), y = THREE.MathUtils.clamp(k.y + Math.sin(a) * d, yLo, yHi); bx = x; by = y; if (Math.hypot(x - this.ax, y - this.ay) > 1.8 && Math.hypot(x - k.x, y - k.y) > 1.5) break; }
       this.zapHop(k, bx, by, 0.36 + Math.random() * 0.1);
     }
     return false;
@@ -2614,8 +2614,8 @@ export class RoadTrip {
   private jackStomp(k: Thing): boolean {
     if (k.gait !== 'jack') return false;
     k.jhp = (k.jhp ?? JACK_HP) - 1; if (k.jhp <= 0) return false;
-    k.daze = 0.5; k.jk = { ph: 'walk', t: JACK_WALK + 0.3, tick: 0 }; k.spin = undefined; k.hop = undefined;
-    const a = Math.random() * 6.283; k.scx = Math.cos(a) * 7; k.scy = Math.sin(a) * 7; k.hd = a; k.jx = 0; k.jv = (Math.random() - 0.5) * 12;
+    k.daze = 0.9; k.jk = { ph: 'walk', t: JACK_WALK + 0.6, tick: 0 }; k.spin = undefined; k.hop = undefined;
+    const a = Math.random() * 6.283; k.scx = Math.cos(a) * 4; k.scy = Math.sin(a) * 4; k.hd = a; k.jx = 0; k.jv = (Math.random() - 0.5) * 12;
     this.pop(k.x, k.y + 1.2, k.jhp === 2 ? 'STOMP! 2 MORE' : 'STOMP! 1 MORE', 'e r'); this.stars(k.x, k.y);
     this.snd('bug_thunk', () => this.host.audio.thonk(), { pan: this.panX(k.x), rate: 0.8 }); this.host.vibrate(35);
     return true;
