@@ -33,7 +33,8 @@ export class RoadMusic {
     this.vol = ctx.createGain(); this.vol.gain.value = this.curve(this.level); this.vol.connect(this.audio.musicBus);
     this.duckG = ctx.createGain(); this.duckG.gain.value = 1; this.duckG.connect(this.vol);
     this.lp = ctx.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 20000; this.lp.Q.value = 0.5; this.lp.connect(this.duckG);
-    this.out = ctx.createGain(); this.out.gain.value = LEVEL; this.out.connect(this.lp);
+    this.calmG = ctx.createGain(); this.calmG.gain.value = 1; this.calmG.connect(this.lp);
+    this.out = ctx.createGain(); this.out.gain.value = LEVEL; this.out.connect(this.calmG);
     // the music bus in audio.ts was made for the old couch tune at 0.32; it carries ours as is
     if (this.want) { const w = this.want; this.want = null; this.play(w); }
   }
@@ -104,6 +105,13 @@ export class RoadMusic {
   muffle(on: boolean) {
     const ctx = this.audio.ctx; if (!ctx || !this.lp || on === this.muf) return; this.muf = on;
     const f = this.lp.frequency; f.cancelScheduledValues(ctx.currentTime); f.setTargetAtTime(on ? 380 : 20000, ctx.currentTime, on ? 0.08 : 0.25);
+  }
+  /** the calm between swarms (?waves): the music steps back and goes soft, then comes back as the next one hits */
+  private calmG?: GainNode; private calmOn = false;
+  calm(on: boolean) {
+    const ctx = this.audio.ctx; if (!ctx || !this.calmG || on === this.calmOn) return; this.calmOn = on;
+    const g = this.calmG.gain; g.cancelScheduledValues(ctx.currentTime); g.setTargetAtTime(on ? 0.45 : 1, ctx.currentTime, on ? 0.5 : 0.15);
+    if (!this.muf && this.lp) { const f = this.lp.frequency; f.cancelScheduledValues(ctx.currentTime); f.setTargetAtTime(on ? 1800 : 20000, ctx.currentTime, on ? 0.5 : 0.15); }
   }
   /** a hero sound plays: the music steps back for it (k = how big, 0..1) */
   duck(at: number, k: number) {
