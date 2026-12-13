@@ -37,6 +37,7 @@ import { makeCrumb } from './lost';
 import { standOut } from './world';
 import { Level, Platform, PLAT_H, CATCH, Hazard, Power, Bolt, setWeirdPlatforms, makePeeper, makeMoth, makeSnapper, makeLantern, makePower, makePlatform, makePenny, SNAP_CYCLE, SNAP_OPEN } from './world';
 import * as clash from './clash';
+import { goCss, GO_HTML } from './gobtn';
 import { SOLO, boxAdd, boxLoad, FAMILY, unlocked, FLOORS, floorAt, goalsLoad, goalsStore, goalsDone, settingsLoad, settingsStore, GEORGE_M, MOM_M, REMOTE_M, JOIN_M, oldPlayer, DAD_ONLY } from './solo';
 import type { GoalKind, Member } from './solo';
 import * as meta from './meta';
@@ -2218,7 +2219,7 @@ $('halfGo').onclick = () => {
 const RECAP_ROWS = 4;
 function fitRecap() {
   const recap = $('recap'), lad = $('overLadder'); lad.style.display = '';
-  const room2 = window.innerHeight - 236 - (SOLO ? 116 : 0);   // and room for the big green GO under it
+  const room2 = window.innerHeight - 236 - (SOLO ? Math.min(window.innerWidth * 0.38, 160) + 46 : 0);   // and room for the big green GO under it
   const rows = () => recap.querySelectorAll('.rrow').length;
   const tall = () => recap.scrollHeight > room2 || rows() > RECAP_ROWS;
   if (recap.scrollHeight > room2 || rows() > RECAP_ROWS - 1) lad.style.display = 'none';
@@ -4486,17 +4487,12 @@ function goBig(on: boolean) {
   if (!SOLO) return;
   let b = document.getElementById('goBig');
   if (!b) {
-    const st = document.createElement('style'); st.textContent = `#goBig { all:unset; box-sizing:border-box; position:fixed; left:50%; bottom:calc(22px + env(safe-area-inset-bottom)); width:min(80vw,340px); height:clamp(84px,12vh,108px); transform:translateX(-50%) scale(.4); display:flex; align-items:center; justify-content:center; cursor:pointer; z-index:60;
-  background:linear-gradient(#8ff05a,#3cb82e 55%,#2a9622); border:5px solid #14122a; border-radius:26px; box-shadow:0 8px 0 #14122a, 0 14px 28px rgba(0,0,0,.45), inset 0 4px 0 rgba(255,255,255,.55), inset 0 -6px 0 rgba(0,0,0,.18);
-  font:400 clamp(54px,15vw,72px)/1 'Alfa Slab One','Londrina Solid',Georgia,serif; color:#fff; -webkit-text-stroke:5px #14122a; paint-order:stroke; text-shadow:0 4px 0 #14122a; letter-spacing:.04em;
-  opacity:0; pointer-events:none; transition:opacity .15s, transform .25s cubic-bezier(.2,1.6,.4,1); -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
-#goBig.on { opacity:1; transform:translateX(-50%) scale(1); pointer-events:auto; animation:goBigBob .9s ease-in-out .3s infinite alternate; }
-#goBig:active { transform:translateX(-50%) translateY(5px) scale(.97); box-shadow:0 3px 0 #14122a; animation:none; }
-@keyframes goBigBob { from { transform:translateX(-50%) scale(1); } to { transform:translateX(-50%) scale(1.06); } }
+    const st = document.createElement('style'); st.textContent = `${goCss('#goBig', 'fixed')}
+#goBig { z-index:60; }
 html.gobig #again, html.gobig #recap .rc-btns .gobtn { display:none !important; }
-html.gobig #over .rc-btns { margin-bottom:calc(124px + env(safe-area-inset-bottom)); }`;
+html.gobig #over .rc-btns { margin-bottom:calc(min(38vw,160px) + 50px + env(safe-area-inset-bottom)); }`;
     document.head.appendChild(st);
-    b = document.createElement('button'); b.id = 'goBig'; b.textContent = 'GO'; b.setAttribute('aria-label', 'Go');
+    b = document.createElement('button'); b.id = 'goBig'; b.innerHTML = GO_HTML; b.setAttribute('aria-label', 'Go');
     b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); goPress(); });
     document.body.appendChild(b);
   }

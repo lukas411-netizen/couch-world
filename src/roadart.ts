@@ -197,33 +197,83 @@ async function driveway(lot: Lot) {
   return () => { const g = new THREE.Group(), m = new THREE.Mesh(stop.geo, stop.mat), sh = new THREE.Mesh(lot.blob.geo, lot.blob.mat); sh.scale.set(3, 1, 3); sh.position.set(0.8, 0.08, 0); g.add(m, sh); g.rotation.y = -0.25; g.position.set(8.0, lot.GY, -36); return g; };
 }
 
-/** stop 2, the edge of town at sunset: a filling station, a diner, a donut shop, the lamps just coming on */
+/** a city block for stop 2 (Luke 2026-12-13: "more of a city", it looked too like the street): a tall box, brick or
+ *  stone or glass, rows of windows with some lit for the evening, a shop front along the bottom with an awning stripe */
+function tower(seed: number, len: number, tall: number, deep: number, body: string, trim: string, shop: string): Model {
+  let s = seed * 7919 + 13; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const cols = Math.max(3, Math.round(len / 3.4)), rows = Math.max(4, Math.round(tall / 3.9)), W = 256, H = Math.round(256 * tall / len / 2) * 2 || 256;
+  const lit: [number, number][] = [];
+  const draw = (g: CanvasRenderingContext2D, glow: boolean) => {
+    g.fillStyle = glow ? '#000' : body; g.fillRect(0, 0, W, H);
+    if (!glow) { for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${rnd() < 0.5 ? '255,255,255' : '0,0,0'},${0.03 + rnd() * 0.04})`; g.fillRect(0, rnd() * H, W, 2 + rnd() * 10); } g.fillStyle = trim; g.fillRect(0, 0, W, H * 0.025); }
+    const top = H * 0.05, bot = H * (1 - 3.6 / tall), cw = W / cols, rh = (bot - top) / (rows - 1);
+    for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols; c++) {
+      const x = c * cw + cw * 0.2, y = top + r * rh + rh * 0.18, w = cw * 0.6, h = rh * 0.62, on = glow ? lit.some(([a, b]) => a === r && b === c) : false;
+      if (glow) { if (on) { g.fillStyle = '#ffcf7a'; g.fillRect(x, y, w, h); } continue; }
+      const l = rnd() < 0.3; if (l) lit.push([r, c]);
+      g.fillStyle = trim; g.fillRect(x - 3, y - 3, w + 6, h + 6);
+      const gr = g.createLinearGradient(x, y, x + w, y + h); gr.addColorStop(0, l ? '#ffe2a0' : '#4a5878'); gr.addColorStop(1, l ? '#f0a85a' : '#25304a'); g.fillStyle = gr; g.fillRect(x, y, w, h);
+      if (!l) { g.fillStyle = 'rgba(255,200,150,.25)'; g.fillRect(x, y, w * 0.35, h); }
+    }
+    // the shop along the street: a glass front lit from inside and a striped awning
+    const sy = bot + rh * 0.15;
+    if (glow) { g.fillStyle = '#ffd890'; g.fillRect(W * 0.06, sy + (H - sy) * 0.42, W * 0.88, (H - sy) * 0.5); return; }
+    g.fillStyle = trim; g.fillRect(0, sy, W, H - sy);
+    g.fillStyle = '#ffe6b0'; g.fillRect(W * 0.06, sy + (H - sy) * 0.42, W * 0.88, (H - sy) * 0.5);
+    for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#fbf6e8' : shop; g.fillRect(i * W / 8, sy + (H - sy) * 0.12, W / 8, (H - sy) * 0.24); }
+  };
+  const map = canvas(W, H, (g) => draw(g, false)), em = canvas(W, H, (g) => draw(g, true));
+  map.anisotropy = 4;
+  const geo = new THREE.BoxGeometry(deep, tall, len); geo.translate(0, tall / 2, 0);
+  const mat = new THREE.MeshStandardMaterial({ map, emissive: 0xffffff, emissiveMap: em, emissiveIntensity: 0.85, roughness: 0.85 });
+  return { geo, mat, d: new THREE.Vector3(deep, tall, len) };
+}
+/** stop 2, downtown at sunset: the street runs between tall blocks, the gas station tucked in among them, the lamps just coming on, a skyline behind */
 async function town(lot: Lot) {
-  const [gas, diner, donut, motel, lamp, board, pickup, pole, bush, hydrant, bins, hatch] = await Promise.all([
-    model('gas', 25, 'w', 0.14), model('diner', 25, 'w', 0.14), model('donut', 17, 'w', 0.14), model('motel', 15, 'h', 0.3), model('lamp', 9.5, 'h', 0.25), model('board', 13, 'w', 0.06),
-    model('pickup', 10.4, 'w', 0.08, CAR.pickup), model('pole', 15, 'h', 0.05), model('bush', 2.9, 'h', 0.05), model('hydrant', 2.3, 'h', 0.05), model('bins', 3.1, 'h', 0.05), model('hatch', 8.6, 'w', 0.08, CAR.hatch),
+  const [gas, lamp, board, pickup, pole, hydrant, bins, hatch] = await Promise.all([
+    model('gas', 25, 'w', 0.14), model('lamp', 9.5, 'h', 0.25), model('board', 13, 'w', 0.06),
+    model('pickup', 10.4, 'w', 0.08, CAR.pickup), model('pole', 15, 'h', 0.05), model('hydrant', 2.3, 'h', 0.05), model('bins', 3.1, 'h', 0.05), model('hatch', 8.6, 'w', 0.08, CAR.hatch),
   ]);
-  const B = [gas, donut, diner], warm = lightOf(0xffc46a, 0.6), win = lightOf(0xff9a3a, 0.26);
+  const TW = [
+    tower(1, 17, 38, 16, '#9a4a3a', '#5a2a24', '#c8352f'), tower(2, 15, 54, 16, '#c9b89a', '#8a7a62', '#2f6a3a'), tower(3, 19, 30, 16, '#6c7a8c', '#3a4454', '#e0a020'),
+    tower(4, 14, 70, 16, '#3c5a78', '#22344a', '#3f8fd9'), tower(5, 18, 44, 16, '#b07a4a', '#6a4426', '#7a3a8a'), tower(6, 16, 26, 16, '#d8cdb4', '#9a8a6a', '#c8352f'),
+  ];
+  const warm = lightOf(0xffc46a, 0.6);
   const pool: Model = { geo: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat: lightMat(0xffb45a, 0.3), d: new THREE.Vector3(1, 0, 1) };      // the light a lamp lays on the pavement
   const long = (u: number, x: number, L: number) => lot.add(lot.blob, u - L * 0.21, x - L / 2, lot.GY + 0.08, 0.398, L * 1.08, 1, 1.1);                      // a thin evening shadow, back toward us and to the left
-  const LAMPS = [[4], [36], [], [20], [52]], POLES = [[8], [], [30], [], [14]];                                                             // a few, and never at the same step (Luke: too many, too regular)
+  const LAMPS = [[4], [36], [], [20], [52]], POLES = [[8], [], [30], [], [14]];
   const T = [words(['WORLD’S BIGGEST FORK', 'NEXT EXIT'], '#f4ead0', '#b0302a'), words(['LAST GAS', 'WE MEAN IT'], '#ffd23c', '#14122a'), words(['YOU ARE', 'NOT THERE YET'], '#fbf8f0', '#14122a')];
+  // a row of blocks down each side, shoulder to shoulder with a narrow gap, the heights all different
+  const row = (side: 1 | -1, x0: number, skip: (u: number) => boolean, off: number) => {
+    let u = 0, i = off;
+    while (u < LOOP - 6) { const t = TW[i % TW.length]; i += side > 0 ? 1 : 2; const len = t.d.z; if (!skip(u + len / 2)) lot.add(t, u + len / 2, side * (x0 + t.d.x / 2), lot.GY, 0, 1, 1, 1); u += len + 2.2; }
+  };
+  const gasAt = (u: number) => (u % LOOP) > 4 && (u % LOOP) < 30;                       // one gap on the right for the gas station
+  row(1, 13.5, gasAt, 0); row(-1, 19.5, () => false, 3);
+  lot.put(gas, 17, 15.5 + gas.d.z * 0.5, -0.62); lot.glow(lightOf(0xff9a3a, 0.26), 14, 15, 3.2, 16);
   for (let k = 0; k < LOOP / TILE; k++) {
     const u0 = k * TILE;
-    const r1 = B[k % 3], r2 = B[(k + 1) % 3], l1 = B[(k + 2) % 3];
-    lot.put(r1, u0 + 15, 15.5 + r1.d.z * 0.5, -0.62); lot.glow(win, u0 + 12, 15, 3.2, 16);
-    lot.put(r2, u0 + 53, 16 + r2.d.z * 0.5, -0.62); lot.glow(win, u0 + 50, 15.5, 3.2, 14);
-    lot.put(l1, u0 + 46, -22 - l1.d.z * 0.5, 0.62); lot.glow(win, u0 + 43, -21, 3.2, 16);
     for (const a of LAMPS[k]) { lot.put(lamp, u0 + a, 7.6, 0); lot.glow(warm, u0 + a - 0.4, 7.6 + LAMP[0] * lamp.d.y, LAMP[1] * lamp.d.y, 5); lot.add(pool, u0 + a, 5.2, lot.GY + 0.1, 0, 13, 1, 13); long(u0 + a, 7.6, 22); }
     for (const a of POLES[k]) { lot.put(pole, u0 + a, -16, 0.2 + k); long(u0 + a, -16, 20); }
-    if (k % 2 === 0) { lot.board(board, T[k / 2], u0 + 36.5, 15.8, -0.3, false); lot.add(lot.blob, u0 + 34.5, 11, lot.GY + 0.08, 0.398, 13, 1, 4); }      // three boards on the whole road, each joke once
-    if (k === 0 || k === 3) { lot.put(motel, u0 + 60, -17.2, 0.45); lot.glow(warm, u0 + 59.6, -17.2, motel.d.y * 0.8, 9); }
+    if (k % 2 === 0 && k) lot.board(board, T[k / 2], u0 + 36.5, -16.5, 0.3, false);      // a couple of boards up against the blocks, each joke once
     if (k === 1) park(lot, pickup, u0 + 21); if (k === 3) park(lot, hatch, u0 + 12);
-    lot.put(bush, u0 + 30, 10.6, k, 1.1); if (k % 2) lot.put(bush, u0 + 63, -18.4, k * 2, 1.2);
     if (k === 1) lot.put(hydrant, u0 + 28.5, 7.5, k, 1, [2.2, 2.2, -0.5]); if (k === 4) lot.put(bins, u0 + 62, 10.4, R, 1, [4.4, 3, -0.9]);
   }
-  { const sun = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), lightMat(0xffa850, 0.55)); sun.scale.set(300, 190, 1); sun.position.set(46, lot.GY + 26, -420); lot.group.add(sun); }       // the sun going down behind the town
+  { const sun = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), lightMat(0xffa850, 0.55)); sun.scale.set(300, 190, 1); sun.position.set(46, lot.GY + 26, -420); lot.group.add(sun); }       // the sun going down behind the city
+  { // the skyline far down the road: towers against the sunset, a few windows lit
+    let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const map = canvas(1024, 256, (g) => {
+      for (const [col, base, hmax, wmax] of [['rgba(120,70,120,.55)', 256, 200, 70], ['rgba(70,40,84,.85)', 256, 150, 60]] as [string, number, number, number][]) {
+        let x = -20; while (x < 1030) { const w = 26 + rnd() * wmax, h = 40 + rnd() * hmax; g.fillStyle = col; g.fillRect(x, base - h, w, h); if (rnd() < 0.3) g.fillRect(x + w * 0.45, base - h - 22, 3, 22);
+          if (col.includes('.85')) for (let y = base - h + 8; y < base - 6; y += 9) for (let xx = x + 5; xx < x + w - 5; xx += 8) if (rnd() < 0.16) { g.fillStyle = 'rgba(255,214,140,.9)'; g.fillRect(xx, y, 3, 4); g.fillStyle = col; }
+          x += w + rnd() * 6; }
+      }
+    });
+    const sk = new THREE.Mesh(new THREE.PlaneGeometry(900, 225), new THREE.MeshBasicMaterial({ map, transparent: true, fog: false, depthWrite: false, toneMapped: false }));
+    sk.position.set(0, lot.GY + 112 - 6, -400); sk.renderOrder = -1; lot.group.add(sk);
+  }
   drift(lot, { n: 14, tex: dotTex(), cols: [0xfff0a0, 0xffd870, 0xe8ff9a], size: [0.9, 1.8], x: [-30, 24], y: [0.8, 8], far: [8, 130], ride: 1, wind: 0.25, bob: 0.9, blink: 1.6, glow: true });
+  drift(lot, { n: 3, tex: birdTex(), cols: [0x2a2240], size: [4, 6], tall: 0.5, x: [-150, 150], y: [58, 95], far: [330, 400], ride: 0, wind: 3.5, bob: 2, flap: 7, fog: false, opacity: 0.7 });
   return () => { const g = new THREE.Group(), m = new THREE.Mesh(gas.geo, gas.mat); m.scale.setScalar(1.15); const l = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), lightMat(0xffb04a, 0.55)); l.scale.setScalar(22); l.position.set(-2, 4, 4); g.add(m, l); g.rotation.y = -0.55; g.position.set(17.5, lot.GY, -165); return g; };
 }
 // where the lamp's light hangs, as parts of the lamp's height: [out to the side, up]

@@ -16,6 +16,7 @@ import { DadLife } from './dadlife';
 import { CarFolk } from './carfolk';
 import { RoadMusic, type Track } from './roadmusic';
 import { RoadSfx } from './roadsfx';
+import { goCss, GO_HTML } from './gobtn';
 import { makeCup, HANG, SLAM, PUSH, FLY, STAB, canvasTex, ringTex, fogTex, type Ov } from './plunge';
 
 export interface RoadHost {
@@ -351,7 +352,7 @@ const WORLDS: World[] = [
   { sky: [[0, '#3f8fd9'], [0.36, '#8ec6ee'], [0.5, '#e9f1e4']], gnd: 0x86b85e, fog: [0xe2ecdd, 70, 240], hemi: [0xf2f7ff, 0x7a7350, 1.35], key: [0xfff1dc, 1.6], road: 0xffffff },          // our street, morning
   { sky: [[0, '#2b2a6b'], [0.22, '#9a478c'], [0.39, '#ff8a48'], [0.5, '#ffdc90']], gnd: 0xc09a62, fog: [0xffc98a, 110, 340], hemi: [0xffcfa8, 0x6a4a5a, 1.25], key: [0xffb06a, 1.75], road: 0xffdcc0 },   // the edge of town, sunset
   { sky: [[0, '#1560c8'], [0.38, '#6ab4f2'], [0.5, '#f4f8f0']], gnd: 0xdcb646, fog: [0xf2f4e2, 150, 440], hemi: [0xf4f8ff, 0xa8923c, 1.45], key: [0xfff6e0, 1.8], road: 0xffffff },          // wheat country, noon
-  { sky: [[0, '#12181e'], [0.3, '#313e48'], [0.44, '#5a675e'], [0.5, '#98a26e']], gnd: 0x3c4a3a, fog: [0x7c8870, 45, 200], hemi: [0xb0c0c8, 0x3a4038, 1.15], key: [0xd4dee8, 1.2], road: 0x8f96a0 },   // the storm
+  { sky: [[0, '#12181e'], [0.3, '#313e48'], [0.44, '#5a675e'], [0.5, '#98a26e']], gnd: 0x3c4a3a, fog: [0x7c8870, 45, 200], hemi: [0xeef3f6, 0x6a7262, 1.45], key: [0xf6f8ff, 1.6], road: 0x8f96a0 },   // the storm (Luke 2026-12-13: the bugs this side of the glass stay in good light; the world behind has its own, from the art)
 ];
 function skyTex(w = 0) {
   // the sky fills the top half of the windshield; the horizon sits in the middle
@@ -540,8 +541,8 @@ html.road #lvSheet { display:none; }
 #rd .map .st.sec { background:#2f8a4f; color:#fff; min-height:36px; font-size:14px; cursor:default; }
 #rd .map .st.sec em { background:#fff; color:#2f8a4f; width:28px; height:28px; line-height:28px; margin-left:4px; }
 #rd .map .st.sec small { color:#ffe14a; }
-#rd.hail { background:linear-gradient(rgba(16,22,40,.5),rgba(30,40,62,.3)); overflow:hidden; }
-#rd.hail::before { content:''; position:absolute; left:-50%; top:-50%; width:200%; height:200%; background:repeating-linear-gradient(102deg,transparent 0 26px,rgba(255,255,255,.13) 26px 28px,transparent 28px 61px,rgba(255,255,255,.08) 61px 62px); animation:rdRain .5s linear infinite; pointer-events:none; }
+#rd.hail { overflow:hidden; }   /* no dark wash over the screen: it dimmed the bugs too (Luke 2026-12-13). The storm world is dark by itself */
+#rd.hail::before { content:''; position:absolute; left:-50%; top:-50%; width:200%; height:200%; background:repeating-linear-gradient(102deg,transparent 0 26px,rgba(255,255,255,.07) 26px 27px,transparent 27px 61px,rgba(255,255,255,.045) 61px 62px); animation:rdRain .5s linear infinite; pointer-events:none; }
 @keyframes rdRain { from { transform:translate(0,-124px); } to { transform:translate(-26px,0); } }
 #rd .tut { position:absolute; left:50%; top:66%; pointer-events:none; display:none; }
 #rd .tut.on { display:block; }
@@ -1048,14 +1049,8 @@ const CSS7 = `
 #rd .over.lose.all, #rd .over.lose.all * { animation-delay:0s !important; }
 /* THE BIG GREEN GO (Luke 2026-12-13, after his nephews played): one word, there straight away, a tap anywhere does the same. Lines still play for whoever waits */
 #rd .over .t { display:none !important; }
-#rd .gobig { all:unset; box-sizing:border-box; position:absolute; left:50%; bottom:calc(22px + env(safe-area-inset-bottom)); width:min(80vw,340px); height:clamp(84px,12vh,108px); margin-left:calc(min(80vw,340px) / -2); display:flex; align-items:center; justify-content:center; cursor:pointer; z-index:7;
-  background:linear-gradient(#8ff05a,#3cb82e 55%,#2a9622); border:5px solid #14122a; border-radius:26px; box-shadow:0 8px 0 #14122a, 0 14px 28px rgba(0,0,0,.45), inset 0 4px 0 rgba(255,255,255,.55), inset 0 -6px 0 rgba(0,0,0,.18);
-  font:400 clamp(54px,15vw,72px)/1 var(--slab); color:#fff; -webkit-text-stroke:5px #14122a; paint-order:stroke; text-shadow:0 4px 0 #14122a; letter-spacing:.04em;
-  opacity:0; transform:scale(.4); pointer-events:none; transition:opacity .15s, transform .25s cubic-bezier(.2,1.6,.4,1); -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
-#rd .gobig.on { opacity:1; transform:scale(1); pointer-events:auto; animation:goBob .9s ease-in-out .3s infinite alternate; }
-#rd .gobig:active { transform:translateY(5px) scale(.97); box-shadow:0 3px 0 #14122a, inset 0 4px 0 rgba(255,255,255,.55); animation:none; }
-@keyframes goBob { from { transform:scale(1); } to { transform:scale(1.06); } }
-#rd.go-up .hint { bottom:calc(146px + env(safe-area-inset-bottom)); }
+${goCss('#rd .gobig', 'absolute')}
+#rd.go-up .hint { bottom:calc(min(38vw,160px) + 62px + env(safe-area-inset-bottom)); }
 /* with GO up, the stop's new things sit in one row of picture tiles over it (fewer words, Dad stays in view) */
 #rd.go-up .hint .nu, #rd.go-up .hint .goals { flex-direction:row; flex-wrap:wrap; justify-content:center; width:min(94vw,380px); gap:8px; }
 #rd.go-up .hint .nu small { flex-basis:100%; }
@@ -1063,7 +1058,7 @@ const CSS7 = `
 #rd.go-up .hint .chip span { font-size:0; } #rd.go-up .hint .chip b { font-size:15px; margin:0; }
 #rd.go-up .hint .goals > div { flex:1 1 0; min-width:0; flex-direction:column; text-align:center; font-size:11px; padding:6px 4px; }
 #rd.go-up .over.lose { top:calc(150px + env(safe-area-inset-top)); }
-#rd.go-up .map { padding-bottom:calc(150px + env(safe-area-inset-bottom)); }
+#rd.go-up .map { padding-bottom:calc(200px + env(safe-area-inset-bottom)); }
 @media (max-height:740px) { #rd .over.lose { top:calc(150px + env(safe-area-inset-top)); padding-bottom:10px; } #rd .over.lose .rp { top:-118px; width:104px; margin-left:-52px; } #rd .over.lose .rp img { width:90px; height:90px; } #rd .over.lose .bigjar { display:none; } #rd .over.lose .ft { font-size:44px; } }
 `;
 function ensureCss() { if (document.getElementById('roadCss')) return; const st = document.createElement('style'); st.id = 'roadCss'; st.textContent = CSS + CSS2 + CSS3 + CSS5 + CSS6 + CSS7; document.head.appendChild(st); }
@@ -1197,7 +1192,7 @@ export class RoadTrip {
       <div class="hint"></div>
       <div class="wedge"></div><div class="cele"><i class="ry"></i><i class="gl"></i><div class="cf"></div></div>
       <div class="over"><div class="rp"><img alt=""><small>INSTANT REPLAY</small></div><div class="ft"></div><div class="k">BUGS PLUNGED</div><div class="n">0</div><div class="b">BEST 0</div><div class="q"><b>DAD</b><span></span></div><div class="t">TAP TO GO AGAIN</div></div>
-      <div class="say"></div><div class="warn"></div><div class="fx"></div><div class="map"></div><div class="car"></div><div class="chain"></div><div class="tut"><i></i></div><div class="vig"></div><div class="fevg"></div><div class="pops"></div><div class="tips"></div><div class="toast"></div><div class="guide"></div><button class="pw" aria-label="Power plunge"><span>${svg('power')}</span><b>POWER</b></button><button class="gobig" aria-label="Go">GO</button>`;
+      <div class="say"></div><div class="warn"></div><div class="fx"></div><div class="map"></div><div class="car"></div><div class="chain"></div><div class="tut"><i></i></div><div class="vig"></div><div class="fevg"></div><div class="pops"></div><div class="tips"></div><div class="toast"></div><div class="guide"></div><button class="pw" aria-label="Power plunge"><span>${svg('power')}</span><b>POWER</b></button><button class="gobig" aria-label="Go">${GO_HTML}</button>`;
     document.documentElement.appendChild(el); this.el = el;
     for (const k of ['flash', 'quit', 'score', 'goal', 'stop', 'ready', 'hint', 'over', 'say', 'car', 'chain', 'hud', 'map', 'warn', 'fx', 'tut', 'pops', 'tips', 'vig', 'toast', 'guide', 'pw', 'cele', 'wedge', 'pts', 'pwo', 'mus', 'mvol', 'gobig']) this.ui[k] = el.querySelector('.' + k) as HTMLElement;
     this.ui.quit.addEventListener('pointerdown', (e) => e.stopPropagation());
