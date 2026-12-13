@@ -45,6 +45,13 @@ export const ID: Record<string, BugId> = {
   jack: { beat: 1.3, lump: 1, glow: 1.1, land: 'thunk', idle: 'flex', hitT: 0, pitch: 0.75 },
   porc: { beat: 1.4, lump: 1, glow: 1.1, land: 'boing', idle: 'hiccup', hitT: 0, pitch: 1.2 },
   molecricket: { beat: 0.8, lump: 1, glow: 1.2, land: 'thunk', idle: 'flex', hitT: 0, pitch: 0.7 },
+  hopper: { beat: 1.5, lump: 1, glow: 1, land: 'boing', idle: 'hiccup', hitT: 0, pitch: 1.3 },
+  stalk: { beat: 1.8, lump: 1, glow: 1, land: 'tap', idle: 'buzz', hitT: 0, pitch: 1.5 },
+  devil: { beat: 1.1, lump: 1, glow: 1.1, land: 'stab', idle: 'flex', hitT: 0, pitch: 0.9 },
+  peanut: { beat: 0.9, lump: 1, glow: 1, land: 'thunk', idle: 'hold', hitT: 0, pitch: 0.8 },
+  herc: { beat: 0.7, lump: 1, glow: 1, land: 'thunk', idle: 'flex', hitT: 0, pitch: 0.55 },
+  rosy: { beat: 1.6, lump: 1, glow: 1.1, land: 'tap', idle: 'flutter', hitT: 0, pitch: 1.6 },
+  leaf: { beat: 1.0, lump: 1, glow: 1, land: 'tap', idle: 'groove', hitT: 0, pitch: 1.1 },
   frog3: { beat: 1.2, lump: 0.6, glow: 0.7, land: 'splat', idle: 'throat', hitT: 0.6, pitch: 0.7 },
 };
 export const ID0 = ID.fuzz;
