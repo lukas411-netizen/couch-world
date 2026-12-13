@@ -19,8 +19,8 @@ const fs = require('fs'); const OUT = process.env.OUT || '/tmp/storm13'; fs.mkdi
   if (SC === 'plunge') { await P(() => { const p = window.__phone.p, k = p.things.find((q) => q.ss); p.jumpTo(k.x, k.y); }); for (const t of [60, 120, 200, 300, 500]) await run(t, 'plunge'); console.log('errors', errors.slice(0, 5)); await browser.close(); return; }
   await run(300, 'aim-follow'); await run(350, 'aim-locked');
   if (SC === 'miss') await P(() => { const p = window.__phone.p, k = p.things.find((q) => q.kind === 'small' && !q.ss && p.live(q)); p.jumpTo(k.x, k.y); });
-  await run(380, 'web-flying'); await run(500, SC === 'miss' ? 'missed' : 'webbed');
-  await P(() => window.__phone.p.tapAt(200, 300)); await run(60, 'tap-stuck');
+  await run(220, 'web-flying'); await run(330, SC === 'miss' ? 'missed' : 'webbed');
+  await run(80, 'wobble'); await run(150, 'settle'); await P(() => window.__phone.p.tapAt(200, 300)); await run(60, 'tap-stuck');
   for (const t of [500, 500, 500, 500]) await run(t, 'later');
   console.log('errors', errors.slice(0, 5));
   await browser.close();
