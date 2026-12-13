@@ -1312,7 +1312,6 @@ export class RoadTrip {
   /** a tap anywhere on the end card is the same as GO (the kids tap everywhere to get back in); just a beat so the last flick doesn't skip it */
   private overTap(btn = false) {
     const win = this.result === 'win';
-    if (SKM && !win && this.t > 0.3) { this.snd('click', () => this.host.audio.click()); this.reset(); return; }
     if (this.t < (btn ? 0.2 : win ? 0.45 : 0.35)) return;
     if (!btn) this.snd('click', () => this.host.audio.click());
     if (win) this.showMap(this.lv); else this.reset();
