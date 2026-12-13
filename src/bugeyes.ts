@@ -6,12 +6,12 @@ import * as THREE from 'three';
 const Q = new URLSearchParams(location.search);
 /** which bugs get the new eyes: ?eyes = the four test bugs, ?eyes=all = every bug that has a face */
 export const EYES: Set<string> | 'all' | null = !Q.has('eyes') ? null : Q.get('eyes') === 'all' ? 'all' : new Set((Q.get('eyes') || 'grub,tick,stink,roach').split(','));
-/** ?bob: the bobblehead-finish remakes (clean glazed vinyl body, goo belly kept) stand in for these bugs, with the big eyes */
-export const BOB = new Set(Q.has('bob') ? (Q.get('bob') || 'stink,roach').split(',') : []);
-export const hasEyes = (key: string) => BOB.has(key) || (!!EYES && (EYES === 'all' || EYES.has(key)));
+/** ?bob: the bobblehead-finish remakes (clean glazed vinyl body, goo belly kept, big eyes) stand in for these bugs (Luke 2026-12-13) */
+export const BOB = new Set(Q.has('oldbugs') ? [] : (Q.get('bob') || 'grub,moth,fuzz,beetle,puff,spike,bean,tick,skeeter,firefly,stink,dot,fly3,aphid,honey,maggot,june,cricket,roach,batbug,angler,pillbug,molecricket,porc,thorn,jack,zap,storm,bee3,spider3,frog3').split(','));   // the normal look since Luke 2026-12-13 12:31 PM; ?oldbugs = the old sculpts
+export const hasEyes = (key: string) => BOB.has(key) || (!!EYES && (EYES === 'all' || EYES.has(key)));   // the bobblehead bugs always get the big eyes (Luke: "they look so alive")
 
 const scleraM = new THREE.MeshPhysicalMaterial({ color: 0xfffdf4, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05, emissive: 0x2a2822 });
-const pupilM = new THREE.MeshPhysicalMaterial({ color: 0x050407, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+const pupilM = new THREE.MeshPhysicalMaterial({ color: 0x050407, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 });
 const glintM = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
 const sphG = new THREE.SphereGeometry(1, 36, 24);
 const upG = new THREE.SphereGeometry(1, 36, 14, 0, Math.PI * 2, 0, Math.PI / 2);   // top half: the upper lid
@@ -32,54 +32,155 @@ function skinNear(mesh: THREE.Mesh, at: THREE.Vector3, r: number) {
   return new THREE.Color().setRGB(acc[0] / n / 255, acc[1] / n / 255, acc[2] / n / 255, THREE.SRGBColorSpace);
 }
 
-/** one eyeball: white, a big black pupil that rolls, two fixed glints, an upper and a lower lid */
-function eye(R: number, skin: THREE.Color, side: number) {
-  const e = new THREE.Group(); e.name = 'eye'; e.userData.side = side;
-  const w = new THREE.Mesh(sphG, scleraM); w.scale.setScalar(R); e.add(w);
+/** each bug's own eyes (Luke 2026-12-13: "eyes can't all be the same and behave the same way") */
+interface Kind {
+  size: number; mis?: number; iris?: number; irisR?: number; glow?: number; pupil: number; sclera?: number;
+  lid0: number; lo0: number; glare0?: number; blink: [number, number]; flutter?: boolean;
+  jiggle?: number; dart?: number; indep?: boolean; cross?: boolean; lazy?: boolean; doze?: boolean; drift?: boolean; follow: number; roll?: number;
+  near: 'wide' | 'glare' | 'smug' | 'nervous' | 'snap';
+  daze?: 'swirl' | 'shut' | 'flutter' | 'cross' | 'droop' | 'wobble';   // how it takes the hit on the glass (swirl, the two going round opposite ways, is for a few only)
+}
+const KIND: Record<string, Kind> = {
+  grub:   { size: 1.05, pupil: 1.1, lid0: 0.06, lo0: 0, blink: [2, 5], jiggle: 1, follow: 1, near: 'wide', daze: 'swirl' },                                                // Doug: happy goof, googly
+  moth:   { size: 1, iris: 0x9b5cff, irisR: 0.62, pupil: 0.55, lid0: 0.4, lo0: 0.1, blink: [3, 6], drift: true, follow: 0.4, near: 'smug', daze: 'droop' },                   // Linda: dreamy, drifts off to the light
+  fuzz:   { size: 0.92, iris: 0xd8761e, irisR: 0.55, pupil: 0.5, lid0: 0.46, lo0: 0.32, glare0: 0.6, blink: [4, 8], follow: 1, near: 'glare', daze: 'shut' },                // Gary: the grump
+  beetle: { size: 1.1, mis: 1.3, pupil: 0.95, lid0: 0.08, lo0: 0, blink: [2, 4], jiggle: 0.8, cross: true, follow: 0.8, near: 'wide', daze: 'swirl' },                      // Stan: goofy, one eye bigger, goes cross-eyed
+  bean:   { size: 0.95, iris: 0xc08a2a, irisR: 0.55, pupil: 0.6, lid0: 0.62, lo0: 0.25, blink: [5, 9], doze: true, follow: 0.35, near: 'snap', daze: 'droop' },                // Walt: half asleep, nods off
+  tick:   { size: 0.9, pupil: 0.38, lid0: 0, lo0: 0, blink: [0.8, 2], dart: 2.4, follow: 0.5, near: 'nervous', daze: 'flutter' },                                              // Gord: nervous wreck, darting
+  stink:  { size: 1, iris: 0xa8c020, irisR: 0.6, pupil: 0.65, lid0: 0.4, lo0: 0.36, glare0: 0.55, blink: [3, 6], follow: 1, roll: 7, near: 'glare', daze: 'shut' },       // Earl: the stink-eye
+  dot:    { size: 1.05, iris: 0x2f86ff, irisR: 0.74, pupil: 0.6, lid0: 0.04, lo0: 0, blink: [1.5, 3.5], flutter: true, follow: 1, near: 'wide', daze: 'flutter' },              // Dot: sweet, big blue eyes, flutters
+  fly3:   { size: 1.15, sclera: 0xe0503c, pupil: 0.28, lid0: 0.12, lo0: 0, blink: [3, 6], dart: 3, indep: true, follow: 0.3, near: 'nervous', daze: 'wobble' },               // Barry: red fly domes, each eye its own way
+  roach:  { size: 1, iris: 0x7a4422, irisR: 0.55, pupil: 0.75, lid0: 0.42, lo0: 0.2, glare0: 0.2, blink: [3, 6], lazy: true, follow: 0.8, roll: 4, near: 'smug', daze: 'cross' }, // Ray: sleazy, a lazy eye, rolls them a lot
+  // the rest of the cast (Luke 2026-12-13: "give all of them the treatment")
+  puff:   { size: 1.3, iris: 0xff4fa0, irisR: 0.6, pupil: 0.6, lid0: 0, lo0: 0, blink: [4, 8], follow: 1, near: 'wide', daze: 'flutter' },                                   // Pam: one big eye, holds her breath
+  spike:  { size: 0.95, iris: 0xe8362c, irisR: 0.5, pupil: 0.45, lid0: 0.38, lo0: 0.3, glare0: 0.55, blink: [3, 6], follow: 1, near: 'glare', daze: 'shut' },          // Rick: spiky little punk
+  skeeter:{ size: 1, iris: 0xa0102a, irisR: 0.55, pupil: 0.7, lid0: 0.18, lo0: 0.05, blink: [3, 7], dart: 0.8, follow: 1, near: 'wide', daze: 'cross' },               // Dwayne: hungry stare
+  firefly:{ size: 1, iris: 0xffd21f, irisR: 0.62, glow: 2.5, pupil: 0.5, lid0: 0.52, lo0: 0.15, blink: [4, 7], follow: 0.7, near: 'smug', daze: 'droop' },              // Lou: glowing gold, too cool
+  aphid:  { size: 1, pupil: 0.7, lid0: 0.1, lo0: 0.28, blink: [1, 2.5], follow: 0.8, near: 'nervous', daze: 'flutter' },                                                  // Sue: the worrier
+  honey:  { size: 1.1, iris: 0xffa020, irisR: 0.74, pupil: 0.62, lid0: 0.02, lo0: 0, blink: [1.5, 3.5], flutter: true, follow: 1, near: 'wide', daze: 'wobble' },        // Bev: big sweet eyes
+  maggot: { size: 1.05, mis: 1.25, pupil: 1, lid0: 0.12, lo0: 0, blink: [2, 4], jiggle: 0.6, lazy: true, follow: 0.6, near: 'wide', daze: 'swirl' },                   // Kyle: dopey
+  june:   { size: 1, iris: 0x3aa0ff, irisR: 0.6, pupil: 0.6, lid0: 0.05, lo0: 0, blink: [2, 4], flutter: true, jiggle: 0.4, follow: 1, near: 'wide', daze: 'cross' },   // June: sunny
+  cricket:{ size: 0.95, iris: 0x8a6a30, irisR: 0.5, pupil: 0.5, lid0: 0.56, lo0: 0.42, glare0: 0.3, blink: [5, 9], follow: 0.6, near: 'glare', daze: 'shut' },         // Clint: the cowboy squint
+  batbug: { size: 1, iris: 0xff2030, irisR: 0.6, glow: 2, pupil: 0.3, lid0: 0.3, lo0: 0.15, glare0: 0.3, blink: [5, 9], follow: 1, near: 'glare', daze: 'droop' },      // Vlad: red eyes in the dark
+  angler: { size: 0.75, sclera: 0xfff0a0, pupil: 0.25, lid0: 0, lo0: 0, blink: [6, 10], dart: 1.5, follow: 0.4, near: 'nervous', daze: 'wobble' },                     // Marlene: small creepy eyes
+  pillbug:{ size: 1, iris: 0x5a6a8a, irisR: 0.5, pupil: 0.8, lid0: 0.25, lo0: 0.1, blink: [1.5, 3], follow: 0.3, near: 'nervous', daze: 'shut' },                    // Phil: shy, won't look at you
+  molecricket: { size: 0.95, iris: 0x7a4a2a, irisR: 0.5, pupil: 0.55, lid0: 0.5, lo0: 0.3, glare0: 0.4, blink: [4, 8], follow: 1, near: 'glare', daze: 'shut' },     // Dale: grumpy miner
+  porc:   { size: 1, iris: 0xff6020, irisR: 0.55, pupil: 0.42, lid0: 0.35, lo0: 0.35, glare0: 0.75, blink: [4, 8], follow: 1, near: 'glare', daze: 'cross' },            // Gus: fierce
+  thorn:  { size: 1, iris: 0x60d040, irisR: 0.55, pupil: 0.55, lid0: 0.5, lo0: 0.2, glare0: 0.15, blink: [3, 6], follow: 0.8, roll: 6, near: 'smug', daze: 'droop' },  // Trent: smug and cool
+  jack:   { size: 1.05, pupil: 0.4, lid0: 0, lo0: 0, blink: [2, 5], jiggle: 1, dart: 1, cross: true, follow: 0.6, near: 'wide', daze: 'swirl' },                      // Bert: manic
+  zap:    { size: 1, iris: 0x40f0ff, irisR: 0.6, glow: 2.5, pupil: 0.35, lid0: 0, lo0: 0, blink: [1, 3], dart: 2, follow: 0.5, near: 'nervous', daze: 'flutter' },         // Rod: crackling with it
+  storm:  { size: 1, iris: 0x7ab0ff, irisR: 0.6, glow: 1.5, pupil: 0.5, lid0: 0.1, lo0: 0, blink: [2, 5], dart: 1.2, indep: true, follow: 0.5, near: 'glare', daze: 'wobble' },   // the storm bug: wild
+  bee3:   { size: 1, iris: 0x3a2410, irisR: 0.55, pupil: 0.6, lid0: 0.4, lo0: 0.35, glare0: 0.8, blink: [4, 8], follow: 1, near: 'glare', daze: 'shut' },              // the bee: always furious
+  spider3:{ size: 1, iris: 0x50e050, irisR: 0.55, pupil: 0.6, lid0: 0.45, lo0: 0.2, glare0: 0.2, blink: [3, 6], follow: 1, roll: 5, near: 'smug', daze: 'cross' },    // the spider: sly
+  frog3:  { size: 1.05, iris: 0xd8b020, irisR: 0.6, pupil: 0.7, lid0: 0.38, lo0: 0.05, blink: [3, 6], jiggle: 0.3, follow: 0.5, near: 'wide', daze: 'swirl' },          // the frog: heavy-lidded, dopey
+};
+const K0: Kind = { size: 1, pupil: 1, lid0: 0.3, lo0: 0.1, blink: [2, 5], follow: 1, roll: 8, near: 'glare' };
+const kindOf = (key: string) => KIND[key] ?? K0;
+
+/** one eyeball: white (or tinted), a coloured iris if it has one, a pupil that rolls, two fixed glints, an upper and a lower lid */
+function eye(R: number, skin: THREE.Color, side: number, kd: Kind) {
+  const e = new THREE.Group(); e.name = 'eye'; e.userData.side = side; e.userData.R = R;
+  const w = new THREE.Mesh(sphG, kd.sclera ? scleraM.clone() : scleraM); if (kd.sclera) { (w.material as THREE.MeshPhysicalMaterial).color.set(kd.sclera); (w.material as THREE.MeshPhysicalMaterial).emissive.set(kd.sclera).multiplyScalar(0.18); } w.scale.setScalar(R); e.add(w);
   const look = new THREE.Group(); look.name = 'look'; e.add(look);
-  const p = new THREE.Mesh(sphG, pupilM); p.name = 'pupil'; p.position.z = R * 0.76; p.scale.set(R * 0.5, R * 0.5, R * 0.3); look.add(p);
+  if (kd.iris) { const ir = new THREE.Mesh(sphG, new THREE.MeshPhysicalMaterial({ color: kd.iris, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05, emissive: new THREE.Color(kd.iris).multiplyScalar(0.25 * (kd.glow ?? 1)), polygonOffset: true, polygonOffsetFactor: -0.25, polygonOffsetUnits: -0.25 })); ir.name = 'iris'; ir.position.z = R * 0.7; ir.scale.set(R * (kd.irisR ?? 0.6), R * (kd.irisR ?? 0.6), R * 0.3); look.add(ir); }
+  const p = new THREE.Mesh(sphG, pupilM); p.name = 'pupil'; p.position.z = R * 0.72; p.scale.set(R * 0.5, R * 0.5, R * 0.3); look.add(p);
   const g1 = new THREE.Mesh(sphG, glintM); g1.position.set(-R * 0.36, R * 0.42, R * 0.86); g1.scale.setScalar(R * 0.15); e.add(g1);
   const g2 = new THREE.Mesh(sphG, glintM); g2.position.set(R * 0.3, -R * 0.2, R * 0.93); g2.scale.setScalar(R * 0.07); e.add(g2);
   const hsl = { h: 0, s: 0, l: 0 }; skin.getHSL(hsl); const lc = new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * 1.25), hsl.l * 0.85);   // a touch richer than the paint: lids catch less light
   const lidM = new THREE.MeshPhysicalMaterial({ color: lc, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.3, emissive: lc.clone().multiplyScalar(0.28) });
   const tilt = new THREE.Group(); tilt.name = 'tilt'; e.add(tilt);   // the angle of the lid: slants in for a glare
-  const up = new THREE.Mesh(upG, lidM); up.name = 'up'; up.scale.setScalar(R * 1.07); tilt.add(up);
-  const lo = new THREE.Mesh(loG, lidM); lo.name = 'lo'; lo.scale.setScalar(R * 1.05); e.add(lo);
+  const up = new THREE.Mesh(upG, lidM); up.name = 'up'; up.scale.setScalar(R * 1.13); tilt.add(up);
+  const lo = new THREE.Mesh(loG, lidM); lo.name = 'lo'; lo.scale.setScalar(R * 1.11); e.add(lo);
   return e;
 }
 
 /** set a pair of eyes into a freshly loaded sculpt. top = the bug's top group (unrotated), lm = its face landmarks */
-export function addEyes(top: THREE.Object3D, lm: { eyes: number[][] }) {
+export function addEyes(top: THREE.Object3D, lm: { eyes: number[][] }, key = '') {
   let mesh: THREE.Mesh | undefined; top.traverse((m) => { if (!mesh && (m as THREE.Mesh).isMesh) mesh = m as THREE.Mesh; }); if (!mesh) return;
-  top.updateMatrixWorld(true);
+  top.updateMatrixWorld(true); const kd = kindOf(key);
   const two = [...lm.eyes].sort((a, b) => b[3] - a[3]).slice(0, 2).sort((a, b) => a[0] - b[0]); if (!two.length) return;
   const toTop = new THREE.Matrix4().copy(top.matrixWorld).invert().multiply(mesh.matrixWorld), k = new THREE.Vector3().setFromMatrixScale(toTop).x;
   const at = two.map((e) => new THREE.Vector3(e[0], e[1], e[2]).applyMatrix4(toTop));
   const gap = at.length > 1 ? at[0].distanceTo(at[1]) : 1;
   // big: about a quarter of the bug's height between the two, but the two eyes always touch rather than overlap
-  const R = Math.min(Math.max(two[0][3] * k * 1.7, 0.17), gap * 0.72, 0.26);
+  const R = Math.min(Math.max(two[0][3] * k * 1.7, 0.17) * kd.size, gap * 0.72 * Math.max(1, kd.size), 0.28);
   const holder = new THREE.Group(); holder.name = 'eyes';
   two.forEach((e, i) => {
     const skin = skinNear(mesh!, new THREE.Vector3(e[0], e[1], e[2]), e[3]);
-    const g = eye(R, skin, two.length > 1 ? (i ? 1 : -1) : 0); const c = at[i];
-    g.position.set(c.x + (two.length > 1 ? (i ? 1 : -1) * R * 0.1 : 0), c.y + R * 0.2, c.z - R * 0.25);   // sunk into the face so the lids meet the skin
+    const r = R * (kd.mis && i === 1 ? kd.mis : 1) / (kd.mis ? Math.sqrt(kd.mis) : 1);   // Stan: one eye bigger than the other
+    const g = eye(r, skin, two.length > 1 ? (i ? 1 : -1) : 0, kd); const c = at[i];
+    g.position.set(c.x + (two.length > 1 ? (i ? 1 : -1) * r * 0.1 : 0), c.y + r * 0.2, c.z - r * 0.25);   // sunk into the face so the lids meet the skin
     holder.add(g);
   });
   holder.traverse((m) => { m.userData.eye = true; }); top.add(holder);
 }
 
-export interface EyeState { look: THREE.Vector2; lid: number; lo: number; glare: number; pupil: number; dizzy: number; t: number }
+/** what one bug's eyes are doing right now */
+export interface EyeState { key: string; t: number; lid: number[]; lo: number; glare: number; pupil: number; dizzy: number; look: THREE.Vector2[]; jv: THREE.Vector2[]; jx: THREE.Vector2[]; tgt: THREE.Vector2[]; blT: number; bl2: boolean; rollT: number; dartT: number; dozeT: number; crossT: number }
+export function newEyes(key: string): EyeState {
+  const kd = kindOf(key), V = () => [new THREE.Vector2(), new THREE.Vector2()];
+  return { key, t: Math.random() * 9, lid: [kd.lid0, kd.lid0], lo: kd.lo0, glare: kd.glare0 ?? 0, pupil: kd.pupil, dizzy: 0, look: V(), jv: V(), jx: V(), tgt: V(), blT: 1 + Math.random() * 3, bl2: false, rollT: (kd.roll ?? 99) * (0.5 + Math.random()), dartT: 0, dozeT: 3 + Math.random() * 4, crossT: 4 + Math.random() * 5 };
+}
+/** the world as the bug sees it this frame */
+export interface EyeCtx { dt: number; flying: boolean; dizzy: number; cup: boolean; near: boolean; dx: number; dy: number; dv: number }
+/** drives one bug's eyes in its own character. Returns true while it's giving Dad the stink-eye */
+export function driveEyes(body: THREE.Object3D, s: EyeState, c: EyeCtx) {
+  const kd = kindOf(s.key), dt = c.dt; s.t += dt;
+  const cl = THREE.MathUtils.clamp, fx = cl(c.dx * 0.22, -0.6, 0.6) * kd.follow, fy = cl(c.dy * 0.16, -0.45, 0.45) * kd.follow;
+  // blinks: their own rhythm. Dot flutters, two quick ones
+  s.blT -= dt; let bl = 0; if (s.blT < 0.16) bl = Math.sin(Math.max(0, s.blT) / 0.16 * Math.PI); if (s.blT <= 0) { s.bl2 = kd.flutter ? !s.bl2 : false; s.blT = s.bl2 ? 0.22 : kd.blink[0] + Math.random() * (kd.blink[1] - kd.blink[0]); }
+  let lid = kd.lid0, lo = kd.lo0, glare = kd.glare0 ?? 0, pupil = kd.pupil, glr = false;
+  const tg = [new THREE.Vector2(fx, fy), new THREE.Vector2(fx, fy)];
+  // darting: Gord and Barry never look at one thing for long
+  if (kd.dart) { s.dartT -= dt; if (s.dartT <= 0) { s.dartT = (0.25 + Math.random() * 0.7) * 2.4 / kd.dart; for (let i = 0; i < 2; i++) if (i === 0 || kd.indep) s.tgt[i].set((Math.random() - 0.5) * 1.1, (Math.random() - 0.5) * 0.8); if (!kd.indep) s.tgt[1].copy(s.tgt[0]); } tg.forEach((v, i) => v.add(s.tgt[i])); }
+  if (kd.drift) { const a = s.t * 0.4; tg.forEach((v) => v.add(new THREE.Vector2(Math.sin(a) * 0.35, 0.3 + Math.sin(a * 0.7) * 0.15))); }   // Linda: away with the porch light
+  if (kd.lazy) tg[1].add(new THREE.Vector2(0.32, -0.12));                                                                              // Ray: that one eye has its own plans
+  if (kd.cross) { s.crossT -= dt; if (s.crossT < 0) { tg[0].set(0.45, -0.05); tg[1].set(-0.45, -0.05); if (s.crossT < -1.1) s.crossT = 5 + Math.random() * 6; } }   // Stan goes cross-eyed
+  if (kd.doze) { s.dozeT -= dt; if (s.dozeT < 0) { lid = Math.min(0.97, kd.lid0 + (-s.dozeT) * 0.5); if (s.dozeT < -1.6) { s.dozeT = 3 + Math.random() * 5; s.blT = 0.16; } } }   // Walt nods off... and snaps back
+  if (kd.roll) { s.rollT -= dt; if (s.rollT < 0) { const u = Math.min(1, -s.rollT); tg.forEach((v) => v.set(Math.sin(u * Math.PI) * 0.55 - 0.27, 0.62)); lid = Math.min(lid, 0.12); if (s.rollT < -1) s.rollT = kd.roll * (0.7 + Math.random() * 0.6); } }   // ugh, Dad
+  // Dad comes close: everyone takes it their own way
+  if (c.near && !c.cup) {
+    if (kd.near === 'glare') { lid = 0.42; lo = 0.4; glare = 1; pupil = kd.pupil * 1.05; glr = true; }
+    else if (kd.near === 'smug') { lid = 0.52; lo = 0.25; glare = 0.35; glr = true; }
+    else if (kd.near === 'wide') { lid = 0; lo = 0; pupil = kd.pupil * 1.15; }
+    else if (kd.near === 'nervous') { lid = 0; lo = 0; pupil = kd.pupil * 0.7; tg.forEach((v) => v.add(new THREE.Vector2(Math.sin(s.t * 47) * 0.08, 0))); }
+    else if (kd.near === 'snap') { lid = 0.05; lo = 0; pupil = kd.pupil * 0.8; }
+  }
+  if (c.flying) { lid = 0; lo = 0; pupil = kd.pupil * 0.55; tg.forEach((v) => v.set(0, 0)); }
+  else if (c.dizzy > 0) {   // knocked silly, each in its own way
+    const dz = kd.daze ?? 'droop', q = c.dizzy; glare = 0;
+    if (dz === 'swirl') { lid = 0.35; lo = 0.3; }
+    else if (dz === 'shut') { lid = 0.75 + 0.25 * q; lo = 0.6; }                                                  // squeezed shut
+    else if (dz === 'flutter') { lid = Math.sin(s.t * 34) > 0 ? 0.95 : 0.1; lo = 0.2; }                         // blinks like mad
+    else if (dz === 'cross') { lid = 0.3; lo = 0.25; tg[0].set(0.5, -0.1 + Math.sin(s.t * 20) * 0.05); tg[1].set(-0.5, -0.1 + Math.sin(s.t * 20) * 0.05); }   // cross-eyed, shaking
+    else if (dz === 'droop') { lid = 0.62 + 0.2 * Math.sin(s.t * 3); lo = 0.3; tg.forEach((v) => v.set(Math.sin(s.t * 2.2) * 0.3, -0.35)); }   // heavy and woozy
+    else if (dz === 'wobble') { lid = 0.15; lo = 0.1; tg.forEach((v) => v.set(Math.sin(s.t * 16) * 0.55 * q, 0.05)); }   // pupils swinging side to side together
+  }
+  else if (c.cup) { lid = 0; lo = 0; pupil = kd.pupil * 0.6; glare = 0; }
+  if (!c.flying && c.dizzy <= 0) lid = Math.max(lid, bl);
+  const fast = bl > 0.2 || (c.dizzy > 0 && kd.daze === 'flutter');
+  const e = Math.min(1, dt * 14);
+  for (let i = 0; i < 2; i++) {
+    const li = lid + (kd.lazy && i === 1 ? 0.12 : 0); s.lid[i] += (li - s.lid[i]) * (fast ? 1 : e);
+    // the pupils chase their target; googly ones overshoot and wobble about
+    if (kd.jiggle) { const j = kd.jiggle; s.jv[i].x += ((tg[i].x - s.look[i].x) * 160 - s.jv[i].x * (9 - 5 * j)) * dt; s.jv[i].y += ((tg[i].y - s.look[i].y) * 160 - s.jv[i].y * (9 - 5 * j) - c.dv * 40 * j) * dt; s.look[i].addScaledVector(s.jv[i], dt); }
+    else s.look[i].lerp(tg[i], Math.min(1, dt * (kd.dart ? 22 : 8)));
+  }
+  s.lo += (lo - s.lo) * e; s.glare += (glare - s.glare) * e; s.pupil += (pupil - s.pupil) * e; s.dizzy = (kd.daze ?? 'droop') === 'swirl' ? c.dizzy : 0;
+  poseEyes(body, s); return glr;
+}
+
 /** lid: 0 wide open .. 1 shut. glare 0..1 slants the lids in. pupil = pupil size. dizzy > 0 spins the pupils round */
 export function poseEyes(body: THREE.Object3D, s: EyeState) {
   const h = body.getObjectByName('calm')?.getObjectByName('eyes'); if (!h) return;
-  for (const e of h.children) {
-    const side = e.userData.side as number, look = e.getObjectByName('look')!, tilt = e.getObjectByName('tilt')!, up = e.getObjectByName('up')!, lo = e.getObjectByName('lo')!;
-    let lx = s.look.x, ly = s.look.y;
+  h.children.forEach((e, i) => {
+    const side = e.userData.side as number, R = e.userData.R as number, look = e.getObjectByName('look')!, tilt = e.getObjectByName('tilt')!, up = e.getObjectByName('up')!, lo = e.getObjectByName('lo')!;
+    let lx = s.look[i].x, ly = s.look[i].y;
     if (s.dizzy > 0) { const a = s.t * 13 * (side || 1); lx = Math.cos(a) * 0.55 * s.dizzy; ly = Math.sin(a) * 0.55 * s.dizzy; }   // round and round, the two going opposite ways
-    look.rotation.set(-ly, lx, 0);
-    const p = look.getObjectByName('pupil')!, R = (e.children[0] as THREE.Mesh).scale.x; p.scale.set(R * 0.5 * s.pupil, R * 0.5 * s.pupil, R * 0.3);
+    look.rotation.set(-THREE.MathUtils.clamp(ly, -0.8, 0.8), THREE.MathUtils.clamp(lx, -0.8, 0.8), 0);
+    const p = look.getObjectByName('pupil')!; p.scale.set(R * 0.5 * s.pupil, R * 0.5 * s.pupil, R * 0.3);
     // upper lid: rotation.x -1.25 = tucked up out of the way, 0 = halfway down (smug), +1.5 = shut
-    up.rotation.x = -1.25 + s.lid * 2.75; tilt.rotation.z = side * 0.42 * s.glare;
+    up.rotation.x = -1.25 + s.lid[i] * 2.75; tilt.rotation.z = side * 0.42 * s.glare;
     lo.rotation.x = 0.25 - s.lo * 0.8;
-  }
+  });
 }

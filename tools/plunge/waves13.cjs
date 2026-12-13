@@ -3,7 +3,7 @@ const { open } = require('/home/user/couch-world/tools/couch-round/lib.cjs');
 const fs = require('fs'); const OUT = process.env.OUT || '/tmp/wv'; fs.mkdirSync(OUT, { recursive: true });
 const TAG = process.env.TAG || 'w', LV = +(process.env.LV || 1);
 (async () => {
-  const { browser, page, errors } = await open('?waves' + (process.env.Q || ''), { page: '/plunger.html', ready: '__phone', w: 390, h: 844, clock: true, dpr: +(process.env.DPR || 1), seed: 5 });
+  const { browser, page, errors } = await open('?x' + (process.env.Q || ''), { page: '/plunger.html', ready: '__phone', w: 390, h: 844, clock: true, dpr: +(process.env.DPR || 1), seed: 5 });
   await page.clock.runFor(2500); await page.waitForTimeout(2000);
   const P = (f, a) => page.evaluate(f, a);
   const fast = (on) => P((on) => { const p = window.__phone.p; if (on) { p._r ??= p.render; p.render = () => {}; } else if (p._r) p.render = p._r; }, on);

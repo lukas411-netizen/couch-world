@@ -1,0 +1,15 @@
+<!doctype html><html><body style="margin:0;background:transparent"><canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { makeBelly } from '/src/bellies.ts';
+const q = new URLSearchParams(location.search), S = +(q.get('s') || 512);
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), alpha: true, antialias: true, preserveDrawingBuffer: true });
+r.setSize(S, S); r.setClearColor(0, 0); r.outputColorSpace = THREE.SRGBColorSpace;
+const sc = new THREE.Scene(), pm = new THREE.PMREMGenerator(r), env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+sc.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.4)); const dl = new THREE.DirectionalLight(0xffffff, 2.2); dl.position.set(-3, 5, 4); sc.add(dl);
+const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50); cam.position.set(0, 1.9, 5.6); cam.lookAt(0, 1.0, 0);
+let b = null;
+window.show = (key, t, ry = 0.3) => { if (b) sc.remove(b); b = makeBelly(key, env); b.rotation.y = ry; sc.add(b); b.userData.tick(t); r.render(sc, cam); return r.domElement.toDataURL('image/png'); };
+window.ready = true;
+</script></body></html>
