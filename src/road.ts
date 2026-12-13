@@ -92,23 +92,24 @@ const CHAT: [string, string, string][] = [
 /** after a run the family says what everybody saw (Luke 2026-12-12: no time to read in the frenzy, so the talk is before and after).
  *  The writing bar (Luke 2026-12-12): OBLIVIOUS understatement. The family is calm and mundane about absurd chaos, Dad states the obvious flat.
  *  "Should we stop the car?" after a giant wiper flings him. "It's a plumbing tool. I know that now." Short, no explanations, no names.
- *  Each cause has a few; the first is the one Luke already kept, then they take turns. */
+ *  Each cause has a few; the first is the one Luke already kept, then they take turns. ONE voice shows, never a back and forth (Luke 2026-12-13):
+ *  the family line alone, or with no family line, Dad alone. */
 const AFTER: Record<string, [string, string, string][]> = {
-  wiper: [['MOM', 'Was that me?', 'It was you.'], ['MOM', 'Should we stop the car?', 'Let’s not make a thing of it.'], ['KIDS', 'Dad, the wiper.', 'We’ve met.'], ['MOM', 'Honey, are you okay?', 'I’m on the hood.']],
-  grip: [['KIDS', 'Dad fell off.', 'I got off.'], ['MOM', 'Should we stop the car?', 'Let’s not make a thing of it.'], ['MOM', 'Honey, are you okay?', 'I’m in the ditch.'], ['KIDS', 'Is Dad allowed out there?', 'Not anymore.']],
-  bug: [['KIDS', 'Dad, are you okay?', 'I’ve seen things. Mostly bugs.'], ['MOM', 'Something big just hit the glass.', 'That was me.'], ['KIDS', 'A bug sat on Dad.', 'It’s his windshield now.']],
-  bee: [['KIDS', 'Did the bee get you?', 'Right in the flannel.'], ['MOM', 'Are you allergic to bees?', 'We’re about to find out.']],
-  frog: [['KIDS', 'Dad. The frog.', 'It licked me.'], ['KIDS', 'Can we keep the frog?', 'He kept me.']],
-  hot: [['KIDS', 'Why was that one so mad?', 'He took that personally.'], ['MOM', 'What did you say to him?', 'Nothing. I plunged his friend.']],
-  puff: [['MOM', 'Is this covered by insurance?', 'I’m covered in something.'], ['KIDS', 'Something popped.', 'Mostly me.']],
-  spr: [['MOM', 'You’re soaking wet.', 'I showered already.'], ['MOM', 'Is it raining?', 'Just on me.']],
-  hail: [['KIDS', 'It got Dad.', 'Ice. Sure. Why not.'], ['KIDS', 'Is Dad okay?', 'I’m dented.']],
+  wiper: [['MOM', 'Was that me?', 'It was you.'], ['', '', 'I’m on the hood.'], ['MOM', 'Should we stop the car?', 'Let’s not make a thing of it.'], ['KIDS', 'Dad, the wiper.', 'We’ve met.'], ['MOM', 'Honey, are you okay?', 'I’m on the hood.']],
+  grip: [['KIDS', 'Dad fell off.', 'I got off.'], ['', '', 'I’m in the ditch.'], ['MOM', 'Should we stop the car?', 'Let’s not make a thing of it.'], ['MOM', 'Honey, are you okay?', 'I’m in the ditch.'], ['KIDS', 'Is Dad allowed out there?', 'Not anymore.']],
+  bug: [['KIDS', 'Dad, are you okay?', 'I’ve seen things. Mostly bugs.'], ['', '', 'I’ve seen things. Mostly bugs.'], ['MOM', 'Something big just hit the glass.', 'That was me.'], ['KIDS', 'A bug sat on Dad.', 'It’s his windshield now.']],
+  bee: [['KIDS', 'Did the bee get you?', 'Right in the flannel.'], ['', '', 'Right in the flannel.'], ['MOM', 'Are you allergic to bees?', 'We’re about to find out.']],
+  frog: [['KIDS', 'Dad. The frog.', 'It licked me.'], ['', '', 'It licked me.'], ['KIDS', 'Can we keep the frog?', 'He kept me.']],
+  hot: [['KIDS', 'Why was that one so mad?', 'He took that personally.'], ['', '', 'He took that personally.'], ['MOM', 'What did you say to him?', 'Nothing. I plunged his friend.']],
+  puff: [['MOM', 'Is this covered by insurance?', 'I’m covered in something.'], ['', '', 'I’m covered in something.'], ['KIDS', 'Something popped.', 'Mostly me.']],
+  spr: [['MOM', 'You’re soaking wet.', 'I showered already.'], ['', '', 'I showered already.'], ['MOM', 'Is it raining?', 'Just on me.']],
+  hail: [['KIDS', 'It got Dad.', 'Ice. Sure. Why not.'], ['', '', 'Ice. Sure. Why not.'], ['KIDS', 'Is Dad okay?', 'I’m dented.']],
   blind: [['MOM', 'I can’t see the road.', 'Neither can I. I’m facing you.'], ['MOM', 'Is it bug season?', 'It is now.']],
   boss: [['KIDS', 'Dad. Big one.', 'I noticed.'], ['MOM', 'Is he gone?', 'I’m gone. He’s fine.']],
-  swerve: [['MOM', 'Squirrel!', 'I saw it. Up close.'], ['MOM', 'Sorry! Deer.', 'Deer’s fine.']],
-  pop: [['KIDS', 'Okay, that was cool.', 'Thank you.'], ['MOM', 'What was that bang?', 'Teamwork.']],
-  gold: [['KIDS', 'Dad! A gold one!', 'That one’s going in the glovebox.']],
-  coffee: [['MOM', 'Was that my coffee?', 'It was our coffee.'], ['KIDS', 'Dad’s shaking.', 'I’m vibrating. It’s different.']],
+  swerve: [['MOM', 'Squirrel!', 'I saw it. Up close.'], ['', '', 'I saw it. Up close.'], ['MOM', 'Sorry! Deer.', 'Deer’s fine.']],
+  pop: [['KIDS', 'Okay, that was cool.', 'Thank you.'], ['', '', 'Group rate.'], ['MOM', 'What was that bang?', 'Teamwork.']],
+  gold: [['KIDS', 'Dad! A gold one!', 'That one’s going in the glovebox.'], ['', '', 'That one’s going in the glovebox.']],
+  coffee: [['MOM', 'Was that my coffee?', 'It was our coffee.'], ['', '', 'I’m vibrating. It’s different.'], ['KIDS', 'Dad’s shaking.', 'I’m vibrating. It’s different.']],
   street: [['KIDS', 'Are we there yet?', 'We’re at the end of our street.']],
 };
 /** the big lose titles and the line that sits under each one, for the game feel pass (Luke 2026-12-12: "WIPEOUT!" then the punchline).
@@ -1065,10 +1066,10 @@ const CSS7 = `
 #rd .over.lose .rp small { display:block; font:900 10px/1.2 'Nunito',system-ui,sans-serif; color:#c8352f; letter-spacing:.14em; margin-top:4px; text-align:center; }
 #rd .over.lose .rp::after { content:'●'; position:absolute; left:12px; top:11px; color:#ff2a1a; font-size:12px; animation:rdPulse .5s ease-in-out infinite alternate; }
 @keyframes gfRp { from { transform:translateY(-40px) rotate(-25deg) scale(.6); opacity:0; } to { transform:rotate(-5deg); opacity:1; } }
-#rd .over.lose .q { order:1; width:100%; border-top:0; margin-top:4px; }
-#rd .over.lose .k { order:2; margin-top:10px; padding-top:9px; border-top:2px dashed #d9cfbd; width:100%; }
-#rd .over.lose .n { order:3; } #rd .over.lose .b { order:4; } #rd .over.lose .t { order:5; }
-#rd .over.lose.on .q { animation:gfIn .3s ease-out 1.0s both; }
+#rd .over.lose .q { order:5; width:100%; border-top:2px dashed #d9cfbd; margin-top:10px; padding-top:4px; }   /* the line sits at the bottom of the card (Luke 2026-12-13) */
+#rd .over.lose .k { order:2; margin-top:6px; width:100%; }
+#rd .over.lose .n { order:3; } #rd .over.lose .b { order:4; } #rd .over.lose .t { order:6; }
+#rd .over.lose.on .q { animation:gfIn .3s ease-out 2.9s both; }
 #rd .over.lose.on .q .tk.late { animation:tkLate .32s cubic-bezier(.3,1.6,.5,1) 1.9s both; }
 #rd .over.lose.on .k, #rd .over.lose.on .n, #rd .over.lose.on .b { animation:gfIn .35s ease-out 2.5s both; }
 @keyframes gfIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
@@ -1076,7 +1077,7 @@ const CSS7 = `
 /* THE BIG GREEN GO (Luke 2026-12-13, after his nephews played): one word, there straight away, a tap anywhere does the same. Lines still play for whoever waits */
 #rd .over .t { display:none !important; }
 ${goCss('#rd .gobig', 'absolute')}
-#rd.go-up .hint { bottom:calc(min(38vw,160px) + 62px + env(safe-area-inset-bottom)); }
+#rd.go-up .hint { bottom:calc(min(44vw,184px) + 30px + env(safe-area-inset-bottom)); }
 /* with GO up, the stop's new things sit in one row of picture tiles over it (fewer words, Dad stays in view) */
 #rd.go-up .hint .nu, #rd.go-up .hint .goals { flex-direction:row; flex-wrap:wrap; justify-content:center; width:min(94vw,380px); gap:8px; }
 #rd.go-up .hint .nu small { flex-basis:100%; }
@@ -1084,7 +1085,7 @@ ${goCss('#rd .gobig', 'absolute')}
 #rd.go-up .hint .chip span { font-size:0; } #rd.go-up .hint .chip b { font-size:15px; margin:0; }
 #rd.go-up .hint .goals > div { flex:1 1 0; min-width:0; flex-direction:column; text-align:center; font-size:11px; padding:6px 4px; }
 #rd.go-up .over.lose { top:calc(150px + env(safe-area-inset-top)); }
-#rd.go-up .map { padding-bottom:calc(200px + env(safe-area-inset-bottom)); }
+#rd.go-up .map { padding-bottom:calc(214px + env(safe-area-inset-bottom)); }
 @media (max-height:740px) { #rd .over.lose { top:calc(150px + env(safe-area-inset-top)); padding-bottom:10px; } #rd .over.lose .rp { top:-118px; width:104px; margin-left:-52px; } #rd .over.lose .rp img { width:90px; height:90px; } #rd .over.lose .bigjar { display:none; } #rd .over.lose .ft { font-size:44px; } }
 `;
 function ensureCss() { if (document.getElementById('roadCss')) return; const st = document.createElement('style'); st.id = 'roadCss'; st.textContent = CSS + CSS2 + CSS3 + CSS5 + CSS6 + CSS7; document.head.appendChild(st); }
@@ -1230,7 +1231,7 @@ export class RoadTrip {
       inp.addEventListener('input', () => { this.host.audio.unlock(); this.mu.init(); this.mu.setLevel(+inp.value / 100); this.musMark(); });
       this.musMark();
     }
-    this.ui.gobig.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.host.audio.unlock(); this.sx.init(); this.mu.init(); this.goPress(); });
+    this.ui.gobig.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.host.audio.unlock(); this.sx.init(); this.mu.init(); const b = this.ui.gobig; if (b.classList.contains('press')) return; b.classList.add('press'); setTimeout(() => { b.classList.remove('press'); this.goPress(); }, 120); });   // it sinks into its base first, then go
     this.ui.pw.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.host.audio.unlock(); this.sx.init(); this.mu.init(); this.power(); });
     this.ui.quit.addEventListener('click', (e) => { e.stopPropagation(); if (!this.active) return; if (this.onMap) this.finish(); else { store(this.save); this.showMap(); } });
     this.ui.map.addEventListener('click', (e) => { const t = e.target as HTMLElement, b = t.closest('.pin.go, .pin.ok') as HTMLElement | null; this.host.audio.unlock(); this.sx.init(); this.mu.init(); if (t.closest('.mm')) { this.musPanel(); return; } if (b) { this.snd('click', () => this.host.audio.click()); this.startLevel(+b.dataset.i!); return; } const no = t.closest('.pin.no') as HTMLElement | null; if (no) { this.whyLocked(+no.dataset.i!, no); return; } if (t.closest('.ms')) { this.snd('click', () => this.host.audio.click()); this.showGuide(); } });

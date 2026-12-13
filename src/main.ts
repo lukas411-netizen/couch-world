@@ -2219,7 +2219,7 @@ $('halfGo').onclick = () => {
 const RECAP_ROWS = 4;
 function fitRecap() {
   const recap = $('recap'), lad = $('overLadder'); lad.style.display = '';
-  const room2 = window.innerHeight - 236 - (SOLO ? Math.min(window.innerWidth * 0.38, 160) + 46 : 0);   // and room for the big green GO under it
+  const room2 = window.innerHeight - 236 - (SOLO ? Math.min(window.innerWidth * 0.44, 184) + 18 : 0);   // and room for the big green GO under it
   const rows = () => recap.querySelectorAll('.rrow').length;
   const tall = () => recap.scrollHeight > room2 || rows() > RECAP_ROWS;
   if (recap.scrollHeight > room2 || rows() > RECAP_ROWS - 1) lad.style.display = 'none';
@@ -4490,10 +4490,10 @@ function goBig(on: boolean) {
     const st = document.createElement('style'); st.textContent = `${goCss('#goBig', 'fixed')}
 #goBig { z-index:60; }
 html.gobig #again, html.gobig #recap .rc-btns .gobtn { display:none !important; }
-html.gobig #over .rc-btns { margin-bottom:calc(min(38vw,160px) + 50px + env(safe-area-inset-bottom)); }`;
+html.gobig #over .rc-btns { margin-bottom:calc(min(44vw,184px) + 22px + env(safe-area-inset-bottom)); }`;
     document.head.appendChild(st);
     b = document.createElement('button'); b.id = 'goBig'; b.innerHTML = GO_HTML; b.setAttribute('aria-label', 'Go');
-    b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); goPress(); });
+    b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); const t = e.currentTarget as HTMLElement; if (t.classList.contains('press')) return; t.classList.add('press'); setTimeout(() => { t.classList.remove('press'); goPress(); }, 120); });   // it sinks into its base first, then go
     document.body.appendChild(b);
   }
   b.classList.toggle('on', on); document.documentElement.classList.toggle('gobig', on);
