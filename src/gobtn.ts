@@ -3,22 +3,22 @@
 // Shared by the windshield game (road.ts, inside #rd) and the couch climb (main.ts). `sel` is the button's selector.
 const BALLOON = `<svg class="wb" viewBox="0 0 200 220" aria-hidden="true"><defs>
 <clipPath id="wbC"><path d="M100 8 C150 8 188 44 188 96 C188 148 146 186 100 190 C54 186 12 148 12 96 C12 44 50 8 100 8 Z"/></clipPath>
-<radialGradient id="wbS" cx="36%" cy="28%" r="80%"><stop offset="0" stop-color="#e9ffc4" stop-opacity=".95"/><stop offset=".35" stop-color="#9df06a" stop-opacity=".7"/><stop offset=".75" stop-color="#35b83c" stop-opacity=".85"/><stop offset="1" stop-color="#11682a" stop-opacity="1"/></radialGradient>
-<linearGradient id="wbL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fd04a"/><stop offset=".5" stop-color="#1f9a34"/><stop offset="1" stop-color="#0b5a22"/></linearGradient>
+<radialGradient id="wbS" cx="36%" cy="28%" r="80%"><stop offset="0" stop-color="#f4ffe0" stop-opacity=".9"/><stop offset=".4" stop-color="#b8f78e" stop-opacity=".55"/><stop offset=".8" stop-color="#5cc75a" stop-opacity=".75"/><stop offset="1" stop-color="#1a7a30" stop-opacity="1"/></radialGradient>
+<linearGradient id="wbL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2fbf3a"/><stop offset=".45" stop-color="#138a2c"/><stop offset="1" stop-color="#06461a"/></linearGradient>
 <radialGradient id="wbH"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset=".5" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
 <radialGradient id="wbG" cx="50%" cy="80%" r="60%"><stop offset="0" stop-color="#e2ff8a" stop-opacity=".55"/><stop offset="1" stop-color="#e2ff8a" stop-opacity="0"/></radialGradient>
 <radialGradient id="wbSh"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
 </defs>
 <ellipse class="wb-sh" cx="100" cy="212" rx="62" ry="8" fill="url(#wbSh)"/>
 <g class="wb-body">
-<path d="M88 192 C92 186 108 186 112 192 C114 198 108 204 100 204 C92 204 86 198 88 192 Z" fill="#1c8a30" stroke="#0b4a17" stroke-width="4" stroke-linejoin="round"/>
+<path d="M84 190 C90 183 110 183 116 190 C119 199 110 208 100 208 C90 208 81 199 84 190 Z" fill="#1c8a30" stroke="#0b4a17" stroke-width="4" stroke-linejoin="round"/>
 <path d="M92 196 q8 5 16 0" fill="none" stroke="#7fe05a" stroke-width="2.5" stroke-linecap="round" opacity=".8"/>
-<path d="M98 204 q-6 8 2 12" fill="none" stroke="#0b4a17" stroke-width="3.5" stroke-linecap="round"/>
+<path d="M98 208 q-8 6 0 12" fill="none" stroke="#0b4a17" stroke-width="3.5" stroke-linecap="round"/>
 <path d="M100 8 C150 8 188 44 188 96 C188 148 146 186 100 190 C54 186 12 148 12 96 C12 44 50 8 100 8 Z" fill="url(#wbS)"/>
 <g clip-path="url(#wbC)">
  <g class="wb-liq">
-  <path d="M-40 112 C0 98 30 126 70 112 C110 98 140 126 180 112 C210 102 230 114 250 112 V260 H-40 Z" fill="url(#wbL)" opacity=".9"/>
-  <path d="M-40 112 C0 98 30 126 70 112 C110 98 140 126 180 112 C210 102 230 114 250 112" fill="none" stroke="#d6ff9a" stroke-width="4" opacity=".85"/>
+  <path d="M-40 112 C0 98 30 126 70 112 C110 98 140 126 180 112 C210 102 230 114 250 112 V260 H-40 Z" fill="url(#wbL)" opacity=".96"/>
+  <path d="M-40 112 C0 98 30 126 70 112 C110 98 140 126 180 112 C210 102 230 114 250 112" fill="none" stroke="#eaffb0" stroke-width="5" opacity=".95"/>
   <circle class="wb-bub" cx="58" cy="150" r="5" fill="#d6ff9a" opacity=".75"/><circle class="wb-bub b2" cx="128" cy="162" r="4" fill="#d6ff9a" opacity=".7"/><circle class="wb-bub b3" cx="96" cy="172" r="3" fill="#d6ff9a" opacity=".7"/><circle class="wb-bub b4" cx="146" cy="140" r="2.5" fill="#d6ff9a" opacity=".7"/>
  </g>
  <rect x="0" y="0" width="200" height="200" fill="url(#wbG)"/>
