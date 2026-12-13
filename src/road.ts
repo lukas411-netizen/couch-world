@@ -323,7 +323,7 @@ const WHY: Record<string, [string, string, string]> = {
 const INK = '#14122a';
 // ---- POWER PLUNGE (Luke 2026-12-12): earned by plunging bugs, used when you choose. Dad lets go, shoots far out, comes back head first with the plunger out front, and the whole glass goes.
 // Luke 2026-12-12: "lose the family reflections, it's too much" (?folk still shows them for a look)
-const CARD = new URLSearchParams(location.search).get('card') === 'b' ? 'b' : 'a';   // the stop card in goo (Luke 2026-12-13): a = a goo plate under the name, b = the letters are the goo
+const CARD = new URLSearchParams(location.search).get('card') === 'a' ? 'a' : 'b';   // the stop card in goo (Luke 2026-12-13 picked B): b = the letters are the goo, ?card=a = a goo plate under the name
 const TAGS = /[?&]tags\b/.test(location.search);   // first-time tags in a run (Luke 2026-12-13: off, they cover the glass while you jump; ?tags brings them back)
 const FOLK_OFF = !/[?&]folk\b/.test(location.search), FOLK_A = +(new URLSearchParams(location.search).get('folka') || 0) || undefined;   // the family's reflection off, for checks
 const SUPER: Ov = { ...HANG, Head: [-0.95, 0, 0], Spine: [-0.16, 0, 0], UpperLeg_L: [0.1, 0, 0.06], UpperLeg_R: [0.18, 0, -0.06], LowerLeg_L: [0.1, 0, 0], LowerLeg_R: [0.22, 0, 0], Foot_L: [0.7, 0, 0], Foot_R: [0.7, 0, 0] };
@@ -405,13 +405,13 @@ const V2 = new THREE.Vector2();
 const SOFT = [3.2, 0.82];   // the world behind the glass: how soft (the blur's reach, in dots of its half-size picture) and how much of its colour it keeps
 // Dad's truck (Luke 2026-12-13: the kind of vehicle Dad would have, an old 70s/80s pickup, our own, no badges) and a bobblehead that stands out.
 // a = cream/red two-tone, tan vinyl dash, hard-hat road crew bobblehead; b = green/cream, charcoal dash, grinning bass in a trucker cap; old = the wagon. art/pipeline/world/truck.py makes them
-const TRUCK = (new URLSearchParams(location.search).get('truck') || 'a').toLowerCase();
+const TRUCK = (new URLSearchParams(location.search).get('truck') || 'b').toLowerCase();   // Luke 2026-12-13 picked b
 const TRUCKS: Record<string, { sub: string; dog: number[] }> = {
   old: { sub: '', dog: [0.0997, 0.6821, 0.0785, 0.2364, 0.52, 0.184] },
   a: { sub: 'trucka/', dog: [0.1094, 0.4829, 0.0974, 0.3988, 0.437, 0] },
   b: { sub: 'truckb/', dog: [0.1094, 0.5154, 0.125, 0.4313, 0.503, 0] },
 };
-const NOSEK = TRUCKS[TRUCK] || TRUCKS.a;
+const NOSEK = TRUCKS[TRUCK] || TRUCKS.b;
 const DOG = NOSEK.dog;   // the bobblehead's head on the dash picture: neck x, y; head wide, tall; the neck across and up the head picture (art/pipeline/world/dog.py prints these)
 const RIMS: [number, number, number][] = [[0xffe8c0, 1.1, -0.6], [0xff8a3c, 2.0, 0.6], [0xffffff, 0.9, -0.3], [0x8fd8c8, 1.1, 0.5], [0xffc070, 2.4, 0.3]];
 const RIM = { c: { value: new THREE.Color(0, 0, 0) }, d: { value: new THREE.Vector3(-0.6, 0.75, -0.15).normalize() } };

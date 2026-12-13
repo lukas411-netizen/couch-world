@@ -7,13 +7,13 @@
 // Both pages sit at the site root, so 'plunge/...' resolves on both.
 export const GO_PRESS_MS = 230;   // squish + splat before the game goes
 const TOP = 'M100 20 C152 20 182 50 182 92 C182 132 150 156 100 156 C50 156 18 132 18 92 C18 50 48 20 100 20 Z';
-// the play triangle pressed into the goo (Luke 2026-12-13: "letters go, a classic play icon embossed into the button"). ?goi=up = a raised cream one, ?goi=word = the old GO
+// the play triangle pressed into the goo (Luke 2026-12-13: "letters go, a classic play icon embossed into the button"). Luke picked the raised cream one; ?goi=in = pressed into the goo, ?goi=word = the old GO
 const GOI = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('goi') : null;
 const TRI = (dx: number, dy: number, fill: string, extra = '') => `<path d="M86 62 L86 118 L132 90 Z" transform="translate(${dx} ${dy})" fill="${fill}" stroke="${fill}" stroke-width="14" stroke-linejoin="round"${extra}/>`;
 const PLAY = GOI === 'word' ? `<g class="cb-w" font-family="'Alfa Slab One','Londrina Solid',Georgia,serif" font-size="68" text-anchor="middle" letter-spacing="1">
   <text x="100" y="114" fill="#173f05" stroke="#173f05" stroke-width="11" stroke-linejoin="round">GO</text>
   <text x="100" y="108" fill="#fffbea" stroke="#173f05" stroke-width="10" stroke-linejoin="round" paint-order="stroke">GO</text>
- </g>` : GOI === 'up' ? `<g class="cb-w">${TRI(0, 6, '#173f05')}<path d="M86 62 L86 118 L132 90 Z" fill="#fffbea" stroke="#173f05" stroke-width="22" stroke-linejoin="round" paint-order="stroke"/><path d="M86 62 L86 118 L132 90 Z" fill="#fffbea" stroke="#fffbea" stroke-width="12" stroke-linejoin="round"/><path d="M84 66 L84 92" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".9"/></g>`
+ </g>` : GOI !== 'in' ? `<g class="cb-w">${TRI(0, 6, '#173f05')}<path d="M86 62 L86 118 L132 90 Z" fill="#fffbea" stroke="#173f05" stroke-width="22" stroke-linejoin="round" paint-order="stroke"/><path d="M86 62 L86 118 L132 90 Z" fill="#fffbea" stroke="#fffbea" stroke-width="12" stroke-linejoin="round"/><path d="M84 66 L84 92" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".9"/></g>`
   : `<g class="cb-w">${TRI(2.5, 4, '#efffa8', ' opacity=".9"')}${TRI(-2, -3.5, '#173f05', ' opacity=".9"')}${TRI(0, 0, 'url(#cbPl)')}<path d="M86 62 L86 118 L132 90 Z" fill="url(#cbPs)" stroke="url(#cbPs)" stroke-width="14" stroke-linejoin="round"/></g>`;
 const GOO = `<svg class="cb" viewBox="0 0 200 200" aria-hidden="true"><defs>
 <radialGradient id="cbT" cx="46%" cy="44%" r="66%"><stop offset="0" stop-color="#eaff8a"/><stop offset=".3" stop-color="#c4f23e"/><stop offset=".68" stop-color="#86d21c"/><stop offset=".9" stop-color="#4f9e10"/><stop offset="1" stop-color="#3a840c"/></radialGradient>
