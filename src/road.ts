@@ -18,7 +18,7 @@ import { RoadMusic, type Track } from './roadmusic';
 import { RoadSfx } from './roadsfx';
 import { goCss, GO_HTML, GO_PRESS_MS } from './gobtn';
 import { GooCover } from './boomgoo';
-import { hasEyes, addEyes, poseEyes, BOB, type EyeState } from './bugeyes';
+import { hasEyes, addEyes, driveEyes, newEyes, BOB, type EyeState } from './bugeyes';
 import { makeCup, HANG, SLAM, PUSH, FLY, STAB, canvasTex, ringTex, fogTex, type Ov } from './plunge';
 
 export interface RoadHost {
@@ -1985,7 +1985,7 @@ export class RoadTrip {
       const o = g.scene, b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), h = Math.max(b.max.y - b.min.y, (b.max.x - b.min.x) * 0.8);
       o.position.sub(c); const w = new THREE.Group(); w.add(o); w.scale.setScalar(1.75 / h * (file.startsWith('porc') ? 1.2 : file.startsWith('zap') ? 1.3 : file.startsWith('storm') ? 1.15 : 1));   // the porcupine's quills make his box big: his body would come out tiny
       o.traverse((m) => { const mm = (m as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (mm) { if (bob) mm.color.setScalar(0.78); mm.metalness = 0; mm.roughness = bob ? 0.5 : 0.75; mm.metalnessMap = null; mm.roughnessMap = null; } }); rimAll(o);
-      const top = new THREE.Group(); top.add(w); if (hit) slot.hit = top; else { slot.calm = top; const fl = bob ? FACE_BOB[file] : FACE[file]; top.userData.face = fl ?? NOFACE; top.userData.bob = bob; top.userData.key = file; top.userData.boils = boilSpots(top, file); if (hasEyes(file) && fl) { addEyes(top, fl); top.userData.eyes = true; } const ci = CRIT.indexOf(file); this.shoot(ci >= 0 ? 'c' + ci : file.replace('3', ''), top); if (ci === 0) this.shoot('g0', top, true); this.paintIcons(); }
+      const top = new THREE.Group(); top.add(w); if (hit) slot.hit = top; else { slot.calm = top; const fl = bob ? FACE_BOB[file] : FACE[file]; top.userData.face = fl ?? NOFACE; top.userData.bob = bob; top.userData.key = file; top.userData.boils = boilSpots(top, file); if (hasEyes(file) && fl) { addEyes(top, fl, file); top.userData.eyes = true; } const ci = CRIT.indexOf(file); this.shoot(ci >= 0 ? 'c' + ci : file.replace('3', ''), top); if (ci === 0) this.shoot('g0', top, true); this.paintIcons(); }
     }, undefined, () => { /* no such model yet: the flat picture stands in */ }); });
   }
   /** swap the flat picture for a live 3D creature */
@@ -1996,7 +1996,7 @@ export class RoadTrip {
     { const bx = new THREE.Box3().setFromObject(a), v = bx.getSize(new THREE.Vector3()); k.fp = [Math.min(1, v.x / 2), Math.min(1, v.y / 2)]; }   // how much of the glass it covers
     const lm = c.calm.userData.face as FaceLm | undefined; const idv = ID[c.calm.userData.key as string] ?? ID0; k.id = idv; k.beatP = Math.random(); k.press = 0;
     if (lm && !gold) {   // this one's own copy of the skin, with eyes and a mouth that move
-      const eyed = !!c.calm.userData.eyes; if (eyed) k.eyes = { look: new THREE.Vector2(), lid: 0.3, lo: 0.2, glare: 0, pupil: 1, dizzy: 0, t: 0 };
+      const eyed = !!c.calm.userData.eyes; if (eyed) k.eyes = newEyes(c.calm.userData.key as string);
       const u = { uE: { value: [0, 1, 2].map((i) => new THREE.Vector4(...(eyed ? [0, 0, 0, 0] : lm.eyes[i] || [0, 0, 0, 0]) as [number, number, number, number])) }, uM: { value: new THREE.Vector3(lm.mouth[0], lm.mouth[1], lm.mouth[2]) }, uMR: { value: new THREE.Vector2(lm.mouth[3], lm.mouth[4]) }, uBlink: { value: new THREE.Vector3() }, uBulge: { value: 0 }, uJaw: { value: 0 }, uCy: { value: cysts(Math.floor(Math.random() * 1e5)) }, uBeat: { value: 0 }, uLump: { value: idv.lump }, uGR: { value: 1 }, uGT: { value: Math.random() * 9 }, uGoo: { value: new THREE.Color(k.col ?? GOO[0]) }, uGlow: { value: idv.glow }, uWet: { value: 1 }, uGT2: { value: Math.random() * 9 }, uSlosh: { value: 0 }, uLevel: { value: PAINTED.has(c.calm.userData.key) ? -0.12 : -0.02 }, uCrack: { value: PAINTED.has(c.calm.userData.key) ? 0 : 1 } };
       a.traverse((m) => { const me = m as THREE.Mesh; if (!me.isMesh || me.userData.eye) return; const mm = (me.material as THREE.Material).clone(); me.geometry.computeBoundingSphere(); const gr = me.geometry.boundingSphere?.radius || 1; mm.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, u, { uGR: { value: gr } }); sh.vertexShader = 'uniform vec4 uE[3]; uniform vec3 uM; uniform vec2 uMR; uniform vec3 uBlink; uniform float uBulge; uniform float uJaw;\n' + GOO_UNI + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + FACE_GLSL + GOO_V); sh.fragmentShader = GOO_FU + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + GOO_COL).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + GOO_EM).replace('#include <opaque_fragment>', GOO_WET + '#include <opaque_fragment>'); rimLit(sh); }; mm.customProgramCacheKey = () => 'face-goo'; me.material = mm; (k.mats ??= []).push(mm as THREE.MeshStandardMaterial); });
       k.face = u; k.blT = 0.6 + Math.random() * 2.5; k.talkT = 2 + Math.random() * 4;
@@ -2011,23 +2011,12 @@ export class RoadTrip {
   }
   /** the big 3D eyes (?eyes): follow Dad, smug half-lids, a glare when he's close, wide when the cup comes, dizzy after the hit */
   private eyeStep(k: Thing, dt: number, flying: boolean) {
-    const s = k.eyes!, t = k.born - (k.fly || 0), id = k.id ?? ID0, LD = LAND[id.land]; s.t += dt;
-    const dx = this.x - k.x, dy = this.y + 1 - k.y, d = Math.hypot(dx, dy), j = this.jump;
-    const cup = this.phase === 'jump' && !this.popJ && Math.hypot(j.cx - k.x, j.cy - k.y) < 1.4;
-    k.eblT = (k.eblT ?? 1 + Math.random() * 3) - dt; let bl = 0; if (k.eblT < 0.16) bl = Math.sin(Math.max(0, k.eblT) / 0.16 * Math.PI); if (k.eblT <= 0) k.eblT = Math.random() < 0.2 ? 0.3 : 2 + Math.random() * 3.5;
-    k.erollT = (k.erollT ?? 4 + Math.random() * 5) - dt; if (k.erollT < -1) k.erollT = 5 + Math.random() * 6;
-    let lid = 0.3 + 0.05 * Math.sin(s.t * 1.3), lo = 0.1, glare = 0, pupil = 1, lx = THREE.MathUtils.clamp(dx * 0.22, -0.6, 0.6), ly = THREE.MathUtils.clamp(dy * 0.16, -0.45, 0.45), dizzy = 0;
-    const dz0 = LD.feet, dz1 = dz0 + 1.8;
-    if (flying) { lid = 0; lo = 0; pupil = 0.55; lx = 0; ly = 0; }                                     // incoming! eyes like saucers
-    else if (t > dz0 && t < dz1) { dizzy = 1 - Math.max(0, (t - dz1 + 0.6) / 0.6); lid = 0.35; lo = 0.3; pupil = 0.8; }   // seeing stars
-    else if (cup) { lid = 0; lo = 0; pupil = 0.6; glare = 0; }                                         // the cup's coming
-    else if (d < 2.8) { lid = 0.4; lo = 0.35; glare = 1; pupil = 1.1; k.glr = (k.glr ?? 0) + dt; }  // right next to it: the stink-eye
-    else if (k.erollT < 0) { const u = -k.erollT; ly = 0.6; lx = Math.sin(u * Math.PI) * 0.5 - 0.25; lid = 0.12; }   // rolls its eyes at him
-    if (!flying && !(t > dz0 && t < dz1)) lid = Math.max(lid, bl);
+    const t = k.born - (k.fly || 0), LD = LAND[(k.id ?? ID0).land], dx = this.x - k.x, dy = this.y + 1 - k.y, j = this.jump;
+    const cup = this.phase === 'jump' && !this.popJ && Math.hypot(j.cx - k.x, j.cy - k.y) < 1.4, dz0 = LD.feet, dz1 = dz0 + 1.8;
+    const dizzy = !flying && t > dz0 && t < dz1 ? 1 - Math.max(0, (t - dz1 + 0.6) / 0.6) : 0;
+    const glr = driveEyes(k.body!, k.eyes!, { dt, flying, dizzy, cup, near: Math.hypot(dx, dy) < 2.8, dx, dy, dv: k.jv || 0 });
+    if (glr) k.glr = (k.glr ?? 0) + dt;
     if ((k.glr ?? 0) > 2.6 && !this.bugLine && this.phase !== 'jump') { this.bugLine = true; this.say('This one’s really bugging me.', 2); }
-    const e = Math.min(1, dt * 14); s.lid += (lid - s.lid) * (bl > 0.2 ? 1 : e); s.lo += (lo - s.lo) * e; s.glare += (glare - s.glare) * e; s.pupil += (pupil - s.pupil) * e; s.dizzy = dizzy;
-    s.look.x += (lx - s.look.x) * Math.min(1, dt * 8); s.look.y += (ly - s.look.y) * Math.min(1, dt * 8);
-    poseEyes(k.body!, s);
   }
   /** soft-body life for a 3D creature: tumbles in, squashes on the glass, jiggles, breathes, watches Dad, leans in a swerve */
   private bodyStep(k: Thing, dt: number, flying: boolean) {
