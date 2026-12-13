@@ -1230,7 +1230,7 @@ export class RoadTrip {
       inp.addEventListener('input', () => { this.host.audio.unlock(); this.mu.init(); this.mu.setLevel(+inp.value / 100); this.musMark(); });
       this.musMark();
     }
-    this.ui.gobig.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.host.audio.unlock(); this.sx.init(); this.mu.init(); this.goPress(); });
+    this.ui.gobig.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.host.audio.unlock(); this.sx.init(); this.mu.init(); const b = this.ui.gobig; if (b.classList.contains('press')) return; b.classList.add('press'); setTimeout(() => { b.classList.remove('press'); this.goPress(); }, 120); });   // it sinks into its base first, then go
     this.ui.pw.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.host.audio.unlock(); this.sx.init(); this.mu.init(); this.power(); });
     this.ui.quit.addEventListener('click', (e) => { e.stopPropagation(); if (!this.active) return; if (this.onMap) this.finish(); else { store(this.save); this.showMap(); } });
     this.ui.map.addEventListener('click', (e) => { const t = e.target as HTMLElement, b = t.closest('.pin.go, .pin.ok') as HTMLElement | null; this.host.audio.unlock(); this.sx.init(); this.mu.init(); if (t.closest('.mm')) { this.musPanel(); return; } if (b) { this.snd('click', () => this.host.audio.click()); this.startLevel(+b.dataset.i!); return; } const no = t.closest('.pin.no') as HTMLElement | null; if (no) { this.whyLocked(+no.dataset.i!, no); return; } if (t.closest('.ms')) { this.snd('click', () => this.host.audio.click()); this.showGuide(); } });

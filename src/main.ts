@@ -4493,7 +4493,7 @@ html.gobig #again, html.gobig #recap .rc-btns .gobtn { display:none !important; 
 html.gobig #over .rc-btns { margin-bottom:calc(min(40vw,172px) * 1.1 + 24px + env(safe-area-inset-bottom)); }`;
     document.head.appendChild(st);
     b = document.createElement('button'); b.id = 'goBig'; b.innerHTML = GO_HTML; b.setAttribute('aria-label', 'Go');
-    b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); goPress(); });
+    b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); const t = e.currentTarget as HTMLElement; if (t.classList.contains('press')) return; t.classList.add('press'); setTimeout(() => { t.classList.remove('press'); goPress(); }, 120); });   // it sinks into its base first, then go
     document.body.appendChild(b);
   }
   b.classList.toggle('on', on); document.documentElement.classList.toggle('gobig', on);
