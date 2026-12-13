@@ -36,3 +36,5 @@ art/pipeline/world/src/*.png
 !art/pipeline/world/src/sky1.png
 !art/pipeline/world/src/sky2.png
 !art/pipeline/world/src/sky3.png
+art/pipeline/world/meshy/*.json
+art/pipeline/world/meshy/*.task

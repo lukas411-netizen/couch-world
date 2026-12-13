@@ -25,6 +25,16 @@ export const ID: Record<string, BugId> = {
   bean: { beat: 1.0, lump: 0.9, glow: 0.9, land: 'roll', idle: 'hiccup', hitT: 0.35, pitch: 1.1 },
   bee3: { beat: 1.9, lump: 0.5, glow: 0.8, land: 'tap', idle: 'hover', hitT: 0.2, pitch: 1.5 },
   spider3: { beat: 0.8, lump: 0.85, glow: 0.85, land: 'stab', idle: 'creep', hitT: 0.25, pitch: 0.9 },
+  tick: { beat: 1.0, lump: 1, glow: 1, land: 'boing', idle: 'hold', hitT: 0, pitch: 0.8 },
+  skeeter: { beat: 1.8, lump: 1, glow: 1, land: 'tap', idle: 'flutter', hitT: 0, pitch: 1.6 },
+  firefly: { beat: 1.2, lump: 1, glow: 1.2, land: 'tap', idle: 'hiccup', hitT: 0, pitch: 1.3 },
+  stink: { beat: 0.8, lump: 1, glow: 0.9, land: 'thunk', idle: 'flex', hitT: 0, pitch: 0.7 },
+  dot: { beat: 1.1, lump: 1, glow: 1, land: 'boing', idle: 'ooze', hitT: 0, pitch: 1.2 },
+  fly3: { beat: 1.9, lump: 1, glow: 1, land: 'tap', idle: 'buzz', hitT: 0, pitch: 1.4 },
+  aphid: { beat: 1.0, lump: 1, glow: 1, land: 'splat', idle: 'ooze', hitT: 0, pitch: 1.1 },
+  honey: { beat: 0.9, lump: 1, glow: 1.1, land: 'splat', idle: 'groove', hitT: 0, pitch: 0.9 },
+  maggot: { beat: 1.0, lump: 1, glow: 1, land: 'splat', idle: 'groove', hitT: 0, pitch: 1.0 },
+  june: { beat: 0.8, lump: 1, glow: 0.9, land: 'thunk', idle: 'flex', hitT: 0, pitch: 0.65 },
   frog3: { beat: 1.2, lump: 0.6, glow: 0.7, land: 'splat', idle: 'throat', hitT: 0.6, pitch: 0.7 },
 };
 export const ID0 = ID.fuzz;
@@ -36,27 +46,50 @@ export function heart(p: number) {
 }
 
 /** goes into the bug skins next to the face code: cysts that swell in turn, the whole body throbbing with each beat */
-export const GOO_UNI = 'uniform vec4 uCy[3]; uniform float uBeat; uniform float uLump; uniform float uGR; uniform float uGT; varying float vGoo;\n';
+export const GOO_UNI = 'uniform vec4 uCy[3]; uniform float uBeat; uniform float uLump; uniform float uGR; uniform float uGT; varying float vGoo; varying vec3 vOP;\n';
 export const GOO_V = `
-{ vec3 gp = transformed / uGR * 3.2;   // the goo inside rolls around under the skin, all over, and every beat pushes the whole skin out
+{ vec3 gp = transformed / uGR * 3.2;
   float gl = sin(gp.x * 1.7 + uGT * 2.3 + uCy[0].w) * sin(gp.y * 1.9 - uGT * 1.7) * sin(gp.z * 1.5 + uGT * 1.3 + uCy[1].w);
   gl = gl * 0.5 + 0.5; gl = gl * gl;
-  float gs = uBeat * 0.035 + gl * 0.06 * uLump * (0.6 + 0.5 * uBeat);
-  transformed += objectNormal * uGR * gs; vGoo = clamp(gl * uLump * 0.5 + uBeat * 0.4, 0.0, 1.3); }
+  transformed += objectNormal * uGR * (uBeat * 0.03 + gl * 0.02 * uLump); vGoo = clamp(uBeat * 0.6, 0.0, 1.3); vOP = transformed / uGR; }
 `;
-export const GOO_FU = 'uniform vec3 uGoo; uniform float uGlow; uniform float uWet; varying float vGoo;\n';
+export const GOO_FU = 'uniform vec3 uGoo; uniform float uGlow; uniform float uWet; uniform float uGT2; uniform float uSlosh; uniform float uLevel; uniform float uCrack; varying float vGoo; varying vec3 vOP;\n' + `
+vec3 gH3(vec3 p) { p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6))); return fract(sin(p) * 43758.5453); }
+// thin cracks: the edges between cells, broken up so it is a few runs of cracks, not a net
+float gCrack(vec3 p) {
+  vec3 q = p * 2.3, ip = floor(q), fp = fract(q); float d1 = 8.0, d2 = 8.0;
+  for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec3 o = vec3(float(x), float(y), float(z)); vec3 r = o + gH3(ip + o) - fp; float d = dot(r, r); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
+  float e = sqrt(d2) - sqrt(d1), c = 1.0 - smoothstep(0.008, 0.035, e);
+  return c * smoothstep(0.3, 0.65, sin(p.x * 3.1 + 1.3) * sin(p.y * 2.6 - 0.7) * sin(p.z * 2.9 + 2.1) * 0.5 + 0.5);
+}
+`;
 /** the lumps and the thin edges show the goo through the skin */
+// a water balloon: goo sloshing in the bottom half, its surface tipping and rolling as the bug moves; lit from inside; glowing cracks
 export const GOO_COL = `
-diffuseColor.rgb = mix(diffuseColor.rgb, uGoo * 1.1, clamp(vGoo * 0.35, 0.0, 0.45));
+float gLvl = uLevel + uSlosh * vOP.x + 0.06 * sin(vOP.x * 5.0 + uGT2 * 3.1) + 0.035 * sin(vOP.z * 6.0 - uGT2 * 2.2);
+float gWet = smoothstep(gLvl + 0.03, gLvl - 0.03, vOP.y);
+float gLine = exp(-pow((vOP.y - gLvl) / 0.02, 2.0));
+float gCr = uCrack > 0.0 ? gCrack(vOP) * uCrack : 0.0;
+diffuseColor.rgb = mix(diffuseColor.rgb * 0.82, mix(diffuseColor.rgb, uGoo, 0.65) * 1.2, gWet * 0.7);
 `;
 export const GOO_EM = `
-{ float gF = pow(1.0 - abs(normalize(normal).z), 1.6); totalEmissiveRadiance += uGoo * (0.04 + 0.4 * gF * (0.3 + vGoo) + 0.1 * vGoo) * uGlow; }   // lit from inside: the edges glow like the skin is thin, flaring on each beat
+{ float gF = pow(1.0 - abs(normalize(normal).z), 1.8);
+  totalEmissiveRadiance += uGoo * (0.05 + 0.32 * gF * (0.5 + vGoo) + gWet * (0.38 + 0.3 * vGoo)) * uGlow;   // lit from inside: thin edges glow, the goo glows, flaring on the beat
+  totalEmissiveRadiance += (uGoo * 1.25 + vec3(0.12)) * gLine * 0.8 * uGlow;                                  // the shiny surface of the goo inside
+  totalEmissiveRadiance += uGoo * 1.8 * gCr * (0.8 + 1.0 * vGoo); diffuseColor.rgb *= 1.0 - gCr * 0.5; }                         // light leaking out of the cracks
 `;
 /** wet: small sharp highlights, so they look slick without going shiny-plastic all over */
 export const GOO_WET = `
 { vec3 gN = normalize(normal); vec3 gV = normalize(vViewPosition); vec3 gH = normalize(normalize(vec3(-0.45, 0.75, 0.55)) + gV);
   float gS = pow(max(dot(gN, gH), 0.0), 64.0) * (0.3 + 0.7 * vGoo) + pow(max(dot(gN, normalize(vec3(0.6, -0.2, 0.8) + gV)), 0.0), 90.0) * 0.25;
-  outgoingLight += vec3(1.0, 0.98, 0.94) * gS * uWet; }
+  outgoingLight += vec3(1.0, 0.98, 0.94) * gS * uWet;
+  // shimmer: tiny glints that twinkle on and off all over the skin, and a sheen of light sliding across it now and then
+  vec3 gc = floor(vOP * 8.0); float gr = fract(sin(dot(gc, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+  float tw = max(0.0, sin(uGT2 * (2.0 + gr * 5.0) + gr * 40.0)); vec3 gfp = fract(vOP * 8.0) - 0.5;
+  float glint = step(0.84, gr) * pow(tw, 4.0) * pow(max(0.0, 1.0 - length(gfp) * 2.6), 2.0);
+  float sw = dot(vOP, vec3(0.8, 0.6, 0.0)) - (fract(uGT2 * 0.22) * 4.0 - 2.0);
+  float sheen = exp(-sw * sw * 30.0) * (0.3 + 0.7 * pow(1.0 - abs(gN.z), 1.5));
+  outgoingLight += (vec3(1.0) * glint * 2.6 + mix(vec3(1.0), uGoo, 0.4) * sheen * 0.5) * uWet; }
 `;
 /** where its cysts are: on the top and the sides, never over the face */
 export function cysts(seed: number) {
@@ -166,6 +199,7 @@ void main() {
   #include <colorspace_fragment>
 }
 `;
+export const BELLY = false;   // the belly dome: replaced by the water balloon + cracks + inner glow (Luke picked 1, 2, 8)
 export function bellyMat(col: number) {
   return new THREE.ShaderMaterial({ vertexShader: BELLY_V, fragmentShader: BELLY_F, transparent: true, depthWrite: false,
     uniforms: { uCol: { value: (() => { const c = new THREE.Color(col), h = { h: 0, s: 0, l: 0 }; c.getHSL(h); return c.setHSL(h.h, 1, 0.6); })() }, uT: { value: 0 }, uBeat: { value: 0 }, uSeed: { value: Math.random() * 50 }, uA: { value: 1 } } });
