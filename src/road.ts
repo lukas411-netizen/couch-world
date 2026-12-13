@@ -358,7 +358,7 @@ interface World { sky: [number, string][]; gnd: number; fog: [number, number, nu
 const V2 = new THREE.Vector2();
 const SOFT = [3.2, 0.82];   // the world behind the glass: how soft (the blur's reach, in dots of its half-size picture) and how much of its colour it keeps
 const DOG = [0.0997, 0.6821, 0.0785, 0.2364, 0.52, 0.184];   // the bobblehead's head on the dash picture: neck x, y; head wide, tall; the neck across and up the head picture (art/pipeline/world/dog.py prints these)
-const RIMS: [number, number, number][] = [[0xffe8c0, 1.1, -0.6], [0xff8a3c, 2.0, 0.6], [0xffffff, 0.9, -0.3], [0x8fd8c8, 1.1, 0.5], [0xffa040, 1.6, 0.3]];
+const RIMS: [number, number, number][] = [[0xffe8c0, 1.1, -0.6], [0xff8a3c, 2.0, 0.6], [0xffffff, 0.9, -0.3], [0x8fd8c8, 1.1, 0.5], [0xffc070, 2.4, 0.3]];
 const RIM = { c: { value: new THREE.Color(0, 0, 0) }, d: { value: new THREE.Vector3(-0.6, 0.75, -0.15).normalize() } };
 function rimLit(sh: { uniforms: Record<string, THREE.IUniform>; fragmentShader: string }) {
   sh.uniforms.uRimC = RIM.c; sh.uniforms.uRimD = RIM.d;
@@ -391,6 +391,7 @@ const WORLDS: World[] = [
 ];
 const TUN_W = 4;   // the tunnel's world
 const TUN_N = 12, TUN_GAP = 48, TUN_AT = -2;   // roof lamps a side, how far apart, where one going over lights the glass
+const DK_W = [0.42, 0.16];   // how bright the tunnel behind the glass is: lamps on, the blackout
 const DK_BAND = 0.62, DK_A = [0.86, 0.93], DK_BLACK = 0.78;   // how long a lamp's light takes down the glass; how dark (lamps on, blackout); the blackout starts this far through
 function skyTex(w = 0) {
   // the sky fills the top half of the windshield; the horizon sits in the middle
@@ -2744,7 +2745,7 @@ export class RoadTrip {
     box(0.3, 8, 0.3, 0x9aa0a6, -7, 4, 3); const f = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2), new THREE.MeshBasicMaterial({ map: canvasTex(170, 100, (c) => { c.fillStyle = '#ffd23c'; c.fillRect(0, 0, 170, 100); c.fillStyle = '#14122a'; c.font = '900 54px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('GAS', 85, 40); c.font = '700 20px sans-serif'; c.fillText('JERKY · BAIT · ICE', 85, 82); }), toneMapped: false })); f.position.set(-7, 7.2, 3.2); g.add(f);
     g.scale.setScalar(1.35); g.position.set(21, GY, -78); this.world.add(g); this.stopSign = g;
   }
-  private tun: THREE.Group | null = null; private tunLamps: THREE.Object3D[] = []; private tunWallT: THREE.Texture | null = null; private tunLampM: THREE.MeshBasicMaterial | null = null; private tunHalo: THREE.Mesh[] = []; private tunExit: THREE.Mesh | null = null;
+  private tun: THREE.Group | null = null; private tunLamps: THREE.Object3D[] = []; private tunWallT: THREE.Texture | null = null; private tunLampM: THREE.MeshBasicMaterial | null = null; private tunHalo: THREE.Mesh[] = []; private tunExit: THREE.Mesh | null = null; private tunWallM: THREE.MeshStandardMaterial | null = null; private tunPL: THREE.PointLight | null = null;
   /** the tunnel: a tiled tube around the road with a row of sodium lamps in the roof and daylight at the far end */
   tunnel(on = true) {
     if (!on) { if (this.tun) this.tun.visible = false; this.dk.on = false; this.darkCv.style.display = 'none'; return; }
@@ -2762,15 +2763,16 @@ export class RoadTrip {
         c.fillStyle = '#e8b93a'; c.fillRect(0, 120, 256, 8);
       });
       wall.wrapS = wall.wrapT = THREE.RepeatWrapping; wall.repeat.set(1, 40); this.tunWallT = wall;
-      const tube = new THREE.Mesh(new THREE.CylinderGeometry(R, R, LEN, 48, 1, true), new THREE.MeshStandardMaterial({ map: wall, side: THREE.BackSide, roughness: 0.55, color: 0xffffff }));
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(R, R, LEN, 48, 1, true), new THREE.MeshStandardMaterial({ map: wall, side: THREE.BackSide, roughness: 0.55, color: 0xffffff })); this.tunWallM = tube.material as THREE.MeshStandardMaterial;
       tube.rotation.x = Math.PI / 2; tube.rotation.y = Math.PI; tube.position.set(cx, cy, -LEN / 2 + 30); g.add(tube);
       const lm = new THREE.MeshBasicMaterial({ color: 0xffb54a, toneMapped: false, fog: false }), lg = new THREE.BoxGeometry(1.6, 0.35, 3.2); this.tunLampM = lm;
       const halo = new THREE.MeshBasicMaterial({ map: canvasTex(64, 64, (c) => { const r = c.createRadialGradient(32, 32, 1, 32, 32, 31); r.addColorStop(0, 'rgba(255,190,90,.9)'); r.addColorStop(1, 'rgba(255,150,60,0)'); c.fillStyle = r; c.fillRect(0, 0, 64, 64); }), transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, fog: false });
       for (let i = 0; i < TUN_N; i++) for (const sx of [-1, 1]) { const o = new THREE.Group(); const b = new THREE.Mesh(lg, lm); o.add(b); const h = new THREE.Mesh(new THREE.PlaneGeometry(7, 7), halo); h.position.y = -0.4; h.rotation.x = Math.PI / 2; o.add(h); this.tunHalo.push(h); const a = sx * 0.42; o.position.set(cx + Math.sin(a) * (R - 0.3), cy + Math.cos(a) * (R - 0.3), -10 - i * TUN_GAP); o.rotation.z = -a; o.userData.lead = sx < 0; g.add(o); this.tunLamps.push(o); }
       const exit = new THREE.Mesh(new THREE.PlaneGeometry(R * 3.2, R * 3.2), new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, (c) => { const r = c.createRadialGradient(64, 64, 2, 64, 64, 63); r.addColorStop(0, 'rgba(255,252,236,1)'); r.addColorStop(0.28, 'rgba(255,240,200,.95)'); r.addColorStop(0.5, 'rgba(255,220,160,.35)'); r.addColorStop(1, 'rgba(255,200,140,0)'); c.fillStyle = r; c.fillRect(0, 0, 128, 128); }), transparent: true, depthWrite: false, toneMapped: false, fog: false })); exit.position.set(cx, cy + 2, -390); g.add(exit); this.tunExit = exit;
-      const pl = new THREE.PointLight(0xffa84a, 60, 40, 1.6); pl.position.set(cx, cy + 9, -8); g.add(pl);
+      const pl = new THREE.PointLight(0xffa84a, 60, 40, 1.6); pl.position.set(cx, cy + 9, -8); g.add(pl); this.tunPL = pl;
       this.world.add(g);
     }
+    this.hemi.color.set(0xfff0dc); this.hemi.groundColor.set(0x6a5440); this.hemi.intensity = 1.6; this.keyL.color.set(0xfff4e4); this.keyL.intensity = 2.0;   // the bugs on the glass in full light, bright against the dark
     this.tun.visible = true; this.tunLights(true); this.dk.on = true; this.darkCv.style.display = '';
     this.bg.background = new THREE.Color(0x14100c);
     const f = this.scene.fog as THREE.Fog; f.color.set(0x1a140e); f.near = 30; f.far = 330; if (this.bg.fog) { (this.bg.fog as THREE.Fog).color.set(0x1a140e); (this.bg.fog as THREE.Fog).near = 30; (this.bg.fog as THREE.Fog).far = 330; }
@@ -2793,7 +2795,7 @@ export class RoadTrip {
   private darkCv: HTMLCanvasElement = (() => { const c = document.createElement('canvas'); c.className = 'dark'; c.style.display = 'none'; return c; })();
   private lampPass() {
     if (!this.dk.on || this.dk.black || this.dk.out >= 0) return;
-    this.dk.band = 0;
+    this.dk.band = -1;   // no light strip down the glass any more (Luke 2026-12-13: the flashing was too much)
     if (this.phase === 'hang' || this.phase === 'jump') this.snd('lamp', () => this.host.audio.tone('sine', 140, 96, 0.22, 0.05), { vol: 0.5 });
   }
   private darkStep(dt: number) {
@@ -2801,7 +2803,8 @@ export class RoadTrip {
     const prog = Math.min(1, this.got / LEVELS[this.lv].need), playing = this.phase === 'hang' || this.phase === 'jump' || this.phase === 'fall';
     if (d.band >= 0) { d.band += dt / DK_BAND; if (d.band > 1) d.band = -1; }
     d.flash = Math.max(0, d.flash - dt);
-    d.warnA = this.wp.phase === 'warn' ? Math.min(1, d.warnA + dt * 8) : Math.max(0, d.warnA - dt * 4);
+    d.warnA = 0;
+    if (d.out < 0 && this.tun?.visible) { const fl = d.flash > 0 ? Math.min(1, d.flash / 0.6) : 0, k = (d.black ? DK_W[1] : DK_W[0]) + fl * 1.2; this.tunWallM?.color.setScalar(k); if (this.tunPL) this.tunPL.intensity = 60 * k; this.bgHemi.intensity = 0.55 * k; this.roadM.color.set(0x8a7c66).multiplyScalar(k); }   // the dark is the tunnel itself now: the bugs this side of the glass stay bright
     if (!d.black && playing && !this.result && prog >= DK_BLACK) {   // THE BLACKOUT
       d.black = true; d.band = -1; this.tunLights(false); this.shake = Math.max(this.shake, 0.3);
       this.snd('fever_off', () => this.host.audio.tone('sawtooth', 220, 55, 0.5, 0.12), { rate: 0.6 });
@@ -2822,6 +2825,7 @@ export class RoadTrip {
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     const g = cv.getContext('2d')!; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H);
     if (d.out >= 0) { const u = d.out, a = u < 0.45 ? u / 0.45 : 1 - (u - 0.45) / 0.55; g.fillStyle = `rgba(255,250,232,${(a * 0.95).toFixed(3)})`; g.fillRect(0, 0, W, H); return; }   // the light at the end
+    return;   // Luke 2026-12-13: nothing paints over the bugs. The dark is the tunnel behind the glass (darkStep); this canvas is only the light at the end
     const fl = d.flash > 0 ? Math.min(1, d.flash / 0.6) : 0;
     let A = (d.black ? DK_A[1] : DK_A[0]) * (1 - fl * 0.92);
     if (this.phase === 'ready' || this.onMap) A *= 0.55;
