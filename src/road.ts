@@ -2173,7 +2173,7 @@ export class RoadTrip {
     if (t - dt <= 0) {
       // WHAM. Everything stops for a beat, the glass rings, stars fly. How hard depends on who it is
       k.thud = false; k.jx = 0; k.jv = (Math.random() - 0.5) * 10 * LD.jig; this.hitStop = Math.max(this.hitStop, id.land === 'thunk' ? 0.11 : 0.07); this.shake = Math.max(this.shake, 0.22 * LD.hit); this.camPunch = Math.max(this.camPunch, 0.8 * LD.hit);
-      if (this.sx.has('bug_thunk')) { const bp = this.panX(k.x), lnd = id.land === 'face' ? 'bug_splat' : 'bug_' + id.land; this.sx.play(lnd, { pan: bp, rate: Math.pow(id.pitch, 0.35) }); if (id.land === 'thunk' || LD.hit > 1.1) this.sx.play('bug_thunk', { pan: bp, vol: 0.6 * LD.hit }); else this.sx.play('bug_tap', { pan: bp, vol: 0.5, rate: Math.pow(id.pitch, 0.3) }); } else { this.host.audio.tone('sine', 150 * id.pitch, 48 * id.pitch, 0.16, 0.6); this.host.audio.thonk(); } this.host.vibrate(Math.round(30 * LD.hit)); if (LD.stars) this.stars(k.x, k.y);
+      if (this.sx.has('bug_thunk')) { const bp = this.panX(k.x), lnd = id.land === 'face' ? 'bug_splat' : 'bug_' + id.land; this.sx.play(lnd, { pan: bp, rate: Math.pow(id.pitch, 0.35) }); if (!this.glassHit(k, id, bp)) { if (id.land === 'thunk' || LD.hit > 1.1) this.sx.play('bug_thunk', { pan: bp, vol: 0.6 * LD.hit }); else this.sx.play('bug_tap', { pan: bp, vol: 0.5, rate: Math.pow(id.pitch, 0.3) }); } } else { this.host.audio.tone('sine', 150 * id.pitch, 48 * id.pitch, 0.16, 0.6); this.host.audio.thonk(); } this.host.vibrate(Math.round(30 * LD.hit)); if (LD.stars) this.stars(k.x, k.y);
       if (this.sx.has('bug_thunk')) { /* the foley above covers it */ } else if (id.land === 'splat' || id.land === 'boing') this.host.audio.smoosh(); else if (id.land === 'tap') this.host.audio.tone('square', 900, 1300, 0.04, 0.05); else if (id.land === 'stab') this.host.audio.tone('square', 1500, 700, 0.06, 0.06);
       for (let i = 0; i < 2; i++) this.addMark('wave', k.x, k.y);
       if (k.boss) this.bossSlam(k);
@@ -3847,6 +3847,15 @@ export class RoadTrip {
     } else if (s.bossPh === 'leave' && s.bossT > 0.95) {
       if (k) k.m.visible = false; s.bossPh = 'shadow'; s.bossT = 0; s.launched = false; this.bossAim(true);
     }
+  }
+  /** Luke 2026-12-13: the bug hits the windshield glass and you hear the GLASS, not just the bug. Big and heavy ones get a ringing
+   *  hit (glass_big), the rest a thunk (glass_mid), small ones the same thunk higher and quieter. If the big ring is still going
+   *  (one at a time), a mid thunk plays instead. False when the sounds aren't loaded, so the old thunk/tap plays */
+  private glassHit(k: Thing, id: { land: string; pitch: number }, pan: number) {
+    if (!this.sx.has('glass_mid')) return false;
+    const big = k.boss || id.land === 'thunk' || id.pitch <= 0.8, small = !big && (id.land === 'tap' || id.pitch >= 1.3);
+    if (big && this.sx.free('glass_big')) return this.sx.play('glass_big', { pan, rate: Math.pow(id.pitch / 0.7, 0.3), vol: k.boss ? 1.3 : 1 });
+    return this.sx.play('glass_mid', { pan, rate: Math.pow(id.pitch, small ? 0.6 : 0.4), vol: small ? 0.55 : big ? 1.1 : 0.85 });
   }
   private bossSlam(k: Thing) {
     const s = this.sy; s.bossPh = 'on'; s.bossT = 0; if (this.shadowM) this.shadowM.visible = false;

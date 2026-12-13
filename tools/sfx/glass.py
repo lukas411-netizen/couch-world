@@ -251,6 +251,23 @@ def _():  # it hits going full speed: the ring drops as it flies on past
     add(y, knock(180, 0.08), 0, 0.7); return finish(tail(y))
 
 
+# Luke's picks (2026-12-13: 32, 34, 37-42 on the board) go into the game as two sounds, one take each pick:
+# glass_big for the heavy and fat bugs and the boss, glass_mid for the rest (small bugs play it higher and quieter)
+GAME = {'glass_big': ['harmonic_bwong', 'singing_bowl', 'windshield_boom', 'real_knock_ring', 'thunk_hum'],
+        'glass_mid': ['windshield_thunk', 'real_knock_big', 'fishbowl_bonk']}
+
+
+def to_game():
+    import json, shutil
+    road = os.path.join(HERE, '..', '..', 'public', 'sfx', 'road'); mp = os.path.join(road, 'manifest.json')
+    man = json.load(open(mp))
+    for name, picks in GAME.items():
+        for i, k in enumerate(picks):
+            shutil.copyfile(os.path.join(OUT, k + '.mp3'), os.path.join(road, f'{name}_{i}.mp3'))
+        man[name] = len(picks)
+    json.dump(dict(sorted(man.items())), open(mp, 'w'), indent=0)
+
+
 def main(only):
     os.makedirs(OUT, exist_ok=True); os.makedirs(WAV, exist_ok=True)
     for name, fn in G.items():
@@ -265,3 +282,4 @@ def main(only):
 
 if __name__ == '__main__':
     main(set(sys.argv[1:]))
+    to_game()
