@@ -2485,13 +2485,13 @@ export class RoadTrip {
     const g = this.wsGone >= 0 ? (this.wsGone += dt) / 0.32 : 0, fade = Math.max(0, 1 - g), sag = Math.min(0.12, this.wsT * 0.05);
     w.position.set(cx, cy - sag * 0.8, GZ + 0.03); w.rotation.z = 0.06 * Math.sin(this.wsT * 3.1) + (this.x - this.ax) * 0.08;
     const S = this.wsS * (1 + g * 0.5); w.scale.set(S * (1 + this.wsQ), S * (1 - this.wsQ + sag), 1);
-    (w.material as THREE.MeshBasicMaterial).opacity = 0.95 * fade;
+    (w.material as THREE.MeshBasicMaterial).opacity = 0.78 * fade;
     const R = 2.1 * S;
     for (const st of this.wsStr) {   // edge of the web -> its spot on the glass
       const ex = cx + Math.cos(st.a + w.rotation.z) * R * (1 + this.wsQ * Math.cos(st.a) ** 2), ey = cy + Math.sin(st.a + w.rotation.z) * R * (1 - this.wsQ * Math.sin(st.a) ** 2);
       const tx = g > 0 ? THREE.MathUtils.lerp(st.x, ex, Math.min(1, g * 1.6)) : st.x, ty = g > 0 ? THREE.MathUtils.lerp(st.y, ey, Math.min(1, g * 1.6)) : st.y;   // when it lets go the strands snap back
       const dx = tx - ex, dy = ty - ey, len = Math.hypot(dx, dy), thin = THREE.MathUtils.clamp(0.09 - len * 0.012, 0.035, 0.09);
-      st.m.position.set((ex + tx) / 2, (ey + ty) / 2, GZ + 0.028); st.m.rotation.z = Math.atan2(dy, dx); st.m.scale.set(Math.max(0.01, len), thin, 1); (st.m.material as THREE.MeshBasicMaterial).opacity = 0.9 * fade;
+      st.m.position.set((ex + tx) / 2, (ey + ty) / 2, GZ + 0.028); st.m.rotation.z = Math.atan2(dy, dx); st.m.scale.set(Math.max(0.01, len), thin, 1); (st.m.material as THREE.MeshBasicMaterial).opacity = 0.7 * fade;
     }
     if (g >= 1) { this.layer.remove(w); for (const st of this.wsStr) this.layer.remove(st.m); this.wsStr = []; this.wsGone = -1; }
   }
