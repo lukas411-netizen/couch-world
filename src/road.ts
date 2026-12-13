@@ -1798,7 +1798,7 @@ export class RoadTrip {
     }
     if (SKM) this.skStep(dt, playing);
     this.quillStep(dt); if (ZAP) this.zapStep(dt, playing); this.stormStep(dt, playing);
-    this.bossStep(dt, playing); this.tutStep(); this.blastStep(dt); this.colStep(dt); if (playing) this.feverStep(dt); this.powerStep(dt); this.pwShow(playing && !this.result);
+    this.bodyLate(); this.bossStep(dt, playing); this.tutStep(); this.blastStep(dt); this.colStep(dt); if (playing) this.feverStep(dt); this.powerStep(dt); this.pwShow(playing && !this.result);
     if (this.auto && this.pw >= this.pwNeed() && this.bugs() >= 4) this.power();
     switch (this.phase) {
       case 'ready': this.swing(dt, 0.6); if (Math.abs(this.w) < 0.25 && Math.abs(this.th) < 0.1) this.w = 0.7; break;
@@ -2006,6 +2006,16 @@ export class RoadTrip {
       o.traverse((m) => { const mm = (m as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (mm) { if (bob) mm.color.setScalar(0.78); mm.metalness = 0; mm.roughness = bob ? 0.5 : 0.75; mm.metalnessMap = null; mm.roughnessMap = null; } }); rimAll(o);
       const top = new THREE.Group(); top.add(w); if (hit) slot.hit = top; else { slot.calm = top; const fl = bob ? FACE_BOB[file] : FACE[file]; top.userData.face = fl ?? NOFACE; top.userData.bob = bob; top.userData.key = file; top.userData.boils = boilSpots(top, file); if (hasEyes(file) && fl) { addEyes(top, fl, file); top.userData.eyes = true; } const ci = CRIT.indexOf(file); this.shoot(ci >= 0 ? 'c' + ci : file.replace('3', ''), top); if (ci === 0) this.shoot('g0', top, true); this.paintIcons(); }
     }, undefined, () => { /* no such model yet: the flat picture stands in */ }); });
+  }
+  /** the first bugs of a fresh load came on before their 3D models had loaded and sat there as flat pictures that never moved
+   *  (Luke 2026-12-13: "a couple of static bugs that don't animate for the first couple"). As soon as the model is in, the picture
+   *  turns into the live creature; one still sitting on the glass lands again so it reads as arriving, not swapping */
+  private bodyLate() {
+    for (const k of this.things) {
+      if (k.body || k.kind !== 'small' || k.sp || k.ci === undefined || k.pop !== undefined || k.boss !== undefined || !this.crit[k.ci]?.calm) continue;
+      if (!this.giveBody(k, this.crit[k.ci], 1, !!k.gold)) continue;
+      if (!k.fly || k.born > k.fly) { k.fly = 0; k.born = 0; }
+    }
   }
   /** swap the flat picture for a live 3D creature */
   private giveBody(k: Thing, c: { calm?: THREE.Object3D; hit?: THREE.Object3D } | undefined, sc = 1, gold = false) {
@@ -2968,7 +2978,7 @@ export class RoadTrip {
         if (ci === PUFF && !o.gold && o.sc === undefined) this.makePuffer(k);
         if (ci === PORC_CI && !o.gold && o.sc === undefined) k.qf = PORC_T;
         if (MOVE && !o.gold && o.sc === undefined && ci !== PUFF && ci !== PORC_CI) { k.gait = ci === JACK_CI ? 'jack' : (['crawl', 'hop', 'flee'] as const)[this.mvN++ % 3]; k.hd = Math.random() * 6.283; k.gT = 0.6 + Math.random(); k.gPh = 0; k.spT = 3 + Math.random() * 5; if (k.gait === 'jack') { k.jk = { ph: 'walk', t: 0.2, tick: 0 }; k.jhp = JACK_HP; } }
-        if (!this.giveBody(k, this.crit[ci], o.sc ?? 1, o.gold) && o.gold) (k.m.material as THREE.MeshBasicMaterial).color.set(0xffd23c);
+        if (!this.giveBody(k, this.crit[ci], o.sc ?? 1, o.gold)) { k.gold = o.gold; if (o.gold) (k.m.material as THREE.MeshBasicMaterial).color.set(0xffd23c); }   // its model isn't in yet: the picture stands in until it is (bodyLate)
         if (!quiet && !o.gold && o.sc === undefined && !this.save.seen.includes(ci)) { this.save.seen.push(ci); store(this.save); k.nw = ci; }   // first time this kind has ever shown up
       }
       else if (sp) { k.col = SPGOO[sp]; if (this.sp3[sp]) this.giveBody(k, this.sp3[sp], sp === 'frog' ? 1.0 : 1.05); }
