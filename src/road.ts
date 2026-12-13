@@ -65,7 +65,7 @@ const BOOM = /[?&]boom\b/.test(location.search) && !SKM, BOOM_S = +(new URLSearc
 // ?waves (Luke 2026-12-13: "things get out of control for awhile but then all of the sudden there's a calm", Plants vs Zombies style).
 // Every stop after the driveway comes in THREE swarms, each a bit nastier. Before one: a buzz builds and the sky goes dark, a cloud of bugs comes up the road,
 // then the swarm hits the glass. Clear it and the sun comes out, the music softens and the family gets ONE line in. No "WAVE 1 OVER" sign: the bar has three bumps
-const WAVES = /[?&]waves\b/.test(location.search) && !SKM;
+const WAVES = !/[?&]nowaves\b/.test(location.search) && !SKM;   // Luke 2026-12-13 12:05 PM PT: "that is working. I like the pace." On for everyone; ?nowaves = the old steady chaos
 // Luke 2026-12-13 9:44 AM PT: "a long break in a break with a frantic pace. It needs to be more subtle." So, the way Plants vs Zombies does it: the stop is
 // a steady FLOW (lighter than the plain game), and at each flag a short HUGE swarm spikes it. The wiper ends the swarm, a breath (1.6 s), and the flow is back.
 // The calm is the flow, felt against the spike before it
