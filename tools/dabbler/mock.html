@@ -1,0 +1,39 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Titan;src:url(/node_modules/@fontsource/titan-one/files/titan-one-latin-400-normal.woff2)}
+@font-face{font-family:Slab;src:url(/node_modules/@fontsource/alfa-slab-one/files/alfa-slab-one-latin-400-normal.woff2)}
+@font-face{font-family:Abril;src:url(/node_modules/@fontsource/abril-fatface/files/abril-fatface-latin-400-normal.woff2)}
+@font-face{font-family:Type;src:url(/node_modules/@fontsource/special-elite/files/special-elite-latin-400-normal.woff2)}
+@font-face{font-family:Fred;src:url(/node_modules/@fontsource/fredoka/files/fredoka-latin-700-normal.woff2)}
+html,body{margin:0;height:100%;overflow:hidden;background:#1d2a26}
+#bg{position:fixed;inset:0;background:center bottom/cover no-repeat}
+.logo{position:fixed;left:0;right:0;top:13vh;text-align:center}
+/* take 1: a painted sign, the word on a dab of paint */
+.sign .dab{position:relative;display:inline-block;padding:.32em .5em .42em}
+.sign .dab::before{content:"";position:absolute;inset:0;background:#f2c14e;border-radius:46% 54% 41% 59% / 58% 44% 56% 42%;transform:rotate(-4deg);box-shadow:0 6px 0 #2b1d12,0 10px 22px rgba(0,0,0,.35);border:4px solid #2b1d12}
+.sign b{position:relative;font:400 58px/1 Titan;color:#fff7e6;-webkit-text-stroke:3px #2b1d12;paint-order:stroke fill;letter-spacing:.01em;text-shadow:0 4px 0 #2b1d12;display:inline-block;transform:rotate(-4deg)}
+.sign .games{display:block;margin:18px auto 0;width:max-content;font:400 16px Type;letter-spacing:.5em;padding:6px 10px 5px 18px;background:#2b1d12;color:#f2c14e;border-radius:99px;transform:rotate(2deg)}
+/* take 2: ransom tiles, the same family as the Couch World title */
+.tiles .row{display:flex;justify-content:center;gap:4px}
+.tiles i{display:inline-block;font-style:normal;width:40px;height:52px;line-height:52px;text-align:center;font-size:38px;box-shadow:0 3px 0 rgba(0,0,0,.35),0 8px 14px rgba(0,0,0,.3);transform:rotate(var(--r))}
+.tiles .p{background:#ecd9ae;font-family:Slab;color:#2b1d12;border-radius:5px}
+.tiles .n{background:#f4f1ea;font-family:Abril;color:#111;clip-path:polygon(3% 0,100% 4%,96% 100%,0 94%)}
+.tiles .k{background:#1c1c1c;color:#f4f1ea;font-family:Slab;clip-path:polygon(0 5%,97% 0,100% 96%,4% 100%)}
+.tiles .c{border-radius:50%;width:50px;background:radial-gradient(circle at 35% 30%,#f7d77c,#d9a32e 70%);font-family:Fred;color:#3a2606}
+.tiles .games{margin-top:12px;font:400 15px Type;letter-spacing:.55em;color:#fff3d8;text-shadow:0 2px 4px rgba(0,0,0,.6)}
+/* the bottom: a phone battery filling up */
+.bat{position:fixed;left:50%;bottom:6.5vh;transform:translateX(-50%);width:120px;height:30px;border:3px solid #fff3d8;border-radius:9px;padding:3px;box-shadow:0 2px 10px rgba(0,0,0,.4)}
+.bat::after{content:"";position:absolute;right:-9px;top:8px;width:5px;height:9px;background:#fff3d8;border-radius:0 3px 3px 0}
+.bat u{display:block;height:100%;width:62%;border-radius:4px;background:linear-gradient(#9fe07a,#58b443)}
+</style></head><body>
+<div id="bg"></div>
+<div class="logo" id="logo"></div>
+<div class="bat"><u></u></div>
+<script>
+const q=new URLSearchParams(location.search); document.getElementById('bg').style.backgroundImage=`url(${q.get('img')})`;
+const L=document.getElementById('logo');
+if(q.get('logo')==='tiles'){L.className='logo tiles';
+ const t=[['D','p',-6],['A','c',4],['B','n',-3],['B','k',5],['L','p',-4],['E','n',6],['R','k',-5]];
+ L.innerHTML='<div class="row">'+t.map(([c,k,r])=>`<i class="${k}" style="--r:${r}deg">${c}</i>`).join('')+'</div><div class="games">GAMES</div>';}
+else{L.className='logo sign';L.innerHTML='<span class="dab"><b>Dabbler</b></span><span class="games">GAMES</span>';}
+</script></body></html>
