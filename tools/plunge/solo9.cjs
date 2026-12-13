@@ -2,7 +2,7 @@
 const { open } = require('/home/user/couch-world/tools/couch-round/lib.cjs');
 const fs = require('fs'); const OUT = process.env.OUT || '/tmp/b9'; fs.mkdirSync(OUT, { recursive: true }); const TAG = process.env.TAG || 's';
 (async () => {
-  const { browser, page, errors } = await open('?sharp', { page: '/plunger.html', ready: '__phone', w: 390, h: 844, clock: true, dpr: +(process.env.DPR || 2), seed: 5 });
+  const { browser, page, errors } = await open('?sharp' + (process.env.Q || ''), { page: '/plunger.html', ready: '__phone', w: 390, h: 844, clock: true, dpr: +(process.env.DPR || 2), seed: 5 });
   await page.clock.runFor(2500); await page.waitForTimeout(4000);
   const P = (f, a) => page.evaluate(f, a);
   const safe = () => P(() => { const p = window.__phone.p; p.lives = 99; p.gripMax = 1e9; p.wp.next = 1e9; p.sw.next = 1e9; p.sy.spr.next = 1e9; p.puffNext = 1e9; p.spawnT = 1e9; });

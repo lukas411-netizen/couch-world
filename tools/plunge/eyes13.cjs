@@ -1,0 +1,18 @@
+// ?eyes film: four bugs fly in, hit, go dizzy, settle, follow Dad. SOLO=ci list, Q=extra query, OUT=, N= frames, STEP= ms
+const { open } = require('/home/user/couch-world/tools/couch-round/lib.cjs');
+const fs = require('fs'); const OUT = process.env.OUT || '/tmp/eyesfilm'; fs.mkdirSync(OUT, { recursive: true });
+(async () => {
+  const { browser, page, errors } = await open('?sharp' + (process.env.Q || ''), { page: '/plunger.html', ready: '__phone', w: 390, h: 844, clock: true, dpr: +(process.env.DPR || 1), seed: 5 });
+  await page.clock.runFor(2500); await page.waitForTimeout(4000);
+  const P = (f, a) => page.evaluate(f, a);
+  const safe = () => P(() => { const p = window.__phone.p; p.lives = 99; p.gripMax = 1e9; p.wp.next = 1e9; p.sw.next = 1e9; p.sy.spr.next = 1e9; p.puffNext = 1e9; p.spawnT = 1e9; });
+  await P(() => { const p = window.__phone.p; p.save.beaten = [0, 1, 2, 3]; p.save.plays = 9; p.save.seen = [0,1,2,3,4,5,6]; p.save.taught = new Proxy({}, { get: () => 9 }); p.startLevel(2); });
+  await page.clock.runFor(400); await P(() => { for (const k of ['ready', 'hint', 'tut']) window.__phone.p.ui[k].style.display = 'none'; window.__phone.p.flickNow(0.2, 1.0); });
+  await page.clock.runFor(500); await safe();
+  await P(() => { const p = window.__phone.p; for (const k of p.things) if (k.kind !== 'wide') k.pop = 0; p.jumpTo(-2.6, -4.2); }); await page.clock.runFor(700); await safe();
+  const list = (process.env.SOLO || '0,7,10,18').split(',').map(Number);
+  await P((list) => { const p = window.__phone.p; list.forEach((ci, i) => { const k = p.addBug(true, false, undefined, { at: { x: i % 2 ? 1.3 : -1.3, y: 4.6 - i * 3.1 }, ci }); k.sc = 1.6; }); }, list); await safe();
+  const N = +(process.env.N || 40), STEP = +(process.env.STEP || 80);
+  for (let i = 0; i < N; i++) { await page.clock.runFor(STEP); await safe(); await page.screenshot({ path: `${OUT}/f${String(i).padStart(3, '0')}.jpg`, type: 'jpeg', quality: 88 }); }
+  console.log(errors.slice(0, 8).join('\n') || 'no errors'); await browser.close();
+})();
