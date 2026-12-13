@@ -1046,6 +1046,24 @@ const CSS7 = `
 #rd .over.lose.on .k, #rd .over.lose.on .n, #rd .over.lose.on .b { animation:gfIn .35s ease-out 2.5s both; }
 @keyframes gfIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
 #rd .over.lose.all, #rd .over.lose.all * { animation-delay:0s !important; }
+/* THE BIG GREEN GO (Luke 2026-12-13, after his nephews played): one word, there straight away, a tap anywhere does the same. Lines still play for whoever waits */
+#rd .over .t { display:none !important; }
+#rd .gobig { all:unset; box-sizing:border-box; position:absolute; left:50%; bottom:calc(22px + env(safe-area-inset-bottom)); width:min(80vw,340px); height:clamp(84px,12vh,108px); margin-left:calc(min(80vw,340px) / -2); display:flex; align-items:center; justify-content:center; cursor:pointer; z-index:7;
+  background:linear-gradient(#8ff05a,#3cb82e 55%,#2a9622); border:5px solid #14122a; border-radius:26px; box-shadow:0 8px 0 #14122a, 0 14px 28px rgba(0,0,0,.45), inset 0 4px 0 rgba(255,255,255,.55), inset 0 -6px 0 rgba(0,0,0,.18);
+  font:400 clamp(54px,15vw,72px)/1 var(--slab); color:#fff; -webkit-text-stroke:5px #14122a; paint-order:stroke; text-shadow:0 4px 0 #14122a; letter-spacing:.04em;
+  opacity:0; transform:scale(.4); pointer-events:none; transition:opacity .15s, transform .25s cubic-bezier(.2,1.6,.4,1); -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+#rd .gobig.on { opacity:1; transform:scale(1); pointer-events:auto; animation:goBob .9s ease-in-out .3s infinite alternate; }
+#rd .gobig:active { transform:translateY(5px) scale(.97); box-shadow:0 3px 0 #14122a, inset 0 4px 0 rgba(255,255,255,.55); animation:none; }
+@keyframes goBob { from { transform:scale(1); } to { transform:scale(1.06); } }
+#rd.go-up .hint { bottom:calc(146px + env(safe-area-inset-bottom)); }
+/* with GO up, the stop's new things sit in one row of picture tiles over it (fewer words, Dad stays in view) */
+#rd.go-up .hint .nu, #rd.go-up .hint .goals { flex-direction:row; flex-wrap:wrap; justify-content:center; width:min(94vw,380px); gap:8px; }
+#rd.go-up .hint .nu small { flex-basis:100%; }
+#rd.go-up .hint .chip { flex-direction:column; gap:4px; padding:6px 6px 5px; width:104px; box-sizing:border-box; text-align:center; }
+#rd.go-up .hint .chip span { font-size:0; } #rd.go-up .hint .chip b { font-size:15px; margin:0; }
+#rd.go-up .hint .goals > div { flex:1 1 0; min-width:0; flex-direction:column; text-align:center; font-size:11px; padding:6px 4px; }
+#rd.go-up .over.lose { top:calc(150px + env(safe-area-inset-top)); }
+#rd.go-up .map { padding-bottom:calc(150px + env(safe-area-inset-bottom)); }
 @media (max-height:740px) { #rd .over.lose { top:calc(150px + env(safe-area-inset-top)); padding-bottom:10px; } #rd .over.lose .rp { top:-118px; width:104px; margin-left:-52px; } #rd .over.lose .rp img { width:90px; height:90px; } #rd .over.lose .bigjar { display:none; } #rd .over.lose .ft { font-size:44px; } }
 `;
 function ensureCss() { if (document.getElementById('roadCss')) return; const st = document.createElement('style'); st.id = 'roadCss'; st.textContent = CSS + CSS2 + CSS3 + CSS5 + CSS6 + CSS7; document.head.appendChild(st); }
@@ -1179,9 +1197,9 @@ export class RoadTrip {
       <div class="hint"></div>
       <div class="wedge"></div><div class="cele"><i class="ry"></i><i class="gl"></i><div class="cf"></div></div>
       <div class="over"><div class="rp"><img alt=""><small>INSTANT REPLAY</small></div><div class="ft"></div><div class="k">BUGS PLUNGED</div><div class="n">0</div><div class="b">BEST 0</div><div class="q"><b>DAD</b><span></span></div><div class="t">TAP TO GO AGAIN</div></div>
-      <div class="say"></div><div class="warn"></div><div class="fx"></div><div class="map"></div><div class="car"></div><div class="chain"></div><div class="tut"><i></i></div><div class="vig"></div><div class="fevg"></div><div class="pops"></div><div class="tips"></div><div class="toast"></div><div class="guide"></div><button class="pw" aria-label="Power plunge"><span>${svg('power')}</span><b>POWER</b></button>`;
+      <div class="say"></div><div class="warn"></div><div class="fx"></div><div class="map"></div><div class="car"></div><div class="chain"></div><div class="tut"><i></i></div><div class="vig"></div><div class="fevg"></div><div class="pops"></div><div class="tips"></div><div class="toast"></div><div class="guide"></div><button class="pw" aria-label="Power plunge"><span>${svg('power')}</span><b>POWER</b></button><button class="gobig" aria-label="Go">GO</button>`;
     document.documentElement.appendChild(el); this.el = el;
-    for (const k of ['flash', 'quit', 'score', 'goal', 'stop', 'ready', 'hint', 'over', 'say', 'car', 'chain', 'hud', 'map', 'warn', 'fx', 'tut', 'pops', 'tips', 'vig', 'toast', 'guide', 'pw', 'cele', 'wedge', 'pts', 'pwo', 'mus', 'mvol']) this.ui[k] = el.querySelector('.' + k) as HTMLElement;
+    for (const k of ['flash', 'quit', 'score', 'goal', 'stop', 'ready', 'hint', 'over', 'say', 'car', 'chain', 'hud', 'map', 'warn', 'fx', 'tut', 'pops', 'tips', 'vig', 'toast', 'guide', 'pw', 'cele', 'wedge', 'pts', 'pwo', 'mus', 'mvol', 'gobig']) this.ui[k] = el.querySelector('.' + k) as HTMLElement;
     this.ui.quit.addEventListener('pointerdown', (e) => e.stopPropagation());
     { // the ♪ button: a slider for the music (all the way left = off), kept on the phone
       const inp = this.ui.mvol.querySelector('input') as HTMLInputElement;
@@ -1191,6 +1209,7 @@ export class RoadTrip {
       inp.addEventListener('input', () => { this.host.audio.unlock(); this.mu.init(); this.mu.setLevel(+inp.value / 100); this.musMark(); });
       this.musMark();
     }
+    this.ui.gobig.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.host.audio.unlock(); this.sx.init(); this.mu.init(); this.goPress(); });
     this.ui.pw.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.host.audio.unlock(); this.sx.init(); this.mu.init(); this.power(); });
     this.ui.quit.addEventListener('click', (e) => { e.stopPropagation(); if (!this.active) return; if (this.onMap) this.finish(); else { store(this.save); this.showMap(); } });
     this.ui.map.addEventListener('click', (e) => { const t = e.target as HTMLElement, b = t.closest('.pin.go, .pin.ok') as HTMLElement | null; this.host.audio.unlock(); this.sx.init(); this.mu.init(); if (t.closest('.mm')) { this.musPanel(); return; } if (b) { this.snd('click', () => this.host.audio.click()); this.startLevel(+b.dataset.i!); return; } const no = t.closest('.pin.no') as HTMLElement | null; if (no) { this.whyLocked(+no.dataset.i!, no); return; } if (t.closest('.ms')) { this.snd('click', () => this.host.audio.click()); this.showGuide(); } });
@@ -1222,7 +1241,7 @@ export class RoadTrip {
   }
   private finish() {
     if (!this.active) return;
-    this.active = false; this.phase = 'out'; this.mu.stop(0.8); this.mu.muffle(false);
+    this.active = false; this.phase = 'out'; this.goShow(false); this.mu.stop(0.8); this.mu.muffle(false);
     const dad = this.dad!; dad.ov = null; dad.ovW = 1; dad.eyeShut = null; dad.nodes.Head?.scale.setScalar(1); if (dad.can) dad.can.visible = true;
     this.el.classList.add('off'); document.documentElement.classList.remove('road');
     this.host.done();
@@ -1248,18 +1267,34 @@ export class RoadTrip {
     this.hold.rotation.set(0, 0, 0);
     this.target = HANG; this.cur = { ...HANG };
     this.swing(0);
-    this.go('ready');
+    this.go('ready'); this.goShow(true);
     this.storyReset();
     this.hailClear(); this.hl.phase = 'calm'; this.hl.t = 0; this.hl.gap = 3.2; this.hl.wave = 0; this.hl.vol = 0; this.hl.fin = 0;
     this.el.classList.toggle('hail', !!LEVELS[this.lv].hail);
     if (LEVELS[this.lv].hail) { for (let i = 0; i < 2; i++) this.addBug(true); } else if (LEVELS[this.lv].story) this.addBug(true, false, undefined, { at: { x: 1.55, y: -0.3 } }); else for (let i = 0; i < 3; i++) this.addBug(true);
     this.goalText();
   }
-  /** a tap on the end card: a lose card still playing shows all of itself first; then it is try again (or the map) */
-  private overTap() {
+  /** the stop starts: the card goes, the HUD comes on */
+  private begin() {
+    this.ui.ready.classList.add('hide'); this.ui.hint.classList.add('hide'); this.goShow(false); this.ui.score.style.opacity = '1'; this.ui.goal.classList.add('on'); this.ui.hud.classList.add('on'); this.ui.pts.classList.add('on'); this.hudDraw();
+    this.save.plays++; store(this.save); this.time = 0;
+  }
+  /** the big green GO (Luke 2026-12-13): on the ready card, the end card and the map. Never waits on the lines */
+  private mapAt = 0;
+  private goShow(on: boolean) { this.ui.gobig?.classList.toggle('on', on); this.el?.classList.toggle('go-up', on); }
+  private goPress() {
+    if (!this.active) return;
+    this.snd('click', () => this.host.audio.click()); this.host.vibrate(20);
+    if (this.onMap) { this.startLevel(this.mapAt); return; }
+    if (this.phase === 'over') { this.overTap(true); return; }
+    if (this.phase === 'ready') { this.begin(); this.act({ pop: true, x: 0, y: 0 }); }
+  }
+  /** a tap anywhere on the end card is the same as GO (the kids tap everywhere to get back in); just a beat so the last flick doesn't skip it */
+  private overTap(btn = false) {
     const win = this.result === 'win';
-    if (!win && this.t < LOSE_ALL) { if (this.t > 0.35) { this.ui.over.classList.add('all'); this.t = LOSE_ALL; } return; }
-    if (this.t > (win ? 0.45 : LOSE_ALL + 0.3)) { this.snd('click', () => this.host.audio.click()); if (win) this.showMap(this.lv); else this.reset(); }
+    if (this.t < (btn ? 0.2 : win ? 0.45 : 0.35)) return;
+    if (!btn) this.snd('click', () => this.host.audio.click());
+    if (win) this.showMap(this.lv); else this.reset();
   }
   private go(p: Phase) { this.phase = p; this.t = 0; if ((p === 'fall' || p === 'wiped') && this.active) { this.life.kick('fall'); this.folk.react('wince'); } if ((p === 'wiped' || p === 'fall') && !this.result && this.lives <= 1 && this.save.spare <= 0 && this.active) this.rp = { t: 0, i: 0, imgs: [] }; }
   /** INSTANT REPLAY: four little frames of Dad going, grabbed as it happens, shown flicking on the lose card */
@@ -1284,8 +1319,7 @@ export class RoadTrip {
     const v = this.flickVec(d), len = Math.hypot(v.x, v.y);
     const act = len < TAP_MAX ? { pop: true, x: 0, y: 0 } : { pop: false, ...this.aim(v) };
     if (this.phase === 'ready') {
-      this.ui.ready.classList.add('hide'); this.ui.hint.classList.add('hide'); this.ui.score.style.opacity = '1'; this.ui.goal.classList.add('on'); this.ui.hud.classList.add('on'); this.ui.pts.classList.add('on'); this.hudDraw();
-      this.save.plays++; store(this.save); this.time = 0;
+      this.begin();
       this.act(act); return;
     }
     if (this.blind) return;
@@ -1310,8 +1344,7 @@ export class RoadTrip {
     if (this.phase === 'over') { this.overTap(); return; }
     const p = this.toGlass(cx, cy);
     if (this.phase === 'ready') {
-      this.ui.ready.classList.add('hide'); this.ui.hint.classList.add('hide'); this.ui.score.style.opacity = '1'; this.ui.goal.classList.add('on'); this.ui.hud.classList.add('on'); this.ui.pts.classList.add('on'); this.hudDraw();
-      this.save.plays++; store(this.save); this.time = 0;
+      this.begin();
       this.jumpTo(p.x, p.y); return;
     }
     if ((this.phase === 'hang' && this.t > 0.05) || this.phase === 'fall') { this.jumpTo(p.x, p.y); return; }
@@ -2409,6 +2442,7 @@ export class RoadTrip {
       + (s.spare ? `<span class="sp">${svg('spare')}<b>×${s.spare}</b></span>` : '') + (s.tools.includes('SQUEEGEE') ? `<span class="tl">${this.ic('sq')}</span>` : '') + `<span class="mm${this.mu.level > 0 ? '' : ' no'}">♪</span><span class="q">?</span></div></div>`
       + `<div class="mb"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${deco}<path d="${d}" fill="none" stroke="#2a2118" stroke-opacity=".28" stroke-width="19" stroke-linecap="round" transform="translate(0,3)"/><path d="${d}" fill="none" stroke="#f6ecd2" stroke-width="16" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#4d4f5a" stroke-width="12" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#6b6e7a" stroke-width="12" stroke-linecap="round" stroke-dasharray="1 7" opacity=".35"/><path class="rd" d="${d}" fill="none" stroke="#ffd23c" stroke-width="2" stroke-dasharray="7 8"/>${LATER.length ? `<rect width="${W}" height="${veil + 22}" fill="url(#mpv)"/>` : ''}</svg>${pins}<div class="auto"><b></b></div></div>`;
     this.ui.map.innerHTML = h; this.ui.map.classList.add('on'); this.ui.quit.style.display = 'none'; this.paintIcons();
+    this.mapAt = at; this.goShow(true);
     // the car: parked at the stop you are on, or driving there from the one you just made
     const car = this.ui.map.querySelector('.auto') as HTMLElement, path = this.ui.map.querySelector('path.rd') as SVGPathElement, Lp = path.getTotalLength();
     const lenAt = (i: number) => { let best = 0, bd = 1e9; for (let l = 0; l <= Lp; l += 2) { const q = path.getPointAtLength(l), dd = (q.x - P[i][0]) ** 2 + (q.y - P[i][1]) ** 2; if (dd < bd) { bd = dd; best = l; } } return best; };
@@ -2942,6 +2976,7 @@ export class RoadTrip {
       if (imgs.length) { let i = 0, hold = 0; im.src = imgs[0]; this.rpTm = window.setInterval(() => { if (i === imgs.length - 1 && hold++ < 4) return; hold = 0; i = (i + 1) % imgs.length; im.src = imgs[i]; }, 140); }
       setTimeout(() => { if (this.result === 'lose' && this.phase === 'over') { this.shake = 0.5; this.snd('slam', () => this.host.audio.thonk()); this.host.vibrate(60); } }, 120);   // the title lands
     }
+    this.goShow(true);
     o.classList.toggle('pic', win && !!this.snap); o.classList.toggle('win', win); o.classList.add('on'); if (win) this.celebrate(); this.ui.goal.classList.remove('on'); this.ui.stop.classList.remove('on'); this.ui.chain.classList.remove('on'); this.ui.pts.classList.remove('on'); this.ui.hud.classList.remove('on'); this.ui.warn.classList.remove('on');
     this.go('over');
   }

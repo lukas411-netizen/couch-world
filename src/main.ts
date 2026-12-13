@@ -888,7 +888,7 @@ function vibrate(ms: number) { if (SOLO && !settingsLoad().buzz) return; try { n
 
 // ---------------------------------------------------------------- run control
 function toTitle() {
-  state = 'title'; fbClear(); bossOff();
+  state = 'title'; fbClear(); bossOff(); goBig(false); goQ = false;
   keySync(); level.reset(1.2);
   particles.clear();
   B.x = 0; B.y = 0; B.z = 0; B.vx = 0; B.vy = 0; B.steer = 0; B.magnet = 0; B.rush = 0; B.hurt = 0; shove = 0;
@@ -1497,6 +1497,7 @@ function play(who?: number, daily?: boolean, now = false) {
     if (pug instanceof Pug) pug.root.scale.setScalar(0.8);
   }
   if (!tiltAsked) { tiltAsked = true; enableTilt(); }
+  goBig(false);
   audio.unlock();
   audio.startMusic(1);
   audio.setIntensity(1);
@@ -2217,7 +2218,7 @@ $('halfGo').onclick = () => {
 const RECAP_ROWS = 4;
 function fitRecap() {
   const recap = $('recap'), lad = $('overLadder'); lad.style.display = '';
-  const room2 = window.innerHeight - 236;
+  const room2 = window.innerHeight - 236 - (SOLO ? 116 : 0);   // and room for the big green GO under it
   const rows = () => recap.querySelectorAll('.rrow').length;
   const tall = () => recap.scrollHeight > room2 || rows() > RECAP_ROWS;
   if (recap.scrollHeight > room2 || rows() > RECAP_ROWS - 1) lad.style.display = 'none';
@@ -2245,7 +2246,7 @@ function startSpit() {
   outro = { t: 0, who: Math.max(0, kids.indexOf(bob as Buddy)), lit: false, landed: false, spit: true };
   state = 'out'; hold = null; endRide(); shove = 0; geoOff();
   audio.fall(); vibrate(60); fadeEl?.classList.add('on');
-  ui.toast.classList.remove('show');
+  ui.toast.classList.remove('show'); goBig(!goingHome);
   show(ui.hint, false); if (kickEl) show(kickEl, false);
 }
 function roomish() { return !!outro && (state === 'out' || state === 'over'); }
@@ -2361,7 +2362,7 @@ function outroStep(dt: number) {
       h.spin = Math.sin(lt * 8) * 0.22 * Math.exp(-lt * 2.2);
     } else h.root.position.y = stand.y + Math.max(0, Math.sin(lt * 7)) * 0.12 * Math.exp(-lt * 0.8);   // a little happy bounce on the cushion
   }
-  if (o.t >= END && state === 'out') { h.spin = o.spit ? 0 : h.spin; if (goingHome && fell) { state = 'over'; overT = 0; const ms = banterAfter(fell.m, fell.best, fell.last, fell.top, fell.opened); ticketT = window.setTimeout(showTicket, Math.max(900, ms + 600)); } else { state = 'play'; gameOver(); } }
+  if (o.t >= END && state === 'out') { h.spin = o.spit ? 0 : h.spin; if (goingHome && fell) { state = 'over'; overT = 0; const ms = banterAfter(fell.m, fell.best, fell.last, fell.top, fell.opened); ticketT = window.setTimeout(showTicket, Math.max(900, ms + 600)); } else { state = 'play'; gameOver(); if (goQ) { goQ = false; againGo(); } } }
 }
 
 // What Dad says about what came back up (Luke 2026-12-01). When Dad himself went down, Mom has the line.
@@ -3899,7 +3900,7 @@ function dailyPay(streak: number) {
   meta.penniesAdd(pay); return pay;
 }
 function gameOver() {
-  state = 'over'; dead = 0;
+  state = 'over'; dead = 0; goBig(true);
   if (SOLO) { PK.puffTimer(ui.hud, chipEl, 0, 1); PK.toastOff(); PK.bannerOff(); puffReset(); }
   if (teachEl) show(teachEl, false); { fcWant = false; const fc = document.getElementById('firstCard'); if (fc) show(fc, false); lvCard.want = false; lvCard.t = 0; lvCard.el?.classList.remove('on'); }
   overT = 0; hold = null; endRide(); for (const k of kids) (k as any).hang = 0;
@@ -3962,7 +3963,7 @@ let ticketT = 0;
 let fell: null | { m: number; best: boolean; last: number; top: number; opened: number[] } = null, goingHome = false;
 function goHome() {
   if (!(SOLO && room && state === 'over' && !outro && fell)) { toTitle(); return; }
-  goingHome = true; show(ui.over, false); ui.over.classList.remove('shown'); startSpit();
+  goingHome = true; goBig(false); show(ui.over, false); ui.over.classList.remove('shown'); startSpit();
 }
 function showTicket() { clearTimeout(ticketT); if (goingHome) { if (state === 'over') { goingHome = false; fell = null; banterStop(); toTitle(); } return; } if (state === 'over' && ui.over.classList.contains('hidden')) { show(ui.over, true); show(ui.hud, false); show($('wallet'), !BDAY); setWallet(); if (SOLO) fitRecap(); } }
 
@@ -4050,6 +4051,7 @@ window.addEventListener('pointerdown', (e) => {
   if ((e.target as HTMLElement).closest('button, .panel')) return;
   audio.unlock();
   if (state === 'jumpin') { actTap(); return; }
+  if (SOLO && !goingHome && ((state === 'out' && outro?.spit) || (state === 'over' && overT > 0.25))) { goPress(); return; }   // Luke 2026-12-13: a tap anywhere is GO, straight back in
   if (state === 'out' && outro?.spit && outro.lit) { if (ACT.kind === 'out') exitSkip(); else outro.t = Math.max(outro.t, SPIT_END); return; }   // a tap skips the tumble
   if (state === 'over' && SOLO && ui.over.classList.contains('hidden')) { const left = banterSkip(); if (left < 0) { banterStop(); showTicket(); } else { clearTimeout(ticketT); ticketT = window.setTimeout(showTicket, left + 150); } return; }   // round 21: a tap is the next line (the ticket after the last one)
   if (state === 'title') { titlePoke(e.clientX, e.clientY); return; }
@@ -4475,7 +4477,36 @@ function setDailyLabel() {
   if (SOLO) buildPicker(); else pickHero(heroSel, false);
   setHome();
 }
-$('again').onclick = () => { if (nextLevelGo) { LV = nextLevelGo; levelPickStore(LV.n); nextLevelGo = null; setHome(); } play(); };
+function againGo() { goBig(false); clearTimeout(ticketT); banterStop(); if (nextLevelGo) { LV = nextLevelGo; levelPickStore(LV.n); nextLevelGo = null; setHome(); } play(); }
+$('again').onclick = againGo;
+// THE BIG GREEN GO (Luke 2026-12-13, after his nephews played): the moment Dad falls a huge green GO is there, and a tap
+// anywhere does the same. The family's lines still play for whoever waits, but they never stand between you and the couch.
+var goQ = false;   // var: toTitle can run before this line does
+function goBig(on: boolean) {
+  if (!SOLO) return;
+  let b = document.getElementById('goBig');
+  if (!b) {
+    const st = document.createElement('style'); st.textContent = `#goBig { all:unset; box-sizing:border-box; position:fixed; left:50%; bottom:calc(22px + env(safe-area-inset-bottom)); width:min(80vw,340px); height:clamp(84px,12vh,108px); transform:translateX(-50%) scale(.4); display:flex; align-items:center; justify-content:center; cursor:pointer; z-index:60;
+  background:linear-gradient(#8ff05a,#3cb82e 55%,#2a9622); border:5px solid #14122a; border-radius:26px; box-shadow:0 8px 0 #14122a, 0 14px 28px rgba(0,0,0,.45), inset 0 4px 0 rgba(255,255,255,.55), inset 0 -6px 0 rgba(0,0,0,.18);
+  font:400 clamp(54px,15vw,72px)/1 'Alfa Slab One','Londrina Solid',Georgia,serif; color:#fff; -webkit-text-stroke:5px #14122a; paint-order:stroke; text-shadow:0 4px 0 #14122a; letter-spacing:.04em;
+  opacity:0; pointer-events:none; transition:opacity .15s, transform .25s cubic-bezier(.2,1.6,.4,1); -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+#goBig.on { opacity:1; transform:translateX(-50%) scale(1); pointer-events:auto; animation:goBigBob .9s ease-in-out .3s infinite alternate; }
+#goBig:active { transform:translateX(-50%) translateY(5px) scale(.97); box-shadow:0 3px 0 #14122a; animation:none; }
+@keyframes goBigBob { from { transform:translateX(-50%) scale(1); } to { transform:translateX(-50%) scale(1.06); } }
+html.gobig #again, html.gobig #recap .rc-btns .gobtn { display:none !important; }
+html.gobig #over .rc-btns { margin-bottom:calc(124px + env(safe-area-inset-bottom)); }`;
+    document.head.appendChild(st);
+    b = document.createElement('button'); b.id = 'goBig'; b.textContent = 'GO'; b.setAttribute('aria-label', 'Go');
+    b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); goPress(); });
+    document.body.appendChild(b);
+  }
+  b.classList.toggle('on', on); document.documentElement.classList.toggle('gobig', on);
+}
+function goPress() {
+  audio.unlock(); vibrate(20);
+  if (state === 'out' && outro?.spit && !goingHome) { goQ = true; if (ACT.kind === 'out') exitSkip(); outro.t = Math.max(outro.t, SPIT_END); return; }   // the tumble is skipped, the fall is counted, then straight back in
+  if (state === 'over' && !goingHome) againGo();
+}
 { const sb = document.getElementById('shareBtn'); if (sb) sb.onclick = () => { void shareRun(); }; }
 $('home').onclick = () => { audio.click(); goHome(); };
 $('overSkins').onclick = () => openSkins();
