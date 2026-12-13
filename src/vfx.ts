@@ -176,6 +176,47 @@ export class Fx {
     for (let i = 0; i < 26; i++) { const a = Math.random() * 6.283, v = 5 + Math.random() * 10; this.spawn({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 2, g: 6, drag: 2, cell: C.SPARK, add: true, col: 0xffffff, col2: 0xffc93c, life: 0.6 + Math.random() * 0.5, s0: 0.5 + Math.random() * 0.3, s1: 0.08, vr: 8 }); }
     for (let i = 0; i < 8; i++) { const a = Math.random() * 6.283, v = 2 + Math.random() * 3; this.spawn({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 2.5, cell: C.MIST, col: 0xfff4d6, life: 0.8, s0: 1.5, s1: 4, a0: 0.4 }); }
   }
+  /** a jagged lightning bolt from (x0, y0) to (x1, y1): a wide blue glow round a white-hot core, flickered twice, with a fork or two */
+  bolt(x0: number, y0: number, x1: number, y1: number, col = 0x6fe6ff, w = 1, segs = 9, fork = 2) {
+    const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 0.01, nx = -dy / len, ny = dx / len;
+    for (let pass = 0; pass < 2; pass++) {
+      let px = x0, py = y0; const pts: [number, number][] = [[x0, y0]];
+      for (let i = 1; i <= segs; i++) {
+        const u = i / segs, j = i === segs ? 0 : (Math.random() - 0.5) * Math.min(1.6, len * 0.22) * Math.sin(Math.PI * u) * 1.6;
+        const qx = x0 + dx * u + nx * j, qy = y0 + dy * u + ny * j, sl = Math.hypot(qx - px, qy - py), a = Math.atan2(qy - py, qx - px), mx = (px + qx) / 2, my = (py + qy) / 2, age = -pass * 0.05;
+        this.spawn({ x: mx, y: my, cell: C.GLOW, add: true, col, col2: 0x7a6bff, life: 0.17, s0: 0.55 * w, ar: sl / (0.55 * w) * 1.35, rot: a, a0: 0.75, age });
+        this.spawn({ x: mx, y: my, cell: C.GLOW, add: true, col: 0xffffff, col2: col, life: 0.13, s0: 0.16 * w, ar: sl / (0.16 * w) * 1.2, rot: a, a0: 1, age });
+        pts.push([qx, qy]); px = qx; py = qy;
+      }
+      if (pass === 0) for (let f = 0; f < fork; f++) {   // a branch off the side
+        const [fx, fy] = pts[1 + Math.floor(Math.random() * (pts.length - 2))], fa = Math.atan2(dy, dx) + (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.6), fl = len * (0.15 + Math.random() * 0.2);
+        this.bolt(fx, fy, fx + Math.cos(fa) * fl, fy + Math.sin(fa) * fl, col, w * 0.55, 4, 0);
+      }
+    }
+    if (fork) { this.spawn({ x: x1, y: y1, cell: C.GLOW, add: true, col: 0xffffff, col2: col, life: 0.18, s0: 1.2 * w, s1: 2.2 * w, a0: 0.8 }); this.spawn({ x: x0, y: y0, cell: C.GLOW, add: true, col, life: 0.16, s0: 0.9 * w, s1: 1.4 * w, a0: 0.6 }); }
+  }
+  /** little arcs crawling round something charged up */
+  arcs(x: number, y: number, r: number, n = 2, col = 0x6fe6ff) {
+    for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, b = a + (Math.random() - 0.5) * 2.2, r0 = r * (0.3 + Math.random() * 0.4), r1 = r * (0.8 + Math.random() * 0.5); this.bolt(x + Math.cos(a) * r0, y + Math.sin(a) * r0, x + Math.cos(b) * r1, y + Math.sin(b) * r1, col, 0.45, 4, 0); }
+    if (Math.random() < 0.5) { const a = Math.random() * 6.283, v = 2 + Math.random() * 3; this.spawn({ x: x + Math.cos(a) * r * 0.7, y: y + Math.sin(a) * r * 0.7, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 1, g: 6, drag: 2, cell: C.SPARK, add: true, col: 0xffffff, col2: col, life: 0.3 + Math.random() * 0.2, s0: 0.3, s1: 0.05, vr: 9 }); }
+  }
+  /** zapped: the bug goes like an exploding star. A white-hot flash, long rays, a shower of sparks in its own colour, and a crackle of little pops after. No goo */
+  star(x: number, y: number, col: number, big = 1) {
+    const L = this.lite(col, 0.45);
+    this.spawn({ x, y, cell: C.GLOW, add: true, col: 0xffffff, col2: 0xbff4ff, life: 0.22, s0: 1.6 * big, s1: 4.6 * big, a0: 0.7 });
+    this.spawn({ x, y, cell: C.GLOW, add: true, col: L, col2: col, life: 0.5, s0: 2 * big, s1: 5.5 * big, a0: 0.42 });
+    this.spawn({ x, y, cell: C.RING, add: true, col: 0xffffff, col2: 0x8fe8ff, life: 0.34, s0: 0.5 * big, s1: 6.5 * big, a0: 0.7 });
+    this.spawn({ x, y, cell: C.RING, col: L, life: 0.55, s0: 0.6 * big, s1: 9 * big, a0: 0.7, age: -0.04 });
+    const nr = Math.round(18 * big), o = Math.random() * 6.283;
+    for (let i = 0; i < nr; i++) { const a = o + i / nr * 6.283, v = (i % 2 ? 13 : 22) * big + Math.random() * 4; this.spawn({ x: x + Math.cos(a) * 0.3, y: y + Math.sin(a) * 0.3, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 3.2, cell: C.STREAK, add: true, col: 0xffffff, col2: L, life: 0.65, s0: 0.24 * big, st: 0.13, a0: 0.95 }); }
+    for (let i = 0; i < Math.round(42 * big); i++) { const a = Math.random() * 6.283, v = 3 + Math.random() * 12 * big; this.spawn({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 1.5, g: 5, drag: 1.5, cell: C.SPARK, add: true, col: 0xffffff, col2: i % 3 ? L : 0x8fe8ff, life: 0.8 + Math.random() * 0.8, s0: 0.38 + Math.random() * 0.38, s1: 0.04, vr: 8 }); }
+    for (let i = 0; i < Math.round(14 * big); i++) {   // the crackle: little stars that go off a beat later where the sparks have flown to
+      const a = Math.random() * 6.283, d = (1.2 + Math.random() * 2.6) * big, age = -(0.14 + Math.random() * 0.4), px = x + Math.cos(a) * d, py = y + Math.sin(a) * d - 0.3;
+      this.spawn({ x: px, y: py, cell: C.SPARK, add: true, col: 0xffffff, col2: L, life: 0.28, s0: 0.75, s1: 0.1, vr: 6, age });
+      this.spawn({ x: px, y: py, cell: C.GLOW, add: true, col: L, life: 0.22, s0: 0.5, s1: 1.1, a0: 0.5, age });
+    }
+    for (let i = 0; i < 4; i++) { const a = Math.random() * 6.283, v = 1 + Math.random() * 1.6; this.spawn({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 2, cell: C.MIST, col: L, life: 0.6, s0: 0.8, s1: 2.6 * big, a0: 0.3, add: true }); }
+  }
   /** picked something up: a bright ring, sparkles that swirl up, a glow */
   pickup(x: number, y: number, col: number) {
     const L = this.lite(col, 0.4);
