@@ -19,6 +19,26 @@ const RAISE = (d: string, stroke = false) => stroke
 const ARC = 'M19.9 -16.7 A26 26 0 1 1 -4.5 -25.6', HEAD = 'M8 -27.8 L-2.6 -14.8 L-6.4 -36.4 Z', FF = 'M-30 -22 L-30 22 L-2 0 Z M-2 -22 L-2 22 L26 0 Z';
 const REDO = `<g class="cb-w cb-i" data-i="redo"><g transform="translate(100 90) scale(1.2 1.1)">${RAISE(ARC, true)}${RAISE(HEAD)}<path d="${ARC}" fill="none" stroke="#fffbea" stroke-width="12" stroke-linecap="round"/><path d="${HEAD}" fill="#fffbea" stroke="#fffbea" stroke-width="11" stroke-linejoin="round"/><path d="M-25 -6 A26 26 0 0 1 -14 -21" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".9"/></g></g>`;
 const NEXT = `<g class="cb-w cb-i" data-i="next"><g transform="translate(102 90) scale(1.2 1.1)">${RAISE(FF)}<path d="${FF}" fill="#fffbea" stroke="#fffbea" stroke-width="11" stroke-linejoin="round"/><path d="M-32 -17 L-32 2" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".9"/></g></g>`;
+// THE BEETLE (Luke 2026-12-13, picked "Beetle B" from round 2 of housings): a goo dome bursting out of a cartoon beetle's
+// open shell, googly eyes, little legs. The art is a 3D render with the baked icon painted out (public/plunge/ui/go-beetle.webp,
+// source art/pipeline/world/src/gob-b1.png); the icons are drawn on top in the shell's teal with a cream rim, so the button can
+// show play / try again / next. ?go=goo = the goo button before it.
+const BEETLE = (typeof location !== 'undefined' ? new URLSearchParams(location.search).get('go') : null) !== 'goo';
+const BEETLE_DEFS = `<linearGradient id="cbBt" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#7cf0d2"/><stop offset=".45" stop-color="#1fa88e"/><stop offset="1" stop-color="#0b5c50"/></linearGradient>
+<filter id="cbBs" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.5"/></filter>
+<clipPath id="cbDome"><circle cx="105.6" cy="69.8" r="74"/></clipPath>`;
+const tealIcon = (k: GoIcon) => {
+  const f = k === 'play' ? 'M-13 -27 L-13 27 L31 0 Z' : k === 'next' ? FF : HEAD;
+  const lay = (dx: number, dy: number, col: string, w: number, extra = '') => `<path d="${f}" transform="translate(${dx} ${dy})" fill="${col}" stroke="${col}" stroke-width="${w}" stroke-linejoin="round"${extra}/>`
+    + (k === 'redo' ? `<path d="${ARC}" transform="translate(${dx} ${dy})" fill="none" stroke="${col}" stroke-width="${w + 4}" stroke-linecap="round"${extra}/>` : '');
+  const hi = k === 'play' ? 'M-15 -20 L-15 4' : k === 'next' ? 'M-32 -16 L-32 2' : 'M-25 -6 A26 26 0 0 1 -14 -21';
+  return `<g class="cb-w${k === 'play' ? '' : ' cb-i'}"${k === 'play' ? '' : ` data-i="${k}"`}><g transform="translate(106 70) scale(.92 .86)">`
+    + lay(3, 9, '#0b3a10', 14, ' opacity=".45" filter="url(#cbBs)"') + lay(0, 0, '#f3efcf', 17) + lay(0, 5, '#073f37', 10) + lay(0, 0, 'url(#cbBt)', 9)
+    + `<path d="${hi}" fill="none" stroke="#e9fff8" stroke-width="4" stroke-linecap="round" opacity=".9"/></g></g>`;
+};
+const BEETLE_BTN = `<image href="plunge/ui/go-beetle.webp" x="2" y="14" width="196" height="168"/>
+ <g clip-path="url(#cbDome)"><rect class="cb-gl" x="-60" y="0" width="46" height="200" fill="url(#cbGlint)" transform="skewX(-22)"/></g>
+ ${tealIcon('play')}${tealIcon('redo')}${tealIcon('next')}`;
 export function goIcon(btn: HTMLElement, k: GoIcon) { btn.dataset.ic = k; btn.setAttribute('aria-label', k === 'redo' ? 'Try again' : k === 'next' ? 'Next stop' : 'Go'); }
 const PLAY0 = GOI === 'word' ? `<g class="cb-w" font-family="'Alfa Slab One','Londrina Solid',Georgia,serif" font-size="68" text-anchor="middle" letter-spacing="1">
   <text x="100" y="114" fill="#173f05" stroke="#173f05" stroke-width="11" stroke-linejoin="round">GO</text>
@@ -36,13 +56,13 @@ const GOO = `<svg class="cb" viewBox="0 0 200 200" aria-hidden="true"><defs>
 <linearGradient id="cbGlint" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
 <linearGradient id="cbPl" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#2f7408"/><stop offset=".55" stop-color="#4f9e10"/><stop offset="1" stop-color="#7cc61c"/></linearGradient>
 <radialGradient id="cbPs" cx="30%" cy="20%" r="80%"><stop offset="0" stop-color="#0d2e02" stop-opacity=".55"/><stop offset=".5" stop-color="#0d2e02" stop-opacity="0"/></radialGradient>
-<clipPath id="cbTop"><path d="${TOP}"/></clipPath>
+<clipPath id="cbTop"><path d="${TOP}"/></clipPath>${BEETLE ? BEETLE_DEFS : ''}
 </defs>
-<g class="cb-rp" fill="none" stroke="#d4ff6a" stroke-width="6"><ellipse cx="100" cy="92" rx="84" ry="68"/><ellipse cx="100" cy="92" rx="84" ry="68"/></g>
+<g class="cb-rp" fill="none" stroke="#d4ff6a" stroke-width="6">${BEETLE ? '<ellipse cx="102" cy="96" rx="96" ry="80"/><ellipse cx="102" cy="96" rx="96" ry="80"/>' : '<ellipse cx="100" cy="92" rx="84" ry="68"/><ellipse cx="100" cy="92" rx="84" ry="68"/>'}</g>
 <g class="cb-sh"><ellipse cx="100" cy="192" rx="92" ry="18" fill="url(#cbGl)"/><ellipse cx="100" cy="192" rx="62" ry="10" fill="url(#cbSh)"/></g>
 <g class="cb-sp"><image href="plunge/goo1.png" x="-20" y="-10" width="240" height="240"/></g>
 <g class="cb-hov"><g class="cb-btn">
- <path d="M18 92 C18 132 50 156 100 156 C150 156 182 132 182 92 L182 112 C182 150 150 174 100 174 C50 174 18 150 18 112 Z" fill="url(#cbSd)"/>
+${BEETLE ? BEETLE_BTN : ` <path d="M18 92 C18 132 50 156 100 156 C150 156 182 132 182 92 L182 112 C182 150 150 174 100 174 C50 174 18 150 18 112 Z" fill="url(#cbSd)"/>
  <path d="M24 118 C32 148 62 166 100 167 C138 166 168 148 176 118" fill="none" stroke="#e6ff9a" stroke-width="3" stroke-linecap="round" opacity=".7"/>
  <path d="M18 92 L18 112 C18 150 50 174 100 174 C150 174 182 150 182 112 L182 92" fill="none" stroke="#173f05" stroke-width="5" stroke-linejoin="round"/>
  <path d="${TOP}" fill="url(#cbT)"/>
@@ -57,7 +77,7 @@ const GOO = `<svg class="cb" viewBox="0 0 200 200" aria-hidden="true"><defs>
  <ellipse cx="58" cy="48" rx="13" ry="6" fill="#fff" opacity=".8" transform="rotate(-32 58 48)"/>
  <circle cx="80" cy="36" r="3.4" fill="#fff" opacity=".85"/>
  <g clip-path="url(#cbTop)"><rect class="cb-gl" x="-60" y="0" width="46" height="200" fill="url(#cbGlint)" transform="skewX(-22)"/></g>
- ${PLAY}
+ ${PLAY}`}
 </g></g></svg>`;
 export const GO_HTML = GOO;
 export function goCss(sel: string, pos: string) {
