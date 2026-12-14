@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import type { CastHero } from './cast';
 import type { Audio } from './audio';
 import { BELLY, bellyMat, ID, ID0, LAND, heart, cysts, splatTex, GOO_UNI, GOO_V, GOO_FU, GOO_COL, GOO_EM, GOO_WET, type BugId } from './bugfx';
-import { Fx } from './vfx';
+import { Fx, C } from './vfx';
 import { DadLife } from './dadlife';
 import { CarFolk } from './carfolk';
 import { RoadMusic, type Track } from './roadmusic';
@@ -315,7 +315,7 @@ const HELP: Record<string, Help> = {
   gold: { ic: 'g0', t: 'GOLDEN BUG', s: 'Quick, before it goes' },
   puff: { ic: 'c4', t: 'PUFFER', s: 'Plunge her: all in her ring pop' },
   hot: { ic: 'c5', t: 'HOTHEAD', s: 'Squish his pal and he charges' },
-  coffee: { ic: 'cup', t: 'COFFEE', s: 'Faster, harder, no slipping' },
+  coffee: { ic: 'cup', t: 'COFFEE', s: 'Plunge it. Dad gets two bugs on his own' },
   power: { ic: 'power', t: 'POWER PLUNGE', s: 'Tap it. Clears the glass' },
   porc: { ic: 'c23', t: 'PORCUPINE', s: 'Plunge him before he fires' },
   jack: { ic: 'c25', t: 'JACKHAMMER', s: 'Three drills cracks the glass' },
@@ -329,7 +329,7 @@ const HELP: Record<string, Help> = {
   bee: { ic: 'bee', t: 'BEE', s: 'Plunge her before she stings' },
   spider: { ic: 'spider', t: 'SPIDER', s: 'Sticky web. Land right on her' },
   frog: { ic: 'frog', t: 'FROG', s: 'Stay out of his row' },
-  sq: { ic: 'sq', t: 'SQUEEGEE', s: 'Grab it. Splats hold after' },
+  sq: { ic: 'sq', t: 'SQUEEGEE', s: 'Grab it, then tap SWIPE. Wipes the glass' },
   hail: { ic: 'hail', t: 'RED DOTS', s: 'Ice lands there. Move' },
   dark: { ic: 'g0', t: 'LIGHTS OUT', s: 'Flick when a lamp lights the glass' },
   blind: { ic: 'blind', t: 'TOO MANY BUGS', s: '8 on the glass and Mom can’t see' },
@@ -1197,6 +1197,20 @@ const CSS7 = `
 #rd .zpb.end { animation:rdZpbEnd .2s steps(2) infinite; }
 @keyframes rdZpb { from { box-shadow:0 0 0 3px #102a4a, 0 5px 0 3px rgba(0,0,0,.35), 0 0 14px 2px rgba(80,220,255,.5); } to { box-shadow:0 0 0 3px #102a4a, 0 5px 0 3px rgba(0,0,0,.35), 0 0 30px 9px rgba(80,220,255,.95); } }
 @keyframes rdZpbEnd { 50% { opacity:.45; } }
+/* the squeegee button (Luke 2026-12-14): picked up = yours till you tap it. Rounded square so it reads apart from the round ZAP */
+#rd .sqb { position:absolute; right:13px; bottom:calc(var(--dash, 120px) + 104px); width:78px; height:78px; padding:0; border:0; border-radius:24px; background:#9fd4ff; box-shadow:0 0 0 3px #0e2350, 0 5px 0 3px rgba(0,0,0,.35), 0 0 20px 3px rgba(90,170,255,.7); opacity:0; transform:scale(.4) rotate(30deg); transition:opacity .2s, transform .35s cubic-bezier(.3,1.7,.5,1), bottom .25s; pointer-events:none; -webkit-tap-highlight-color:transparent; touch-action:none; z-index:6; }
+#rd .zpb.on ~ .sqb { bottom:calc(var(--dash, 120px) + 196px); }
+#rd .sqb.on { opacity:1; transform:none; pointer-events:auto; animation:rdSqb .55s ease-in-out infinite alternate; }
+#rd .sqb.on:active { transform:scale(.9); animation:none; }
+#rd .sqb span { position:absolute; inset:7px; border-radius:18px; background:radial-gradient(circle at 50% 30%, #f4fbff, #5aa8ff 55%, #2152d6); box-shadow:inset 0 0 0 3px #0e2350; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+#rd .sqb span::after { content:''; position:absolute; left:-60%; top:0; width:40%; height:100%; background:linear-gradient(90deg, transparent, rgba(255,255,255,.75), transparent); transform:skewX(-20deg); animation:rdSqShine 1.6s ease-in-out infinite; }
+#rd .sqb span svg { width:50px; height:50px; filter:drop-shadow(0 2px 0 rgba(14,35,80,.4)); animation:rdSqWig 1.6s ease-in-out infinite; }
+#rd .sqb b { position:absolute; left:50%; bottom:-9px; transform:translateX(-50%) rotate(-3deg); font:400 13px/1 var(--slab); letter-spacing:.08em; color:#fff; background:#2152d6; border:2.5px solid #0e2350; border-radius:7px; padding:3px 7px 2px; }
+@keyframes rdSqb { from { box-shadow:0 0 0 3px #0e2350, 0 5px 0 3px rgba(0,0,0,.35), 0 0 12px 2px rgba(90,170,255,.5); } to { box-shadow:0 0 0 3px #0e2350, 0 5px 0 3px rgba(0,0,0,.35), 0 0 28px 8px rgba(120,190,255,.95); } }
+@keyframes rdSqShine { 0%, 45% { left:-60%; } 75%, 100% { left:120%; } }
+@keyframes rdSqWig { 0%, 60%, 100% { transform:none; } 70% { transform:translateX(-4px) rotate(-6deg); } 85% { transform:translateX(4px) rotate(6deg); } }
+#rd .shout.sw { color:#fff !important; -webkit-text-stroke:6px #0e2350; text-shadow:0 0 16px #5aa8ff, 0 6px 0 rgba(0,0,0,.35); font-size:clamp(52px,17vw,80px); }
+#rd .shout.cf { color:#fff3d6 !important; -webkit-text-stroke:6px #3b1d0c; text-shadow:0 0 16px #ffb62a, 0 6px 0 rgba(0,0,0,.35); font-size:clamp(48px,15vw,72px); }
 #rd .zapb.end b { animation:rdZapEnd .25s steps(2) infinite; }
 @keyframes rdZapEnd { 50% { opacity:.25; } }
 @keyframes gfFevG { from { filter:hue-rotate(0deg); } to { filter:hue-rotate(70deg); } }
@@ -1438,7 +1452,7 @@ export class RoadTrip {
       <div class="hint"></div>
       <div class="wedge"></div><div class="cele"><i class="ry"></i><i class="gl"></i><div class="cf"></div></div>
       <div class="over"><div class="rp"><img alt=""><small>INSTANT REPLAY</small></div><div class="ft"></div><div class="k">BUGS PLUNGED</div><div class="n">0</div><div class="b">BEST 0</div><div class="q"><b>DAD</b><span></span></div><div class="t">TAP TO GO AGAIN</div></div>
-      <div class="say"></div><div class="warn"></div><div class="fx"></div><div class="map"></div><div class="car"></div><div class="chain"></div><div class="tut"><i></i></div><div class="vig"></div><div class="fevg"></div><div class="zapg"></div><div class="zapb"><b>ZAPPER</b><u><i></i></u></div><div class="pops"></div><div class="tips"></div><div class="toast"></div><div class="guide"></div><button class="zpb" aria-label="Zapper"><span><svg viewBox="0 0 48 48"><path d="M28 2 L9 27 L22 27 L17 46 L39 18 L26 18 Z" fill="#e8fbff" stroke="#102a4a" stroke-width="3.5" stroke-linejoin="round"/></svg></span><b>ZAP</b></button><button class="pw" aria-label="Power plunge"><span>${svg('power')}</span><b>POWER</b></button>${LESSON_HTML}${HOWTO_HTML}<button class="gobig" aria-label="Go">${GO_HTML}</button>`;
+      <div class="say"></div><div class="warn"></div><div class="fx"></div><div class="map"></div><div class="car"></div><div class="chain"></div><div class="tut"><i></i></div><div class="vig"></div><div class="fevg"></div><div class="zapg"></div><div class="zapb"><b>ZAPPER</b><u><i></i></u></div><div class="pops"></div><div class="tips"></div><div class="toast"></div><div class="guide"></div><button class="zpb" aria-label="Zapper"><span><svg viewBox="0 0 48 48"><path d="M28 2 L9 27 L22 27 L17 46 L39 18 L26 18 Z" fill="#e8fbff" stroke="#102a4a" stroke-width="3.5" stroke-linejoin="round"/></svg></span><b>ZAP</b></button><button class="sqb" aria-label="Squeegee"><span><svg viewBox="0 0 48 48"><g transform="rotate(-32 24 24)"><rect x="20.5" y="17" width="7" height="28" rx="3.5" fill="#ffd23c" stroke="#0e2350" stroke-width="3"/><rect x="5" y="9" width="38" height="11" rx="3" fill="#eaf6ff" stroke="#0e2350" stroke-width="3"/><rect x="4" y="4" width="40" height="6.5" rx="2.5" fill="#0e2350"/></g></svg></span><b>SWIPE</b></button><button class="pw" aria-label="Power plunge"><span>${svg('power')}</span><b>POWER</b></button>${LESSON_HTML}${HOWTO_HTML}<button class="gobig" aria-label="Go">${GO_HTML}</button>`;
     el.prepend(this.darkCv); document.documentElement.appendChild(el); this.el = el; if (BOOM) this.goo = new GooCover(el, el.querySelector('.quit')); if (SKM) el.classList.add('sk', 'sk' + SKM);
     for (const k of ['flash', 'quit', 'score', 'goal', 'stop', 'ready', 'hint', 'over', 'say', 'car', 'chain', 'hud', 'map', 'warn', 'fx', 'tut', 'pops', 'tips', 'vig', 'toast', 'guide', 'pw', 'cele', 'wedge', 'pts', 'pwo', 'mus', 'mvol', 'gobig', 'lsn']) this.ui[k] = el.querySelector('.' + k) as HTMLElement;
     this.howto = new HowTo(el, { click: () => this.snd('click', () => this.host.audio.click()), closed: () => { this.save.taught.howto = 1; store(this.save); }, pages: () => this.manual(), bug: (ci) => this.bugCard.show(ci, this.bugList), unbug: () => this.bugCard.hide() });
@@ -1446,6 +1460,7 @@ export class RoadTrip {
       poke: (ci) => this.cardPoke(ci), click: () => this.snd('click', () => this.host.audio.click()), glow: (on) => this.host.audio.tone('sine', on ? 300 : 700, on ? 900 : 250, 0.18, 0.25), toneMapping: this.host.renderer.toneMapping });
     this.ui.zap = el.querySelector('.zapb') as HTMLElement; this.ui.zpb = el.querySelector('.zpb') as HTMLElement;
     this.ui.zpb.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.host.audio.unlock(); this.sx.init(); this.mu.init(); this.zapFire(); });
+    this.ui.sqb = el.querySelector('.sqb') as HTMLElement; this.ui.sqb.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.host.audio.unlock(); this.sx.init(); this.mu.init(); this.sqFire(); });
     this.ui.quit.addEventListener('pointerdown', (e) => e.stopPropagation());
     { // the ♪ button: a slider for the music (all the way left = off), kept on the phone
       const inp = this.ui.mvol.querySelector('input') as HTMLInputElement;
@@ -1503,7 +1518,7 @@ export class RoadTrip {
     { const v = LEVELS[this.lv]; (this.ui.ready.querySelector('.tag') as HTMLElement).textContent = `STOP ${this.lv + 1} OF 10`; { let j = 0; const h = this.ui.ready.querySelector('h2') as HTMLElement; h.style.setProperty('--fs', `${Math.min(44, Math.round(400 / Math.max(...v.name.split(' ').map((w) => w.length + 1.5))))}px`); (h.querySelector('span') as HTMLElement).innerHTML = v.name.split(' ').map((w) => `<i class="wd">${[...w].map((c) => `<em style="--j:${j++}">${c}</em>`).join('')}</i>`).join(' '); } this.tripDraw(); (this.ui.ready.querySelector('.mom') as HTMLElement).innerHTML = this.talk(v.q && !this.save.beaten.includes(this.lv) ? [v.who, v.q, v.a] : this.nextChat()); this.ui.hint.innerHTML = this.hintHTML(); }
     this.ui.hud.classList.remove('on'); this.ui.stop.classList.remove('on'); this.ui.goal?.classList.remove('on'); this.ui.quit.style.display = '';
     this.stormReset();
-    this.zapT = 0; this.zapNext = 8 + Math.random() * 6; this.zapGot = 0; this.el.classList.remove('zap'); this.ui.zap?.classList.remove('on', 'end'); this.ui.zpb?.classList.remove('on', 'end'); if (this.zs) { for (const m of this.zs.xr) this.layer.remove(m); for (const k of this.zs.ks) k.m.visible = true; this.zs = null; } this.goo?.clear(); for (const q of this.quills) this.layer.remove(q.m); this.quills = []; this.porcNext = 6 + Math.random() * 10; this.jackNext = 5; this.cracks = 0; this.mvN = 0;
+    this.zapT = 0; this.zapNext = 8 + Math.random() * 6; this.zapGot = 0; this.sqHave = false; this.ui.sqb?.classList.remove('on'); this.zip = null; this.jitT = 0; this.el.classList.remove('zap'); this.ui.zap?.classList.remove('on', 'end'); this.ui.zpb?.classList.remove('on', 'end'); if (this.zs) { for (const m of this.zs.xr) this.layer.remove(m); for (const k of this.zs.ks) k.m.visible = true; this.zs = null; } this.goo?.clear(); for (const q of this.quills) this.layer.remove(q.m); this.quills = []; this.porcNext = 6 + Math.random() * 10; this.jackNext = 5; this.cracks = 0; this.mvN = 0;
     this.cause = ''; this.moment = null; this.halfSaid = false; this.quipT = -99; this.quipN = 0; this.quipQ = null; this.failLine = null; clearTimeout(this.failTm); this.notes.clear(); this.slow = 0; this.snapAt = -1; this.snapNow = false;
     this.pts = 0; this.ptsShown = -1; this.fev = 0; this.el?.classList.remove('fever'); this.colN = 0; this.colC = -1; this.cq = []; this.chainWas = 0; this.chainKey = ''; this.ptsDraw(); this.ui.pts?.classList.remove('on');
     this.chain = 0; this.got = 0; this.gripMax = GRIP; this.blind = false; this.chatT = 7; this.ui.car?.classList.remove('on'); this.ui.chain?.classList.remove('on');
@@ -1637,6 +1652,7 @@ export class RoadTrip {
   private release() {
     const d = this.drag; this.drag = null; if (!d || !this.active) return;
     if (this.onMap) return;
+    if (this.zip && this.phase !== 'over') return;   // the coffee has him: hands off till the run is done
     if (this.phase === 'over') { this.overTap(); return; }
     const v = this.flickVec(d), len = Math.hypot(v.x, v.y);
     const act = len < TAP_MAX ? { pop: true, x: 0, y: 0 } : { pop: false, ...this.aim(v) };
@@ -1666,6 +1682,7 @@ export class RoadTrip {
     if (!this.active) return;
     this.host.audio.unlock(); this.sx.init(); this.mu.init();
     if (this.onMap) return;
+    if (this.zip && this.phase !== 'over') return;
     if (this.phase === 'over') { this.overTap(); return; }
     const p = this.toGlass(cx, cy);
     if (this.phase === 'ready') {
@@ -1855,7 +1872,7 @@ export class RoadTrip {
     const playing = this.phase === 'hang' || this.phase === 'jump' || this.phase === 'fall';
     if (playing) { this.time += dt; this.spawnStep(dt); this.chatStep(dt); this.beatStep(); if (!this.halfSaid && this.got >= LEVELS[this.lv].need / 2) { this.halfSaid = true; this.beat('half', 0.8); } if (this.joe > 0) { this.joe -= dt; this.joeDraw(); if (this.joe <= 0) { this.joe = 0; this.host.audio.tone('sine', 660, 330, 0.3, 0.12); this.say('Wearing off.', 1); } if (Math.floor(this.joe) !== Math.floor(this.joe + dt)) this.goalText(); } }
     this.wvStep(dt, playing);
-    this.worldStep(dt); this.sqStep(dt); this.wiperStep(dt, playing); this.swerveStep(dt, playing); this.hailStep(dt, playing); this.sprStep(dt, playing);
+    this.worldStep(dt); this.sqStep(dt); this.zipStep(dt); this.wiperStep(dt, playing); this.swerveStep(dt, playing); this.hailStep(dt, playing); this.sprStep(dt, playing);
     // everything on the glass slides down
     for (let i = this.things.length - 1; i >= 0; i--) {
       const k = this.things[i]; if (this.phase !== 'ready') k.y -= k.v * dt;
@@ -3261,7 +3278,7 @@ export class RoadTrip {
     if (!this.sy.puffSaid) { this.sy.puffSaid = true; if (this.lv === 0 || k.nw !== undefined) { this.beat('swell'); } }
   }
   // ---- coffee: Mom slides it out under the wiper once a stop. Plunge it and for 6 seconds he is wired (JOE) ----
-  private cupCan(v: Level) { if (SKM) return false; const cap = v.need - (v.boss?.hp ?? 0); return !this.sy.cupOut && this.got >= cap * (v.story ? 0.62 : 0.4) && this.sy.bossPh === 'none' && !this.joe; }
+  private cupCan(v: Level) { if (SKM) return false; const cap = v.need - (v.boss?.hp ?? 0); return !this.sy.cupOut && this.got >= cap * (v.story ? 0.62 : 0.4) && this.sy.bossPh === 'none' && !this.joe && !this.zip; }
   private cupTex() {
     return this.cupT ??= canvasTex(256, 256, (g) => {
       const gr = g.createRadialGradient(128, 140, 10, 128, 140, 124); gr.addColorStop(0, 'rgba(255,236,170,.9)'); gr.addColorStop(0.5, 'rgba(255,190,70,.45)'); gr.addColorStop(1, 'rgba(255,170,40,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
@@ -3295,16 +3312,63 @@ export class RoadTrip {
     this.shake = Math.max(this.shake, 0.28); this.hitStop = Math.max(this.hitStop, 0.08); this.addMark('wave', bug.x, bug.y);
     if (!o) return; this.blastHit(o, false, true); this.pop((bug.x + o.x) / 2, Math.max(bug.y, o.y) + 1.3, 'JOLT!', 'g'); this.goalText();
   }
+  /** coffee (Luke 2026-12-14: "consequential and right away"): SLURP, then Dad is a blur. He zips to the 2 nearest bugs
+   *  on his own and plunges both (3 if he was already on a streak), speed lines behind him, ZING!, then his hands shake */
   private drink() {
-    this.fx.pickup(this.ax, this.ay, 0xd9934a); this.joe = JOE; this.notes.add('coffee'); this.grip = 0; this.gripMax = GRIP;
-    this.snd('slurp', () => { this.host.audio.slurp(1.2); this.host.audio.magic(); }); this.sx.play('sparkle', { at: 0.45, vol: 0.7 }); this.host.vibrate(60); this.hitStop = 0.18; this.camPunch = 2;
-    this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); if (!this.beat('coffee')) this.say('Coffee.', 1.2); this.goalText();
-  }
-  private pickTool() {
-    const name = LEVELS[this.lv].tool!; if (!this.save.tools.includes(name)) this.save.tools.push(name); store(this.save);
-    this.fx.pickup(this.ax, this.ay, 0x7fd0ff); this.banner('NEW TOOL · ' + name, 'SPLATS HOLD NOW', 2.4); this.snd('tool', () => this.host.audio.magic()); this.host.vibrate(80); this.hitStop = 0.25; this.camPunch = 2;
+    this.fx.pickup(this.ax, this.ay, 0xd9934a); this.notes.add('coffee'); this.grip = 0; this.gripMax = GRIP;
+    this.snd('slurp', () => { this.host.audio.slurp(1.2); this.host.audio.magic(); }); this.host.vibrate(60); this.hitStop = 0.2; this.camPunch = 2;
     this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on');
-    this.sqSwipe = 0;   // and right away one big swipe takes every splat off the glass (Luke 2026-12-12)
+    this.shout('SLURP...', '#fff3d6', 'cf');
+    this.zip = { n: this.chain >= 5 ? 3 : 2, i: 0, t: 0.32 }; this.goalText();
+  }
+  /** the next bug for the coffee run: the nearest one he can land on */
+  private zipNext(): Thing | undefined {
+    let o: Thing | undefined, bd = 1e9; for (const k of this.things) if (k.kind === 'small' && k.boss === undefined && !k.zb && this.live(k)) { const d = Math.hypot(k.x - this.ax, k.y - this.ay); if (d < bd && d > 0.3) { bd = d; o = k; } }
+    return o;
+  }
+  private zip: { n: number; i: number; t: number } | null = null; private jitT = 0;
+  private zipStep(dt: number) {
+    if (this.jitT > 0) this.jitT -= dt;
+    const z = this.zip; if (!z) return;
+    if (this.result || !this.active || (this.phase !== 'hang' && this.phase !== 'jump')) { this.zip = null; return; }
+    if (this.phase === 'jump') {   // speed lines behind him
+      const j = this.jump, dx = j.x1 - j.x0, dy = j.y1 - j.y0, l = Math.hypot(dx, dy) || 1;
+      for (let i = 0; i < 3; i++) this.fx.spawn({ x: this.x + (Math.random() - 0.5) * 0.7, y: this.y + 1.2 + (Math.random() - 0.5) * 1.6, vx: -dx / l * 9, vy: -dy / l * 9, cell: C.STREAK, add: true, col: 0xffffff, col2: 0xffb62a, life: 0.22, s0: 0.5, s1: 0.1, st: 0.06, rot: Math.atan2(dy, dx), a0: 0.8 });
+      return;
+    }
+    z.t -= dt; if (z.t > 0) return;
+    const k = z.i < z.n ? this.zipNext() : undefined;
+    if (!k) {   // done: ZING, and the shakes
+      this.zip = null; if (z.i === 0) return;
+      this.shout(z.i >= 3 ? 'ZING! x3' : 'ZING!', '#fff3d6', 'cf'); this.jitT = 1.1; this.shake = Math.max(this.shake, 0.3);
+      this.host.audio.tone('square', 90, 70, 0.5, 0.05); this.host.vibrate(90);
+      if (!this.beat('coffee')) this.say(['I can hear colours.', 'I’m vibrating. It’s different.', 'Who wants to rotate the tires?'][Math.floor(Math.random() * 3)], 1.6);
+      return;
+    }
+    z.i++; this.jumpTo(k.x, k.y); this.jump.dur = 0.12; z.t = 0.07;
+    this.fx.spawn({ x: this.ax, y: this.ay, cell: C.RING, add: true, col: 0xffd9a0, life: 0.25, s0: 0.5, s1: 2.6, a0: 0.8 });
+    this.sx.play('flick', { vol: 1, rate: 1.35 + z.i * 0.1, pan: this.panX(k.x) });
+  }
+  /** the squeegee (Luke 2026-12-14): picking it up is a small pickup and a SWIPE button in the power slot, his till he taps it.
+   *  The first one ever also unlocks the tool for good (splats hold under the cup after that) */
+  private pickTool() {
+    const first = !this.save.tools.includes('SQUEEGEE'); if (first) { this.save.tools.push('SQUEEGEE'); store(this.save); }
+    this.sqHave = true; this.ui.sqb.classList.add('on');
+    this.fx.pickup(this.ax, this.ay, 0x5aa8ff); this.fx.twinkles(this.ax, this.ay, 8, 0xbfe2ff); this.hitStop = 0.08; this.camPunch = 1.4; this.host.vibrate(40);
+    this.snd('tool', () => this.host.audio.magic());
+    if (first) this.banner('NEW TOOL · SQUEEGEE', 'TAP SWIPE', 2.2); else this.pop(this.ax, this.ay + 1, 'SQUEEGEE!', 'g');
+    this.say(['Every dad needs a squeegee.', 'Now we’re detailing.', 'Professional grade.'][this.sqN++ % 3], 1.6);
+  }
+  private sqHave = false; private sqN = 0; private sqKill = 0;
+  /** the SWIPE button: the world stops, a blade the width of the glass comes down top to bottom, every splat squeaks off
+   *  and every bug it passes is wiped off for good (they count) */
+  sqFire() {
+    if (!this.sqHave || this.result || !this.active || this.onMap || this.pwr || this.zs || this.sqSwipe >= 0) return;
+    this.sqHave = false; this.ui.sqb.classList.remove('on'); this.sqSwipe = 0; this.sqKill = 0; this.ui.stop.classList.remove('on'); this.stopT = 0;
+    this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on');
+    this.el.classList.remove('bam'); void this.el.offsetWidth; this.el.classList.add('bam');
+    this.hitStop = 0.22; this.shake = 0.6; this.camPunch = 2.6; this.shout('SWIPE!', '#fff', 'sw'); this.folk.react('gasp'); this.life.kick('tier', 1.2);
+    this.snd('wiper_squash', () => this.host.audio.rubberSqueak(1.2), { rate: 0.8 }); this.snd('squeegee', () => this.host.audio.rubberSqueak(1), { at: 0.2 }); this.host.vibrate(120);
   }
   private sqSwipe = -1; private sqM: THREE.Mesh | null = null;
   /** the squeegee's first job: a blade the width of the glass sweeps top to bottom, and every splat it passes squeaks off */
@@ -3315,8 +3379,14 @@ export class RoadTrip {
       this.sqM = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false })); this.sqM.renderOrder = 8; this.scene.add(this.sqM); }
     const m = this.sqM; m.visible = true; m.scale.set(this.gw * 2.1, this.gw * 2.1 / 8, 1); m.position.set(0, y, GZ + 0.1); m.rotation.z = Math.sin(u * 6) * 0.03;
     for (const k of this.things) if (k.kind === 'tox' && this.live(k) && k.y > y - 0.2) { k.pop = 0; this.snd('wiper_squash', () => this.host.audio.rubberSqueak(0.5 + Math.random() * 0.4), { pan: this.panX(k.x) }); this.addMark('smear', k.x, y); }
+    for (const k of this.things) if (k.kind === 'small' && k.boss === undefined && !k.zb && k.y > y - 0.3 && this.live(k) && !this.bq.some((q) => q.k === k) && !this.pq.some((q) => q.k === k)) {   // the bugs go with it
+      this.blastHit(k, false, true); this.sqKill++; this.fx.twinkles(k.x, y, 5, 0xbfe2ff); this.hitStop = Math.max(this.hitStop, 0.04);
+      this.snd('wiper_squash', () => this.host.audio.rubberSqueak(0.7), { pan: this.panX(k.x), rate: 1 + Math.min(8, this.sqKill) * 0.05 });
+    }
     if (Math.floor(this.sqSwipe * 14) !== Math.floor((this.sqSwipe - dt) * 14)) this.addMark('smear', (Math.random() - 0.5) * this.gw * 1.6, y + 0.2);
-    if (u >= 1) { this.sqSwipe = -1; m.visible = false; this.snd('squeegee', () => this.host.audio.tone('triangle', 660, 990, 0.2, 0.12)); }
+    if (u >= 1) { this.sqSwipe = -1; m.visible = false; this.snd('squeegee', () => this.host.audio.tone('triangle', 660, 990, 0.2, 0.12));
+      if (this.sqKill >= 1) { this.pop(0, this.ay + 1.5, `SWIPED x${this.sqKill}`, 'c'); this.shake = Math.max(this.shake, 0.5); }
+      this.say(this.sqKill >= 4 ? ['Streak free.', 'That’s a clean windshield.'][this.sqN % 2] : this.sqKill ? 'Squeaky.' : 'I like a clean windshield.', 1.4); this.goalText(); this.hudDraw(); }
   }
   private pickSecret() {
     const name = LEVELS[this.lv].secret!; if (!this.save.secrets.includes(name)) this.save.secrets.push(name); store(this.save);
@@ -3462,7 +3532,7 @@ export class RoadTrip {
     if (this.lv >= 1 && !this.sy.shOut && this.got >= cap * 0.3 && this.crit[SHINY[(this.lv - 1) % 4]]?.calm) { this.addShiny(false); return; }
     if (this.lv >= 2 && !this.sy.rbOut && this.got >= cap * 0.58 && this.crit[RAINBOW_CI]?.calm && !this.things.some((k) => k.gold)) { this.addShiny(true); return; }   // the blackout: golden bugs light the way out
     if (this.cupCan(v)) { this.addCup(); return; }
-    if (v.tool && !this.toolOut && !this.save.tools.includes(v.tool) && this.got >= 7) { this.addSpecial('tool'); return; }
+    if ((v.tool || (v.tox ?? 0) > 0) && !SKM && !this.toolOut && !this.sqHave && this.got >= 7) { this.addSpecial('tool'); return; }   // the squeegee: once a stop wherever there are splats (Luke 2026-12-14)
     if (SECRETS && v.secret && !this.signOut && !this.save.secrets.includes(v.secret) && this.got >= 13) { this.addSpecial('sign'); return; }
     let nt = 0; for (const k of this.things) if (k.kind === 'tox') nt++;
     const cnt = (sp: string) => this.things.filter((k) => k.sp === sp).length, r = Math.random();
@@ -4205,8 +4275,9 @@ export class RoadTrip {
     }
     if (wiped) z = face;
     this.hold.position.set(this.x, this.y, z);
+    if (this.jitT > 0) { const a = Math.min(1, this.jitT * 1.6); this.hold.position.x += (Math.random() - 0.5) * 0.16 * a; this.hold.position.y += (Math.random() - 0.5) * 0.08 * a; }   // the coffee shakes
     if (!this.pwr && this.diveA) { this.diveA *= Math.exp(-dt * 9); if (Math.abs(this.diveA) < 0.01 || this.phase !== 'hang') this.diveA = 0; }
-    this.hold.rotation.z = tilt; this.hold.rotation.x = this.diveA;
+    this.hold.rotation.z = tilt + (this.jitT > 0 ? (Math.random() - 0.5) * 0.14 * Math.min(1, this.jitT * 1.6) : 0); this.hold.rotation.x = this.diveA;
     this.hold.rotation.y += ((hanging || wiped ? 0.1 : this.pwr ? 0 : this.phase === 'jump' ? Math.sign(this.jump.x1 - this.jump.x0 || 1) * 0.5 : 0.3) - this.hold.rotation.y) * Math.min(1, dt * 8);
     const head = dad.nodes.Head; if (head) { const sm = wiped || (hanging && this.smooshT > 0.06 && this.smooshT < 0.5) ? 1 : 0; const want = sm ? 0.72 : 1; const cur = head.scale.z + (want - head.scale.z) * Math.min(1, dt * 30); head.scale.set(1 + (1 - cur) * 0.5, 1 + (1 - cur) * 0.3, cur); }
     const k = Math.min(1, dt * this.poseK);
