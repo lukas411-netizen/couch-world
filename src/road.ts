@@ -109,6 +109,7 @@ const WV_LINE: [string, string][] = [
 const WV_SAY = ['Here they come.', 'Oh good. More.', 'That’s a lot of bugs.'];   // Dad, under his breath, as the next one comes
 const A_PERF = 0.3, A_GOOD = 0.66, A_HIT = 1.05;   // bullseye: within this of the middle = PERFECT, GOOD, and the edge (he slips off)
 const C_WAVES = [4, 5, 5, 6, 7];   // waves: bugs in each wave
+const ZIP_W = 0.08, ZIP_GO = 0.17, ZIP_HOLD = 0.32;   // coffee run: the world at 8% speed, 0.17 s across, 0.32 s on each plunge (real seconds)
 const JOE = 6, JOE_FLY = 0.72, JOE_POP = 0.5, JOE_JOLT = 1.8;
 
 const LINES = [
@@ -1873,7 +1874,8 @@ export class RoadTrip {
     if (this.zs) { this.zapShock(Math.min(dt, 0.05)); this.place(0); return; }   // ZAP: the whole glass freezes in the shock
     if (this.hitStop > 0) { this.hitStop -= dt; this.place(0); return; }
     this.acc += Math.min(dt, 0.1);
-    while (this.acc >= STEP) { this.acc -= STEP; this.step(STEP); }
+    const zw = this.zip ? ZIP_W : 1;   // the coffee run: everything but Dad all but stops (his jumps are timed in this slow time), the sparks keep real time
+    while (this.acc >= STEP) { this.acc -= STEP; this.step(STEP * zw); if (zw < 1) this.fx.step(STEP * (1 - zw)); }
     this.place(dt);
   }
   private speed() { return 6.5 + 7.5 * Math.min(1, this.time / 55); }
@@ -1893,7 +1895,7 @@ export class RoadTrip {
       if (k.kind !== 'wide') {
         if (k.pop !== undefined) {   // sucked into the cup
           if (k.sh) { this.layer.remove(k.sh); k.sh = undefined; }
-          k.pop += dt; const D = k.body ? 0.2 : 0.16, u = Math.min(1, k.pop / D); k.m.position.x = k.x;
+          k.pop += this.zip ? dt / ZIP_W : dt; const D = k.body ? 0.2 : 0.16, u = Math.min(1, k.pop / D); k.m.position.x = k.x;
           if (k.body && k.kind === 'small') {   // it swells up past bursting, shakes, and goes
             const a = Math.min(1, u / 0.4), sw = u < 0.4 ? 1 + 0.5 * a * a : Math.max(0, 1.5 * (1 - (u - 0.4) / 0.6) ** 2);
             k.m.scale.set(sw * (1 + 0.08 * Math.sin(k.pop * 120)), sw * (1 - 0.08 * Math.sin(k.pop * 120)), sw); if (k.belly) { const bu = (k.belly.material as THREE.ShaderMaterial).uniforms; bu.uBeat.value = 1 + 3 * a; bu.uT.value += dt * 8; } if (k.face) { k.face.uBeat.value = 2.5 * a; k.face.uGlow.value = 2.5 * a; k.face.uBulge.value = 1.4; k.face.uJaw.value = 1.1; }
@@ -3358,45 +3360,53 @@ export class RoadTrip {
     this.el.classList.remove('bam'); void this.el.offsetWidth; this.el.classList.add('bam'); this.el.classList.add('joe'); this.mu.muffle(true);
     { const c = document.createElement('div'); c.className = 'joecup'; try { c.style.backgroundImage = `url(${(this.cupTex().image as HTMLCanvasElement).toDataURL()})`; } catch { /* no picture */ } this.el.appendChild(c); setTimeout(() => c.remove(), 800); }
     this.shout('SLURP!', '#fff3d6', 'cf sm'); this.folk.react('gasp'); this.life.kick('tier', 1.2);
-    this.zip = { n: this.chain >= 5 ? 3 : 2, i: 0, t: 0.05 }; this.goalText();
-  }
-  /** each bug on the coffee run lands like a punch */
-  private zipHit(bug: Thing) {
-    const n = this.zip ? this.zip.i : 1;
-    this.hitStop = Math.max(this.hitStop, 0.12); this.camPunch = 2.8; this.shake = Math.max(this.shake, 0.45); this.host.vibrate(70);
-    this.fx.star(bug.x, bug.y, 0xffb62a, 1.1); this.fx.step(0.02);
-    this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on');
-    this.pop(bug.x, bug.y + 1.1, ['BAM!', 'POW!', 'WHAM!'][(n - 1) % 3], 'g');
-    this.host.audio.tone('square', 300 + n * 120, 120, 0.12, 0.08);
+    this.zip = { n: 3, i: 0, t: 0.05, px: this.ax, py: this.ay }; this.goalText();
   }
   /** the next bug for the coffee run: the nearest one he can land on */
   private zipNext(): Thing | undefined {
     let o: Thing | undefined, bd = 1e9; for (const k of this.things) if (k.kind === 'small' && k.boss === undefined && !k.zb && this.live(k)) { const d = Math.hypot(k.x - this.ax, k.y - this.ay); if (d < bd && d > 0.3) { bd = d; o = k; } }
     return o;
   }
-  private zip: { n: number; i: number; t: number } | null = null; private jitT = 0;
+  /** the coffee run (Luke 2026-12-14 9:30 AM PT): always three in a row, and you have to SEE it. The world all but stops (ZIP_W),
+   *  Dad does not: fast across the glass on a glowing beam, then a slow beat on the plunge, fast, slow, fast, slow.
+   *  z.t, ZIP_GO and ZIP_HOLD are real seconds; the step he runs in is slowed, so they are scaled back here */
+  private zip: { n: number; i: number; t: number; px: number; py: number } | null = null; private jitT = 0;
   private zipStep(dt: number) {
-    if (this.jitT > 0) this.jitT -= dt;
+    const r = this.zip ? dt / ZIP_W : dt;   // real seconds
+    if (this.jitT > 0) this.jitT -= r;
     const z = this.zip; if (!z) return;
-    if (this.result || !this.active || (this.phase !== 'hang' && this.phase !== 'jump')) { this.zip = null; this.el.classList.remove('joe'); this.mu.muffle(false); return; }
-    if (this.phase === 'jump') {   // speed lines behind him
-      const j = this.jump, dx = j.x1 - j.x0, dy = j.y1 - j.y0, l = Math.hypot(dx, dy) || 1;
-      for (let i = 0; i < 3; i++) this.fx.spawn({ x: this.x + (Math.random() - 0.5) * 0.7, y: this.y + 1.2 + (Math.random() - 0.5) * 1.6, vx: -dx / l * 9, vy: -dy / l * 9, cell: C.STREAK, add: true, col: 0xffffff, col2: 0xffb62a, life: 0.22, s0: 0.5, s1: 0.1, st: 0.06, rot: Math.atan2(dy, dx), a0: 0.8 });
-      return;
+    if (this.result || !this.active || (this.phase !== 'hang' && this.phase !== 'jump')) { this.zipEnd(false); return; }
+    if (this.phase === 'jump') {   // the beam: a solid line of glow from where he left to where he is, sparks peeling off it
+      const cx = this.x, cy = this.y + L * 0.7, d = Math.hypot(cx - z.px, cy - z.py), n = Math.max(1, Math.ceil(d / 0.12));
+      for (let i = 1; i <= n; i++) { const u = i / n, x = z.px + (cx - z.px) * u, y = z.py + (cy - z.py) * u;
+        this.fx.spawn({ x, y, cell: C.GLOW, add: true, col: 0xffe2a8, col2: 0xff7a1a, life: 0.55, s0: 0.95, s1: 0.2, a0: 0.75 });
+        if (Math.random() < 0.35) { const a = Math.random() * 6.283, v = 1 + Math.random() * 2.5; this.fx.spawn({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 2, cell: C.SPARK, add: true, col: 0xffffff, col2: 0xffb62a, life: 0.4 + Math.random() * 0.3, s0: 0.3, s1: 0.05, vr: 8 }); } }
+      z.px = cx; z.py = cy; return;
     }
-    z.t -= dt; if (z.t > 0) return;
+    z.t -= r; if (z.t > 0) return;
     const k = z.i < z.n ? this.zipNext() : undefined;
-    if (!k) {   // done: ZING, and the shakes
-      this.zip = null; setTimeout(() => { this.el.classList.remove('joe'); this.mu.muffle(false); }, 900); if (z.i === 0) { this.el.classList.remove('joe'); this.mu.muffle(false); return; }
-      this.shout(z.i >= 3 ? 'WIRED! x3' : 'WIRED!', '#fff3d6', 'cf'); this.jitT = 1.5; this.shake = Math.max(this.shake, 0.7); this.camPunch = 3; this.hitStop = 0.15;
-      this.el.classList.remove('bam'); void this.el.offsetWidth; this.el.classList.add('bam'); this.fx.confetti(this.ax, this.ay, 14, 9); this.fx.twinkles(this.ax, this.ay, 10, 0xffb62a);
-      this.host.audio.tone('square', 90, 70, 0.6, 0.06); this.sx.play('sparkle', { vol: 0.8, rate: 1.3 }); this.host.vibrate(160);
-      if (!this.beat('coffee')) this.say(['I can hear colours.', 'I’m vibrating. It’s different.', 'Who wants to rotate the tires?'][Math.floor(Math.random() * 3)], 1.6);
-      return;
-    }
-    z.i++; this.jumpTo(k.x, k.y); this.jump.dur = 0.12; z.t = 0.07;
-    this.fx.spawn({ x: this.ax, y: this.ay, cell: C.RING, add: true, col: 0xffd9a0, life: 0.25, s0: 0.5, s1: 2.6, a0: 0.8 });
-    this.sx.play('flick', { vol: 1, rate: 1.35 + z.i * 0.1, pan: this.panX(k.x) });
+    if (!k) { this.zipEnd(z.i > 0); return; }
+    z.i++; z.px = this.ax; z.py = this.ay; this.jumpTo(k.x, k.y); this.jump.dur = ZIP_GO * ZIP_W;
+    this.fx.spawn({ x: this.ax, y: this.ay, cell: C.RING, add: true, col: 0xffd9a0, life: 0.35, s0: 0.5, s1: 3, a0: 0.9 });
+    this.sx.play('flick', { vol: 1, rate: 1.3 + z.i * 0.12, pan: this.panX(k.x) }); this.host.audio.tone('sawtooth', 300 + z.i * 150, 1400 + z.i * 200, ZIP_GO, 0.06);   // a zing up as he goes
+  }
+  /** each bug on the coffee run lands like a punch, then the slow beat to see it */
+  private zipHit(bug: Thing) {
+    const z = this.zip, n = z ? z.i : 1; if (z) z.t = ZIP_HOLD;
+    this.camPunch = 3; this.shake = Math.max(this.shake, 0.5); this.host.vibrate(80);
+    this.fx.star(bug.x, bug.y, 0xffb62a, 1.2); this.fx.burst(bug.x, bug.y, 0xffb62a, 0.8);
+    this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on');
+    this.pop(bug.x, bug.y + 1.2, ['ONE!', 'TWO!', 'THREE!'][Math.min(2, n - 1)], 'g');
+    this.host.audio.tone('square', 260 + n * 130, 110, 0.14, 0.09);
+  }
+  private zipEnd(won: boolean) {
+    this.zip = null;
+    if (!won) { this.el.classList.remove('joe'); this.mu.muffle(false); return; }
+    setTimeout(() => { this.el.classList.remove('joe'); this.mu.muffle(false); }, 900);
+    this.shout('WIRED!', '#fff3d6', 'cf'); this.jitT = 1.5; this.shake = Math.max(this.shake, 0.7); this.camPunch = 3; this.hitStop = 0.15;
+    this.el.classList.remove('bam'); void this.el.offsetWidth; this.el.classList.add('bam'); this.fx.confetti(this.ax, this.ay, 14, 9); this.fx.twinkles(this.ax, this.ay, 10, 0xffb62a);
+    this.host.audio.tone('square', 90, 70, 0.6, 0.06); this.sx.play('sparkle', { vol: 0.8, rate: 1.3 }); this.host.vibrate(160);
+    if (!this.beat('coffee')) this.say(['I can hear colours.', 'I’m vibrating. It’s different.', 'Who wants to rotate the tires?'][Math.floor(Math.random() * 3)], 1.6);
   }
   /** the squeegee (Luke 2026-12-14): picking it up is a small pickup and a SWIPE button in the power slot, his till he taps it.
    *  The first one ever also unlocks the tool for good (splats hold under the cup after that) */
