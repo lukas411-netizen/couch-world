@@ -26,7 +26,7 @@ import { GooCover } from './boomgoo';
 import { BELLY_CSS, BELLY_KEYS, bellyZip, bellyChip, bellySprite, glovebox } from './bellyui';
 import { BELLY_BY, type BellyKey } from './bellies';
 import { hasEyes, addEyes, driveEyes, newEyes, BOB, type EyeState } from './bugeyes';
-import { makeCup, HANG, SLAM, PUSH, FLY, STAB, canvasTex, ringTex, fogTex, type Ov } from './plunge';
+import { makeCup, makeCup2, makeHandle2, DADBOB, HANG, SLAM, PUSH, FLY, STAB, canvasTex, ringTex, fogTex, type Ov } from './plunge';
 
 export interface RoadHost {
   renderer: THREE.WebGLRenderer;
@@ -45,6 +45,8 @@ const JUMP_Z = 3.6;          // how far off the glass he goes in a jump
 const STEP = 1 / 120;
 const GY = -7.2;             // the road, far enough down that its near edge hides behind the dashboard
 const CUP = 0.68;            // the cup's size
+const BOB_DROP = +(new URLSearchParams(location.search).get('bobdrop') || 0.16);
+const SAG_TILT = +(new URLSearchParams(location.search).get('sagt') || 1.0), SAG_BEND = +(new URLSearchParams(location.search).get('sagb') || 0.6);   // plunger b: how far the lip tips back and the bell bends
 const FLICK = 2.0;           // a flick this long on the glass sends him this many times as far
 const MAXD = 6.2, MIND = 1.3; // the farthest and the least a flick moves the cup
 const TAP_MAX = 0.28;        // less movement than this is a tap: pop straight out and back
@@ -358,7 +360,7 @@ const INK = '#14122a';
 const CARD = new URLSearchParams(location.search).get('card') === 'a' ? 'a' : 'b';   // the stop card in goo (Luke 2026-12-13 picked B): b = the letters are the goo, ?card=a = a goo plate under the name
 const TAGS = /[?&]tags\b/.test(location.search);   // first-time tags in a run (Luke 2026-12-13: off, they cover the glass while you jump; ?tags brings them back)
 const FOLK_OFF = !/[?&]folk\b/.test(location.search), FOLK_A = +(new URLSearchParams(location.search).get('folka') || 0) || undefined;   // the family's reflection off, for checks
-const SUPER: Ov = { ...HANG, Head: [-0.95, 0, 0], Spine: [-0.16, 0, 0], UpperLeg_L: [0.1, 0, 0.06], UpperLeg_R: [0.18, 0, -0.06], LowerLeg_L: [0.1, 0, 0], LowerLeg_R: [0.22, 0, 0], Foot_L: [0.7, 0, 0], Foot_R: [0.7, 0, 0] };
+const SUPER: Ov = { ...HANG, Head: [DADBOB ? -0.45 : -0.95, 0, 0], Spine: [-0.16, 0, 0], UpperLeg_L: [0.1, 0, 0.06], UpperLeg_R: [0.18, 0, -0.06], LowerLeg_L: [0.1, 0, 0], LowerLeg_R: [0.22, 0, 0], Foot_L: [0.7, 0, 0], Foot_R: [0.7, 0, 0] };
 /** game feel pass (Luke 2026-12-12): streaks, colour blasts, fever, points and stars you can always earn */
 const STREAK_STAR = [8, 10, 10, 8, 8];   // the hailstorm makes you jump to bare glass now and then: 8 there   // star 2: a streak this long, once, anywhere in the run
 const FEVER_AT = 10, FEVER_T = 5;      // a streak of 10 lights the glass up for a few seconds: more bugs, double points
@@ -438,6 +440,9 @@ const V2 = new THREE.Vector2();
 const SOFT = [3.2, 0.82];   // the world behind the glass: how soft (the blur's reach, in dots of its half-size picture) and how much of its colour it keeps
 // Dad's truck (Luke 2026-12-13: the kind of vehicle Dad would have, an old 70s/80s pickup, our own, no badges) and a bobblehead that stands out.
 // a = cream/red two-tone, tan vinyl dash, hard-hat road crew bobblehead; b = green/cream, charcoal dash, grinning bass in a trucker cap; old = the wagon. art/pipeline/world/truck.py makes them
+// the toy plunger (Luke 2026-12-13: "not sure about the plunger. we'll have to try it in game"): ?plunger=a = glossy toy cup straight on the glass,
+// ?plunger=b = it lands straight, then its top lip peels and the bell sags under his weight. Anything else = the old red ring
+const PLUNGER = (new URLSearchParams(location.search).get('plunger') || '').toLowerCase(), CUP2 = PLUNGER === 'a' || PLUNGER === 'b';
 const TRUCK = (new URLSearchParams(location.search).get('truck') || 'b').toLowerCase();   // Luke 2026-12-13 picked b
 const TRUCKS: Record<string, { sub: string; dog: number[] }> = {
   old: { sub: '', dog: [0.0997, 0.6821, 0.0785, 0.2364, 0.52, 0.184] },
@@ -1305,8 +1310,9 @@ export class RoadTrip {
   cam = new THREE.PerspectiveCamera(36, 1, 0.1, 560);
   private hold = new THREE.Group();
   private dad: CastHero | null = null;
-  private cup = makeCup();
-  private handle: THREE.Mesh;
+  private cup = CUP2 ? makeCup2() : makeCup();
+  private handle: THREE.Object3D;
+  private sag = 0; private sagV = 0; private sagHold = 0;   // plunger b: how far the bell has drooped (0 straight on, 1 hanging)
   private gauge: THREE.Mesh; private gaugeMat: THREE.MeshBasicMaterial;
   private glass: THREE.Mesh; private dash: THREE.Mesh; private dashH = 1.5;
   private roadT: THREE.Texture; private world = new THREE.Group(); private props: THREE.Object3D[] = [];
@@ -1414,7 +1420,7 @@ export class RoadTrip {
     this.dash = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: dashTex(), transparent: true, depthWrite: false, toneMapped: false })); this.dash.renderOrder = 9; this.scene.add(this.dash);
     this.glass = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glassArt(), transparent: true, depthWrite: false, toneMapped: false })); this.glass.position.z = GZ; this.glass.renderOrder = 5; this.scene.add(this.glass); this.scene.add(this.folk.root);
     this.scene.add(this.layer); this.fx = new Fx(this.scene, GZ); this.ghost.renderOrder = 7; this.ghost.visible = false; this.scene.add(this.ghost);
-    this.handle = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1, 12), mat(0xc4945c, 0.6));
+    this.handle = CUP2 ? makeHandle2() : new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1, 12), mat(0xc4945c, 0.6));
     this.scene.add(this.cup, this.handle, this.hold);
     this.gaugeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false });
     this.gauge = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.7, 40), this.gaugeMat); this.gauge.renderOrder = 7; this.scene.add(this.gauge);
@@ -1837,6 +1843,7 @@ export class RoadTrip {
   private step(dt: number) {
     this.t += dt; this.dtNow = dt;
     this.squashV += (-this.squash * 420 - this.squashV * 16) * dt; this.squash += this.squashV * dt;
+    if (CUP2) { const on = PLUNGER === 'b' && (this.phase === 'hang' || this.phase === 'ready' || this.phase === 'wiped'); if (!on) this.sagHold = 0.09; else if (this.sagHold > 0) this.sagHold -= dt; const to = on && this.sagHold <= 0 ? 1 : 0, k = on ? 150 : 520, c = on ? 11 : 40; this.sagV += ((to - this.sag) * k - this.sagV * c) * dt; this.sag += this.sagV * dt; }
     if (this.smooshT >= 0) this.smooshT += dt;
     const playing = this.phase === 'hang' || this.phase === 'jump' || this.phase === 'fall';
     if (playing) { this.time += dt; this.spawnStep(dt); this.chatStep(dt); this.beatStep(); if (!this.halfSaid && this.got >= LEVELS[this.lv].need / 2) { this.halfSaid = true; this.beat('half', 0.8); } if (this.joe > 0) { this.joe -= dt; this.joeDraw(); if (this.joe <= 0) { this.joe = 0; this.host.audio.tone('sine', 660, 330, 0.3, 0.12); this.say('Wearing off.', 1); } if (Math.floor(this.joe) !== Math.floor(this.joe + dt)) this.goalText(); } }
@@ -4153,7 +4160,7 @@ export class RoadTrip {
     dad.ov = f; dad.ovW = 1;
     dad.update(dt);
     const hp = new THREE.Vector3();
-    if (dad.nodes.Hips) { dad.nodes.Hips.getWorldPosition(hp); this.hold.worldToLocal(hp); dad.root.position.sub(hp); }
+    if (dad.nodes.Hips) { dad.nodes.Hips.getWorldPosition(hp); this.hold.worldToLocal(hp); dad.root.position.sub(hp); if (DADBOB) dad.root.position.y -= BOB_DROP; }   // the toy Dad hangs a little lower, so the stick shows between the cup and his fists
     this.hold.updateMatrixWorld(true);
     this.placePlunger();
     // while the thumb is dragging: a ghost ring where the cup would land
@@ -4193,6 +4200,13 @@ export class RoadTrip {
       q.setFromEuler(new THREE.Euler(-peel * 0.32 + Math.sin(this.t * 40) * peel * 0.04, peel * 0.18, 0)); at.z -= peel * 0.1;
       const sq = THREE.MathUtils.clamp(this.squash, -0.6, 1);
       { const lk = 1 + 0.35 * this.sw.lock; this.cup.scale.set(CUP * (1.1 + sq * 0.4) * lk, CUP * (1.1 + sq * 0.4) * lk, CUP * Math.max(0.3, 0.7 - sq * 0.45)); }
+      if (CUP2) {   // the toy cup keeps its depth; b: the top lip peels off the glass and the bell hangs toward his hands
+        this.cup.scale.z = CUP * Math.max(0.4, 0.95 - sq * 0.5);
+        const s = this.sag, tau = SAG_TILT * s, r = 0.6 * this.cup.scale.y, lean = s > 0.02 ? Math.atan2(H.x - this.ax, Math.max(0.2, this.ay - H.y)) * Math.min(1, s) : 0;
+        q.setFromEuler(new THREE.Euler(-tau - peel * 0.2 + Math.sin(this.t * 40) * peel * 0.04, peel * 0.18, 0)).premultiply(new THREE.Quaternion().setFromAxisAngle(Z, lean));
+        at.set(this.ax + Math.sin(lean) * r * (1 - Math.cos(tau)) * 0.35, this.ay - r * (1 - Math.cos(tau)) * Math.cos(lean) * 0.35, GZ - 0.07 - r * Math.sin(tau) - peel * 0.1);   // (it stays near the middle of the grip ring)
+        this.cup.userData.bend(s * SAG_BEND);
+      }
       if (this.phase === 'hang') {
         const left = 1 - u; this.gauge.visible = true; this.gauge.geometry.dispose(); this.gauge.geometry = new THREE.RingGeometry(CUP * 0.95, CUP * 1.12, 40, 1, Math.PI / 2, Math.PI * 2 * Math.max(0.001, left));
         this.gauge.position.set(this.ax, this.ay, GZ + 0.03);
@@ -4208,6 +4222,13 @@ export class RoadTrip {
       }
     }
     this.cup.position.copy(at); this.cup.quaternion.copy(q);
+    if (CUP2) {   // the stick runs from the neck through his fists and a little past them, with a knob on the end
+      if (!(this.phase === 'hang' || this.phase === 'ready' || this.phase === 'wiped')) this.cup.userData.bend(this.sag * SAG_BEND);
+      const B = this.cup.userData.back(new THREE.Vector3()).multiply(this.cup.scale).applyQuaternion(q).add(at), dir = H.clone().sub(B), n = dir.length() || 1; dir.divideScalar(n);
+      const K = H.clone().addScaledVector(dir, 0.2), len = n + 0.2 + 0.06, rod = this.handle.children[0];
+      this.handle.position.copy(K); this.handle.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.negate());
+      rod.scale.y = len; rod.position.y = len / 2; return;
+    }
     const back = new THREE.Vector3(0, 0, -0.62).applyQuaternion(q).multiply(this.cup.scale).add(at);
     const dd = back.clone().sub(H), len = Math.max(0.01, dd.length());
     this.handle.position.copy(H).addScaledVector(dd, 0.5);
