@@ -471,11 +471,18 @@ const svg = (k: string) => `<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/20
 const FRESH = /[?&]new\b/.test(location.search);
 const SAVE = FRESH ? 'cw.road.new' : 'cw.road.v1';
 if (FRESH) try { localStorage.removeItem(SAVE); } catch { /* blocked */ }
-interface PSave { sg2?: number[]; clean?: number[]; escB?: number[]; best: number; plays: number; bugs: number; spare: number; spSeen?: number; beaten: number[]; tools: string[]; secrets: string[]; stars: number[]; chains: number[]; seen: number[]; chat: number; at: number; taught: Record<string, number>; sg: number[]; belly?: Record<string, number>; bellyNew?: boolean; named?: number[]; sq?: Record<number, number>; met?: Record<number, number> }
+interface PSave { dd?: string; dn?: number; sg2?: number[]; clean?: number[]; escB?: number[]; best: number; plays: number; bugs: number; spare: number; spSeen?: number; beaten: number[]; tools: string[]; secrets: string[]; stars: number[]; chains: number[]; seen: number[]; chat: number; at: number; taught: Record<string, number>; sg: number[]; belly?: Record<string, number>; bellyNew?: boolean; named?: number[]; sq?: Record<number, number>; met?: Record<number, number> }
 function load(): PSave { let s: PSave = { best: 0, plays: 0, bugs: 0, spare: 0, beaten: [], tools: [], secrets: [], stars: [], chains: [], seen: [], chat: 0, at: 0, taught: {}, sg: [] }; try { s = { ...s, ...JSON.parse(localStorage.getItem(SAVE) || '{}') }; } catch { /* blocked */ }
   if (!s.clean) s.clean = [...s.beaten];   // saves from before the clean-sweep rule keep every stop they had opened
   s.stars.forEach((n, i) => { if (s.sg[i] === undefined && n) s.sg[i] = [0, 1, 3, 7][Math.min(3, n)]; });   // saves from before each star was remembered on its own
   return s; }
+/** the Daily Drive (Luke 2026-12-14 OK'd "a reason to come back tomorrow"): the first stop you MAKE each day drops bugs in the jar,
+ *  10 a day on the road in a row, up to 50 (miss a day and it starts again at 1). 100 in the jar = a spare plunger, so a streak earns plungers. ?nodaily = off */
+const DAILY = !/[?&]nodaily\b/.test(location.search);
+const dayKey = (back = 0) => { const d = new Date(Date.now() - back * 864e5); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+const dayGift = (n: number) => 10 * Math.min(5, Math.max(1, n));
+/** the streak as it stands today: n days, and whether today's drive is done */
+const dayNow = (s: PSave) => s.dd === dayKey() ? { n: s.dn ?? 1, done: true } : { n: s.dd === dayKey(1) ? (s.dn ?? 0) + 1 : 1, done: false };
 function store(s: PSave) { try { localStorage.setItem(SAVE, JSON.stringify(s)); } catch { /* blocked */ } }
 
 const mat = (c: number, r = 0.8, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, ...extra });
@@ -1195,6 +1202,9 @@ const CSS7 = `
 #rd .over .sweep b { display:block; font:400 22px/1.05 var(--slab); color:#c8352f; }
 #rd .over .sweep span { display:block; font:800 11px/1.3 'Nunito',system-ui,sans-serif; letter-spacing:.05em; }
 #rd .over .sweep.y { background:#fff6cf; border-color:#2f8a4f; } #rd .over .sweep.y b { color:#2f8a4f; }
+#rd .over .sweep.dly { background:#e8f1fb; border-color:#2b6cb0; animation:rdDly .5s .6s cubic-bezier(.2,1.8,.4,1) both; } #rd .over .sweep.dly b { color:#2b6cb0; font-size:19px; }
+@keyframes rdDly { from { transform:scale(.4); opacity:0; } }
+#rd .map .ms .dy { flex-direction:column; gap:0; white-space:nowrap; font:400 15px/1 var(--slab); color:#2b6cb0; } #rd .map .ms .dy small { font:800 9px/1.1 'Nunito',system-ui,sans-serif; letter-spacing:.04em; color:#7a6a5a; white-space:nowrap; }
 #rd .hud .bar .wf { position:absolute; top:50%; width:20px; height:20px; margin:-12px 0 0 -12px; border-radius:50%; background:#14122a; border:2px solid #fff; z-index:2; box-shadow:0 2px 0 rgba(0,0,0,.35); }
 #rd .hud .bar .wf i { position:absolute; left:7px; top:3px; width:2px; height:12px; background:#fff; }
 #rd .hud .bar .wf i::after { content:''; position:absolute; left:2px; top:0; border-left:8px solid #c8352f; border-top:4px solid transparent; border-bottom:4px solid transparent; }
@@ -3446,6 +3456,11 @@ export class RoadTrip {
     return `<div class="bigjar${spilled ? ' spill' : ''}"><div class="gl">${spilled ? jarArt(0, 0, true) + '<b class="pud"></b>' : jarArt(f - a, a)}</div><div class="tx"><b>${spilled ? `${add} BUG${add === 1 ? '' : 'S'} SPILLED` : add ? `+${add} IN THE JAR` : 'THE BUG JAR'}</b><small>${spilled ? 'FINISH THE STOP TO KEEP THEM' : `${bugs - lo} OF 100 FOR A SPARE`}</small></div>${spilled ? '' : `<i class="pz">${svg('spare')}</i>`}</div>`;
   }
   private run = 0; private runSp = 0; private escN = 0;
+  /** first stop made today: the Daily Drive bugs go in the jar (and a spare plunger if they fill it) */
+  private daily() {
+    this.sy.dly = 0; if (!DAILY) return; const s = this.save, d = dayNow(s); if (d.done) return;
+    s.dd = dayKey(); s.dn = d.n; const g = dayGift(d.n), b0 = Math.floor(s.bugs / 100); s.bugs += g; const sp = Math.floor(s.bugs / 100) - b0; s.spare += sp; this.runSp += sp; this.sy.dly = g; this.sy.dlyN = d.n;
+  }
   /** made it: the bugs from this run go in the jar. Every hundred buys a spare plunger */
   private bank() { const b0 = Math.floor(this.save.bugs / 100); this.save.bugs += this.run; this.runSp = Math.floor(this.save.bugs / 100) - b0; this.save.spare += this.runSp; }
   private puffCan(v: Level, boss = false) { return v.puff !== undefined && this.got >= v.puff && this.time > this.puffNext && this.bugs() < MAXB - 2 && !this.things.some((k) => k.swell !== undefined) && (!boss || Math.random() < 0.5); }
@@ -3608,7 +3623,7 @@ export class RoadTrip {
   private win() {
     void this.loadArt(Math.min(this.lv + 1, WORLDS.length - 1));   // the next stop's world starts loading while the card is up
     if (this.result === 'win') return;
-    this.life.kick('win'); this.folk.react('cheer'); this.result = 'win'; if (!this.save.beaten.includes(this.lv)) this.save.beaten.push(this.lv); this.bank();
+    this.life.kick('win'); this.folk.react('cheer'); this.result = 'win'; if (!this.save.beaten.includes(this.lv)) this.save.beaten.push(this.lv); this.bank(); this.daily();
     { const c = this.save.clean ??= []; this.sy.wasClean = c.includes(this.lv); if (!this.escN && !c.includes(this.lv)) c.push(this.lv); const e = this.save.escB ??= []; e[this.lv] = Math.min(e[this.lv] ?? 99, this.escN); }
     this.joe = 0; this.slow = 1.25; this.snapAt = 0.1; this.snap = ''; this.camPunch = 2.6; this.hitStop = 0;
     { let m = this.sgs[this.lv] || 0; this.sy.had = m; this.starList().forEach((q, i) => { if (q[0]) m |= 1 << i; }); this.sgs[this.lv] = m; const n = (m & 1) + (m >> 1 & 1) + (m >> 2 & 1); this.sy.stars = n; this.save.stars[this.lv] = n; this.save.chains[this.lv] = Math.max(this.save.chains[this.lv] || 0, this.sy.best); this.arrive(); }
@@ -3703,7 +3718,7 @@ export class RoadTrip {
     const jf = (s.bugs % 100) / 100;
     const h = `<div class="mh"><h2>THE ROAD TRIP</h2><div class="ms"><span class="sb">${svg('star')}<b>${tot}</b></span>`
       + (s.bugs || s.beaten.length ? `<span class="mj">${jarSvg(jf)}<b>${s.bugs % 100}<i>/100</i></b><u>▸</u>${svg('spare')}</span>` : '')
-      + (s.spare ? `<span class="sp">${svg('spare')}<b>×${s.spare}</b></span>` : '') + (s.tools.includes('SQUEEGEE') ? `<span class="tl">${this.ic('sq')}</span>` : '') + this.gbxHtml() + `<span class="mm${this.mu.level > 0 ? '' : ' no'}">♪</span><span class="q">?</span></div></div>`
+      + (s.spare ? `<span class="sp">${svg('spare')}<b>×${s.spare}</b></span>` : '') + (s.tools.includes('SQUEEGEE') ? `<span class="tl">${this.ic('sq')}</span>` : '') + this.dayBadge() + this.gbxHtml() + `<span class="mm${this.mu.level > 0 ? '' : ' no'}">♪</span><span class="q">?</span></div></div>`
       + `<div class="mb"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${deco}<path d="${d}" fill="none" stroke="#2a2118" stroke-opacity=".28" stroke-width="19" stroke-linecap="round" transform="translate(0,3)"/><path d="${d}" fill="none" stroke="#f6ecd2" stroke-width="16" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#4d4f5a" stroke-width="12" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#6b6e7a" stroke-width="12" stroke-linecap="round" stroke-dasharray="1 7" opacity=".35"/><path class="rd" d="${d}" fill="none" stroke="#ffd23c" stroke-width="2" stroke-dasharray="7 8"/>${LATER.length ? `<rect width="${W}" height="${veil + 22}" fill="url(#mpv)"/>` : ''}</svg>${pins}<div class="auto"><b></b></div></div>`;
     this.ui.map.innerHTML = h; this.ui.map.classList.add('on'); this.ui.quit.style.display = 'none'; this.paintIcons();
     this.mapAt = at; void this.loadStop(at); this.goShow(true, s.beaten.includes(at) ? 'redo' : 'play', at);
@@ -3716,6 +3731,11 @@ export class RoadTrip {
     else { put(l1); car.classList.add('park'); }
     car.style.setProperty('--ox', '0px');   // it stays on the pin it drove to (Luke 2026-12-12: the hop to the side looked bad)
     const mb = this.ui.map.querySelector('.mb') as HTMLElement; setTimeout(() => { const r = mb.getBoundingClientRect(), y = r.top + r.height * P[at][1] / H; this.ui.map.scrollTop += y - window.innerHeight * 0.55; }, 30);
+  }
+  /** the map's Daily Drive badge: today's streak, or what making a stop today drops in the jar (only once you have made a stop) */
+  private dayBadge() {
+    if (!DAILY || !this.save.beaten.length) return ''; const d = dayNow(this.save);
+    return d.done ? `<span class="dy">DAY ${d.n}<small>DONE ✓</small></span>` : `<span class="dy">${d.n > 1 ? `DAY ${d.n}` : 'DAILY'}<small>+${dayGift(d.n)} TODAY</small></span>`;
   }
   startLevel(i: number) { this.paused = false; this.ui.pz?.classList.remove('on'); this.el?.classList.remove('pzon'); this.lv = Math.max(0, Math.min(LEVELS.length - 1, i)); this.reset(); }
   private spawnStep(dt: number) {
@@ -4116,7 +4136,7 @@ export class RoadTrip {
     return this.things.some((k) => k.kind === 'wide' && pts.some(([px, py, r]) => this.overlap(k, px, py, r)));
   }
   // ---- level one's story: tutorial flick, golden bugs, the sprinkler, Big Gary ----
-  private sy = { shOut: false, rbOut: false, wasClean: false, gold: 0, goldOut: 0, lost: false, best: 0, stars: 0, spr: { phase: 'rest' as 'rest' | 'warn' | 'go', t: 0, next: 13, dir: -1, said: false, cue: false, ret: 0 }, boss: null as Thing | null, bossPh: 'none' as 'none' | 'shadow' | 'on' | 'leave' | 'dead', bossT: 0, bossHp: 3, tx: 0, ty: 0, launched: false, big: 0, lit: 0, had: 0, hailHit: false, cupOut: false, hotSaid: false, blewSaid: false, popSaid: false, puffSaid: false };
+  private sy = { shOut: false, rbOut: false, wasClean: false, gold: 0, goldOut: 0, lost: false, best: 0, stars: 0, dly: 0, dlyN: 0, spr: { phase: 'rest' as 'rest' | 'warn' | 'go', t: 0, next: 13, dir: -1, said: false, cue: false, ret: 0 }, boss: null as Thing | null, bossPh: 'none' as 'none' | 'shadow' | 'on' | 'leave' | 'dead', bossT: 0, bossHp: 3, tx: 0, ty: 0, launched: false, big: 0, lit: 0, had: 0, hailHit: false, cupOut: false, hotSaid: false, blewSaid: false, popSaid: false, puffSaid: false };
   private sprM: THREE.Mesh | null = null; private shadowM: THREE.Mesh | null = null; private shadowR: THREE.Mesh | null = null; private glowT: THREE.Texture | null = null;
   private storyReset() {
     this.sqSwipe = -1; this.pw = 0; this.pwr = null; this.diveA = 0; this.pq = []; this.pwN = 0; this.pwDraw(); this.el.classList.remove('bam', 'pwo', 'fever'); this.ui.pwo?.classList.remove('on', 'go');
@@ -4566,8 +4586,8 @@ export class RoadTrip {
       b.innerHTML = (this.snap ? `<div class="snap"><img src="${this.snap}" alt=""><small>${v.name.replace('THE ', '')}. ${['NICE.', 'WE WERE THERE.', 'NO FILTER.', 'DAD’S IN THIS ONE.'][this.lv % 4]}</small></div>` : '')
         + `<div class="stars">${[0, 1, 2].map((i) => `<b class="${m >> i & 1 ? 'y' : ''}${(m & ~had) >> i & 1 ? ' nu' : ''}">★</b>`).join('')}</div>`
         + `<div class="why">${g.map(([ic, t], i) => `<div class="${m >> i & 1 ? 'y' : ''}"><em>${m >> i & 1 ? '★' : '☆'}</em>${this.ic(ic)}<span>${t}${m >> i & 1 ? '' : ' <i>' + l[i][1] + '</i>'}</span></div>`).join('')}</div>`
-        + this.sweepHTML()
-        + this.bellyRow() + this.jarHTML(this.save.bugs, this.run);
+        + this.sweepHTML() + this.dailyHTML()
+        + this.bellyRow() + this.jarHTML(this.save.bugs, this.run + this.sy.dly);
     } else {
       b.innerHTML = (this.cause === 'wiper' || this.cause === 'spr' ? '' : `<div class="got">${this.ic(why[0])}<span>${why[2]}</span></div>`)   // the wiper tip isn't needed on the card (Luke 2026-12-13)
         + `<div class="short">${this.sy.bossPh !== 'none' && v.boss ? `${v.boss.name} HAD ${this.sy.bossHp} LEFT` : `${Math.max(0, v.need - this.got - (v.boss?.hp ?? 0))} BUGS SHORT OF THE STOP`}</div>`
@@ -4950,6 +4970,11 @@ export class RoadTrip {
     const nx = LEVELS[this.lv + 1];
     if (!this.escN) return `<div class="sweep y"><b>CLEAN SWEEP!</b><span>${nx ? (this.sy.wasClean ? 'EVERY BUG. AGAIN.' : `${nx.name} IS OPEN`) : 'EVERY LAST BUG'}</span></div>`;
     return `<div class="sweep"><b>${this.escN} GOT AWAY</b><span>${nx && !this.sy.wasClean ? `GET EVERY BUG TO OPEN ${nx.name}` : 'GET THEM ALL NEXT TIME'}</span></div>`;
+  }
+  /** the Daily Drive line on the win card, the first stop made today */
+  private dailyHTML() {
+    const n = this.sy.dlyN; if (!this.sy.dly) return '';
+    return `<div class="sweep dly"><b>DAY ${n} ON THE ROAD</b><span>+${this.sy.dly} BUGS IN THE JAR · TOMORROW +${dayGift(n + 1)}</span></div>`;
   }
   // ---------------------------------------------------------------- WAVES (?waves)
   private wvCap() { const v = LEVELS[this.lv]; return v.need - (v.boss?.hp ?? 0); }
