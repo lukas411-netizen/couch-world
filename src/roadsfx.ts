@@ -40,6 +40,12 @@ const D: Record<string, Def> = {
   // Luke 2026-12-13: every bug that flies in hits the GLASS too (his picks from /sfx/glass.html). Big ones ring, the rest thunk.
   // One big ring at a time and never two in a quick row, so a wave doesn't turn into a church bell
   glass_big: { bus: 'world', vol: 0.62, jit: 0.8, vj: 0.15, max: 1, gap: 0.45 }, glass_mid: { bus: 'world', vol: 0.5, jit: 1.2, vj: 0.2, max: 2, gap: 0.1, steal: true },
+  // the zapper (Luke 2026-12-14: "i never hear a sfx when you press the zapper button"). These were never in this table, so
+  // play() found no mix for them and stayed silent without falling back: every zapper (and Gail) sound was mute until now.
+  // zap_press = the button, the loudest thing in the game, built for a phone speaker (tools/sfx/zap.py)
+  zap_press: { bus: 'hero', vol: 1.3 }, zap: { bus: 'hero', vol: 1.1, jit: 0.5 }, zap_get: { bus: 'hero', vol: 0.8 },
+  zap_fire: { bus: 'hero', vol: 1 }, zap_thunder: { bus: 'hero', vol: 1 }, zap_end: { bus: 'ui', vol: 0.6 },
+  zap_crackle: { bus: 'act', vol: 0.55, jit: 1.5, vj: 0.2, max: 3, gap: 0.04 }, zap_hop: { bus: 'act', vol: 0.55, jit: 1, max: 2 },
   tip: { bus: 'ui', vol: 0.45, jit: 1 }, boss_in: { bus: 'world', vol: 0.8 }, sprinkler: { bus: 'world', vol: 0.55 }, squeegee: { bus: 'act', vol: 0.5 },
 };
 const BUS_VOL: Record<Bus, number> = { hero: 1, act: 0.8, world: 0.7, ui: 0.62 };
@@ -72,6 +78,9 @@ export class RoadSfx {
     const base = (import.meta as any).env?.BASE_URL ?? '/';
     try {
       const man: Record<string, number> = await (await fetch(base + 'sfx/road/manifest.json')).json();
+      // ?zapsfx=<name>: the ZAP button plays sfx/zap/<name>.mp3 instead (the try-outs on /sfx/zap.html)
+      const zs = new URLSearchParams(location.search).get('zapsfx');
+      if (zs && /^[a-z_]+$/.test(zs)) void this.loadOne(ctx, 'zap_press', `${base}sfx/zap/${zs}.mp3`);
       // the plunge and the cup first: they are what you hear most
       const names = Object.keys(man).sort((a, b) => (D[b]?.bus === 'hero' ? 1 : 0) - (D[a]?.bus === 'hero' ? 1 : 0));
       await Promise.all(names.map(async (n) => {
@@ -85,24 +94,33 @@ export class RoadSfx {
             list.push({ b, off: Math.max(0, k - 24) / b.sampleRate });
           } catch { /* one bad take: the others still play */ }
         }
-        if (list.length) this.takes.set(n, list);
+        if (list.length && !(n === 'zap_press' && this.takes.has(n))) this.takes.set(n, list);
       }));
       this.ready = true;
     } catch { /* offline or blocked: the synth sounds stay */ }
   }
 
+  private async loadOne(ctx: AudioContext, name: string, url: string) {
+    try {
+      const ab = await (await fetch(url)).arrayBuffer();
+      const b = await new Promise<AudioBuffer>((ok, no) => { const p = ctx.decodeAudioData(ab, ok, no); if (p && (p as any).catch) (p as any).catch(no); });
+      this.takes.set(name, [{ b, off: 0 }]);
+    } catch { /* the game's own stays */ }
+  }
+
   has(name: string) { return this.takes.has(name); }
   /** would a play of this sound start right now (not held back by its voice limit or gap)? */
   free(name: string) {
-    const ctx = this.audio.ctx, def = D[name]; if (!ctx || !def || !this.takes.has(name)) return false;
+    const ctx = this.audio.ctx, def = D[name] ?? { bus: 'act' as Bus, vol: 0.7 }; if (!ctx || !this.takes.has(name)) return false;
     if (def.max && !def.steal && (this.voices.get(name)?.length ?? 0) >= def.max) return false;
     return !def.gap || ctx.currentTime - (this.lastT.get(name) ?? -9) >= def.gap;
   }
 
   /** play a sound. Returns false when it is not loaded yet (the caller can fall back to a synth sound) */
   play(name: string, o: PlayOpts = {}) {
-    const ctx = this.audio.ctx, list = this.takes.get(name), def = D[name];
-    if (!ctx || !list || !def || !this.bus || this.audio.muted || this.audio.sfxOff) return !!list;
+    const ctx = this.audio.ctx, list = this.takes.get(name);
+    if (!ctx || !list || !this.bus || this.audio.muted || this.audio.sfxOff) return !!list;
+    const def = D[name] ?? { bus: 'act' as Bus, vol: 0.7 };   // a sound with no mix line still plays (the zapper was silent for a day without one)
     const now = ctx.currentTime, when = now + (o.at ?? 0);
     if (def.gap && when - (this.lastT.get(name) ?? -9) < def.gap) return true;
     const vs = this.voices.get(name) ?? []; this.voices.set(name, vs);
