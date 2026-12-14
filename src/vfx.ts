@@ -247,6 +247,14 @@ export class Fx {
     }
     if (Math.random() < dt * 40) { const t = 0.4 + Math.random() * 0.6; this.spawn({ x: px + bx * len * t, y: py + by * len * t, vx: nx * 2, vy: ny * 2, drag: 2, cell: C.MIST, col: 0xeef7ff, life: 0.55, s0: 0.8, s1: 1.8, a0: 0.45 }); }
   }
+  /** washer fluid (Luke 2026-12-14): two jets squirt up the glass from the hood just before a wipe, then the drops stick and run */
+  washer(xs: number[], y: number) {
+    for (const x0 of xs) for (let i = 0; i < 34; i++) {
+      const a = Math.PI / 2 + (x0 > 0 ? 0.08 : -0.08) + (Math.random() - 0.5) * 0.3, v = 8 + Math.random() * 11, stick = Math.random() < 0.6, r = 0.1 + Math.random() * 0.14;
+      this.spawn({ x: x0 + (Math.random() - 0.5) * 0.2, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 9, drag: 1.4, cell: C.DROP, col: 0x7fd8ff, col2: 0x5bb8f0, a0: 0.95, life: stick ? 3.5 : 0.7, land: stick ? 0.25 + Math.random() * 0.45 : -1, s0: r, st: 0.06, age: Math.random() * 0.08 });
+    }
+    for (const x0 of xs) for (let i = 0; i < 4; i++) this.spawn({ x: x0, y: y + 1 + i * 1.2, vx: (x0 > 0 ? -1 : 1) * 0.6, vy: 2.5, drag: 2, cell: C.MIST, col: 0xe8f8ff, life: 0.7, s0: 0.8, s1: 2.2, a0: 0.5, age: i * 0.04 });
+  }
   /** weather on the glass, every frame: rain beads that run down, and hail streaking in from the sky behind */
   weather(dt: number, gw: number, gh: number, floor: number, hail: boolean, k = 1) {
     if (Math.random() < dt * 9 * k) { const x = (Math.random() * 2 - 1) * gw, y = floor + Math.random() * (gh - floor), r = 0.04 + Math.random() * 0.08; this.spawn({ x, y, z: this.gz - 0.015, cell: C.DROP, col: 0xd8e8f6, a0: 0.55, s0: r, life: 9, land: 0, fadeIn: 0.08 }); }
