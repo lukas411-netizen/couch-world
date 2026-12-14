@@ -441,6 +441,17 @@ const jarArt = (f: number, a = 0, open = false) => {
 const jarSvg = (f: number) => jarArt(f);
 /** where each thing first turns up, so the guide knows what an old save has already met */
 const MET: Record<string, number> = { gold: 0, puff: 0, coffee: 0, spr: 0, hot: 1, wiper: 1, bee: 1, swerve: 1, sq: 1, zap: 1, spider: 2, frog: 2, jack: 2, hail: 3, porc: 3, dark: 4, storm: 4 };
+/** ?spread (test, 2026-12-14, held for Luke): one or two new things a stop instead of 18 in the first two. Nothing is removed; Bert, the shiny hoppers,
+ *  the rainbow Gold Rush and the soccer ball wait for stops 6-10. FIRST = the first stop (0-based) each thing can show up */
+const SPREAD = /[?&]spread\b/.test(location.search);
+const FIRST = SPREAD ? { coffee: 2, zap: 3, sq: 4, shiny: 99, rainbow: 99, jack: 99, ball: 99 } : { coffee: 0, zap: ZAP_LV, sq: 0, shiny: 1, rainbow: 2, jack: JACK_LV, ball: 0 };
+if (SPREAD) {
+  LEVELS[0].puff = undefined;
+  LEVELS[1].crit = (LEVELS[1].crit ?? []).filter((c) => c !== HOT); LEVELS[1].nu = ['wiper', 'bee', 'puff'];
+  LEVELS[2].nu = ['spider', 'frog', 'hot', 'coffee'];
+  LEVELS[3].nu = ['hail', 'porc', 'zap']; LEVELS[4].nu = ['dark', 'sq'];
+  Object.assign(MET, { puff: 1, coffee: 2, hot: 2, zap: 3, sq: 4, jack: 9 });
+}
 SVG.streak = `<path d="M6 34 L14 26 L20 31 L30 16 L36 21 L44 8" fill="none" stroke="${INK}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 34 L14 26 L20 31 L30 16 L36 21 L44 8" fill="none" stroke="#ff8a1f" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><text x="24" y="46" text-anchor="middle" font-family="Alfa Slab One, serif" font-size="15" fill="#ffd23c" stroke="${INK}" stroke-width="3" paint-order="stroke">x10</text>`;
 SVG.blast = `<g stroke="${INK}" stroke-width="3"><circle cx="11" cy="36" r="7" fill="#a35cf0"/><circle cx="24" cy="36" r="7" fill="#a35cf0"/><circle cx="37" cy="36" r="7" fill="#a35cf0"/></g><path d="M24 4 L27 13 L36 9 L31 17 L40 20 L30 22 L24 26 L18 22 L8 20 L17 17 L12 9 L21 13Z" fill="#ffd23c" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>`;
 SVG.points = `<circle cx="24" cy="24" r="19" fill="#ffd23c" stroke="${INK}" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-family="Alfa Slab One, serif" font-size="13" fill="${INK}">PTS</text>`;
@@ -2629,7 +2640,7 @@ export class RoadTrip {
   private zapHaloT: THREE.Texture | null = null;
   /** Rod turns up once a stop: not while the zapper is on, not in a boss fight */
   private zapSpawn() {
-    if ((!ZAP_FORCE && this.lv < ZAP_LV) || !this.crit[ZAP_CI]?.calm || !this.puOk() || this.zapT > 0 || this.time < this.zapNext || this.sy.bossPh !== 'none' || this.result || this.things.some((k) => k.zb)) return;
+    if ((!ZAP_FORCE && this.lv < FIRST.zap) || !this.crit[ZAP_CI]?.calm || !this.puOk() || this.zapT > 0 || this.time < this.zapNext || this.sy.bossPh !== 'none' || this.result || this.things.some((k) => k.zb)) return;
     this.zapNext = 1e9;   // once a stop, caught or not (Luke 2026-12-13: special bugs come once a round)
     const k = this.addBug(false, false, undefined, { ci: ZAP_CI }); if (!k) { this.zapNext = this.time + 0.4; return; }
     k.zb = { n: 0.6, h: -1, d: 0.4, x0: 0, y0: 0, x1: 0, y1: 0, ck: 0, dg: 0 }; k.tm = 11;   // Luke 2026-12-13: catch him about half the time (was 9 s, 60% dodge every time). Luke 2026-12-13 8 PM PT: a little easier (was 8 s)
@@ -2921,7 +2932,7 @@ export class RoadTrip {
     const pool: ('crawl' | 'hop' | 'flee' | 'zoom')[] = this.lv === 0 && !MOVE ? ['crawl', 'hop', 'crawl'] : this.lv < 3 ? ['crawl', 'hop', 'flee'] : ['crawl', 'hop', 'flee', 'zoom'];
     return pool[this.mvN++ % pool.length];
   }
-  private jackOn() { return MOVE || (!SKM && this.lv >= JACK_LV); }
+  private jackOn() { return MOVE || (!SKM && this.lv >= FIRST.jack); }
   private moving(k: Thing) { return this.mv() && (k.gait === 'crawl' || k.gait === 'hop' || k.gait === 'zoom' || k.gait === 'jack'); }
   /** Dad just landed: the runners near him scuttle off the other way */
   private scatter(x: number, y: number) {
@@ -3422,7 +3433,7 @@ export class RoadTrip {
   /** Luke 2026-12-14: a power-up never turns up on an empty glass just after a wipe (or just before one): it waits till a few bugs are on */
   private wpEndT = -99;
   private puOk() { const w = this.wp; return this.bugs() >= 3 && w.phase === 'rest' && this.time - this.wpEndT > 2.5 && (!LEVELS[this.lv].wiper || this.time < w.next - 1.5); }
-  private cupCan(v: Level) { if (SKM || !this.puOk()) return false; const cap = v.need - (v.boss?.hp ?? 0); return !this.sy.cupOut && this.got >= cap * (v.story ? 0.62 : 0.4) && this.sy.bossPh === 'none' && !this.joe && !this.zip; }
+  private cupCan(v: Level) { if (SKM || !this.puOk()) return false; const cap = v.need - (v.boss?.hp ?? 0); return this.lv >= FIRST.coffee && !this.sy.cupOut && this.got >= cap * (v.story ? 0.62 : 0.4) && this.sy.bossPh === 'none' && !this.joe && !this.zip; }
   private cupTex() {
     return this.cupT ??= canvasTex(256, 256, (g) => {
       const gr = g.createRadialGradient(128, 140, 10, 128, 140, 124); gr.addColorStop(0, 'rgba(255,236,170,.9)'); gr.addColorStop(0.5, 'rgba(255,190,70,.45)'); gr.addColorStop(1, 'rgba(255,170,40,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
@@ -3698,10 +3709,10 @@ export class RoadTrip {
     if (this.puffCan(v)) { this.addPuff(); return; }
     if (v.gold && this.sy.goldOut < 1 && this.got >= cap * [0.42, 0.42, 0.72][this.sy.goldOut] && !this.things.some((k) => k.gold)) { this.addGold(); return; }
     if (v.dark && this.dk.black && !this.things.some((k) => k.gold)) { this.addGold(); return; }
-    if (this.lv >= 1 && !this.sy.shOut && this.got >= cap * 0.3 && this.crit[SHINY[(this.lv - 1) % 4]]?.calm) { this.addShiny(false); return; }
-    if (this.lv >= 2 && !this.sy.rbOut && this.got >= cap * 0.58 && this.crit[RAINBOW_CI]?.calm && !this.things.some((k) => k.gold)) { this.addShiny(true); return; }   // the blackout: golden bugs light the way out
+    if (this.lv >= FIRST.shiny && !this.sy.shOut && this.got >= cap * 0.3 && this.crit[SHINY[(this.lv - 1) % 4]]?.calm) { this.addShiny(false); return; }
+    if (this.lv >= FIRST.rainbow && !this.sy.rbOut && this.got >= cap * 0.58 && this.crit[RAINBOW_CI]?.calm && !this.things.some((k) => k.gold)) { this.addShiny(true); return; }   // the blackout: golden bugs light the way out
     if (this.cupCan(v)) { this.addCup(); return; }
-    if ((v.tool || (v.tox ?? 0) > 0) && !SKM && !this.toolOut && !this.sqHave && this.got >= 7 && this.puOk()) { this.addSpecial('tool'); return; }   // the squeegee: once a stop wherever there are splats (Luke 2026-12-14)
+    if ((v.tool || (v.tox ?? 0) > 0) && this.lv >= FIRST.sq && !SKM && !this.toolOut && !this.sqHave && this.got >= 7 && this.puOk()) { this.addSpecial('tool'); return; }   // the squeegee: once a stop wherever there are splats (Luke 2026-12-14)
     if (SECRETS && v.secret && !this.signOut && !this.save.secrets.includes(v.secret) && this.got >= 13) { this.addSpecial('sign'); return; }
     let nt = 0; for (const k of this.things) if (k.kind === 'tox') nt++;
     const cnt = (sp: string) => this.things.filter((k) => k.sp === sp).length, r = Math.random();
@@ -4229,7 +4240,7 @@ export class RoadTrip {
   private bl = { st: 'wait' as 'wait' | 'warn' | 'fly' | 'off' | 'done', t: 0, x: 0, y: 0, side: 1, vx: 0, vy: 0, vz: 0, m: null as THREE.Mesh | null, ring: null as THREE.Mesh | null, dot: null as THREE.Mesh | null };
   private ballReset() { const b = this.bl; b.st = 'wait'; b.t = 0; for (const o of [b.m, b.ring, b.dot]) if (o) o.visible = false; }
   private ballStep(dt: number, playing: boolean) {
-    const b = this.bl, R = 1.05, WARN = 1.7, LOCK = 0.75, FLY = 0.6; if (!LEVELS[this.lv].story || b.st === 'done') return;
+    const b = this.bl, R = 1.05, WARN = 1.7, LOCK = 0.75, FLY = 0.6; if (!LEVELS[this.lv].story || this.lv < FIRST.ball || b.st === 'done') return;
     if (b.st === 'wait') {
       const sp = this.sy.spr;
       if (playing && this.phase === 'hang' && this.got >= 15 && sp.phase === 'rest' && sp.ret <= 0 && sp.next - this.time > 4 && this.sy.bossPh === 'none' && !this.pwr && !SKB && !SKC) {
