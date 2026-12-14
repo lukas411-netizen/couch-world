@@ -52,6 +52,16 @@ export const ID: Record<string, BugId> = {
   herc: { beat: 0.7, lump: 1, glow: 1, land: 'thunk', idle: 'flex', hitT: 0, pitch: 0.55 },
   rosy: { beat: 1.6, lump: 1, glow: 1.1, land: 'tap', idle: 'flutter', hitT: 0, pitch: 1.6 },
   leaf: { beat: 1.0, lump: 1, glow: 1, land: 'tap', idle: 'groove', hitT: 0, pitch: 1.1 },
+  rainbow: { beat: 1.4, lump: 1, glow: 1.3, land: 'boing', idle: 'groove', hitT: 0, pitch: 1.4 },
+  hop: { beat: 1.6, lump: 1, glow: 1, land: 'boing', idle: 'hiccup', hitT: 0, pitch: 1.2 },
+  prionus: { beat: 0.7, lump: 1, glow: 1, land: 'thunk', idle: 'flex', hitT: 0, pitch: 0.55 },
+  tenline: { beat: 1.2, lump: 1, glow: 1.1, land: 'thunk', idle: 'hiccup', hitT: 0, pitch: 0.9 },
+  mantis: { beat: 1.0, lump: 1, glow: 1, land: 'tap', idle: 'hold', hitT: 0, pitch: 1.2 },
+  ghchrome: { beat: 1.6, lump: 1, glow: 1.3, land: 'boing', idle: 'hiccup', hitT: 0, pitch: 1.3 },
+  ghemerald: { beat: 1.6, lump: 1, glow: 1.3, land: 'boing', idle: 'hiccup', hitT: 0, pitch: 1.3 },
+  ghcopper: { beat: 1.6, lump: 1, glow: 1.3, land: 'boing', idle: 'hiccup', hitT: 0, pitch: 1.3 },
+  ghlava: { beat: 1.6, lump: 1, glow: 1.3, land: 'boing', idle: 'hiccup', hitT: 0, pitch: 1.3 },
+  gobeetle: { beat: 1.2, lump: 1, glow: 1.3, land: 'boing', idle: 'groove', hitT: 0, pitch: 1.1 },
   frog3: { beat: 1.2, lump: 0.6, glow: 0.7, land: 'splat', idle: 'throat', hitT: 0.6, pitch: 0.7 },
 };
 export const ID0 = ID.fuzz;
