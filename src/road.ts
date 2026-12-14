@@ -989,7 +989,7 @@ const CSS5 = `
 #rd .pzc button { all:unset; cursor:pointer; text-align:center; padding:14px 0; border-radius:18px; font:900 22px/1 Nunito,system-ui; color:#fff; letter-spacing:.5px; background:linear-gradient(#5a5876,#3a3856); box-shadow:0 5px 0 #1c1a30, 0 8px 16px rgba(0,0,0,.35); }
 #rd .pzc button:active { transform:translateY(3px); box-shadow:0 2px 0 #1c1a30; }
 #rd .pzc .pzgo { padding:20px 0; font-size:30px; background:linear-gradient(#8ef05a,#3cb81e); box-shadow:0 6px 0 #1f6e0e, 0 10px 20px rgba(0,0,0,.35); text-shadow:0 2px 0 rgba(0,0,0,.25); }
-#rd .pzc .pzsnd.off { background:linear-gradient(#8a3a3a,#5a2222); }
+#rd .pzc .pzbz.off, #rd .pzc .pzsnd.off { background:linear-gradient(#8a3a3a,#5a2222); }
 #rd .hud .bar { height:18px; border-radius:11px; background:linear-gradient(#0c0b1c,#262442); box-shadow:0 3px 0 rgba(0,0,0,.35), 0 6px 12px rgba(0,0,0,.25), inset 0 2px 4px rgba(0,0,0,.7); }
 #rd .hud .bar::before { content:''; position:absolute; left:10px; right:8px; top:50%; height:2px; margin-top:-1px; background:repeating-linear-gradient(90deg, rgba(255,255,255,.28) 0 7px, transparent 7px 15px); }
 #rd .hud .bar i { background:linear-gradient(#fff6ae,#ffd23c 42%,#f29c0c); border-radius:8px; box-shadow:inset 0 -2px 0 rgba(150,70,0,.3), 0 0 8px rgba(255,200,60,.5); }
@@ -1522,7 +1522,7 @@ export class RoadTrip {
     this.gauge = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.7, 40), this.gaugeMat); this.gauge.renderOrder = 7; this.scene.add(this.gauge);
 
     const el = document.createElement('div'); el.id = 'rd'; el.className = 'off';
-    el.innerHTML = `<div class="flash"></div><button class="quit" aria-label="Pause"><i></i><i></i></button><div class="rot"><div><svg viewBox="0 0 64 64" width="84" height="84"><rect x="20" y="6" width="24" height="44" rx="5" fill="none" stroke="#fff" stroke-width="4"/><circle cx="32" cy="43" r="2.6" fill="#fff"/><path d="M50 30 a18 18 0 0 1 -8 22" fill="none" stroke="#9cf05a" stroke-width="4" stroke-linecap="round"/><path d="M38 50 l4 3 l-1 -5" fill="#9cf05a" stroke="#9cf05a" stroke-width="3" stroke-linejoin="round"/></svg><b>TURN YOUR PHONE UPRIGHT</b><small>Dad needs the whole windshield.</small></div></div><div class="pz"><div class="pzc"><h3>PAUSED</h3><button class="pzsnd">SOUND ON</button><button class="pzmap">MAP</button></div></div>
+    el.innerHTML = `<div class="flash"></div><button class="quit" aria-label="Pause"><i></i><i></i></button><div class="rot"><div><svg viewBox="0 0 64 64" width="84" height="84"><rect x="20" y="6" width="24" height="44" rx="5" fill="none" stroke="#fff" stroke-width="4"/><circle cx="32" cy="43" r="2.6" fill="#fff"/><path d="M50 30 a18 18 0 0 1 -8 22" fill="none" stroke="#9cf05a" stroke-width="4" stroke-linecap="round"/><path d="M38 50 l4 3 l-1 -5" fill="#9cf05a" stroke="#9cf05a" stroke-width="3" stroke-linejoin="round"/></svg><b>TURN YOUR PHONE UPRIGHT</b><small>Dad needs the whole windshield.</small></div></div><div class="pz"><div class="pzc"><h3>PAUSED</h3><button class="pzsnd">SOUND ON</button><button class="pzbz">BUZZ ON</button><button class="pzmap">MAP</button></div></div>
       <div class="score">0</div><div class="hud"><div class="bar"><b class="bz"></b><i></i><s class="cr"></s><u></u></div><div class="row"><span class="lives"></span><span class="joe"><i></i><b></b></span><span class="sg"></span><span class="esc"></span><span class="jar"><span class="gl"></span><em></em></span></div></div><div class="goal"></div><div class="pts"></div><div class="pwo"><i></i><b>POWER<br>PLUNGE!</b></div><button class="mus" aria-label="Music">♪</button><div class="mvol"><b>♪ MUSIC</b><input type="range" min="0" max="100" step="1" aria-label="Music volume"></div><div class="stop"></div>
       <div class="ready"><span class="tag">PLUNGER GAME · TEST 4</span><div class="trip"></div><h2><span>ROAD TRIP</span></h2><div class="mom"><b>MOM</b> Why do you have the plunger?<br><b>DAD</b> I’m on the windshield.</div></div>
       <div class="hint"></div>
@@ -1556,8 +1556,11 @@ export class RoadTrip {
       const snd = pz.querySelector('.pzsnd') as HTMLElement, paintSnd = () => { snd.textContent = this.host.audio.muted ? 'SOUND OFF' : 'SOUND ON'; snd.classList.toggle('off', this.host.audio.muted); };
       try { if (localStorage.getItem('cw.road.mute') === '1') this.host.audio.setMuted(true); } catch { /* storage blocked */ }
       paintSnd();
+      const bz = pz.querySelector('.pzbz') as HTMLElement, buzzOn = () => { try { return localStorage.getItem('cw.road.buzz') !== '0'; } catch { return true; } }, paintBz = () => { bz.textContent = buzzOn() ? 'BUZZ ON' : 'BUZZ OFF'; bz.classList.toggle('off', !buzzOn()); };
+      if (!('vibrate' in navigator)) bz.style.display = 'none'; else paintBz();   // iPhones can't buzz from a web page: no switch there
       pz.addEventListener('click', (e) => { e.stopPropagation(); const t = e.target as HTMLElement;
         if (t.closest('.pzsnd')) { this.host.audio.unlock(); this.host.audio.setMuted(!this.host.audio.muted); try { localStorage.setItem('cw.road.mute', this.host.audio.muted ? '1' : '0'); } catch { /* blocked */ } paintSnd(); this.snd('click', () => this.host.audio.click()); }
+        else if (t.closest('.pzbz')) { try { localStorage.setItem('cw.road.buzz', buzzOn() ? '0' : '1'); } catch { /* blocked */ } paintBz(); this.host.vibrate(40); this.snd('click', () => this.host.audio.click()); }
         else if (t.closest('.pzmap')) { this.pauseOff(false); store(this.save); this.showMap(); } else if (t === pz) this.pauseOff(); });
       const side = matchMedia('(orientation:landscape) and (max-height:500px) and (pointer:coarse)'); side.addEventListener?.('change', () => { if (side.matches) this.pauseOn(true); });   // turned on its side mid-run: pause under the turn-me card
       const away = () => { if (document.hidden) { this.pauseOn(true); this.host.audio.sleep(); this.host.audio.ctx?.suspend().catch(() => 0); } };

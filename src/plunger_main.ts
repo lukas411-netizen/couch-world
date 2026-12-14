@@ -33,7 +33,7 @@ canvas.addEventListener('webglcontextrestored', () => { onRestore?.(); });
 const size = () => renderer.setSize(window.innerWidth, window.innerHeight, false);
 window.addEventListener('resize', size); size();
 const audio = new Audio();
-const vibrate = (ms: number) => { try { navigator.vibrate?.(ms); } catch { /* not supported */ } };
+const vibrate = (ms: number) => { try { if (localStorage.getItem('cw.road.buzz') !== '0') navigator.vibrate?.(ms); } catch { /* not supported */ } };   // the pause menu's BUZZ switch
 
 (async () => {
   const fonts = Promise.race([Promise.all(["900 20px 'Nunito'", "800 20px 'Nunito'", "400 20px 'Alfa Slab One'", "400 20px 'Special Elite'"].map((f) => (document as any).fonts?.load(f).catch(() => 0))), new Promise((r) => setTimeout(r, 2500))]);
