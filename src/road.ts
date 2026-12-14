@@ -316,7 +316,7 @@ const HELP: Record<string, Help> = {
   storm: { ic: 'c27', t: 'STORM SPIDER', s: 'Blue ring = her web. Move!' },
   spr: { ic: 'spr', t: 'SPRINKLER', s: 'Tap as it reaches you' },
   wiper: { ic: 'wiper', t: 'WIPER', s: 'Tap as it reaches you' },
-  swerve: { ic: 'swerve', t: 'CURVE', s: 'Press and HOLD to hang on' },
+  swerve: { ic: 'swerve', t: 'CURVE', s: 'Tap to hop off the glass. Don\'t get flung' },
   streak: { ic: 'streak', t: 'STREAK', s: 'Bug after bug, no bare glass' },
   blast: { ic: 'blast', t: 'COLOUR BLAST', s: '3 of one colour in a row pops them all' },
   fever: { ic: 'streak', t: 'FEVER', s: 'Streak of 10: double points' },
@@ -351,7 +351,7 @@ const WHY: Record<string, [string, string, string]> = {
   crack: ['c25', 'BERT CRACKED THE GLASS', 'Plunge the driller before his third go'],
   boom: ['c4', 'A BUG BLEW UP', 'Plunge the shaky ones first'],
   boss: ['red', 'LANDED ON YOU', 'Stay out of the red ring'],
-  swerve: ['swerve', 'THE CURVE THREW YOU', 'Press and HOLD when a curve comes'],
+  swerve: ['swerve', 'THE CURVE THREW YOU', 'Hop off the glass when a curve comes'],
   fall: ['flick', 'DAD FELL OFF', 'Flick onto a bug to hang on'],
 };
 const INK = '#14122a';
@@ -1957,7 +1957,7 @@ export class RoadTrip {
     if (s.phase === 'rest') {
       if (playing && LEVELS[this.lv].swerve && this.time > s.next && this.wp.phase === 'rest' && (!LEVELS[this.lv].wiper || this.wp.next - this.time > 4.2) && !this.bossOn() && this.hl.phase === 'calm') {
         s.phase = 'warn'; s.t = 0; s.dir = Math.random() < 0.5 ? -1 : 1; s.held = 0; s.slid = false;
-        this.save.taught.swerve ??= 1; this.ui.warn.innerHTML = `<span><small>PRESS AND HOLD!</small>${s.dir > 0 ? 'CURVE ⮕' : '⬅ CURVE'}</span><i class="hold"></i>`; this.ui.warn.classList.add('on', 'curve'); this.host.vibrate(40);
+        this.save.taught.swerve ??= 1; this.ui.warn.innerHTML = `<span><small>HOP OFF THE GLASS!</small>${s.dir > 0 ? 'CURVE ⮕' : '⬅ CURVE'}</span>`; this.ui.warn.classList.add('on', 'curve'); this.host.vibrate(40);
         this.snd('horn', () => { this.host.audio.tone('square', 392, 392, 0.16, 0.07); this.host.audio.tone('square', 466, 466, 0.16, 0.06); this.host.audio.tone('square', 392, 392, 0.3, 0.07, 0.24); this.host.audio.tone('square', 466, 466, 0.3, 0.06, 0.24); });   // the horn
         this.teach('swerve', this.ax, this.ay + 1.2, false);
       }
@@ -1970,7 +1970,7 @@ export class RoadTrip {
         if (br) { s.held += dt; this.grip = Math.max(0, this.grip - dt * 1.6); }
         else {   // the cup slides across the glass and peels
           this.grip += dt * 3.6 * Math.abs(g); this.ax = THREE.MathUtils.clamp(this.ax + g * 1.8 * dt, -this.gw + 0.6, this.gw - 0.6);
-          if (!s.slid && Math.abs(g) > 0.4) { s.slid = true; this.snd('letgo', () => this.host.audio.rubberSqueak(1), { vol: 0.7, rate: 1.1 }); this.pop(this.ax, this.ay + 1, 'HOLD!', 'e r'); }
+          if (!s.slid && Math.abs(g) > 0.4) { s.slid = true; this.snd('letgo', () => this.host.audio.rubberSqueak(1), { vol: 0.7, rate: 1.1 }); this.pop(this.ax, this.ay + 1, 'HOP OFF!', 'e r'); }
         }
       }
       if (this.phase === 'fall') this.vx += g * 30 * dt;
