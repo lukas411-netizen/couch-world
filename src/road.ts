@@ -18,6 +18,8 @@ import { CarFolk } from './carfolk';
 import { RoadMusic, type Track } from './roadmusic';
 import { RoadSfx } from './roadsfx';
 import { goCss, GO_HTML, GO_PRESS_MS, goIcon, goSkin, type GoIcon } from './gobtn';
+import { NAMES } from './bugnames';
+import { BUGCARD_CSS, BugCard, type CardBug } from './bugcard';
 import { HOWTO_CSS, HOWTO_HTML, LESSON_HTML, HowTo, PHOTOS, TH, pol } from './howto';
 import { BELLIES } from './bellies';
 import { GooCover } from './boomgoo';
@@ -232,7 +234,7 @@ if (SKM) for (const v of LEVELS) {
   if (SKC) { v.wiper = true; v.need = C_WAVES.reduce((a, b) => a + b, 0); v.hint = 'POP EVERY BUG<br>BEFORE THE WIPER COMES'; }
   if (SKA) v.hint = 'HIT THE MIDDLE OF THE BUG<br>DEAD CENTRE = PERFECT';
 }
-const WHO = ['Doug', 'Linda', 'Gary', 'Stan', 'Pam', 'Rick', 'Walt', 'Gord', 'Dwayne', 'Lou', 'Earl', 'Dot', 'Barry', 'Sue', 'Bev', 'Kyle', 'June', 'Clint', 'Ray', 'Vlad', 'Marlene', 'Phil', 'Dale', 'Gus', 'Trent', 'Bert', 'Rod', 'Gail', 'Norm', 'Lyle', 'Rocco', 'Wade', 'Hank', 'Rosie', 'Cliff', 'Roy', 'Skip', 'Bruce', 'Lenny', 'Amos', 'Wally'];   // Dad knows them all by name
+const WHO = CRIT.map((k) => NAMES[k]?.pet ?? '');   // Dad's pet names, from the one name table (bugnames.ts)
 // where the eyes [x, y, z, size] and the mouth [x, y, z, half width, half height] are on each sculpt, so the faces can move
 interface FaceLm { eyes: number[][]; mouth: number[] }
 const FACE: Record<string, FaceLm> = {"grub": {"eyes": [[-0.118, 0.563, 0.564, 0.093], [0.115, 0.563, 0.564, 0.093]], "mouth": [-0.001, 0.38, 0.524, 0.166, 0.05]}, "moth": {"eyes": [[-0.243, 0.347, 0.402, 0.093], [0.235, 0.347, 0.403, 0.093], [-0.004, 0.47, 0.419, 0.06]], "mouth": [-0.004, 0.138, 0.442, 0.199, 0.033]}, "fuzz": {"eyes": [[-0.127, 0.565, 0.543, 0.083], [0.116, 0.565, 0.545, 0.083]], "mouth": [0, 0.382, 0.504, 0.15, 0.05]}, "beetle": {"eyes": [[-0.152, 0.746, 0.44, 0.073], [0.147, 0.746, 0.441, 0.073]], "mouth": [-0.003, 0.447, 0.549, 0.15, 0.04]}, "bee3": {"eyes": [[-0.248, 0.282, 0.454, 0.091], [0.229, 0.282, 0.462, 0.091]], "mouth": [-0.011, 0.141, 0.522, 0.114, 0.03]}, "spider3": {"eyes": [[-0.148, 0.016, 0.785, 0.079], [0.066, 0.049, 0.785, 0.079]], "mouth": [-0.099, -0.166, 0.846, 0.148, 0.04]}, "puff": {"eyes": [[-0.009, 0.675, 0.352, 0.15]], "mouth": [-0.003, 0.399, 0.312, 0.133, 0.04]}, "spike": {"eyes": [[-0.121, 0.564, 0.611, 0.083], [0.112, 0.564, 0.611, 0.083]], "mouth": [-0.004, 0.381, 0.571, 0.15, 0.05]}, "bean": {"eyes": [[-0.229, 0.679, 0.692, 0.083], [0.223, 0.679, 0.692, 0.083]], "mouth": [-0.003, 0.479, 0.737, 0.116, 0.04]}, "frog3": {"eyes": [[-0.183, 0.458, 0.221, 0.084], [0.189, 0.458, 0.22, 0.084]], "mouth": [-0.008, 0.329, 0.381, 0.266, 0.038]}, "tick": {"eyes": [[-0.066, -0.137, 0.888, 0.056], [0.075, -0.137, 0.893, 0.056]], "mouth": [-0.002, -0.265, 0.902, 0.102, 0.026]}, "skeeter": {"eyes": [[-0.125, 0.191, 0.877, 0.11], [0.163, 0.191, 0.819, 0.11]], "mouth": [0.04, 0.032, 0.906, 0.096, 0.027]}, "firefly": {"eyes": [[-0.142, 0.318, 0.878, 0.093], [0.279, 0.311, 0.874, 0.093]], "mouth": [-0.017, 0.196, 0.945, 0.14, 0.031]}, "stink": {"eyes": [[-0.151, 0.547, 0.505, 0.083], [0.148, 0.547, 0.505, 0.083]], "mouth": [-0.018, 0.397, 0.591, 0.133, 0.04]}, "dot": {"eyes": [[-0.184, 0.563, 0.742, 0.15], [0.165, 0.563, 0.738, 0.15]], "mouth": [-0.002, 0.38, 0.703, 0.073, 0.033]}, "fly3": {"eyes": [[-0.202, 0.595, 0.684, 0.199], [0.197, 0.595, 0.685, 0.199]], "mouth": [-0.003, 0.263, 0.581, 0.116, 0.05]}, "aphid": {"eyes": [[-0.184, 0.513, 0.386, 0.1], [0.165, 0.513, 0.39, 0.1]], "mouth": [-0.018, 0.314, 0.507, 0.083, 0.027]}, "honey": {"eyes": [[-0.155, -0.002, 0.795, 0.09], [0.144, -0.002, 0.797, 0.09]], "mouth": [-0.002, -0.115, 0.833, 0.079, 0.018]}, "maggot": {"eyes": [[-0.161, 0.513, 0.725, 0.074], [0.146, 0.525, 0.723, 0.074]], "mouth": [-0.001, 0.378, 0.693, 0.098, 0.044]}, "june": {"eyes": [[-0.219, 0.647, 0.668, 0.116], [0.213, 0.647, 0.669, 0.116]], "mouth": [-0.003, 0.448, 0.704, 0.15, 0.05]}, "cricket": {"eyes": [[-0.108, 0.254, 0.648, 0.083], [0.115, 0.254, 0.645, 0.083]], "mouth": [-0.002, 0.101, 0.654, 0.066, 0.027]}, "roach": {"eyes": [[-0.126, 0.518, 0.514, 0.073], [0.132, 0.518, 0.509, 0.073]], "mouth": [0, 0.369, 0.515, 0.133, 0.033]}, "batbug": {"eyes": [[-0.106, 0.25, 0.606, 0.066], [0.101, 0.25, 0.61, 0.066]], "mouth": [0.001, 0.127, 0.629, 0.083, 0.027]}, "angler": {"eyes": [[-0.156, 0.285, 0.312, 0.034], [0.139, 0.285, 0.314, 0.034]], "mouth": [-0.001, -0.095, 0.273, 0.197, 0.113]}, "pillbug": {"eyes": [[-0.237, -0.321, 0.889, 0.082], [0.243, -0.321, 0.888, 0.082]], "mouth": [-0.003, -0.449, 0.921, 0.07, 0.019]}, "molecricket": {"eyes": [[-0.169, 0.589, 0.474, 0.06], [0.163, 0.589, 0.475, 0.06]], "mouth": [-0.003, 0.446, 0.501, 0.1, 0.033]}, "porc": {"eyes": [[-0.117, 0.173, 0.626, 0.046], [0.108, 0.173, 0.626, 0.046]], "mouth": [-0.007, 0.046, 0.644, 0.077, 0.026]}, "thorn": {"eyes": [[-0.186, 0.17, 0.649, 0.076], [0.178, 0.17, 0.651, 0.076]], "mouth": [-0.004, 0.036, 0.707, 0.136, 0.027]}, "jack": {"eyes": [[-0.128, 0.271, 0.372, 0.05], [0.123, 0.28, 0.374, 0.05]], "mouth": [0.0, 0.16, 0.42, 0.09, 0.025]}, "zap": {"eyes": [[-0.2, 0.465, 0.83, 0.08], [0.176, 0.474, 0.837, 0.08]], "mouth": [-0.007, 0.32, 0.861, 0.14, 0.035]}};
@@ -419,7 +421,7 @@ const svg = (k: string) => `<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/20
 const FRESH = /[?&]new\b/.test(location.search);
 const SAVE = FRESH ? 'cw.road.new' : 'cw.road.v1';
 if (FRESH) try { localStorage.removeItem(SAVE); } catch { /* blocked */ }
-interface PSave { clean?: number[]; escB?: number[]; best: number; plays: number; bugs: number; spare: number; spSeen?: number; beaten: number[]; tools: string[]; secrets: string[]; stars: number[]; chains: number[]; seen: number[]; chat: number; at: number; taught: Record<string, number>; sg: number[]; belly?: Record<string, number>; bellyNew?: boolean }
+interface PSave { clean?: number[]; escB?: number[]; best: number; plays: number; bugs: number; spare: number; spSeen?: number; beaten: number[]; tools: string[]; secrets: string[]; stars: number[]; chains: number[]; seen: number[]; chat: number; at: number; taught: Record<string, number>; sg: number[]; belly?: Record<string, number>; bellyNew?: boolean; named?: number[]; sq?: Record<number, number>; met?: Record<number, number> }
 function load(): PSave { let s: PSave = { best: 0, plays: 0, bugs: 0, spare: 0, beaten: [], tools: [], secrets: [], stars: [], chains: [], seen: [], chat: 0, at: 0, taught: {}, sg: [] }; try { s = { ...s, ...JSON.parse(localStorage.getItem(SAVE) || '{}') }; } catch { /* blocked */ }
   if (!s.clean) s.clean = [...s.beaten];   // saves from before the clean-sweep rule keep every stop they had opened
   s.stars.forEach((n, i) => { if (s.sg[i] === undefined && n) s.sg[i] = [0, 1, 3, 7][Math.min(3, n)]; });   // saves from before each star was remembered on its own
@@ -1220,6 +1222,7 @@ const CSS7 = `
 #rd .over .t { display:none !important; }
 ${goCss('#rd .gobig', 'absolute')}
 ${HOWTO_CSS}
+${BUGCARD_CSS}
 ${BELLY_CSS}
 #rd.go-up .hint { bottom:calc(min(44vw,184px) + 30px + env(safe-area-inset-bottom)); }
 /* with GO up, the stop's new things sit in one row of picture tiles over it (fewer words, Dad stays in view) */
@@ -1425,7 +1428,9 @@ export class RoadTrip {
       <div class="say"></div><div class="warn"></div><div class="fx"></div><div class="map"></div><div class="car"></div><div class="chain"></div><div class="tut"><i></i></div><div class="vig"></div><div class="fevg"></div><div class="zapg"></div><div class="zapb"><b>ZAPPER</b><u><i></i></u></div><div class="pops"></div><div class="tips"></div><div class="toast"></div><div class="guide"></div><button class="zpb" aria-label="Zapper"><span><svg viewBox="0 0 48 48"><path d="M28 2 L9 27 L22 27 L17 46 L39 18 L26 18 Z" fill="#e8fbff" stroke="#102a4a" stroke-width="3.5" stroke-linejoin="round"/></svg></span><b>ZAP</b></button><button class="pw" aria-label="Power plunge"><span>${svg('power')}</span><b>POWER</b></button>${LESSON_HTML}${HOWTO_HTML}<button class="gobig" aria-label="Go">${GO_HTML}</button>`;
     el.prepend(this.darkCv); document.documentElement.appendChild(el); this.el = el; if (BOOM) this.goo = new GooCover(el, el.querySelector('.quit')); if (SKM) el.classList.add('sk', 'sk' + SKM);
     for (const k of ['flash', 'quit', 'score', 'goal', 'stop', 'ready', 'hint', 'over', 'say', 'car', 'chain', 'hud', 'map', 'warn', 'fx', 'tut', 'pops', 'tips', 'vig', 'toast', 'guide', 'pw', 'cele', 'wedge', 'pts', 'pwo', 'mus', 'mvol', 'gobig', 'lsn']) this.ui[k] = el.querySelector('.' + k) as HTMLElement;
-    this.howto = new HowTo(el, { click: () => this.snd('click', () => this.host.audio.click()), closed: () => { this.save.taught.howto = 1; store(this.save); }, pages: () => this.manual() });
+    this.howto = new HowTo(el, { click: () => this.snd('click', () => this.host.audio.click()), closed: () => { this.save.taught.howto = 1; store(this.save); }, pages: () => this.manual(), bug: (ci) => this.bugCard.show(ci, this.bugList), unbug: () => this.bugCard.hide() });
+    this.bugCard = new BugCard(el, { bug: (ci) => this.cardBug(ci), info: (ci) => ({ key: CRIT[ci], name: WHO[ci] ?? '', epic: NAMES[CRIT[ci]]?.epic ?? '', sq: this.save.sq?.[ci] ?? 0, met: this.save.met?.[ci] !== undefined ? LEVELS[this.save.met[ci]]?.name : undefined }),
+      poke: (ci) => this.cardPoke(ci), click: () => this.snd('click', () => this.host.audio.click()), glow: (on) => this.host.audio.tone('sine', on ? 300 : 700, on ? 900 : 250, 0.18, 0.25), toneMapping: this.host.renderer.toneMapping });
     this.ui.zap = el.querySelector('.zapb') as HTMLElement; this.ui.zpb = el.querySelector('.zpb') as HTMLElement;
     this.ui.zpb.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.host.audio.unlock(); this.sx.init(); this.mu.init(); this.zapFire(); });
     this.ui.quit.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -1534,7 +1539,7 @@ export class RoadTrip {
   /** THE LESSON (Luke 2026-12-13, kids of 5 and 7 didn't know how to move): the first time ever on the Driveway, GO doesn't
    *  start the game yet. Everything holds still, the bug gets a ring, and a real hand flicks from the lower middle toward it,
    *  over and over, until the player flicks too. Any flick then goes for the bug. Off the play screen: nothing is running */
-  private lesson = false; private howto!: HowTo;
+  private lesson = false; private howto!: HowTo; private bugCard!: BugCard; private bugList: number[] = [];
   /** THE OWNER'S MANUAL (Luke 2026-12-13: "a more in depth manual. The first page deals with just the thumb flick... the second
    *  what you are supposed to be doing... character page shows all characters you have discovered and empty slots... glow
    *  bellies... get it all in there and organized"). Every word and picture comes from the same HELP table as the cards */
@@ -1557,9 +1562,9 @@ export class RoadTrip {
     LEVELS.forEach((v) => { (v.crit ?? []).forEach(add); add(v.boss?.ci); if (v.puff) add(PUFF); });
     [HOT, PORC_CI, JACK_CI, ZAP_CI, STORM_CI].forEach(add);
     const seen = (c: number) => this.save.seen.includes(c) || (c === 2 && this.save.beaten.includes(0));
-    const got = all.filter(seen).length;
-    const p5 = `<h4>BUGS <small>${got} of ${all.length} found</small></h4><div class="grid">${all.map((c) => { const u = this.icons['c' + c]; return `<div class="bg${seen(c) ? '' : ' no'}"><i data-ic="c${c}"${u ? ` style="background-image:url(${u})"` : ''}></i><span>${seen(c) ? WHO[c] ?? '' : '?'}</span></div>`; }).join('')}</div>`
-      + note('Dad knows them all by name.');
+    const got = all.filter(seen).length; this.bugList = all.filter(seen);
+    const p5 = `<h4>BUGS <small>${got} of ${all.length} found</small></h4><div class="grid">${all.map((c) => { const u = this.icons['c' + c]; return `<div class="bg${seen(c) ? '' : ' no'}"${seen(c) ? ` data-bug="${c}"` : ''}><i data-ic="c${c}"${u ? ` style="background-image:url(${u})"` : ''}></i><span>${seen(c) ? WHO[c] ?? '' : '?'}</span></div>`; }).join('')}</div>`
+      + note(got ? 'Tap one for a closer look.' : 'Dad knows them all by name.');
     // 6 the goo bellies
     const bl = this.save.belly ?? {}, bn = BELLIES.filter((b) => (bl[b.key] || 0) > 0).length;
     const p6 = `<h4>GOO BELLIES <small>${bn} of ${BELLIES.length}</small></h4><div class="shelf">${BELLIES.map((b) => { const h = (bl[b.key] || 0) > 0; return `<div class="${h ? '' : 'no'}">${bellySprite(b.key, 74, h ? '' : 'sil')}<b>${h ? b.name : '???'}</b><small>${h ? b.about : b.hint}</small></div>`; }).join('')}</div>`
@@ -1854,7 +1859,7 @@ export class RoadTrip {
           const u = k.born / k.fly, e = u * u * u; if (k.sh) { k.sh.scale.setScalar(0.35 + 0.65 * u); (k.sh.material as THREE.MeshBasicMaterial).opacity = 0.25 + 0.6 * u; } k.m.position.set(k.x * e, 0.4 + (k.y - 0.4) * e, -46 + (GZ - 0.02 + 46) * e); k.m.scale.setScalar(1); if (k.body) this.bodyStep(k, dt, true); continue;
         } else {
           if (k.sh) { this.layer.remove(k.sh); k.sh = undefined; }
-          if (k.fly && k.born - dt < k.fly) { this.splat(k); if (k.boss && !k.body) this.bossSlam(k); if (!k.boss) this.bugHit(k); { const key = k.swell !== undefined ? 'puff' : k.sp ? k.sp : k.gold ? 'gold' : ''; if (key && !this.teach(key, k.x, k.y) && (this.save.taught[key] || 0) < 2) this.pend = { key, k }; } if (k.nw !== undefined) { if (this.tipT < performance.now()) this.pop(k.x, k.y + 1.1, 'NEW BUG!', 'g'); k.nw = undefined; } if (k.gold) for (const o of this.bodies()) if (o !== k && Math.hypot(o.x - k.x, o.y - k.y) < 3.5) this.feel(o, 'ooh', 1.6, k.x, k.y); }
+          if (k.fly && k.born - dt < k.fly) { this.splat(k); if (k.boss && !k.body) this.bossSlam(k); if (!k.boss) this.bugHit(k); this.nameBug(k); { const key = k.swell !== undefined ? 'puff' : k.sp ? k.sp : k.gold ? 'gold' : ''; if (key && !this.teach(key, k.x, k.y) && (this.save.taught[key] || 0) < 2) this.pend = { key, k }; } if (k.nw !== undefined) { if (this.tipT < performance.now()) this.pop(k.x, k.y + 1.1, 'NEW BUG!', 'g'); k.nw = undefined; } if (k.gold) for (const o of this.bodies()) if (o !== k && Math.hypot(o.x - k.x, o.y - k.y) < 3.5) this.feel(o, 'ooh', 1.6, k.x, k.y); }
           if (k.gold && this.phase !== 'ready') { k.tm = (k.tm ?? 5) - dt; if (k.halo) { k.halo.scale.setScalar(1 + 0.18 * Math.sin(k.born * 9)); k.halo.rotation.z += dt * 1.5; } if (Math.floor(k.born * 5) !== Math.floor((k.born - dt) * 5)) this.twinkle(k.x + (Math.random() - 0.5) * 1.6, k.y + (Math.random() - 0.5) * 1.6); if (k.tm <= 0) { k.pop = 0; this.pop(k.x, k.y, 'GONE', ''); this.snd('fever_off', () => this.host.audio.tone('sine', 900, 300, 0.25, 0.2), { rate: 1.3 }); } }
           const u = Math.min(1, (k.born - (k.fly || 0)) / 0.16); k.m.position.x = k.x; k.m.position.z = GZ - 0.02; k.m.scale.setScalar(1 + 0.7 * (1 - u) * Math.cos(u * 4));
           if (k.body) { k.m.scale.setScalar(1); this.bodyStep(k, dt, false); }
@@ -2086,6 +2091,32 @@ export class RoadTrip {
       if (!r) continue; if ((r as THREE.Scene).isScene && (r as THREE.Scene).environment === old) (r as THREE.Scene).environment = n;
       r.traverse((o) => { const ms = (o as THREE.Mesh).material; if (!ms) return; for (const m of Array.isArray(ms) ? ms : [ms]) { const mm = m as THREE.MeshStandardMaterial; if (mm.envMap && mm.envMap === old) { mm.envMap = n; mm.needsUpdate = true; } } });
     }
+  }
+  /** the manual's bug close-up: his own live copy (same body, skin, eyes and goo as on the glass), off the glass */
+  private cardBug(ci: number): CardBug | null {
+    const c = this.crit[ci]; if (!c?.calm) return null;
+    const k = { m: new THREE.Mesh(), x: 0, y: 0, w: 1, h: 1, v: 0, counted: true, kind: 'small', born: 0, ci, col: GOO[ci] ?? GOO[0] } as unknown as Thing;
+    if (!this.giveBody(k, c, 1, false) || !k.body) return null;
+    k.m.traverse((o) => { const me = o as THREE.Mesh; if (me !== k.m && me.isMesh) { me.geometry.dispose(); (me.material as THREE.Material).dispose(); } });   // its shadows on the glass: no glass here
+    k.m.remove(k.body); const hit = k.body.getObjectByName('hit'); if (hit && (k.eyes || c.calm.userData.bob)) k.body.remove(hit);   // real eyes keep their own face
+    const mats: THREE.Material[] = []; k.body.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh && !me.userData.eye) for (const m of Array.isArray(me.material) ? me.material : [me.material]) if (!mats.includes(m) && m !== this.goldM) mats.push(m); });
+    const id = k.id ?? ID0; return { body: k.body, face: k.face, eyes: k.eyes, glow: id.glow, beat: id.beat, col: k.col!, mats };
+  }
+  /** the first time Dad meets a kind he names it, out loud (Luke 2026-12-13, names option C): one line, never two close together.
+   *  Kept apart from save.seen so a kind seen before names had a name still gets its line the next time one lands */
+  private nameT = 0;
+  private nameBug(k: Thing) {
+    if (k.ci === undefined || k.gold || k.sp || k.boss !== undefined || this.lesson || this.time < this.nameT) return;
+    const n = NAMES[CRIT[k.ci]], nd = (this.save.named ??= []); if (!n || nd.includes(k.ci)) return;
+    nd.push(k.ci); store(this.save); this.nameT = this.time + 7;
+    setTimeout(() => { if (this.active && !this.result) this.say(n.meet, 2.8); }, 500);
+  }
+  /** poked in the manual: he says so in his own landing sound */
+  private cardPoke(ci: number) {
+    this.host.audio.unlock(); this.sx.init();
+    const id = ID[CRIT[ci]] ?? ID0, nm = id.land === 'face' ? 'bug_splat' : 'bug_' + id.land, rate = Math.pow(id.pitch, 0.4);
+    if (this.sx.has(nm)) this.sx.play(nm, { rate }); else if (this.sx.has('bug_tap')) this.sx.play('bug_tap', { rate }); else this.host.audio.smoosh();
+    this.host.vibrate(25);
   }
   /** a bug leaves the glass: what was made just for it goes back to the phone (its shadows and its own copy of the skin;
    *  the shape and the picture are shared with every bug of its kind and stay) */
@@ -3003,7 +3034,8 @@ export class RoadTrip {
     if (o.boss !== undefined) { if (this.live(o)) { if (!pw) this.popN++; this.bossHit(o); } return; }   // the puffer next to the boss counts as a hit on him
     if (!this.live(o)) return;
     const v = LEVELS[this.lv], bossOn = !!v.boss && this.sy.bossPh !== 'none';
-    o.pop = 0; this.score++; if (cb) { /* the colour blast pays its own way */ } else if (pw) this.pwN++; else { this.popN++; this.pwAdd(); } this.addBugCoin(o.x, o.y, o.gold ? 5 : 1); if (!bossOn) this.got++;
+    o.pop = 0; this.score++; if (o.ci !== undefined && !o.sp && o.kind === 'small') { const q = (this.save.sq ??= {}); q[o.ci] = (q[o.ci] ?? 0) + 1; }   // how many of each kind Dad has squished (the bug close-up in the manual)
+    if (cb) { /* the colour blast pays its own way */ } else if (pw) this.pwN++; else { this.popN++; this.pwAdd(); } this.addBugCoin(o.x, o.y, o.gold ? 5 : 1); if (!bossOn) this.got++;
     { const add = PTS * this.mult() * (o.gold ? 5 : 1); this.gain(add); if (pw || cb) this.pop(o.x, o.y + 0.5, '+' + add, `pt t${tier(this.chain)}`); }
     if (o.sp) this.got += 2;
     if (o.mad) this.got++;
@@ -3086,7 +3118,7 @@ export class RoadTrip {
         if (ci === PORC_CI && !o.gold && o.sc === undefined) k.qf = PORC_T;
         if (this.mv() && !(this.lv === 0 && !MOVE && this.got < 3) && !o.gold && o.sc === undefined && ci !== PUFF && ci !== PORC_CI) { k.gait = ci === JACK_CI ? 'jack' : this.gaitPick(); k.hd = Math.random() * 6.283; k.gT = 0.6 + Math.random(); k.gPh = 0; k.spT = 3 + Math.random() * 5; if (k.gait === 'jack') { k.jk = { ph: 'walk', t: 0.2, tick: 0 }; k.jhp = JACK_HP; } }
         if (!this.giveBody(k, this.crit[ci], o.sc ?? 1, o.gold)) { k.gold = o.gold; if (o.gold) (k.m.material as THREE.MeshBasicMaterial).color.set(0xffd23c); }   // its model isn't in yet: the picture stands in until it is (bodyLate)
-        if (!quiet && !o.gold && o.sc === undefined && !this.save.seen.includes(ci)) { this.save.seen.push(ci); store(this.save); k.nw = ci; }   // first time this kind has ever shown up
+        if (!quiet && !o.gold && o.sc === undefined && !this.save.seen.includes(ci)) { this.save.seen.push(ci); (this.save.met ??= {})[ci] = this.lv; store(this.save); k.nw = ci; }   // first time this kind has ever shown up
       }
       else if (sp) { k.col = SPGOO[sp]; if (this.sp3[sp]) this.giveBody(k, this.sp3[sp], sp === 'frog' ? 1.0 : 1.05); }
       return k;
