@@ -10,6 +10,31 @@ const DIR = 'plunge/world/';
 export const TILE = 64;     // the street art repeats every 64 along the road
 export const LOOP = 320;    // the things beside the road come round again every 5 tiles
 
+// THE WORLD'S FINISH (Luke 2026-12-13: "i like the clay but i also like the shiny toy town ... i'd like to try both"): ?world=clay = a matte clay
+// playset (soft, pale, no fine detail, so the glossy bugs stay the shiniest thing), ?world=toy = a shiny plastic toy town (bright, clean, glossy).
+// Same street and the same models: their paint is drawn tiny (which melts the detail away), re-coloured in the shader, and the finish changed.
+export const WSTYLE = ((v) => (v === 'clay' || v === 'toy' ? v : ''))((new URLSearchParams(location.search).get('world') || '').toLowerCase()) as '' | 'clay' | 'toy';
+const WS = { '': null, clay: { px: 28, street: 384, rough: 1, sat: 0.85, gain: 0.95, lift: 0.07, veil: 0.5 }, toy: { px: 36, street: 512, rough: 0.16, sat: 1.7, gain: 1.15, lift: 0.0, veil: 0.45 } }[WSTYLE];
+// the stops whose street and sky have been repainted in the finish (public/plunge/world/street<w>-<finish>.jpg, sky<w>-<finish>.jpg, art/pipeline/world/restyle.py):
+// their grass colour, haze and light. The other stops only get the re-coloured paint
+const WS_ART: Record<string, Record<number, { grass: number; fog: number; veil: number; bgc: number; key: [number, number]; hemi: [number, number, number] }>> = {
+  clay: { 0: { grass: 0xa6d09e, fog: 0xc4d4d4, veil: 0xe6f0f4, bgc: 0xa3bcc1, key: [0xfff2e0, 1.7], hemi: [0xe8f2ff, 0xa8b89a, 1.25] } },
+  toy: { 0: { grass: 0x68ce60, fog: 0xa8dcf4, veil: 0xe4f4ff, bgc: 0x61b8eb, key: [0xffffff, 2.6], hemi: [0xd8ecff, 0x8ac27a, 1.1] } },
+};
+const flatTex = (c: number) => { const t = canvas(4, 4, (g) => { g.fillStyle = '#' + c.toString(16).padStart(6, '0'); g.fillRect(0, 0, 4, 4); }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+const melted = new WeakSet<THREE.Texture>();
+/** re-colour a material's paint: less or more colour, brighter or darker, lifted toward white (pastel) */
+function finish(mat: THREE.Material, px: number, k = 1) {
+  if (!WS) return; const m = mat as THREE.MeshStandardMaterial;
+  if (m.map && !melted.has(m.map)) {   // its paint drawn tiny: the planks, bricks and leaves melt into soft patches of colour
+    const t = m.map, im = t.image as { width: number; height: number }, k = Math.min(1, px / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+    const g = c.getContext('2d'); if (g) { try { g.drawImage(t.image as CanvasImageSource, 0, 0, c.width, c.height); t.image = c; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true; melted.add(t); } catch { /* keep the paint as it is */ } }
+  }
+  if (m.isMeshStandardMaterial) m.roughness = WS.rough;
+  const sat = (1 + (WS.sat - 1) * k).toFixed(3), gain = (1 + (WS.gain - 1) * k).toFixed(3), lift = (WS.lift * k).toFixed(3);
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n{ float wl = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = clamp(mix(vec3(wl), diffuseColor.rgb, ${sat}) * ${gain} + ${lift}, 0.0, 1.0); }`); };
+  m.customProgramCacheKey = () => 'ws' + WSTYLE + sat + gain + lift; m.needsUpdate = true;
+}
 export interface Street {
   group: THREE.Group;                                          // the street and everything on it (lives in the world group)
   step(odo: number, t: number): void;                          // put everything where it stands, `odo` down the road
@@ -40,6 +65,7 @@ async function model(name: string, size: number, by: 'h' | 'w' = 'h', lit = 0, t
   const b = geo.boundingBox!, c = b.getCenter(new THREE.Vector3()), d = b.getSize(new THREE.Vector3()), s = size / (by === 'h' ? d.y : Math.max(d.x, d.z));
   geo.translate(-c.x, -b.min.y, -c.z); geo.scale(s, s, s);
   const mat = (m.material as THREE.MeshStandardMaterial).clone(); mat.metalness = 0; mat.roughness = 0.82;
+  if (WS) finish(mat, WS.px);
   if (lit) { mat.emissive = new THREE.Color(0xffffff); mat.emissiveMap = mat.map; mat.emissiveIntensity = lit; }
   return { geo, mat, d: d.multiplyScalar(s) };
 }
@@ -135,24 +161,27 @@ const dotTex = () => canvas(32, 32, (g) => { const r = g.createRadialGradient(16
 
 export async function loadStreet(renderer: THREE.WebGLRenderer, GY: number, w: number): Promise<Street> {
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const [streetT, groundT, skyT] = await Promise.all([tex(`street${w}.jpg`, aniso), tex(w ? `ground${w}.jpg` : 'grass0.jpg', aniso), tex(`sky${w}.jpg`, 1)]);
+  const own = WS ? WS_ART[WSTYLE][w] : undefined, sfx = own ? '-' + WSTYLE : '';
+  const [streetT, groundT, skyT] = await Promise.all([tex(`street${w}${sfx}.jpg`, aniso), own ? flatTex(own.grass) : tex(w ? `ground${w}.jpg` : 'grass0.jpg', aniso), tex(`sky${w}${sfx}.jpg`, 1)]);
   skyT.wrapS = skyT.wrapT = THREE.ClampToEdgeWrapping;
   const lot = new Lot(GY), group = lot.group;
   // the street itself: 64 wide (x from -38 to 26), the same art over and over down the road. Shadows of what always stands
   // in the same place are in the paint
   streetT.repeat.set(1, 700 / TILE);
-  const street = new THREE.Mesh(new THREE.PlaneGeometry(64, 700), new THREE.MeshStandardMaterial({ map: streetT, roughness: 0.92 })); street.rotation.x = -Math.PI / 2; street.position.set(-6, GY + 0.03, -352); group.add(street);
+  const street = new THREE.Mesh(new THREE.PlaneGeometry(64, 700), new THREE.MeshStandardMaterial({ map: streetT, roughness: own ? (WSTYLE === 'toy' ? 0.3 : 1) : 0.92 })); if (WS && !own) finish(street.material, WS.street); street.rotation.x = -Math.PI / 2; street.position.set(-6, GY + 0.03, -352); group.add(street);
   const arrive = await [driveway, town, farm, storm][w](lot);
   lot.done(); lot.step(0, 0);
   // the sky: one painting, far away, never fogged. road.ts sizes it to the screen
   const skyM = new THREE.MeshBasicMaterial({ map: skyT, fog: false, toneMapped: false, depthWrite: false });
-  const sky = new THREE.Mesh(new THREE.PlaneGeometry(1376 / 768, 1), skyM); sky.renderOrder = -10;
+  const sky = new THREE.Mesh(new THREE.PlaneGeometry(1376 / 768, 1), skyM); sky.renderOrder = -10; if (WS && !own) finish(skyM, 1376, 0.6);
   const look: Pick<Street, 'fog' | 'bgc' | 'key' | 'hemi' | 'gu' | 'veil'> = [
     { fog: [0x86b2c0, 46, 270], veil: [0xd6eaf0, 0.34], bgc: 0x2f7fd0, key: [0xffe9c4, 2.3, -9, 8, 5], hemi: [0xcfe4ff, 0x86955a, 1.05], gu: 4 },          // morning, the sun on the left
     { fog: [0xe98a52, 44, 265], veil: [0xffc49a, 0.3], bgc: 0x292961, key: [0xff9a58, 1.7, 9, 3.4, -3], hemi: [0xb9a0e0, 0x8a5a4a, 0.85], gu: 4 },        // sunset, the sun low ahead on the right
     { fog: [0xd4e6ee, 60, 340], veil: [0xeaf4f6, 0.3], bgc: 0x005ba7, key: [0xfff6e2, 2.1, -2, 10, 3], hemi: [0xd8ecff, 0xb09a50, 1.0], gu: 8 },        // noon
     { fog: [0x5f7566, 40, 200], veil: [0x93a79c, 0.26], bgc: 0x2a3a44, key: [0xb8d0c8, 0.9, -3, 8, 6], hemi: [0x9ab4b4, 0x2c3a30, 1.0], gu: 8 },           // the storm
   ][w] as Pick<Street, 'fog' | 'bgc' | 'key' | 'hemi' | 'gu' | 'veil'>;
+  if (WS) look.veil = [look.veil[0], look.veil[1] * WS.veil];
+  if (own) { look.fog = [own.fog, look.fog[1], look.fog[2]]; look.veil = [own.veil, look.veil[1]]; look.bgc = own.bgc; look.key = [own.key[0], own.key[1], look.key[2], look.key[3], look.key[4]]; look.hemi = own.hemi; }
   const maps = new Set<THREE.Texture>([streetT, groundT, skyT]); for (const src of lot.puts.keys()) { const mp = (src.mat as THREE.MeshStandardMaterial).map; if (mp) maps.add(mp); }
   return { group, step: (odo, t) => lot.step(odo, t), streetT, groundT, sky, ...look, arrival: arrive, flash: (k) => { skyM.color.setScalar(1 + k * 1.6); }, sleep: () => { for (const t of maps) t.dispose(); } };
 }

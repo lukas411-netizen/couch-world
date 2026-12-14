@@ -143,20 +143,23 @@ export class Fx {
     this.spawn({ x, y, cell: C.GLOW, add: true, col: col, life: 0.4, s0: 1.8 * big, s1: 3.6 * big, a0: 0.35 });
     this.spawn({ x, y, cell: C.RING, col: this.lite(col, 0.55), life: 0.38, s0: 0.8 * big, s1: 4.4 * big, a0: 0.85 });
     this.spawn({ x, y, cell: C.RING, col: 0xffffff, life: 0.26, s0: 0.6 * big, s1: 3.0 * big, a0: 0.6, add: true });
-    const n = Math.round(22 * big);
-    for (let i = 0; i < n; i++) {
-      const a = Math.random() * 6.283, v = 4 + Math.random() * 9 * big, r = 0.07 + Math.random() * 0.13, stick = i % 3 === 0;
-      this.spawn({ x: x + Math.cos(a) * 0.25, y: y + Math.sin(a) * 0.25, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 2, g: 16, drag: 2.2, life: stick ? 9 : 0.5 + Math.random() * 0.35, land: stick ? 0.1 + Math.random() * 0.18 : -1, s0: r * 1.3, s1: stick ? r * 1.3 : r * 0.6, st: 0.07, cell: C.DROP, col: i % 6 === 5 ? L : col, col2: i % 6 === 5 ? L : D });
-    }
+    this.spray(x, y, col, L, big);
     for (let i = 0; i < 5; i++) { const a = Math.random() * 6.283, v = 1 + Math.random() * 2; this.spawn({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 2, cell: C.MIST, col: L, life: 0.6 + Math.random() * 0.3, s0: 0.9, s1: 2.4 * big, a0: 0.45, fadeIn: 0.05 }); }
     for (let i = 0; i < 6; i++) { const a = Math.random() * 6.283, v = 3 + Math.random() * 4; this.spawn({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 1, g: 4, drag: 3, cell: C.SPARK, add: true, col: 0xffffff, col2: L, life: 0.35 + Math.random() * 0.25, s0: 0.45, s1: 0.1, vr: 6 }); }
+  }
+  /** a fine spray of its goo that is gone in half a second: no beads left hanging in the air (Luke's pick C, 2026-12-14) */
+  spray(x: number, y: number, col: number, lite = col, big = 1) {
+    const n = Math.round(46 * big);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.283, v = 5 + Math.random() * 10 * big, r = 0.03 + Math.random() * 0.05;
+      this.spawn({ x: x + Math.cos(a) * 0.3, y: y + Math.sin(a) * 0.3, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 1, g: 7, drag: 4, life: 0.32 + Math.random() * 0.3, s0: r, s1: r * 0.5, st: 0.03, cell: C.DROP, col: i % 5 === 4 ? lite : col, a0: 0.9 });
+    }
   }
   /** something hits the glass: a soft thump of dust and a few drops */
   thump(x: number, y: number, col: number, big = 1) {
     this.spawn({ x, y, cell: C.RING, col: 0xffffff, life: 0.3, s0: 0.5 * big, s1: 2.4 * big, a0: 0.55 });
     for (let i = 0; i < 4; i++) { const a = Math.random() * 6.283, v = 0.5 + Math.random(); this.spawn({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 3, cell: C.MIST, col: 0xffffff, life: 0.45, s0: 0.6 * big, s1: 1.6 * big, a0: 0.35 }); }
-    const n = Math.round(6 * big);
-    for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = 2 + Math.random() * 4, r = 0.05 + Math.random() * 0.07; this.spawn({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 1.5, g: 14, drag: 2.5, life: 9, land: 0.08 + Math.random() * 0.12, s0: r, cell: C.DROP, col }); }
+    this.spray(x, y, col, col, 0.25 * big);
   }
   /** hail lands: chunks of ice bounce off, a puff of white powder, a glint */
   ice(x: number, y: number, r: number) {

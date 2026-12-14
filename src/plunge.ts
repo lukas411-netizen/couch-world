@@ -113,8 +113,54 @@ export function makeCup() {
 
 // Dad's poses (bone -> local euler, as in flap.ts / honeydo.ts)
 export type Ov = Record<string, [number, number, number]>;
+/** the toy plunger (Luke 2026-12-13: Dad, the plunger and the world must fit the bugs): a glossy rubber bell with a fat lip and
+ *  ridges inside, mouth along +z at the group's origin like makeCup. bend(s) sags the bell under Dad's weight (0 = straight on,
+ *  1 = neck hanging down) while the lip stays flat on the glass; back(out) = where the handle goes in, in the cup's own space. */
+export function makeCup2() {
+  const g = new THREE.Group(), V2 = (r: number, y: number) => new THREE.Vector2(r, y);
+  const outP = [V2(0.5, 0.0), V2(0.585, 0.0), V2(0.63, 0.035), V2(0.635, 0.075), V2(0.6, 0.115), V2(0.545, 0.14), V2(0.525, 0.2), V2(0.5, 0.29), V2(0.45, 0.38), V2(0.36, 0.46), V2(0.25, 0.515), V2(0.19, 0.54), V2(0.185, 0.6), V2(0.2, 0.63), V2(0.2, 0.71), V2(0.17, 0.74), V2(0, 0.74)];
+  const inP = [V2(0.5, 0.0), V2(0.47, 0.05), V2(0.455, 0.11), V2(0.4, 0.125), V2(0.375, 0.15), V2(0.365, 0.2), V2(0.31, 0.215), V2(0.285, 0.24), V2(0.275, 0.29), V2(0.21, 0.31), V2(0.17, 0.35), V2(0.1, 0.39), V2(0, 0.4)];
+  const red = new THREE.MeshStandardMaterial({ color: 0xe63a2e, roughness: 0.2, metalness: 0 }), dark = new THREE.MeshStandardMaterial({ color: 0xb9261f, roughness: 0.26, metalness: 0, side: THREE.DoubleSide });
+  const parts: { geo: THREE.BufferGeometry; p0: Float32Array; n0: Float32Array }[] = [];
+  for (const [pts, m] of [[outP, red], [inP, dark]] as const) {
+    const geo = new THREE.LatheGeometry(pts as THREE.Vector2[], 36); geo.rotateX(-Math.PI / 2);   // depth runs down -z
+    parts.push({ geo, p0: (geo.attributes.position.array as Float32Array).slice(), n0: (geo.attributes.normal.array as Float32Array).slice() });
+    const mesh = new THREE.Mesh(geo, m); mesh.frustumCulled = false; g.add(mesh);
+  }
+  // the bend: the bell's spine curls down as it goes back. A table of where the spine is and how far it has turned, by depth
+  const N = 24, D = 0.74, MAXA = 1.0, sy = new Float32Array(N + 1), sz = new Float32Array(N + 1), sa = new Float32Array(N + 1);
+  let cur = -1;
+  const table = (s: number) => { sy[0] = sz[0] = sa[0] = 0; for (let i = 1; i <= N; i++) { const u = i / N, w = THREE.MathUtils.smoothstep(u, 0.08, 0.8), a = s * MAXA * w, h = D / N; sa[i] = a; sy[i] = sy[i - 1] - Math.sin((a + sa[i - 1]) / 2) * h; sz[i] = sz[i - 1] - Math.cos((a + sa[i - 1]) / 2) * h; } };
+  const at = (d: number) => { const f = THREE.MathUtils.clamp(d / D, 0, 1) * N, i = Math.min(N - 1, Math.floor(f)), k = f - i; return [sy[i] + (sy[i + 1] - sy[i]) * k, sz[i] + (sz[i + 1] - sz[i]) * k, sa[i] + (sa[i + 1] - sa[i]) * k]; };
+  const bend = (s: number) => {
+    s = Math.round(THREE.MathUtils.clamp(s, -0.3, 1.3) * 60) / 60; if (s === cur) return; cur = s; table(s);
+    for (const { geo, p0, n0 } of parts) {
+      const P = geo.attributes.position.array as Float32Array, Nn = geo.attributes.normal.array as Float32Array;
+      for (let i = 0; i < P.length; i += 3) {
+        const [cy, cz, a] = at(-p0[i + 2]), c = Math.cos(a), sn = Math.sin(a), y = p0[i + 1];
+        P[i] = p0[i]; P[i + 1] = cy + y * c; P[i + 2] = cz - y * sn;      // the ring at this depth, turned with the spine
+        const ny = n0[i + 1], nz = n0[i + 2]; Nn[i] = n0[i]; Nn[i + 1] = ny * c + nz * sn; Nn[i + 2] = -ny * sn + nz * c;
+      }
+      geo.attributes.position.needsUpdate = true; geo.attributes.normal.needsUpdate = true;
+    }
+  };
+  bend(0);
+  g.userData.bend = bend;
+  g.userData.back = (out: THREE.Vector3) => { const [cy, cz] = at(0.66); return out.set(0, cy, cz); };
+  g.userData.dir = (out: THREE.Vector3) => { const a = at(0.7)[2]; return out.set(0, -Math.sin(a), -Math.cos(a)); };   // which way the neck points
+  return g;
+}
+/** its handle: a chunky toy-wood stick with a knob, 1 long along +y from the origin (the knob end); stretch the stick, not the knob */
+export function makeHandle2() {
+  const g = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: 0xe9b165, roughness: 0.32, metalness: 0 });
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.078, 1, 14), wood); rod.position.y = 0.5; rod.name = 'rod';
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.105, 14, 10), wood); knob.scale.y = 0.8; knob.name = 'knob';
+  g.add(rod, knob); return g;
+}
 // hanging off the handle, both hands up on it, legs loose
-export const HANG: Ov = { UpperArm_L: [0.3, 0, 3.0], UpperArm_R: [0.3, 0, -3.0], LowerArm_L: [0, 0, 0.12], LowerArm_R: [0, 0, -0.12], Head: [-0.25, 0, 0], Spine: [0.05, 0, 0], UpperLeg_L: [-0.15, 0, 0.08], UpperLeg_R: [-0.05, 0, -0.08], LowerLeg_L: [0.35, 0, 0], LowerLeg_R: [0.2, 0, 0], Foot_L: [0.3, 0, 0], Foot_R: [0.3, 0, 0] };
+/** ?dad=bob: the bobblehead toy Dad (public/plunge/dadbob.glb). His arms arch out round his big head to the handle */
+export const DADBOB = /[?&]dad=bob\b/.test(location.search);
+export const HANG: Ov = { ...(DADBOB ? { UpperArm_L: [0.12, 0, 2.55], UpperArm_R: [0.12, 0, -2.55], LowerArm_L: [0, 0, 1.0], LowerArm_R: [0, 0, -1.0], Head: [-0.1, 0, 0] } : { UpperArm_L: [0.3, 0, 3.0], UpperArm_R: [0.3, 0, -3.0], LowerArm_L: [0, 0, 0.12], LowerArm_R: [0, 0, -0.12], Head: [-0.25, 0, 0] }) as Ov, Spine: [0.05, 0, 0], UpperLeg_L: [-0.15, 0, 0.08], UpperLeg_R: [-0.05, 0, -0.08], LowerLeg_L: [0.35, 0, 0], LowerLeg_R: [0.2, 0, 0], Foot_L: [0.3, 0, 0], Foot_R: [0.3, 0, 0] };
 // the slam: knees up, chin tucked
 export const SLAM: Ov = { ...HANG, UpperLeg_L: [-1.0, 0, 0.2], UpperLeg_R: [-0.9, 0, -0.2], LowerLeg_L: [1.4, 0, 0], LowerLeg_R: [1.3, 0, 0], Head: [0.05, 0, 0] };
 // the shove off the glass: arms straight out at it, legs trailing

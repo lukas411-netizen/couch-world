@@ -38,3 +38,5 @@ art/pipeline/world/src/*.png
 !art/pipeline/world/src/sky3.png
 art/pipeline/world/meshy/*.json
 art/pipeline/world/meshy/*.task
+art/pipeline/minis/meshy/dadbob*.glb
+art/pipeline/dadbob/*.glb
