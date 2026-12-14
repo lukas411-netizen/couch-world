@@ -2003,7 +2003,7 @@ export class RoadTrip {
           if (u >= 1) { this.bye(k); if (k.tongue) this.layer.remove(k.tongue); if (k.tag) k.tag.remove(); this.things.splice(i, 1); continue; }
         } else if (k.fly && k.born < k.fly) {
           // out of the distance, straight at the glass. Its shadow on the glass shows where
-          const u = k.born / k.fly, e = u * u * u; if (k.sh) { k.sh.scale.setScalar(0.35 + 0.65 * u); (k.sh.material as THREE.MeshBasicMaterial).opacity = 0.25 + 0.6 * u; } k.m.position.set(k.x * e, 0.4 + (k.y - 0.4) * e, -46 + (GZ - 0.02 + 46) * e); k.m.scale.setScalar(1); if (k.body) this.bodyStep(k, dt, true); continue;
+          const u = k.born / k.fly, e = u * u * u; if (k.sh) { k.sh.scale.setScalar(0.35 + 0.65 * u); (k.sh.material as THREE.MeshBasicMaterial).opacity = 0.25 + 0.6 * u; for (const c of k.sh.children) ((c as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.25 + 0.7 * u; } k.m.position.set(k.x * e, 0.4 + (k.y - 0.4) * e, -46 + (GZ - 0.02 + 46) * e); k.m.scale.setScalar(1); if (k.body) this.bodyStep(k, dt, true); continue;
         } else {
           if (k.sh) { this.layer.remove(k.sh); k.sh = undefined; }
           if (k.fly && k.born - dt < k.fly) { this.splat(k); if (k.boss && !k.body) this.bossSlam(k); if (!k.boss) this.bugHit(k); this.nameBug(k); { const key = k.swell !== undefined ? 'puff' : k.sp ? k.sp : k.gold ? 'gold' : ''; if (key && !this.teach(key, k.x, k.y) && (this.save.taught[key] || 0) < 2) this.pend = { key, k }; } if (k.nw !== undefined) { if (this.tipT < performance.now()) this.pop(k.x, k.y + 1.1, 'NEW BUG!', 'g'); k.nw = undefined; } if (k.gold) for (const o of this.bodies()) if (o !== k && Math.hypot(o.x - k.x, o.y - k.y) < 3.5) this.feel(o, 'ooh', 1.6, k.x, k.y); }
@@ -3361,6 +3361,10 @@ export class RoadTrip {
       if (quiet) k.born = 1; else {
         k.fly = o.aim ? FLYT + 0.3 : FLYT; k.aim = o.aim; k.m.position.set(0, 0.4, -46);
         const sh = o.aim ? new THREE.Mesh(this.shG ??= new THREE.RingGeometry(0.66, 0.92, 36), new THREE.MeshBasicMaterial({ color: 0xff3b2a, transparent: true, opacity: 0.3, depthWrite: false, depthTest: false, toneMapped: false })) : new THREE.Mesh(this.shD ??= new THREE.CircleGeometry(0.95, 28), new THREE.MeshBasicMaterial({ map: this.fogT, color: 0x14122a, transparent: true, opacity: 0.3, depthWrite: false, depthTest: false, toneMapped: false })); sh.position.set(x, y, GZ + 0.004); sh.renderOrder = 3; this.layer.add(sh); k.sh = sh;
+        if (o.aim) {   // colour-blind safe (2026-12-14 polish): the red ring gets a dark edge and a white inner line, so its shape reads without the red, and it sits over the bugs
+          const edge = (a: number, b: number, c: number) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, 36), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.3, depthWrite: false, depthTest: false, toneMapped: false })); m.renderOrder = 7; sh.add(m); };
+          edge(0.92, 1.04, 0x14122a); edge(0.58, 0.66, 0xffffff); sh.renderOrder = 7;
+        }
         if (o.aim && !this.teach('red', x, y + 0.5) && (this.save.taught.red || 0) < 2 && !this.pend) this.pend = { key: 'red', k };
       }
       if (!tox && !sp && o.slot) { k.col = o.col; this.giveBody(k, o.slot, o.sc ?? 1); }
