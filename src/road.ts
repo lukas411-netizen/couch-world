@@ -1092,12 +1092,12 @@ const CSS6 = `
 @keyframes rdCld { from { transform:translateX(-6px) scale(var(--k,1)); } to { transform:translateX(6px) scale(var(--k,1)); } }
 #rd .map .pin { z-index:2; }
 #rd .wedge { position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .3s; }
-#rd .wedge.r { background:radial-gradient(85% 50% at 100% 100%, rgba(255,80,40,.7), rgba(255,150,60,.22) 45%, rgba(255,150,60,0) 70%); }
-#rd .wedge.l { background:radial-gradient(85% 50% at 0% 100%, rgba(255,80,40,.7), rgba(255,150,60,.22) 45%, rgba(255,150,60,0) 70%); }
+#rd .wedge.r { background:radial-gradient(125% 72% at 100% 100%, rgba(255,24,24,.92), rgba(255,40,30,.45) 40%, rgba(255,60,40,0) 72%); }
+#rd .wedge.l { background:radial-gradient(125% 72% at 0% 100%, rgba(255,24,24,.92), rgba(255,40,30,.45) 40%, rgba(255,60,40,0) 72%); }
 #rd .wedge.pre { animation:rdWpre .55s ease-in-out infinite alternate; }
 #rd .wedge.go { animation:rdWgo .14s ease-in-out infinite alternate; }
-@keyframes rdWpre { from { opacity:.05; } to { opacity:.6; } }
-@keyframes rdWgo { from { opacity:.45; } to { opacity:.9; } }
+@keyframes rdWpre { from { opacity:.15; } to { opacity:.85; } }   /* Luke 2026-12-13: bigger, redder, stronger (the clay street ate the old glow) */
+@keyframes rdWgo { from { opacity:.6; } to { opacity:1; } }
 #rd .pw.near { animation:rdPwNear .5s ease-in-out infinite; }
 @keyframes rdPwNear { 0%,100% { transform:rotate(0) scale(1); } 20% { transform:rotate(-9deg) scale(1.05); } 40% { transform:rotate(8deg) scale(1.05); } 60% { transform:rotate(-5deg); } 80% { transform:rotate(3deg); } }
 #rd .pw.rdy::after { content:''; position:absolute; inset:-6px; border-radius:50%; box-shadow:0 0 0 6px #ffd23c; animation:rdPwRing .8s ease-out 3 both; pointer-events:none; }
