@@ -1302,7 +1302,7 @@ type Phase = 'ready' | 'hang' | 'jump' | 'fall' | 'wiped' | 'over' | 'out';
 /** Gail on her silk: drop in, hang, aim (the ring locks on), shoot, a few times, then back up the line */
 interface Storm { ph: 'drop' | 'hang' | 'aim' | 'up'; t: number; y1: number; shots: number; tx: number; ty: number; ring?: THREE.Mesh; life: number }
 interface Shot { m: THREE.Mesh; strand: THREE.Mesh; x0: number; y0: number; x1: number; y1: number; t: number; mark: boolean }
-interface Thing { dr?: { tube: THREE.Mesh; bulb: THREE.Mesh; L: number; w: number; d: number }[]; esc?: number; gone?: number; m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; sl?: number; slv?: number; id?: BugId; beatP?: number; press?: number; evT?: number; evS?: number; seal?: THREE.Mesh; trailT?: number; belly?: THREE.Mesh; boils?: THREE.Mesh[]; ioff?: number[]; fp?: number[]; col?: number; aim?: boolean; thud?: boolean; nw?: number; cring?: THREE.Mesh; bt?: number; bt0?: number; bglow?: THREE.Mesh; qf?: number; gait?: 'crawl' | 'hop' | 'flee' | 'jack' | 'zoom'; hd?: number; zb?: { n: number; h: number; d: number; x0: number; y0: number; x1: number; y1: number; dj?: number; out?: boolean; ck: number; dg?: number }; gT?: number; gPh?: number; hop?: { x0: number; y0: number; x1: number; y1: number; t: number; spin: boolean; zoom?: boolean }; spT?: number; spin?: number; mvo?: number[]; mvy?: number; mvx?: number; jk?: { ph: 'walk' | 'rear' | 'drill'; t: number; tick: number }; jhp?: number; daze?: number; eyes?: EyeState; eblT?: number; erollT?: number; glr?: number; ss?: Storm; shiny?: number; rb?: boolean }
+interface Thing { dr?: { m: THREE.Mesh; u: Record<string, { value: number }>; h0: number; H: number; d: number }[]; esc?: number; gone?: number; m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; sl?: number; slv?: number; id?: BugId; beatP?: number; press?: number; evT?: number; evS?: number; seal?: THREE.Mesh; trailT?: number; belly?: THREE.Mesh; boils?: THREE.Mesh[]; ioff?: number[]; fp?: number[]; col?: number; aim?: boolean; thud?: boolean; nw?: number; cring?: THREE.Mesh; bt?: number; bt0?: number; bglow?: THREE.Mesh; qf?: number; gait?: 'crawl' | 'hop' | 'flee' | 'jack' | 'zoom'; hd?: number; zb?: { n: number; h: number; d: number; x0: number; y0: number; x1: number; y1: number; dj?: number; out?: boolean; ck: number; dg?: number }; gT?: number; gPh?: number; hop?: { x0: number; y0: number; x1: number; y1: number; t: number; spin: boolean; zoom?: boolean }; spT?: number; spin?: number; mvo?: number[]; mvy?: number; mvx?: number; jk?: { ph: 'walk' | 'rear' | 'drill'; t: number; tick: number }; jhp?: number; daze?: number; eyes?: EyeState; eblT?: number; erollT?: number; glr?: number; ss?: Storm; shiny?: number; rb?: boolean }
 interface Mark { m: THREE.Mesh; t: number; life: number; kind: 'ring' | 'fog' | 'wave' | 'smear' | 'crack' | 'pow' | 'slime' | 'drip'; s?: number }
 
 export class RoadTrip {
@@ -1474,7 +1474,7 @@ export class RoadTrip {
     this.hold.add(dad.root);
     this.el.classList.remove('off'); document.documentElement.classList.add('road');
     this.save = load();
-    if (!this.wideT.length) { for (let i = 0; i < WIDE; i++) this.wideT.push(wideTex(i)); for (let i = 0; i < SMALL; i++) this.smallT.push(pic(BUGS[i])); for (const n of ['bee', 'spider', 'frog']) this.spT[n] = pic(n); this.toxV = [0, 1, 2].map((i) => pic('goo' + i)); this.toxT = this.toxV[0]; this.webT = webTex(); this.loadGrub(); }
+    if (!this.wideT.length) { for (let i = 0; i < WIDE; i++) this.wideT.push(wideTex(i)); for (let i = 0; i < SMALL; i++) this.smallT.push(pic(BUGS[i])); for (const n of ['bee', 'spider', 'frog']) this.spT[n] = pic(n); this.toxV = [0, 1, 2].map((i) => pic('goo' + i)); this.toxT = this.toxV[0]; this.dripPic = pic('drip'); this.webT = webTex(); this.loadGrub(); }
     this.measure();
     this.lv = Math.min(LEVELS.length - 1, this.save.beaten.length ? Math.max(...this.save.beaten) + 1 : 0);
     if (STORM) { this.lv = 4; this.reset(); } else if (!this.save.plays && !this.save.beaten.length) { this.lv = 0; this.reset(); } else { this.reset(); this.showMap(); }
@@ -2048,11 +2048,15 @@ export class RoadTrip {
   private gooTex(col: number) {
     if (this.gooT[col]) return this.gooT[col];
     const gi = GOO.indexOf(col), src = this.toxV[(gi >= 0 ? gi : col) % 2 ? 2 : 0] ?? this.toxT;      // two fat splat shapes: each kind of bug always leaves its own (the starburst one is for goo that gets thrown)
-    const im = src?.image as HTMLImageElement | undefined; if (!im || !im.width) return this.toxT!;
+    const t = this.gooTint(src, col); if (!t) return this.toxT!; return (this.gooT[col] = t);
+  }
+  /** a green goo picture in another bug's colour: same light, same white shine */
+  private gooTint(src: THREE.Texture | null | undefined, col: number) {
+    const im = src?.image as HTMLImageElement | undefined; if (!im || !im.width) return null;
     const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d')!; g.drawImage(im, 0, 0);
     const d = g.getImageData(0, 0, c.width, c.height), p = d.data, R = (col >> 16) & 255, G = (col >> 8) & 255, B = col & 255;
     for (let i = 0; i < p.length; i += 4) { if (!p[i + 3]) continue; const mx = Math.max(p[i], p[i + 1], p[i + 2]), mn = Math.min(p[i], p[i + 1], p[i + 2]), l = mx / 255, w = mn / 255 * (mn > 150 ? 1 : 0.35); p[i] = Math.min(255, R * l * (1 - w) * 1.15 + 255 * w); p[i + 1] = Math.min(255, G * l * (1 - w) * 1.15 + 255 * w); p[i + 2] = Math.min(255, B * l * (1 - w) * 1.15 + 255 * w); }
-    g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (this.gooT[col] = t);
+    g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   }
   /** what was inside comes out */
   private guts(x: number, y: number, col: number, n = 16) {
@@ -2076,33 +2080,55 @@ export class RoadTrip {
     let n = 0; for (const t of this.things) if (t.kind === 'tox' && t.pop === undefined) n++;
     if (n > 9) { const o = this.things.find((t) => t.kind === 'tox' && t.pop === undefined); if (o) o.pop = 0; }
   }
-  private tubeT: Record<number, THREE.Texture> = {}; private tubeG: THREE.PlaneGeometry | null = null;
-  /** the run of a drip, side to side: dark edge, its colour, a light streak where the light hits, dark edge (stretches up and down without changing) */
-  private tubeTex(col: number) {
-    return this.tubeT[col] ??= canvasTex(32, 4, (g) => {
-      const c = new THREE.Color(col), hex = (k: THREE.Color) => '#' + k.getHexString(), lite = c.clone().lerp(new THREE.Color(0xffffff), 0.45), dark = c.clone().multiplyScalar(0.45);
-      const gr = g.createLinearGradient(0, 0, 32, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.06, hex(dark)); gr.addColorStop(0.2, hex(c)); gr.addColorStop(0.32, hex(lite)); gr.addColorStop(0.36, '#ffffff'); gr.addColorStop(0.42, hex(lite)); gr.addColorStop(0.62, hex(c)); gr.addColorStop(0.88, hex(c.clone().lerp(dark, 0.6))); gr.addColorStop(0.95, hex(dark)); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      g.clearRect(0, 0, 32, 4); g.fillStyle = gr; g.fillRect(0, 0, 32, 4);
-    });
+  private dripT: Record<number, THREE.Texture> = {}; private dripG: THREE.PlaneGeometry | null = null; private lobeC = new Map<THREE.Texture, { x: number; y: number; w: number }[]>();
+  /** the drip picture (public/plunge/drip.png: neck, run, fat bead, lit like the splats) in this goo's colour */
+  private dripTex(col: number) {
+    if (this.dripT[col]) return this.dripT[col];
+    const t = col === GOO[0] ? this.dripPic : this.gooTint(this.dripPic, col); if (t) this.dripT[col] = t; return t;
   }
-  /** two or three drips hang off the bottom of a fresh splat: they start under it, run out and down, and stay put */
-  private splatDrips(k: Thing, col: number, sz: number) {
-    const n = Math.random() < 0.45 ? 3 : 2, xs: number[] = [];
-    for (let i = 0; i < n; i++) {
-      let x = 0; for (let t = 0; t < 8; t++) { x = (Math.random() - 0.5) * sz * 0.6; if (xs.every((o) => Math.abs(o - x) > sz * 0.17)) break; } xs.push(x);
-      const w = sz * (0.045 + Math.random() * 0.03), mat = (map: THREE.Texture) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
-      const tube = new THREE.Mesh(this.tubeG ??= new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0), mat(this.tubeTex(col))), bulb = new THREE.Mesh(this.gutG ??= new THREE.PlaneGeometry(2, 2), mat(this.dropTex(col)));
-      tube.name = bulb.name = 'drip'; tube.renderOrder = bulb.renderOrder = 3;   // under the splat: they come out from beneath it
-      tube.position.set(x, -sz * 0.16, -0.006); tube.scale.set(w, 0.001, 1); bulb.position.set(x, -sz * 0.16, -0.005); bulb.scale.set(w * 0.78, w * 0.9, 1);
-      k.m.add(tube, bulb); (k.dr ??= []).push({ tube, bulb, L: sz * 0.32 + 0.15 + Math.random() * 0.55 * (i === 0 ? 1.2 : 0.8), w, d: 0.06 + Math.random() * 0.22 });
+  /** where a splat picture's lobes hang lowest: drips come out of those (x, bottom y, lobe width, all in picture units -0.5..0.5) */
+  private lobes(tex: THREE.Texture) {
+    const got = this.lobeC.get(tex); if (got) return got;
+    const im = tex.image as HTMLImageElement | undefined; if (!im || !im.width) return [];
+    const N = 128, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d')!; g.drawImage(im, 0, 0, N, N);
+    const a = g.getImageData(0, 0, N, N).data, on = new Uint8Array(N * N), body = new Uint8Array(N * N);
+    for (let i = 0; i < N * N; i++) on[i] = a[i * 4 + 3] > 140 ? 1 : 0;
+    const st = [(N >> 1) * N + (N >> 1)]; body[st[0]] = 1;   // the main blob only, not the loose drops baked round it
+    while (st.length) { const i = st.pop()!, x = i % N, y = (i / N) | 0; for (const j of [x > 0 ? i - 1 : -1, x < N - 1 ? i + 1 : -1, y > 0 ? i - N : -1, y < N - 1 ? i + N : -1]) if (j >= 0 && on[j] && !body[j]) { body[j] = 1; st.push(j); } }
+    const bot = new Int16Array(N).fill(-1); for (let x = 0; x < N; x++) for (let y = N - 1; y >= 0; y--) if (body[y * N + x]) { bot[x] = y; break; }
+    const out: { x: number; y: number; w: number }[] = [];
+    const cand = [...Array(N).keys()].filter((x) => bot[x] > N * 0.66 && [-5, -3, -1, 1, 3, 5].every((k) => x + k < 0 || x + k >= N || bot[x + k] <= bot[x])).sort((p, q) => bot[q] - bot[p]);
+    for (const x of cand) {
+      if (out.some((o) => Math.abs((o.x + 0.5) * N - x) < 14)) continue;
+      const r = bot[x] - 9; let l = x, rr = x; while (l > 0 && body[r * N + l - 1]) l--; while (rr < N - 1 && body[r * N + rr + 1]) rr++;
+      out.push({ x: (x + 0.5) / N - 0.5, y: 0.5 - (bot[x] + 1) / N, w: (rr - l + 1) / N }); if (out.length >= 4) break;
     }
+    this.lobeC.set(tex, out); return out;
+  }
+  /** two or three drips grow out of the splat's lowest lobes, one piece with it: same jelly, same light, the neck melts into the lobe, a fat bead at the tip. They stay till the splat goes */
+  private splatDrips(k: Thing, col: number, sz: number) {
+    const map = this.dripTex(col), lb = this.lobes((k.m.material as THREE.MeshBasicMaterial).map!); if (!map || !lb.length) return;
+    const n = Math.min(lb.length, Math.random() < 0.45 ? 3 : 2), pick = lb.slice().sort(() => Math.random() - 0.5).slice(0, n);
+    pick.forEach((o, i) => {
+      const w = THREE.MathUtils.clamp(o.w * sz * 0.95, 0.14, 0.34), u = { uH: { value: 0.01 }, uN: { value: w * 0.875 }, uB: { value: w * 0.818 } };
+      const mat = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
+      mat.onBeforeCompile = (sh) => {   // a stretchy middle: the neck and the bead keep their shape however long the run gets
+        Object.assign(sh.uniforms, u);
+        sh.fragmentShader = 'uniform float uH, uN, uB;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+          float dy = (1.0 - vMapUv.y) * uH, dk = min(1.0, uH / (uN + uB)), dn = uN * dk, db = uB * dk, dv;
+          if (dy < dn) dv = dy / dn * 0.21875; else if (dy > uH - db) dv = 0.7955 + (dy - (uH - db)) / db * 0.2045; else dv = 0.21875 + (dy - dn) / max(1e-4, uH - dn - db) * (0.7955 - 0.21875);
+          diffuseColor *= textureGrad(map, vec2(vMapUv.x, 1.0 - dv), dFdx(vMapUv), dFdy(vMapUv));   // the plain uv's slope picks the mip, so the squeezed middle doesn't blur to grey`);
+      };
+      const m = new THREE.Mesh(this.dripG ??= new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0), mat); m.name = 'drip'; m.renderOrder = 4;
+      m.position.set(o.x * sz, (o.y + 0.075) * sz, 0.004); m.scale.set(w, 1, 1);
+      const h0 = w * 1.1; (k.dr ??= []).push({ m, u: u as unknown as Record<string, { value: number }>, h0, H: w * 1.7 + 0.1 + Math.random() * 0.55 * (i === 0 ? 1.25 : 0.75), d: 0.05 + Math.random() * 0.2 }); k.m.add(m);
+    });
   }
   private dripStep(k: Thing) {
     if (!k.dr) return; const t = k.born - (k.fly || 0), op = (k.m.material as THREE.MeshBasicMaterial).opacity;
     for (const d of k.dr) {
-      const u = Math.max(0, t - d.d), L = d.L * (1 - Math.exp(-u / 0.55)) + Math.min(0.12, u * 0.012);   // quick at first, then a slow creep
-      d.tube.scale.y = Math.max(0.001, L); d.bulb.position.y = d.tube.position.y - L; d.bulb.scale.y = d.w * (0.9 + 0.25 * Math.exp(-u / 0.8));
-      (d.tube.material as THREE.MeshBasicMaterial).opacity = op; (d.bulb.material as THREE.MeshBasicMaterial).opacity = op;
+      const u = Math.max(0, t - d.d), H = d.h0 * Math.min(1, 0.35 + u * 4) + (d.H - d.h0) * (1 - Math.exp(-u / 0.6)) + Math.min(0.1, u * 0.01);   // swells out of the lobe, runs, then creeps
+      d.m.scale.y = H; d.u.uH.value = H; (d.m.material as THREE.MeshBasicMaterial).opacity = op;
     }
   }
   /** a drop of goo on the glass that runs down slowly, then thins out */
@@ -2161,7 +2187,7 @@ export class RoadTrip {
    *  the shape and the picture are shared with every bug of its kind and stay) */
   private bye(k: Thing) {
     this.layer.remove(k.m);
-    if (k.dr) { for (const d of k.dr) { (d.tube.material as THREE.Material).dispose(); (d.bulb.material as THREE.Material).dispose(); } k.dr = undefined; }
+    if (k.dr) { for (const d of k.dr) (d.m.material as THREE.Material).dispose(); k.dr = undefined; }
     for (const nm of ['contact', 'drop']) { const o = k.m.getObjectByName(nm) as THREE.Mesh | undefined; if (o) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } }
     if (k.mats) { for (const m of k.mats) m.dispose(); k.mats = undefined; }
   }
@@ -3131,7 +3157,7 @@ export class RoadTrip {
   private starStep(dt: number) {
     for (let i = this.starsL.length - 1; i >= 0; i--) { const s = this.starsL[i]; s.t += dt; s.vy -= 14 * dt; s.m.position.x += s.vx * dt; s.m.position.y += s.vy * dt; if (s.drop) { const v = Math.hypot(s.vx, s.vy); s.m.rotation.z = Math.atan2(s.vy, s.vx); s.m.scale.set(s.drop * (1 + v * 0.07), s.drop * (1 - Math.min(0.35, v * 0.025)), 1); (s.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, Math.min(1, (0.6 - s.t) / 0.2)); } else { s.m.rotation.z += dt * 9; (s.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - s.t / 0.6); } if (s.t > 0.6) { this.layer.remove(s.m); this.starsL.splice(i, 1); } }
   }
-  private toxT: THREE.Texture | null = null; private toxV: THREE.Texture[] = []; private spT: Record<string, THREE.Texture> = {}; private webT: THREE.Texture | null = null; private stuckT = 0;
+  private toxT: THREE.Texture | null = null; private dripPic: THREE.Texture | null = null; private toxV: THREE.Texture[] = []; private spT: Record<string, THREE.Texture> = {}; private webT: THREE.Texture | null = null; private stuckT = 0;
   /** a bug (or a blob of goo) comes out of the distance and hits the windshield, and stays there */
   private addBug(quiet = false, tox = false, sp: Thing['sp'] = undefined, o: { at?: { x: number; y: number }; ci?: number; sc?: number; gold?: boolean; aim?: boolean; slot?: { calm?: THREE.Object3D; hit?: THREE.Object3D }; col?: number } = {}): Thing | undefined {
     if (o.aim && this.sw.phase !== 'rest') o.aim = false;   // fair (balancing pass): nothing comes for him while he has to hold on through a curve
