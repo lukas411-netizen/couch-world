@@ -968,6 +968,11 @@ const CSS5 = `
 #rd .pz.on { display:flex; }
 #rd.pzon .gobig { z-index:41; }
 #rd .say.hush { opacity:0 !important; transition:opacity .12s; }
+/* a phone on its side: the game is made upright (2026-12-14 polish); laptops and tablets are tall enough and never see this */
+#rd .rot { position:absolute; inset:0; z-index:60; display:none; align-items:center; justify-content:center; text-align:center; background:#14122a; color:#fff; }
+#rd .rot div { display:flex; flex-direction:column; align-items:center; gap:10px; }
+#rd .rot b { font:400 30px/1.05 'Alfa Slab One',serif; letter-spacing:.5px; } #rd .rot small { font:800 16px/1.2 Nunito,system-ui; opacity:.8; }
+@media (orientation:landscape) and (max-height:500px) and (pointer:coarse) { #rd .rot { display:flex; } }
 #rd .pz .pzc { margin-bottom:min(30vh,240px); }
 #rd .pzc { display:flex; flex-direction:column; gap:14px; align-items:stretch; width:min(78vw,300px); }
 #rd .pzc h3 { margin:0 0 6px; text-align:center; font:400 44px/1 'Alfa Slab One',serif; color:#fff; letter-spacing:1px; text-shadow:0 4px 0 #14122a, 0 0 14px rgba(0,0,0,.5); }
@@ -1507,7 +1512,7 @@ export class RoadTrip {
     this.gauge = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.7, 40), this.gaugeMat); this.gauge.renderOrder = 7; this.scene.add(this.gauge);
 
     const el = document.createElement('div'); el.id = 'rd'; el.className = 'off';
-    el.innerHTML = `<div class="flash"></div><button class="quit" aria-label="Pause"><i></i><i></i></button><div class="pz"><div class="pzc"><h3>PAUSED</h3><button class="pzsnd">SOUND ON</button><button class="pzmap">MAP</button></div></div>
+    el.innerHTML = `<div class="flash"></div><button class="quit" aria-label="Pause"><i></i><i></i></button><div class="rot"><div><svg viewBox="0 0 64 64" width="84" height="84"><rect x="20" y="6" width="24" height="44" rx="5" fill="none" stroke="#fff" stroke-width="4"/><circle cx="32" cy="43" r="2.6" fill="#fff"/><path d="M50 30 a18 18 0 0 1 -8 22" fill="none" stroke="#9cf05a" stroke-width="4" stroke-linecap="round"/><path d="M38 50 l4 3 l-1 -5" fill="#9cf05a" stroke="#9cf05a" stroke-width="3" stroke-linejoin="round"/></svg><b>TURN YOUR PHONE UPRIGHT</b><small>Dad needs the whole windshield.</small></div></div><div class="pz"><div class="pzc"><h3>PAUSED</h3><button class="pzsnd">SOUND ON</button><button class="pzmap">MAP</button></div></div>
       <div class="score">0</div><div class="hud"><div class="bar"><b class="bz"></b><i></i><s class="cr"></s><u></u></div><div class="row"><span class="lives"></span><span class="joe"><i></i><b></b></span><span class="sg"></span><span class="esc"></span><span class="jar"><span class="gl"></span><em></em></span></div></div><div class="goal"></div><div class="pts"></div><div class="pwo"><i></i><b>POWER<br>PLUNGE!</b></div><button class="mus" aria-label="Music">♪</button><div class="mvol"><b>♪ MUSIC</b><input type="range" min="0" max="100" step="1" aria-label="Music volume"></div><div class="stop"></div>
       <div class="ready"><span class="tag">PLUNGER GAME · TEST 4</span><div class="trip"></div><h2><span>ROAD TRIP</span></h2><div class="mom"><b>MOM</b> Why do you have the plunger?<br><b>DAD</b> I’m on the windshield.</div></div>
       <div class="hint"></div>
@@ -1544,6 +1549,7 @@ export class RoadTrip {
       pz.addEventListener('click', (e) => { e.stopPropagation(); const t = e.target as HTMLElement;
         if (t.closest('.pzsnd')) { this.host.audio.unlock(); this.host.audio.setMuted(!this.host.audio.muted); try { localStorage.setItem('cw.road.mute', this.host.audio.muted ? '1' : '0'); } catch { /* blocked */ } paintSnd(); this.snd('click', () => this.host.audio.click()); }
         else if (t.closest('.pzmap')) { this.pauseOff(false); store(this.save); this.showMap(); } else if (t === pz) this.pauseOff(); });
+      const side = matchMedia('(orientation:landscape) and (max-height:500px) and (pointer:coarse)'); side.addEventListener?.('change', () => { if (side.matches) this.pauseOn(true); });   // turned on its side mid-run: pause under the turn-me card
       const away = () => { if (document.hidden) { this.pauseOn(true); this.host.audio.sleep(); this.host.audio.ctx?.suspend().catch(() => 0); } };
       document.addEventListener('visibilitychange', away); window.addEventListener('pagehide', () => { this.pauseOn(true); this.host.audio.sleep(); this.host.audio.ctx?.suspend().catch(() => 0); });
     }
