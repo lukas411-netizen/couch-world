@@ -1,0 +1,16 @@
+<!doctype html><html><body style="margin:0;background:#cfd3d8"><script type="module">
+// glb14.html?f=/path.glb&rough=0.3 : one model from four sides, lit like the glass scene (tools/plunge/glb14.cjs takes the picture)
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+const q = new URLSearchParams(location.search), W = +(q.get('w') || 1800), H = +(q.get('h') || 800);
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.toneMapping = THREE.NeutralToneMapping; document.body.appendChild(r.domElement);
+const sc = new THREE.Scene(); sc.background = new THREE.Color(0xcfd3d8);
+const key = new THREE.DirectionalLight(0xfff4e4, 2.0); key.position.set(1.5, 3, 4); sc.add(key, new THREE.HemisphereLight(0xfff0dc, 0x6a5440, 1.6));
+const g = await new GLTFLoader().loadAsync(q.get('f')); const views = (q.get('views') || '0,0.7,1.57,3.14').split(',').map(Number);
+const box = new THREE.Box3().setFromObject(g.scene), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+let tris = 0; g.scene.traverse((o) => { if (o.isMesh) { tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; if (q.get('rough')) { o.material.roughness = +q.get('rough'); o.material.metalness = 0; o.material.roughnessMap = null; o.material.metalnessMap = null; } } });
+const gap = Math.max(size.x, size.z) * 1.15, n = views.length;
+views.forEach((a, i) => { const m = i ? g.scene.clone() : g.scene; const p = new THREE.Group(); m.position.sub(c); p.add(m); p.rotation.y = a; p.position.x = (i - (n - 1) / 2) * gap; sc.add(p); });
+const hw = gap * n / 2, hh = hw * H / W; const cam = new THREE.OrthographicCamera(-hw, hw, hh, -hh, 0.1, 100); cam.position.set(0, 0, 20);
+r.render(sc, cam); window.info = { tris, size: size.toArray(), bones: [] }; g.scene.traverse((o) => { if (o.isBone) window.info.bones.push(o.name); }); window.ready = true;
+</script></body></html>

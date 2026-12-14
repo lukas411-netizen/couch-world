@@ -58,7 +58,7 @@ function bindOf(sk: THREE.Skeleton): Bind {
     P[k * 3] = acc.x; P[k * 3 + 1] = acc.y; P[k * 3 + 2] = acc.z; an.normalize(); N[k * 3] = an.x; N[k * 3 + 1] = an.y; N[k * 3 + 2] = an.z;
     minY = Math.min(minY, acc.y); maxY = Math.max(maxY, acc.y);
   }
-  const hi = ix('Hips'), sc = HIP_H / (jr[hi].y - minY), O = V(jr[hi].x, minY, jr[hi].z);
+  const hi = ix('Hips'), sc = (opt.hip ?? HIP_H) / (jr[hi].y - minY), O = V(jr[hi].x, minY, jr[hi].z);
   for (let k = 0; k < pos.count; k++) { P[k * 3] = (P[k * 3] - O.x) * sc; P[k * 3 + 1] = (P[k * 3 + 1] - O.y) * sc; P[k * 3 + 2] = (P[k * 3 + 2] - O.z) * sc; }
   const jo = jr.map((p) => p.clone().sub(O).multiplyScalar(sc));
   log.push(`scale ${sc.toFixed(5)} height ${((maxY - minY) * sc).toFixed(3)} hips ${jo[hi].toArray().map((x) => x.toFixed(3))}`);
@@ -77,7 +77,7 @@ function bindOf(sk: THREE.Skeleton): Bind {
   dad.updateMatrixWorld(true);
   // skin indices count the Meshy bones in their own order, so Root goes on the END of the list (it was first: every vertex followed the wrong bone)
   body.bind(new THREE.Skeleton([...nb, root], [...jo.map((p) => new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z)), new THREE.Matrix4()]), new THREE.Matrix4());
-  dad.userData = { height_m: +((maxY - minY) * sc).toFixed(3), character: 'dad', source: 'Meshy rig (Luke flatter-ears model)' };
+  dad.userData = { height_m: +((maxY - minY) * sc).toFixed(3), character: 'dad', source: opt.source ?? 'Meshy rig (Luke flatter-ears model)' };
   // ---- moves: world turn of each source bone from its made pose, put onto the straightened bones
   const clips: THREE.AnimationClip[] = [];
   for (const f of clipFiles) {
