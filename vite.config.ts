@@ -71,6 +71,7 @@ export default defineConfig({
         workshop: resolve(__dirname, 'workshop.html'),
         keira: resolve(__dirname, 'keira.html'),
         plunger: resolve(__dirname, 'plunger.html'),
+        mix: resolve(__dirname, 'mix.html'),   // the Road Trip sound mix listen page (2026-12-14)
       },
     },
   },
