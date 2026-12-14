@@ -14,7 +14,7 @@ export const NAMES: Record<string, BugName> = {
   bean: { epic: 'Drowsy Bean Weevil', pet: 'Walt', meet: 'That’s Walt. Walt’s tired.' },
   tick: { epic: 'Jittery Rust Tick', pet: 'Gord', meet: 'Twitchy one. That’s a Gord.' },
   skeeter: { epic: 'Bottomless Swamp Skeeter', pet: 'Dwayne', meet: 'That one’s a Dwayne. He’s hungry.' },
-  firefly: { epic: 'Crystal Firebug', pet: 'Lou', meet: 'Ooh. That’s a Lou. Fancy.' },
+  firefly: { epic: 'Tunnel Glow-Worm', pet: 'Lou', meet: 'He glows. That’s a Lou. Nightlight.' },
   stink: { epic: 'Stink-Eye Shield Bug', pet: 'Earl', meet: 'That’s Earl. Earl smells.' },
   dot: { epic: 'Royal Seven-Spot', pet: 'Dot', meet: 'That’s a Dot. The kids’ll want to keep her.' },
   fly3: { epic: 'Thousand-Eye Housefly', pet: 'Barry', meet: 'Every eye on me. Hi, Barry.' },
@@ -45,5 +45,9 @@ export const NAMES: Record<string, BugName> = {
   prionus: { epic: 'Okanagan Giant Root Borer', pet: 'Bruce', meet: 'That’s a Bruce. He’s from the Okanagan.' },
   tenline: { epic: 'Ten-Lined June Beetle', pet: 'Lenny', meet: 'Ten stripes. Never relaxed. That’s a Lenny.' },
   mantis: { epic: 'Patient Green Mantis', pet: 'Amos', meet: 'He’s praying. That’s an Amos. Probably for me.' },
+  ghchrome: { epic: 'Chrome Bumper Hopper', pet: 'Chrome Skip', meet: 'He’s chrome. Like a ’57 bumper.' },
+  ghemerald: { epic: 'Emerald Jewel Hopper', pet: 'Emerald Skip', meet: 'That’s an emerald. Probably.' },
+  ghcopper: { epic: 'Copper Penny Hopper', pet: 'Copper Skip', meet: 'Copper. That’s worth something.' },
+  ghlava: { epic: 'Lava Rock Hopper', pet: 'Lava Skip', meet: 'He’s on fire. He seems fine with it.' },
   gobeetle: { epic: 'Go-Go Jelly Beetle', pet: 'Wally', meet: 'That one’s a Wally. He’s ready to go.' },
 };

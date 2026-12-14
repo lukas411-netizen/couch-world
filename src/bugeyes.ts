@@ -7,7 +7,7 @@ const Q = new URLSearchParams(location.search);
 /** which bugs get the new eyes: ?eyes = the four test bugs, ?eyes=all = every bug that has a face */
 export const EYES: Set<string> | 'all' | null = !Q.has('eyes') ? null : Q.get('eyes') === 'all' ? 'all' : new Set((Q.get('eyes') || 'grub,tick,stink,roach').split(','));
 /** ?bob: the bobblehead-finish remakes (clean glazed vinyl body, goo belly kept, big eyes) stand in for these bugs (Luke 2026-12-13) */
-export const BOB = new Set(Q.has('oldbugs') ? [] : (Q.get('bob') || 'grub,moth,fuzz,beetle,puff,spike,bean,tick,skeeter,firefly,stink,dot,fly3,aphid,honey,maggot,june,cricket,roach,batbug,angler,pillbug,molecricket,porc,thorn,jack,zap,storm,bee3,spider3,frog3,hopper,stalk,devil,peanut,herc,rosy,leaf,rainbow,hop,prionus,tenline,mantis,gobeetle').split(','));   // the normal look since Luke 2026-12-13 12:31 PM; ?oldbugs = the old sculpts
+export const BOB = new Set(Q.has('oldbugs') ? [] : (Q.get('bob') || 'grub,moth,fuzz,beetle,puff,spike,bean,tick,skeeter,firefly,stink,dot,fly3,aphid,honey,maggot,june,cricket,roach,batbug,angler,pillbug,molecricket,porc,thorn,jack,zap,storm,bee3,spider3,frog3,hopper,stalk,devil,peanut,herc,rosy,leaf,rainbow,hop,prionus,tenline,mantis,gobeetle,ghchrome,ghemerald,ghcopper,ghlava').split(','));   // the normal look since Luke 2026-12-13 12:31 PM; ?oldbugs = the old sculpts
 export const hasEyes = (key: string) => BOB.has(key) || (!!EYES && (EYES === 'all' || EYES.has(key)));   // the bobblehead bugs always get the big eyes (Luke: "they look so alive")
 
 const scleraM = new THREE.MeshPhysicalMaterial({ color: 0xfffdf4, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05, emissive: 0x2a2822 });
@@ -85,6 +85,10 @@ const KIND: Record<string, Kind> = {
   prionus: { size: 0.95, iris: 0xd07020, irisR: 0.55, pupil: 0.5, lid0: 0.5, lo0: 0.3, glare0: 0.9, blink: [5, 9], follow: 1, near: 'glare', daze: 'shut' },   // Bruce the Okanagan prionus: big grumpy bruiser
   tenline: { size: 1.1, pupil: 0.7, lid0: 0.02, lo0: 0, blink: [2, 5], jiggle: 1, follow: 0.9, near: 'wide', daze: 'swirl' },   // Lenny the ten-lined June beetle: always startled
   mantis:  { size: 1.05, iris: 0x3a7a20, irisR: 0.6, pupil: 0.55, lid0: 0.35, lo0: 0.1, blink: [4, 8], drift: true, follow: 1, roll: 9, near: 'smug', daze: 'droop' },   // Amos the mantis: calm, watching you
+  ghchrome: { size: 1.05, iris: 0x6a4a20, irisR: 0.45, pupil: 0.5, lid0: 0.05, lo0: 0.1, blink: [1, 2.5], dart: 1.8, follow: 0.8, near: 'nervous', daze: 'wobble' },
+  ghemerald: { size: 1.05, iris: 0x6a4a20, irisR: 0.45, pupil: 0.5, lid0: 0.05, lo0: 0.1, blink: [1, 2.5], dart: 1.8, follow: 0.8, near: 'nervous', daze: 'wobble' },
+  ghcopper: { size: 1.05, iris: 0x6a4a20, irisR: 0.45, pupil: 0.5, lid0: 0.05, lo0: 0.1, blink: [1, 2.5], dart: 1.8, follow: 0.8, near: 'nervous', daze: 'wobble' },
+  ghlava: { size: 1.05, iris: 0x6a4a20, irisR: 0.45, pupil: 0.5, lid0: 0.05, lo0: 0.1, blink: [1, 2.5], dart: 1.8, follow: 0.8, near: 'nervous', daze: 'wobble' },
   gobeetle: { size: 1.1, pupil: 0.85, lid0: 0.05, lo0: 0, blink: [2, 4], jiggle: 0.8, follow: 0.9, near: 'wide', daze: 'swirl' },   // Wally the GO beetle: happy, ready to go
   leaf:   { size: 1, iris: 0x5a9a30, irisR: 0.55, pupil: 0.55, lid0: 0.5, lo0: 0.15, blink: [4, 8], drift: true, follow: 0.5, roll: 7, near: 'smug', daze: 'droop' },  // Cliff the walking leaf: laid back
 };
