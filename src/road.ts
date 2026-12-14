@@ -1302,7 +1302,7 @@ type Phase = 'ready' | 'hang' | 'jump' | 'fall' | 'wiped' | 'over' | 'out';
 /** Gail on her silk: drop in, hang, aim (the ring locks on), shoot, a few times, then back up the line */
 interface Storm { ph: 'drop' | 'hang' | 'aim' | 'up'; t: number; y1: number; shots: number; tx: number; ty: number; ring?: THREE.Mesh; life: number }
 interface Shot { m: THREE.Mesh; strand: THREE.Mesh; x0: number; y0: number; x1: number; y1: number; t: number; mark: boolean }
-interface Thing { esc?: number; gone?: number; m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; sl?: number; slv?: number; id?: BugId; beatP?: number; press?: number; evT?: number; evS?: number; seal?: THREE.Mesh; trailT?: number; belly?: THREE.Mesh; boils?: THREE.Mesh[]; ioff?: number[]; fp?: number[]; col?: number; aim?: boolean; thud?: boolean; nw?: number; cring?: THREE.Mesh; bt?: number; bt0?: number; bglow?: THREE.Mesh; qf?: number; gait?: 'crawl' | 'hop' | 'flee' | 'jack' | 'zoom'; hd?: number; zb?: { n: number; h: number; d: number; x0: number; y0: number; x1: number; y1: number; dj?: number; out?: boolean; ck: number; dg?: number }; gT?: number; gPh?: number; hop?: { x0: number; y0: number; x1: number; y1: number; t: number; spin: boolean; zoom?: boolean }; spT?: number; spin?: number; mvo?: number[]; mvy?: number; mvx?: number; jk?: { ph: 'walk' | 'rear' | 'drill'; t: number; tick: number }; jhp?: number; daze?: number; eyes?: EyeState; eblT?: number; erollT?: number; glr?: number; ss?: Storm; shiny?: number; rb?: boolean }
+interface Thing { dr?: { tube: THREE.Mesh; bulb: THREE.Mesh; L: number; w: number; d: number }[]; esc?: number; gone?: number; m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; sl?: number; slv?: number; id?: BugId; beatP?: number; press?: number; evT?: number; evS?: number; seal?: THREE.Mesh; trailT?: number; belly?: THREE.Mesh; boils?: THREE.Mesh[]; ioff?: number[]; fp?: number[]; col?: number; aim?: boolean; thud?: boolean; nw?: number; cring?: THREE.Mesh; bt?: number; bt0?: number; bglow?: THREE.Mesh; qf?: number; gait?: 'crawl' | 'hop' | 'flee' | 'jack' | 'zoom'; hd?: number; zb?: { n: number; h: number; d: number; x0: number; y0: number; x1: number; y1: number; dj?: number; out?: boolean; ck: number; dg?: number }; gT?: number; gPh?: number; hop?: { x0: number; y0: number; x1: number; y1: number; t: number; spin: boolean; zoom?: boolean }; spT?: number; spin?: number; mvo?: number[]; mvy?: number; mvx?: number; jk?: { ph: 'walk' | 'rear' | 'drill'; t: number; tick: number }; jhp?: number; daze?: number; eyes?: EyeState; eblT?: number; erollT?: number; glr?: number; ss?: Storm; shiny?: number; rb?: boolean }
 interface Mark { m: THREE.Mesh; t: number; life: number; kind: 'ring' | 'fog' | 'wave' | 'smear' | 'crack' | 'pow' | 'slime' | 'drip'; s?: number }
 
 export class RoadTrip {
@@ -1882,6 +1882,7 @@ export class RoadTrip {
           if (k.kind === 'tool' && u >= 1) { k.m.scale.setScalar(1 + 0.1 * Math.sin(k.born * 7)); k.m.rotation.z = 0.15 * Math.sin(k.born * 3); }
           if (k.kind === 'tox' && this.phase !== 'ready') { k.tm = (k.tm ?? 14) - dt; if (k.tm <= 0) k.pop = 0; (k.m.material as THREE.MeshBasicMaterial).opacity = Math.min(1, k.tm / 1.5); }
           if (k.kind === 'tox') { const b = 1 + 0.9 * (1 - u) * Math.cos(u * 4), w = 0.11 * Math.sin(k.born * 6); k.m.scale.set(b * (1 + w), b * (1 - w) * (1 + 0.04 * Math.sin(k.born * 2.3)), 1); k.m.rotation.z = 0.08 * Math.sin(k.born * 3.1); }
+          if (k.dr) this.dripStep(k);
           if (k.sp && this.creature(k, dt)) { this.bye(k); if (k.tongue) this.layer.remove(k.tongue); this.things.splice(i, 1); continue; }
           if (k.walk && this.phase !== 'ready') { k.x += k.walk * dt; if (Math.abs(k.x) > this.gw - 0.9) k.walk = -k.walk; k.m.rotation.z = Math.sin(k.born * 14) * 0.12; k.m.scale.x = Math.abs(k.m.scale.x) * (k.walk > 0 ? -1 : 1); }
         }
@@ -2071,9 +2072,38 @@ export class RoadTrip {
     this.guts(x, y, col);
     // a splat about the size of the bug that made it (Luke, 2026-12-12); how close is slippery has not changed
     const sz = LEVELS[this.lv].story ? 1.55 : 2.0; this.addThing('tox', x, sz, sz, col === GOO[0] ? this.toxT! : this.gooTex(col)); const k = this.things[this.things.length - 1]; k.y = y; k.v = 0; k.born = 0; k.fly = 0; k.m.position.set(x, y, GZ - 0.03); k.m.rotation.z = Math.random() * 6.28; if (Math.random() < 0.5) k.m.scale.x *= -1; if (SKM) k.tm = 2.5;   // Luke liked the old splats better (2026-12-12)
-    for (let i = Math.random() < 0.5 ? 1 : 2; i > 0; i--) this.drip(x + (Math.random() - 0.5) * sz * 0.35, y - sz * 0.4, col, 0.5 + i * 0.6, 0.065);   // it runs k.tm = LEVELS[this.lv].wiper ? 14 : LEVELS[this.lv].story ? 3.5 : 5;
+    this.splatDrips(k, col, sz);   // drips run out from under it and stay on the glass till the wiper (Luke's pick A, 2026-12-14)
     let n = 0; for (const t of this.things) if (t.kind === 'tox' && t.pop === undefined) n++;
     if (n > 9) { const o = this.things.find((t) => t.kind === 'tox' && t.pop === undefined); if (o) o.pop = 0; }
+  }
+  private tubeT: Record<number, THREE.Texture> = {}; private tubeG: THREE.PlaneGeometry | null = null;
+  /** the run of a drip, side to side: dark edge, its colour, a light streak where the light hits, dark edge (stretches up and down without changing) */
+  private tubeTex(col: number) {
+    return this.tubeT[col] ??= canvasTex(32, 4, (g) => {
+      const c = new THREE.Color(col), hex = (k: THREE.Color) => '#' + k.getHexString(), lite = c.clone().lerp(new THREE.Color(0xffffff), 0.45), dark = c.clone().multiplyScalar(0.45);
+      const gr = g.createLinearGradient(0, 0, 32, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.06, hex(dark)); gr.addColorStop(0.2, hex(c)); gr.addColorStop(0.32, hex(lite)); gr.addColorStop(0.36, '#ffffff'); gr.addColorStop(0.42, hex(lite)); gr.addColorStop(0.62, hex(c)); gr.addColorStop(0.88, hex(c.clone().lerp(dark, 0.6))); gr.addColorStop(0.95, hex(dark)); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.clearRect(0, 0, 32, 4); g.fillStyle = gr; g.fillRect(0, 0, 32, 4);
+    });
+  }
+  /** two or three drips hang off the bottom of a fresh splat: they start under it, run out and down, and stay put */
+  private splatDrips(k: Thing, col: number, sz: number) {
+    const n = Math.random() < 0.45 ? 3 : 2, xs: number[] = [];
+    for (let i = 0; i < n; i++) {
+      let x = 0; for (let t = 0; t < 8; t++) { x = (Math.random() - 0.5) * sz * 0.6; if (xs.every((o) => Math.abs(o - x) > sz * 0.17)) break; } xs.push(x);
+      const w = sz * (0.045 + Math.random() * 0.03), mat = (map: THREE.Texture) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
+      const tube = new THREE.Mesh(this.tubeG ??= new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0), mat(this.tubeTex(col))), bulb = new THREE.Mesh(this.gutG ??= new THREE.PlaneGeometry(2, 2), mat(this.dropTex(col)));
+      tube.name = bulb.name = 'drip'; tube.renderOrder = bulb.renderOrder = 3;   // under the splat: they come out from beneath it
+      tube.position.set(x, -sz * 0.16, -0.006); tube.scale.set(w, 0.001, 1); bulb.position.set(x, -sz * 0.16, -0.005); bulb.scale.set(w * 0.78, w * 0.9, 1);
+      k.m.add(tube, bulb); (k.dr ??= []).push({ tube, bulb, L: sz * 0.32 + 0.15 + Math.random() * 0.55 * (i === 0 ? 1.2 : 0.8), w, d: 0.06 + Math.random() * 0.22 });
+    }
+  }
+  private dripStep(k: Thing) {
+    if (!k.dr) return; const t = k.born - (k.fly || 0), op = (k.m.material as THREE.MeshBasicMaterial).opacity;
+    for (const d of k.dr) {
+      const u = Math.max(0, t - d.d), L = d.L * (1 - Math.exp(-u / 0.55)) + Math.min(0.12, u * 0.012);   // quick at first, then a slow creep
+      d.tube.scale.y = Math.max(0.001, L); d.bulb.position.y = d.tube.position.y - L; d.bulb.scale.y = d.w * (0.9 + 0.25 * Math.exp(-u / 0.8));
+      (d.tube.material as THREE.MeshBasicMaterial).opacity = op; (d.bulb.material as THREE.MeshBasicMaterial).opacity = op;
+    }
   }
   /** a drop of goo on the glass that runs down slowly, then thins out */
   private drip(x: number, y: number, col: number, wait = 0, r = 0.2) {
@@ -2131,6 +2161,7 @@ export class RoadTrip {
    *  the shape and the picture are shared with every bug of its kind and stay) */
   private bye(k: Thing) {
     this.layer.remove(k.m);
+    if (k.dr) { for (const d of k.dr) { (d.tube.material as THREE.Material).dispose(); (d.bulb.material as THREE.Material).dispose(); } k.dr = undefined; }
     for (const nm of ['contact', 'drop']) { const o = k.m.getObjectByName(nm) as THREE.Mesh | undefined; if (o) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } }
     if (k.mats) { for (const m of k.mats) m.dispose(); k.mats = undefined; }
   }
@@ -3715,7 +3746,7 @@ export class RoadTrip {
   private pivot() { return { x: -this.gw * 0.12, y: -this.gh + this.dashH * 0.72 }; }
   private wiperStep(dt: number, playing: boolean) {
     const w = this.wp; w.t += dt;
-    if (w.phase === 'rest') { if (playing && LEVELS[this.lv].wiper && this.time > w.next && this.sw.phase === 'rest' && !this.bossOn()) { w.phase = 'warn'; w.t = 0; this.snd('wiper_warn', () => this.host.audio.rubberSqueak(0.2)); { const p = this.pivot(); for (const k of this.bodies()) this.feel(k, 'cower', 1.6, p.x, p.y + 2); } w.cue = (this.save.taught.wiper || 0) < 3; this.ui.warn.innerHTML = `${this.ic('wiper')}<span><small>TAP AS IT REACHES YOU</small>WIPER!</span>`; this.ui.warn.classList.add('on'); this.host.vibrate(40); for (let i = 0; i < 4; i++) this.host.audio.tone('square', 880, 880, 0.09, 0.12, i * 0.32); } }
+    if (w.phase === 'rest') { if (playing && LEVELS[this.lv].wiper && this.time > w.next && this.sw.phase === 'rest' && !this.bossOn()) { w.phase = 'warn'; w.t = 0; this.snd('wiper_warn', () => this.host.audio.rubberSqueak(0.2)); { const p = this.pivot(); for (const k of this.bodies()) this.feel(k, 'cower', 1.6, p.x, p.y + 2); } w.cue = (this.save.taught.wiper || 0) < 3; this.ui.warn.innerHTML = `${this.ic('wiper')}<span>WIPER!</span>`; this.ui.warn.classList.add('on'); this.host.vibrate(40); for (let i = 0; i < 4; i++) this.host.audio.tone('square', 880, 880, 0.09, 0.12, i * 0.32); } }
     else if (w.phase === 'warn') {
       // it twitches and the glass in its way flashes: about a second to get off
       if (w.t > 0.45 && w.t - dt <= 0.45 && !this.sx.has('wiper_warn')) this.host.audio.rubberSqueak(0.6);
@@ -3862,7 +3893,7 @@ export class RoadTrip {
     const p = this.sy.spr; if (!LEVELS[this.lv].story) return;
     if (p.phase === 'rest') {
       if (playing && !SKB && !SKC && this.time > p.next && this.got >= 11 && this.sy.bossPh === 'none') {
-        p.phase = 'warn'; p.t = 0; p.dir = -p.dir; p.cue = (this.save.taught.spr || 0) < 3; this.ui.warn.innerHTML = `${this.ic('spr')}<span><small>TAP AS IT REACHES YOU</small>SPRINKLER!</span>`; this.ui.warn.classList.add('on'); this.host.vibrate(40); this.host.audio.spray();
+        p.phase = 'warn'; p.t = 0; p.dir = -p.dir; p.cue = (this.save.taught.spr || 0) < 3; this.ui.warn.innerHTML = `${this.ic('spr')}<span>SPRINKLER!</span>`; this.ui.warn.classList.add('on'); this.host.vibrate(40); this.host.audio.spray();
       }
       return;
     }
