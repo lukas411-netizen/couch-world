@@ -49,16 +49,8 @@ const STEP = 1 / 120;
 const GY = -7.2;             // the road, far enough down that its near edge hides behind the dashboard
 const CUP = 0.68;            // the cup's size
 const BOB_DROP = +(new URLSearchParams(location.search).get('bobdrop') || 0.16);
-// THE HERO START (Luke 2026-12-13: "maybe dad is big size forefront of screen in the level screen with the plunger in his hand from a different angle.
-// you know its a plunger then. you press start or go and he flies onto the screen"): ?hero. On the stop card Dad stands big on the hood behind the GO
-// button, plunger held up beside him like a staff. GO (or the first flick): he swings it up over his head, crouches, and leaps onto the glass.
+const SWAY_A = 0.3, SWAY_W = 2.3, STORY_BUG_X = 2.0;   // the start card: how far Dad sways on the plunger and how fast; the Driveway's first bug sits clear of him on the right
 const FIST_NEAR = 0.56, FIST_FAR = 0.85;   // how far apart his fists may be and still both hold the stick
-const HERO = /[?&]hero\b/.test(location.search), HERO_S = +(new URLSearchParams(location.search).get('heros') || 2.25), HERO_Y = +(new URLSearchParams(location.search).get('heroy') || 0.83), HERO_DUR = 0.85, HERO_UP = 0.38;   // how big, where his feet are (share of the half screen below the middle), how long the leap takes, how much of that is the wind-up
-const HERO_D = +(new URLSearchParams(location.search).get('herod') || 0.6);
-const HERO_X = +(new URLSearchParams(location.search).get('herox') || 0.42), HERO_U = (new URLSearchParams(location.search).get('herou') || '-0.4,0.87,0.3').split(',').map(Number);
-const HEROP: Ov = { UpperArm_R: [0, 0, -0.9], LowerArm_R: [0, 0, -1.9], UpperArm_L: [0.2, 0, 1.05], LowerArm_L: [0, 0, -2.3], Head: [-0.1, -0.2, 0], Spine: [-0.08, 0, 0], UpperLeg_L: [0, 0, 0.2], UpperLeg_R: [0, 0, -0.2], LowerLeg_L: [0, 0, 0], LowerLeg_R: [0, 0, 0], Foot_L: [0, 0.25, 0], Foot_R: [0, -0.25, 0] };
-Object.assign(HEROP, JSON.parse(new URLSearchParams(location.search).get('herop') || '{}'));
-const HEROW: Ov = { UpperArm_R: [0.45, 0, -2.75], LowerArm_R: [0, 0, -0.6], UpperArm_L: [0.45, 0, 2.75], LowerArm_L: [0, 0, 0.6], Head: [0.12, 0, 0], Spine: [0.22, 0, 0], UpperLeg_L: [-0.9, 0, 0.2], UpperLeg_R: [-0.9, 0, -0.2], LowerLeg_L: [1.5, 0, 0], LowerLeg_R: [1.5, 0, 0], Foot_L: [-0.3, 0.25, 0], Foot_R: [-0.3, -0.25, 0] };
 const SAG_TILT = +(new URLSearchParams(location.search).get('sagt') || 1.0), SAG_BEND = +(new URLSearchParams(location.search).get('sagb') || 0.6);   // plunger b: how far the lip tips back and the bell bends
 const FLICK = 2.0;           // a flick this long on the glass sends him this many times as far
 const MAXD = 6.2, MIND = 1.3; // the farthest and the least a flick moves the cup
@@ -1326,7 +1318,6 @@ export class RoadTrip {
   private dad: CastHero | null = null;
   private cup = CUP2 ? makeCup2() : makeCup();
   private handle: THREE.Object3D;
-  private heroK = 0; private heroJ = false; private heroS = 1; private heroE = 1; private heroW = 0;   // the hero start: on, leaping, his size now, how far into the leap, how wound up
   private sag = 0; private sagV = 0; private sagHold = 0;   // plunger b: how far the bell has drooped (0 straight on, 1 hanging)
   private gauge: THREE.Mesh; private gaugeMat: THREE.MeshBasicMaterial;
   private glass: THREE.Mesh; private dash: THREE.Mesh; private dashH = 1.5;
@@ -1504,7 +1495,8 @@ export class RoadTrip {
   private reset() { this.bugLine = false;
     for (const k of this.things) { this.bye(k); if (k.tongue) this.layer.remove(k.tongue); if (k.sh) this.layer.remove(k.sh); } this.things = [];
     for (const k of this.marks) this.layer.remove(k.m); this.marks = []; this.fx?.clear();
-    this.ax = LEVELS[this.lv].story ? -0.9 : 0; this.ay = -0.55; this.th = -0.3; this.w = 0; this.grip = 0; this.z = 0; this.vy = 0; this.vx = 0; this.tilt = 0;
+    this.ax = 0; this.ay = -0.5; this.th = -SWAY_A;   // the start (Luke 2026-12-13: "just have him swaying on the plunger in the middle of the screen to start")
+    this.w = 0; this.grip = 0; this.z = 0; this.vy = 0; this.vx = 0; this.tilt = 0;
     this.wp.phase = 'rest'; this.wp.dir = 1; this.wp.ang = 0.07; this.wp.next = 8; this.wp.t = 0; this.wp.back = false;
     this.ui.warn?.classList.remove('on'); if (this.ui.fx) this.ui.fx.innerHTML = ''; this.barGot = 0; this.hush = 0; this.tipT = 0; this.pend = null; this.ui.vig?.classList.remove('on', 'hi'); this.ui.guide?.classList.remove('on'); this.ui.toast?.classList.remove('on');
     this.sw.phase = 'rest'; this.sw.next = LEVELS[this.lv].swg?.[0] ?? 13; this.sw.t = 0; this.stuckT = 0; this.lives = 1; this.result = ''; this.toolOut = false; this.signOut = false; this.onMap = false; this.ui.map.classList.remove('on');
@@ -1524,13 +1516,13 @@ export class RoadTrip {
     this.hold.rotation.set(0, 0, 0);
     this.target = HANG; this.cur = { ...HANG };
     this.swing(0);
-    this.go('ready'); this.goShow(true, this.save.beaten.includes(this.lv) ? 'redo' : 'play'); this.heroK = HERO ? 1 : 0; this.heroJ = false;
+    this.go('ready'); this.goShow(true, this.save.beaten.includes(this.lv) ? 'redo' : 'play');
     this.storyReset();
     this.hailClear(); this.hl.phase = 'calm'; this.hl.t = 0; this.hl.gap = 3.2; this.hl.wave = 0; this.hl.vol = 0; this.hl.fin = 0;
     this.el.classList.toggle('hail', !!LEVELS[this.lv].hail);
     this.wvReset();
     if (SKM) this.skReset();
-    else if (LEVELS[this.lv].hail) { for (let i = 0; i < 2; i++) this.addBug(true); } else if (LEVELS[this.lv].story) this.addBug(true, false, undefined, { at: { x: 1.55, y: -0.3 } }); else for (let i = 0; i < 3; i++) this.addBug(true);
+    else if (LEVELS[this.lv].hail) { for (let i = 0; i < 2; i++) this.addBug(true); } else if (LEVELS[this.lv].story) this.addBug(true, false, undefined, { at: { x: STORY_BUG_X, y: -0.3 } }); else for (let i = 0; i < 3; i++) this.addBug(true);
     this.goalText();
     this.lesson = false; this.ui.lsn.classList.remove('on', 'nope');
     if (this.howto.open) this.howto.hide();
@@ -1693,13 +1685,12 @@ export class RoadTrip {
     if (!dur && !SKA) {   // a bug near where he is headed: the cup goes for it
       let bd = this.joe > 0 ? 2.1 : 1.35; for (const k of this.things) if (k.kind !== 'wide' && k.sp !== 'spider' && !this.moving(k) && (k.kind !== 'tox' || this.sq()) && this.live(k)) { const d = Math.hypot(k.x - tx, k.y - ty); if (d < bd) { bd = d; tx = k.x; ty = k.y; } }
     }
-    if (this.phase === 'hang' || this.phase === 'ready') { this.snd('hop', () => this.host.audio.popOff(true), { pan: this.panX(this.ax) }); if (!this.heroK) this.addMark('ring', this.ax, this.ay); }
+    if (this.phase === 'hang' || this.phase === 'ready') { this.snd('hop', () => this.host.audio.popOff(true), { pan: this.panX(this.ax) }); this.addMark('ring', this.ax, this.ay); }
     if (!this.pwr) { this.life.kick('takeoff'); const fd = Math.hypot(tx - this.x, ty - this.y); this.sx.play('flick', { vol: THREE.MathUtils.clamp(fd / 6, 0.35, 1), rate: fd > 5 ? 0.9 : 1.1, pan: this.panX(tx) }); }
     j.t = 0; j.x0 = this.x; j.y0 = this.y; j.cx = tx; j.cy = ty; j.x1 = tx; j.y1 = ty - L;
     const d = Math.hypot(j.x1 - j.x0, j.y1 - j.y0);
     j.dur = dur || 0.26 + Math.min(0.2, d * 0.03);
     if (this.joe > 0 && !this.pwr) { if (!dur) j.dur *= JOE_FLY; else if (dur === POP) j.dur = POP + JOE_POP; }   // coffee: quicker across the glass, longer in the air on a tap
-    if (this.heroK > 0 && this.phase === 'ready') { this.heroJ = true; j.dur = HERO_DUR; }   // the hero start: a longer first leap, wind-up first
     j.from.copy(this.cup.position); j.fromQ.copy(this.cup.quaternion);
     this.target = PUSH; this.poseK = 30; this.smooshT = -1; this.next = null;
     this.go('jump');
@@ -1707,7 +1698,6 @@ export class RoadTrip {
   private popJ = false;
   private land() {
     const j = this.jump;
-    if (this.heroK) { this.heroK = 0; this.heroJ = false; this.shake = 0.12; }
     // the spot is taken: the cup bounces off whatever is there and he drops
     const hit = this.things.find((k) => k.kind === 'wide' && this.overlap(k, j.cx, j.cy, CUP * 0.5));
     this.x = j.x1; this.y = j.y1;
@@ -1915,7 +1905,7 @@ export class RoadTrip {
     this.bossStep(dt, playing); this.tutStep(); this.blastStep(dt); this.colStep(dt); if (playing) this.feverStep(dt); this.powerStep(dt); this.pwShow(playing && !this.result);
     if (this.auto && this.pw >= this.pwNeed() && this.bugs() >= 4) this.power();
     switch (this.phase) {
-      case 'ready': this.swing(dt, 0.6); if (Math.abs(this.w) < 0.25 && Math.abs(this.th) < 0.1) this.w = 0.7; break;
+      case 'ready': this.th = -SWAY_A * Math.cos(this.t * SWAY_W); this.w = SWAY_A * SWAY_W * Math.sin(this.t * SWAY_W); this.x = this.ax + L * Math.sin(this.th); this.y = this.ay - L * Math.cos(this.th); break;   // a slow steady sway on the plunger till GO
       case 'hang': {
         this.swing(dt, 1); if (this.stuckT > 0) this.stuckT -= dt;
         if (this.joe > 0) this.grip = Math.min(this.grip, this.gripMax * 0.2); else if (!HOLD) this.grip += dt * (this.easy() ? 0.35 : 1) * (SKA ? 0.4 : SKC ? 0.5 : SKB ? 0 : 1) * (this.wvRest() ? 0 : 1); const u = this.grip / this.gripMax;
@@ -4218,16 +4208,6 @@ export class RoadTrip {
     if (!this.pwr && this.diveA) { this.diveA *= Math.exp(-dt * 9); if (Math.abs(this.diveA) < 0.01 || this.phase !== 'hang') this.diveA = 0; }
     this.hold.rotation.z = tilt; this.hold.rotation.x = this.diveA;
     this.hold.rotation.y += ((hanging || wiped ? 0.1 : this.pwr ? 0 : this.phase === 'jump' ? Math.sign(this.jump.x1 - this.jump.x0 || 1) * 0.5 : 0.3) - this.hold.rotation.y) * Math.min(1, dt * 8);
-    // the hero start: big on the hood until GO, then the wind-up, then he shrinks into the game as he flies at the glass
-    let hs = 1, he = 1, wind = 0;
-    if (this.heroK > 0) {
-      const u = this.heroJ ? Math.min(1, this.jump.t / this.jump.dur) : 0, hip = (DADBOB ? 1.07 + BOB_DROP : 1.1) * HERO_S;
-      he = THREE.MathUtils.smoothstep(u, HERO_UP, 0.95); hs = HERO_S + (1 - HERO_S) * he; wind = this.heroJ ? Math.sin(Math.min(1, u / HERO_UP) * Math.PI / 2) : 0;
-      const hy = -this.gh * HERO_Y + hip - wind * 0.34 * HERO_S + Math.sin(this.t * 2.1) * 0.03 * (this.heroJ ? 0 : 1);
-      this.hold.position.set(HERO_X + (this.x - HERO_X) * he, hy + (this.y - hy) * he + Math.sin(Math.PI * he) * 1.1, z * he);
-      this.hold.rotation.z *= he; this.hold.rotation.x *= he;
-    }
-    this.hold.scale.setScalar(hs); this.heroS = hs; this.heroE = he; this.heroW = wind;
     const head = dad.nodes.Head; if (head) { const sm = wiped || (hanging && this.smooshT > 0.06 && this.smooshT < 0.5) ? 1 : 0; const want = sm ? 0.72 : 1; const cur = head.scale.z + (want - head.scale.z) * Math.min(1, dt * 30); head.scale.set(1 + (1 - cur) * 0.5, 1 + (1 - cur) * 0.3, cur); }
     const k = Math.min(1, dt * this.poseK);
     const o: Ov = {};
@@ -4243,10 +4223,6 @@ export class RoadTrip {
       for (const [b, ax, v] of [['UpperArm_L', 2, 0.5 * w1], ['LowerArm_L', 0, 0.5 * w2], ['UpperLeg_L', 0, 0.6 * w2], ['UpperLeg_R', 0, -0.6 * w1], ['LowerLeg_L', 0, 0.3 + 0.4 * w1], ['LowerLeg_R', 0, 0.3 + 0.4 * w2]] as [string, number, number][]) { if (!f[b]) f[b] = [0, 0, 0]; f[b][ax] += v * a; }
     }
     this.acting(dt, f);
-    if (this.heroK > 0) {   // his stance, then the wind-up, then the game's own flying poses take over
-      for (const b of new Set([...Object.keys(f), ...Object.keys(HEROP)])) { const a = HEROP[b] ?? [0, 0, 0], w = HEROW[b] ?? a, g = f[b] ?? [0, 0, 0]; f[b] = [0, 1, 2].map((i) => { const st = a[i] + (w[i] - a[i]) * wind; return st + (g[i] - st) * he; }) as [number, number, number]; }
-      if (!this.heroJ) { f.Head[2] += Math.sin(this.t * 2.6) * 0.07; f.Head[0] += Math.sin(this.t * 1.3) * 0.04; f.Spine[0] += Math.sin(this.t * 2.1) * 0.02; }   // a bobblehead's nod while he waits
-    }
     dad.ov = f; dad.ovW = 1;
     dad.update(dt);
     const hp = new THREE.Vector3();
@@ -4275,7 +4251,7 @@ export class RoadTrip {
     if (this.phase === 'hang' || this.phase === 'ready' || this.phase === 'jump' || this.phase === 'fall') dad.eyeShut = eye;
     this.face?.step(dt, { phase: this.phase, stab: this.phase === 'jump' && this.target === STAB, t: this.t, u: this.phase === 'hang' ? Math.min(1, this.grip / this.gripMax) : 0, warn: w.phase === 'warn' ? (w.dir > 0 ? 1 : -1) : 0, look,
       jx: this.jump.x1 - this.jump.x0, jy: this.jump.y1 - this.jump.y0, pwr: !!this.pwr, smoosh: this.phase === 'wiped' || (hanging && this.smooshT > 0.06 && this.smooshT < 0.5),
-      hero: this.heroK > 0 ? (!this.heroJ ? 1 : this.heroE < 0.3 ? 2 : 0) : 0, lidMax: eye, ev: (k) => this.life.age(k) });
+      lidMax: eye, ev: (k) => this.life.age(k) });
     this.folk.lean = this.phase === 'hang' ? THREE.MathUtils.clamp((this.grip / this.gripMax - 0.6) / 0.4, 0, 1) : 0;
     this.folk.step(dt, this.gw, -this.gh + this.dashH, GZ - 0.03, this.active && !this.onMap && !FOLK_OFF, this.swG(), FOLK_A);
   }
@@ -4284,17 +4260,15 @@ export class RoadTrip {
   face: DadFace | null = null;
   private placePlunger() {
     const d = this.dad!, H = new THREE.Vector3(), b = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
-    const hero = this.heroK > 0, hs = hero ? this.heroS : 1, he = hero ? this.heroE : 1;
     // the stick is ALWAYS in his right fist; the left fist shares it only while the two fists are really together
     // (it used to sit halfway between his hands, so with his arms apart it floated beside his head)
     if (d.nodes.Hand_R) d.nodes.Hand_R.getWorldPosition(H); else this.hold.getWorldPosition(H);
-    if (d.nodes.Hand_L) { d.nodes.Hand_L.getWorldPosition(b); const gap = H.distanceTo(b) / hs; this.fistGap = gap; H.lerp(b, 0.5 * (1 - THREE.MathUtils.smoothstep(gap, FIST_NEAR, FIST_FAR))); }
+    if (d.nodes.Hand_L) { d.nodes.Hand_L.getWorldPosition(b); const gap = H.distanceTo(b); this.fistGap = gap; H.lerp(b, 0.5 * (1 - THREE.MathUtils.smoothstep(gap, FIST_NEAR, FIST_FAR))); }
     const at = new THREE.Vector3(), q = new THREE.Quaternion();
     const carry = () => { const up = this.pwr ? new THREE.Vector3(0, 1, 0).applyQuaternion(this.hold.quaternion) : new THREE.Vector3(Math.sin(this.tilt) * -0.5 + 0.2, 0.7, 0.7).normalize();
-      if (hero) { const st = new THREE.Vector3(HERO_U[0], HERO_U[1], HERO_U[2]).lerp(new THREE.Vector3(0, 0.8, -0.6), this.heroW).normalize(); up.copy(st.lerp(up, he).normalize()); }   // held up like a staff, swung back over his head, then at the glass
-      at.copy(H).addScaledVector(up, (hero ? HERO_D + (1.25 - HERO_D) * he : 1.25) * hs); q.setFromUnitVectors(Z, up); };
+      at.copy(H).addScaledVector(up, 1.25); q.setFromUnitVectors(Z, up); };
     this.gauge.visible = false;
-    if (!hero && (this.phase === 'hang' || this.phase === 'ready' || this.phase === 'wiped')) {
+    if (this.phase === 'hang' || this.phase === 'ready' || this.phase === 'wiped') {
       at.set(this.ax, this.ay, GZ - 0.07);
       const u = this.phase === 'hang' ? Math.min(1, this.grip / this.gripMax) : 0, peel = u > 0.4 ? (u - 0.4) / 0.6 : 0;
       q.setFromEuler(new THREE.Euler(-peel * 0.32 + Math.sin(this.t * 40) * peel * 0.04, peel * 0.18, 0)); at.z -= peel * 0.1;
@@ -4313,28 +4287,27 @@ export class RoadTrip {
         this.gaugeMat.color.setHex(this.sw.lock > 0.5 ? 0x7fe0ff : this.joe > 0 ? (Math.sin(this.t * 18) > 0 ? 0xffd23c : 0xff9a2a) : left > 0.45 ? 0xffffff : left > 0.2 ? 0xf2c14e : 0xe8452f); this.gaugeMat.opacity = left > 0.2 ? 0.9 : 0.6 + 0.35 * Math.sin(this.t * 30);
       }
     } else {
-      this.cup.scale.setScalar(CUP * hs);
+      this.cup.scale.setScalar(CUP);
       carry();
       if (this.phase === 'jump') {
         // the last part of the jump: the cup comes at the glass, at your thumb
-        const j = this.jump, u = Math.min(1, j.t / j.dur), e = this.pwr ? THREE.MathUtils.smoothstep(this.pwr.t / PW_T, PW_B, 1) : THREE.MathUtils.smoothstep(u, hero ? 0.8 : 0.62, 1);
+        const j = this.jump, u = Math.min(1, j.t / j.dur), e = this.pwr ? THREE.MathUtils.smoothstep(this.pwr.t / PW_T, PW_B, 1) : THREE.MathUtils.smoothstep(u, 0.62, 1);
         if (e > 0) { at.lerp(new THREE.Vector3(j.cx, j.cy, GZ - 0.07), e * e); q.slerp(new THREE.Quaternion(), e * e); }
       }
     }
     this.cup.position.copy(at); this.cup.quaternion.copy(q);
     if (CUP2) {   // the stick runs from the neck through his fists and a little past them, with a knob on the end
-      if (hero || !(this.phase === 'hang' || this.phase === 'ready' || this.phase === 'wiped')) this.cup.userData.bend(this.sag * SAG_BEND);
+      if (!(this.phase === 'hang' || this.phase === 'ready' || this.phase === 'wiped')) this.cup.userData.bend(this.sag * SAG_BEND);
       const B = this.cup.userData.back(new THREE.Vector3()).multiply(this.cup.scale).applyQuaternion(q).add(at), dir = H.clone().sub(B), n = dir.length() || 1; dir.divideScalar(n);
-      const past = hero ? Math.max(0.2, (1.25 - HERO_D) * (1 - he) + 0.2) : 0.2;   // on the start card he holds it nearer the cup, so the rest of the stick shows below his fist
-      const K = H.clone().addScaledVector(dir, past * hs), len = n + (past + 0.06) * hs, rod = this.handle.children[0];
-      this.handle.position.copy(K); this.handle.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.negate()); this.handle.scale.setScalar(hs);
-      rod.scale.y = len / hs; rod.position.y = len / hs / 2; return;
+      const K = H.clone().addScaledVector(dir, 0.2), len = n + 0.26, rod = this.handle.children[0];
+      this.handle.position.copy(K); this.handle.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.negate());
+      rod.scale.y = len; rod.position.y = len / 2; return;
     }
     const back = new THREE.Vector3(0, 0, -0.62).applyQuaternion(q).multiply(this.cup.scale).add(at);
     const dd = back.clone().sub(H), len = Math.max(0.01, dd.length());
     this.handle.position.copy(H).addScaledVector(dd, 0.5);
     this.handle.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dd.normalize());
-    this.handle.scale.set(hs, len, hs);
+    this.handle.scale.set(1, len, 1);
   }
   private sayT = 0; private carT = 0; private chatT = 3; private chatN = 0; private chatO: number[] = []; 
   /** somebody in the car says something (a dark bubble down by the dash); Dad may answer a beat later */
@@ -4652,7 +4625,7 @@ export class RoadTrip {
       this.ax = 0; this.ay = -1.0; this.swing(0);
       let y = this.ay + 2.1, x = 0; while (this.gh > 0 && y < this.gh - 1.4) { x = THREE.MathUtils.clamp(x + (Math.random() < 0.5 ? -1 : 1) * (1.0 + Math.random() * 1.4), -this.gw + 1, this.gw - 1); this.addBug(true, false, undefined, { at: { x, y } }); y += 2.1 + Math.random() * 0.4; }
     } else if (SKC) this.wp.next = 1e9;   // the wiper comes with each wave
-    else if (LEVELS[this.lv].story) this.addBug(true, false, undefined, { at: { x: 1.55, y: -0.3 } }); else for (let i = 0; i < 3; i++) this.addBug(true);
+    else if (LEVELS[this.lv].story) this.addBug(true, false, undefined, { at: { x: STORY_BUG_X, y: -0.3 } }); else for (let i = 0; i < 3; i++) this.addBug(true);
     this.skDraw();
   }
   private skStep(dt: number, playing: boolean) {
