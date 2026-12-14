@@ -5,7 +5,7 @@
 // glass and back. Bugs, bird droppings and vacation junk slide down the glass; the wiper sweeps right across (be off the
 // glass). Hit while stuck on = wiped down the windshield. The cup only holds a moment. One number: things dodged.
 // Same play as phone.ts (the phone-screen test), new setting.
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { gltfLoader } from './gltf';
 import { shrinkTextures } from './gltex';
 import { loadStreet, loadNose, Street, TILE, NOSE, glassArt } from './roadart';
 import * as THREE from 'three';
@@ -1452,7 +1452,8 @@ export class RoadTrip {
     // the studio-look street (roadart.ts) loads beside the old one and takes over the Driveway when it is in
     const nose = loadNose(NOSEK.sub).then((n) => { const dm = this.dash.material as THREE.MeshBasicMaterial; dm.map = n.dashT; dm.needsUpdate = true; this.hood = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: n.hoodT, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false })); this.hood.renderOrder = 50; (this.soft ? this.soft.mid : this.bg).add(this.hood);
       { const g = new THREE.PlaneGeometry(DOG[2], DOG[3]); g.translate((0.5 - DOG[4]) * DOG[2], (0.5 - DOG[5]) * DOG[3], 0); this.dog = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: n.dogT, transparent: true, depthWrite: false, toneMapped: false })); this.dog.renderOrder = 9.1; this.scene.add(this.dog); } this.setWorld(Math.max(0, this.wld), true); }).catch((e) => { console.warn('nose art', e); });
-    this.ready = Promise.race([Promise.all([nose, this.loadArt(Math.max(0, Math.min(WORLDS.length - 1, LEVELS.findIndex((_, i) => !this.save.beaten.includes(i)))))]).then(() => { }), new Promise<void>((r) => setTimeout(r, 9000))]);
+    { const first = Math.max(0, LEVELS.findIndex((_, i) => !this.save.beaten.includes(i)));   // the stop the map will offer first: its world and its bugs
+      this.ready = Promise.race([Promise.all([nose, this.loadArt(Math.min(WORLDS.length - 1, first)), this.loadStop(first)]).then(() => { }), new Promise<void>((r) => setTimeout(r, 9000))]); }
     // the wiper: parked along the bottom, it sweeps right across the glass (be off the glass when it does)
     const bar = (stops: [number, string][]) => { const t = canvasTex(8, 64, (g) => { const gr = g.createLinearGradient(0, 0, 0, 64); for (const [o, c] of stops) gr.addColorStop(o, c); g.fillStyle = gr; g.fillRect(0, 0, 8, 64); }); t.colorSpace = THREE.SRGBColorSpace; return t; };
     const blade = new THREE.Mesh(new THREE.BoxGeometry(1, 0.34, 0.08), mat(0xffffff, 0.45, { map: bar([[0, '#3a3d44'], [0.1, '#1b1d22'], [0.3, '#2c2f36'], [0.36, '#6a707c'], [0.42, '#24262c'], [0.8, '#0c0d10'], [0.86, '#000000'], [1, '#17181c']]) })); blade.position.x = 0.5; this.wiper.add(blade);
@@ -1504,7 +1505,7 @@ export class RoadTrip {
     el.prepend(this.darkCv); document.documentElement.appendChild(el); this.el = el; if (BOOM) this.goo = new GooCover(el, el.querySelector('.quit')); if (SKM) el.classList.add('sk', 'sk' + SKM);
     for (const k of ['flash', 'quit', 'score', 'goal', 'stop', 'ready', 'hint', 'over', 'say', 'car', 'chain', 'hud', 'map', 'warn', 'fx', 'tut', 'pops', 'tips', 'vig', 'toast', 'guide', 'pw', 'cele', 'wedge', 'pts', 'pwo', 'mus', 'mvol', 'gobig', 'lsn']) this.ui[k] = el.querySelector('.' + k) as HTMLElement;
     this.mu.watchTalk([this.ui.car, this.ui.say]);   // the music steps back while a line is up (mix pass 2026-12-14)
-    this.howto = new HowTo(el, { click: () => this.snd('click', () => this.host.audio.click()), closed: () => { this.save.taught.howto = 1; store(this.save); }, pages: () => this.manual(), bug: (ci) => this.bugCard.show(ci, this.bugList), unbug: () => this.bugCard.hide() });
+    this.howto = new HowTo(el, { click: () => this.snd('click', () => this.host.audio.click()), closed: () => { this.save.taught.howto = 1; store(this.save); }, pages: () => this.manual(), bug: (ci) => { void this.loadKind(CRIT[ci]).then(() => this.bugCard.show(ci, this.bugList)); }, unbug: () => this.bugCard.hide() });
     this.bugCard = new BugCard(el, { bug: (ci) => this.cardBug(ci), info: (ci) => ({ key: CRIT[ci], name: WHO[ci] ?? '', epic: NAMES[CRIT[ci]]?.epic ?? '', sq: this.save.sq?.[ci] ?? 0, met: this.save.met?.[ci] !== undefined ? LEVELS[this.save.met[ci]]?.name : undefined }),
       poke: (ci) => this.cardPoke(ci), click: () => this.snd('click', () => this.host.audio.click()), glow: (on) => this.host.audio.tone('sine', on ? 300 : 700, on ? 900 : 250, 0.18, 0.25), toneMapping: this.host.renderer.toneMapping });
     this.ui.zap = el.querySelector('.zapb') as HTMLElement; this.ui.zpb = el.querySelector('.zpb') as HTMLElement;
@@ -1556,7 +1557,7 @@ export class RoadTrip {
     this.hold.add(dad.root);
     this.el.classList.remove('off'); document.documentElement.classList.add('road');
     this.save = load();
-    if (!this.wideT.length) { for (let i = 0; i < WIDE; i++) this.wideT.push(wideTex(i)); for (let i = 0; i < SMALL; i++) this.smallT.push(pic(BUGS[i])); for (const n of ['bee', 'spider', 'frog']) this.spT[n] = pic(n); this.toxV = [0, 1, 2].map((i) => pic('goo' + i)); this.toxT = this.toxV[0]; this.dripPic = pic('drip'); this.webT = webTex(); this.loadGrub(); }
+    if (!this.wideT.length) { for (let i = 0; i < WIDE; i++) this.wideT.push(wideTex(i)); for (let i = 0; i < SMALL; i++) this.smallT.push(pic(BUGS[i])); for (const n of ['bee', 'spider', 'frog']) this.spT[n] = pic(n); this.toxV = [0, 1, 2].map((i) => pic('goo' + i)); this.toxT = this.toxV[0]; this.dripPic = pic('drip'); this.webT = webTex(); }
     this.measure();
     this.lv = Math.min(LEVELS.length - 1, this.save.beaten.length ? Math.max(...this.save.beaten) + 1 : 0);
     if (STORM) { this.lv = 4; this.reset(); } else if (!this.save.plays && !this.save.beaten.length) { this.lv = 0; this.reset(); } else { this.reset(); this.showMap(); }
@@ -1598,7 +1599,12 @@ export class RoadTrip {
     this.el.classList.toggle('hail', !!LEVELS[this.lv].hail);
     this.wvReset();
     if (SKM) this.skReset();
-    else if (LEVELS[this.lv].hail) { for (let i = 0; i < 2; i++) this.addBug(true); } else if (LEVELS[this.lv].story) this.addBug(true, false, undefined, { at: { x: STORY_BUG_X, y: -0.3 } }); else for (let i = 0; i < 3; i++) this.addBug(true);
+    else {
+      // the bugs already on the glass when a stop starts. If the stop's models are still coming (a stop picked straight off the
+      // map on a slow phone), they go on as soon as the models are in, so none starts as a stand-in
+      const lv = this.lv, tok = ++this.firstTok, first = () => { if (LEVELS[lv].hail) { for (let i = 0; i < 2; i++) this.addBug(true); } else if (LEVELS[lv].story) this.addBug(true, false, undefined, { at: { x: STORY_BUG_X, y: -0.3 } }); else for (let i = 0; i < 3; i++) this.addBug(true); };
+      if (this.stopIn[lv]) first(); else void this.loadStop(lv).then(() => { if (tok === this.firstTok && this.lv === lv && !this.result && !this.onMap) first(); });
+    }
     this.goalText();
     this.lesson = false; this.ui.lsn.classList.remove('on', 'nope');
     if (this.howto.open) this.howto.hide();
@@ -1653,7 +1659,7 @@ export class RoadTrip {
     LEVELS.forEach((v) => { (v.crit ?? []).forEach(add); add(v.boss?.ci); if (v.puff) add(PUFF); });
     [HOT, PORC_CI, JACK_CI, ZAP_CI, STORM_CI].forEach(add);
     const seen = (c: number) => this.save.seen.includes(c) || (c === 2 && this.save.beaten.includes(0));
-    const got = all.filter(seen).length; this.bugList = all.filter(seen);
+    const got = all.filter(seen).length; this.bugList = all.filter(seen); for (const c of this.bugList) void this.loadKind(CRIT[c]);   // their pictures and close-ups
     const p5 = `<h4>BUGS <small>${got} of ${all.length} found</small></h4><div class="grid">${all.map((c) => { const u = this.icons['c' + c]; return `<div class="bg${seen(c) ? '' : ' no'}"${seen(c) ? ` data-bug="${c}"` : ''}><i data-ic="c${c}"${u ? ` style="background-image:url(${u})"` : ''}></i><span>${seen(c) ? WHO[c] ?? '' : '?'}</span></div>`; }).join('')}</div>`
       + note(got ? 'Tap one for a closer look.' : 'Dad knows them all by name.');
     // 6 the goo bellies
@@ -2299,15 +2305,50 @@ export class RoadTrip {
   }
   get grub() { return this.crit[0].calm ?? null; }
   private goldM = new THREE.MeshStandardMaterial({ color: 0xffc928, metalness: 1, roughness: 0.2, emissive: 0x8a5200, emissiveIntensity: 0.7 });
-  private sp3: Record<string, { calm?: THREE.Object3D; hit?: THREE.Object3D }> = {}; private shG: THREE.RingGeometry | null = null; private shD: THREE.CircleGeometry | null = null;
-  private loadGrub() {
-    const all: [string, { calm?: THREE.Object3D; hit?: THREE.Object3D }, boolean][] = []; CRIT.forEach((n, i) => { all.push([n, this.crit[i], false], [n + '-hit', this.crit[i], true]); }); for (const n of ['bee', 'spider', 'frog']) { this.sp3[n] = {}; all.push([n + '3', this.sp3[n], false], [n + '3-hit', this.sp3[n], true]); }
-    all.forEach(([file, slot, hit]) => { const bob = !hit && BOB.has(file); new GLTFLoader().load(bob ? `plunge/bob/${file}.glb` : `plunge/${file}.glb`, (g) => {
+  private sp3: Record<string, { calm?: THREE.Object3D; hit?: THREE.Object3D }> = { bee: {}, spider: {}, frog: {} }; private shG: THREE.RingGeometry | null = null; private shD: THREE.CircleGeometry | null = null;
+  /** the bugs come in by the stop (2026-12-14: every kind loading up front was 42 MB on a phone's first open): the kinds this
+   *  stop can throw at you first, the next stop's while you play, the ones you've met when the manual opens. Until a kind is in,
+   *  its flat picture stands in and turns into the live creature as soon as it lands (bodyLate) */
+  private kindP = new Map<string, Promise<void>>();
+  private loadKind(n: string): Promise<void> {
+    let p = this.kindP.get(n); if (p) return p;
+    const ci = CRIT.indexOf(n), slot = ci >= 0 ? this.crit[ci] : (this.sp3[n] ??= {}), file = ci >= 0 ? n : n + '3';
+    p = Promise.all([this.loadModel(file, slot, false), this.loadModel(file + '-hit', slot, true)]).then(() => { this.bodyLate(); });
+    this.kindP.set(n, p); return p;
+  }
+  /** every kind a stop can put on the glass: its roster, its boss, its puffer, and the specials that turn up there */
+  private rosterOf(lv: number): string[] {
+    const v = LEVELS[lv]; if (!v) return [];
+    const out = new Set<number>([0]), sp = new Set<string>();   // the grub stands in for any kind that isn't in yet
+    (v.crit ?? [0, 1, 2, 3]).forEach((c) => out.add(c));
+    if (v.boss?.ci !== undefined) out.add(v.boss.ci); if (v.boss?.sp) sp.add(v.boss.sp);
+    if (v.puff) out.add(PUFF);
+    if (ZAP && (ZAP_FORCE || lv >= ZAP_LV)) out.add(ZAP_CI);
+    if (PORC && (PORC_FORCE || lv >= PORC_LV)) out.add(PORC_CI);
+    if (MOVE || (!SKM && lv >= JACK_LV)) out.add(JACK_CI);
+    if (STORM || v.dark) out.add(STORM_CI);
+    if (lv >= 1) out.add(SHINY[(lv - 1) % 4]);
+    if (lv >= 2) out.add(RAINBOW_CI);
+    if (v.bee) sp.add('bee'); if (v.spider) sp.add('spider'); if (v.frog) sp.add('frog');
+    return [...[...out].filter((c) => c >= 0 && c < CRIT.length).map((c) => CRIT[c]), ...sp];
+  }
+  /** this stop's bugs; once they are in, the next stop's start coming in the background */
+  private stopP: Promise<void>[] = []; private stopIn: boolean[] = []; private firstTok = 0;
+  loadStop(lv: number, ahead = true): Promise<void> {
+    lv = Math.max(0, Math.min(LEVELS.length - 1, lv));
+    const p = this.stopP[lv] ??= Promise.all(this.rosterOf(lv).map((n) => this.loadKind(n))).then(() => { this.stopIn[lv] = true; });
+    if (ahead && lv + 1 < LEVELS.length) void p.then(() => this.loadStop(lv + 1, false));
+    return p;
+  }
+  private loadModel(file: string, slot: { calm?: THREE.Object3D; hit?: THREE.Object3D }, hit: boolean): Promise<void> {
+    const bob = !hit && BOB.has(file);
+    return new Promise<void>((done) => gltfLoader().load(bob ? `plunge/bob/${file}.glb` : `plunge/${file}.glb`, (g) => {
       const o = g.scene, b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), h = Math.max(b.max.y - b.min.y, (b.max.x - b.min.x) * 0.8);
       o.position.sub(c); const w = new THREE.Group(); w.add(o); w.scale.setScalar(1.75 / h * (file.startsWith('porc') ? 1.2 : file.startsWith('zap') ? 1.3 : file.startsWith('storm') ? 1.15 : 1));   // the porcupine's quills make his box big: his body would come out tiny
       o.traverse((m) => { const mm = (m as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (mm) { const shn = file.startsWith('gh'); if (bob) mm.color.setScalar(shn ? 1 : 0.78); mm.metalness = 0; mm.roughness = shn ? 0.16 : bob ? 0.5 : 0.75; mm.metalnessMap = null; mm.roughnessMap = null; } }); shrinkTextures(o, BUG_TEX); rimAll(o);
       const top = new THREE.Group(); top.add(w); if (hit) slot.hit = top; else { slot.calm = top; const fl = bob ? FACE_BOB[file] : FACE[file]; top.userData.face = fl ?? NOFACE; top.userData.bob = bob; top.userData.key = file; top.userData.boils = boilSpots(top, file); if (hasEyes(file) && fl) { addEyes(top, fl, file); top.userData.eyes = true; } const ci = CRIT.indexOf(file); this.shoot(ci >= 0 ? 'c' + ci : file.replace('3', ''), top); if (ci === 0) this.shoot('g0', top, true); this.paintIcons(); }
-    }, undefined, () => { /* no such model yet: the flat picture stands in */ }); });
+          done();
+    }, undefined, () => { done(); /* no such model yet: the flat picture stands in */ }));
   }
   /** the first bugs of a fresh load came on before their 3D models had loaded and sat there as flat pictures that never moved
    *  (Luke 2026-12-13: "a couple of static bugs that don't animate for the first couple"). As soon as the model is in, the picture
@@ -3630,7 +3671,7 @@ export class RoadTrip {
       + (s.spare ? `<span class="sp">${svg('spare')}<b>×${s.spare}</b></span>` : '') + (s.tools.includes('SQUEEGEE') ? `<span class="tl">${this.ic('sq')}</span>` : '') + this.gbxHtml() + `<span class="mm${this.mu.level > 0 ? '' : ' no'}">♪</span><span class="q">?</span></div></div>`
       + `<div class="mb"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${deco}<path d="${d}" fill="none" stroke="#2a2118" stroke-opacity=".28" stroke-width="19" stroke-linecap="round" transform="translate(0,3)"/><path d="${d}" fill="none" stroke="#f6ecd2" stroke-width="16" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#4d4f5a" stroke-width="12" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#6b6e7a" stroke-width="12" stroke-linecap="round" stroke-dasharray="1 7" opacity=".35"/><path class="rd" d="${d}" fill="none" stroke="#ffd23c" stroke-width="2" stroke-dasharray="7 8"/>${LATER.length ? `<rect width="${W}" height="${veil + 22}" fill="url(#mpv)"/>` : ''}</svg>${pins}<div class="auto"><b></b></div></div>`;
     this.ui.map.innerHTML = h; this.ui.map.classList.add('on'); this.ui.quit.style.display = 'none'; this.paintIcons();
-    this.mapAt = at; this.goShow(true, s.beaten.includes(at) ? 'redo' : 'play', at);
+    this.mapAt = at; void this.loadStop(at); this.goShow(true, s.beaten.includes(at) ? 'redo' : 'play', at);
     // the car: parked at the stop you are on, or driving there from the one you just made
     const car = this.ui.map.querySelector('.auto') as HTMLElement, path = this.ui.map.querySelector('path.rd') as SVGPathElement, Lp = path.getTotalLength();
     const lenAt = (i: number) => { let best = 0, bd = 1e9; for (let l = 0; l <= Lp; l += 2) { const q = path.getPointAtLength(l), dd = (q.x - P[i][0]) ** 2 + (q.y - P[i][1]) ** 2; if (dd < bd) { bd = dd; best = l; } } return best; };
@@ -3646,6 +3687,7 @@ export class RoadTrip {
     if (this.stopT > 0) { this.stopT -= dt; if (this.stopT <= 0) this.ui.stop.classList.remove('on'); }
     if (this.pend) { const q = this.pend; if (!this.things.includes(q.k) || (q.key === 'red' && q.k.born > (q.k.fly || 0) - 0.3)) this.pend = null; else if (this.teach(q.key, q.k.x, q.k.y + (q.key === 'red' ? 0.5 : 0))) this.pend = null; }
     if (SKB || SKC) return;
+    if (!this.stopIn[this.lv] && this.time < 6) return;   // the stop's bugs are still coming down the wire: hold the first ones (6 s at most) so none come on as a stand-in
     if (LEVELS[this.lv].story) { this.storySpawn(dt); return; }
     const v = LEVELS[this.lv], cap = v.need - (v.boss?.hp ?? 0), d = Math.min(1, this.got / cap);
     if (v.boss && this.sy.bossPh === 'none' && this.got >= cap) this.bossStart();
@@ -4048,7 +4090,7 @@ export class RoadTrip {
     if (this.sprM) this.sprM.visible = false; if (this.sprJ) this.sprJ.visible = false; if (this.sprR) this.sprR.visible = false; if (this.shadowM) this.shadowM.visible = false; if (this.shadowR) this.shadowR.visible = false;
     if (this.stopSign) { this.world.remove(this.stopSign); this.stopSign = null; }
     if (this.ui.pops) this.ui.pops.innerHTML = ''; if (this.ui.tips) this.ui.tips.innerHTML = '';
-    this.setWorld(this.lv); if (LEVELS[this.lv].story) this.carV = 0;
+    this.setWorld(this.lv); void this.loadStop(this.lv); if (LEVELS[this.lv].story) this.carV = 0;
   }
   /** a number that jumps out of the spot */
   private pop(x: number, y: number, text: string, cls: string) {
@@ -5060,7 +5102,7 @@ export class RoadTrip {
     const u = this.icons[k]; return `<i class="ic pt" data-ic="${k}"${u ? ` style="background-image:url(${u})"` : ''}></i>`;
   }
   /** portraits that were not ready when a card was written get filled in once the model is in */
-  private paintIcons() { this.el.querySelectorAll<HTMLElement>('i.ic[data-ic]').forEach((e) => { const u = this.icons[e.dataset.ic!]; if (u && !e.style.backgroundImage) e.style.backgroundImage = `url(${u})`; }); }
+  private paintIcons() { document.querySelectorAll<HTMLElement>('i[data-ic]').forEach((e) => { const u = this.icons[e.dataset.ic!]; if (u && !e.style.backgroundImage) e.style.backgroundImage = `url(${u})`; }); }
   /** take a creature's portrait off its real 3D model (so the cards always show the bug you meet on the glass) */
   private shoot(key: string, o: THREE.Object3D, gold = false) {
     if (this.icons[key]) return;
