@@ -25,7 +25,7 @@ import { BELLIES } from './bellies';
 import { GooCover } from './boomgoo';
 import { BELLY_CSS, BELLY_KEYS, bellyZip, bellyChip, bellySprite, glovebox } from './bellyui';
 import { BELLY_BY, type BellyKey } from './bellies';
-import { hasEyes, addEyes, driveEyes, newEyes, BOB, type EyeState } from './bugeyes';
+import { hasEyes, addEyes, driveEyes, newEyes, goldEyes, BOB, type EyeState } from './bugeyes';
 import { DadFace } from './dadface';
 import { makeCup, makeCup2, makeHandle2, DADBOB, HANG, SLAM, PUSH, FLY, STAB, canvasTex, ringTex, fogTex, type Ov } from './plunge';
 
@@ -2238,7 +2238,7 @@ export class RoadTrip {
     if (spots && !gold && k.col !== undefined && BOILS) { const mt = this.boilMat(k.col); k.boils = spots.map((q) => { const m = new THREE.Mesh(this.boilG ??= new THREE.SphereGeometry(1, 18, 12), mt); m.position.copy(q.p).addScaledVector(q.n, -q.r * 0.3); m.scale.setScalar(q.r); m.userData.r = q.r; m.userData.n = q.n; k.body!.add(m); return m; }); }   // goo blisters, fit to burst
     { const ct = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({ map: this.fogT, color: 0x0c1022, transparent: true, opacity: 0.46, depthWrite: false, toneMapped: false })); ct.name = 'contact'; ct.visible = false; (ct.material as THREE.MeshBasicMaterial).opacity = 0.34; ct.position.z = 0.02; ct.renderOrder = 3; k.m.add(ct); }
     { const dp = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({ map: this.fogT, color: 0x0a0c1c, transparent: true, opacity: DROP, depthWrite: false, toneMapped: false })); dp.name = 'drop'; dp.visible = false; dp.position.z = 0.015; dp.renderOrder = 3; k.m.add(dp); }   // a soft shadow cast on the glass behind it, down and right: lifts it off the world without a line   // where it touches the glass: a soft dark print, so it sits on it
-    if (gold) k.body.traverse((m) => { if ((m as THREE.Mesh).isMesh && !m.userData.eye) (m as THREE.Mesh).material = this.goldM; });
+    if (gold) { k.body.traverse((m) => { if ((m as THREE.Mesh).isMesh && !m.userData.eye) (m as THREE.Mesh).material = this.goldM; }); goldEyes(k.body); if (c.calm.userData.eyes) k.eyes = newEyes(c.calm.userData.key as string); }   // gold all over, eyes too, and they still look about
     k.m.add(k.body); k.m.rotation.z = 0; return true;
   }
   /** the big 3D eyes (?eyes): follow Dad, smug half-lids, a glare when he's close, wide when the cup comes, dizzy after the hit */
@@ -4760,7 +4760,7 @@ export class RoadTrip {
     try {
       const S = 160, r = this.host.renderer, rt = (this.icoRT ??= new THREE.WebGLRenderTarget(S, S));
       if (!this.icoSc) { const sc = new THREE.Scene(); sc.environment = this.host.env; sc.environmentIntensity = 0.5; sc.add(new THREE.HemisphereLight(0xffffff, 0x9a8f80, 1.5)); const d = new THREE.DirectionalLight(0xffffff, 1.5); d.position.set(-3, 5, 8); sc.add(d); this.icoSc = sc; this.icoCam = new THREE.OrthographicCamera(-1.16, 1.16, 1.16, -1.16, 0.1, 30); this.icoCam.position.set(0, 0, 10); this.icoCam.lookAt(0, 0, 0); }
-      const c = o.clone(); if (gold) c.traverse((m) => { if ((m as THREE.Mesh).isMesh) (m as THREE.Mesh).material = this.goldM; }); this.icoSc.add(c);
+      const c = o.clone(); if (gold) { c.traverse((m) => { if ((m as THREE.Mesh).isMesh && !m.userData.eye) (m as THREE.Mesh).material = this.goldM; }); goldEyes(c); } this.icoSc.add(c);
       const old = r.getRenderTarget(), cc = new THREE.Color(), ca = r.getClearAlpha(); r.getClearColor(cc);
       r.setRenderTarget(rt); r.setClearColor(0x000000, 0); r.clear(); r.render(this.icoSc, this.icoCam!);
       const px = new Uint8Array(S * S * 4); r.readRenderTargetPixels(rt, 0, 0, S, S, px); r.setRenderTarget(old); r.setClearColor(cc, ca); this.icoSc.remove(c);

@@ -13,6 +13,18 @@ export const hasEyes = (key: string) => BOB.has(key) || (!!EYES && (EYES === 'al
 const scleraM = new THREE.MeshPhysicalMaterial({ color: 0xfffdf4, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05, emissive: 0x2a2822 });
 const pupilM = new THREE.MeshPhysicalMaterial({ color: 0x050407, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 });
 const glintM = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+// golden bugs are gold all over, eyes too (Luke 2026-12-14): pale gold whites, gold lids, a deep amber pupil and the same bright glints so they still look alive
+const goldScleraM = new THREE.MeshPhysicalMaterial({ color: 0xffe28a, metalness: 0.8, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.04, emissive: 0x6a4800, emissiveIntensity: 0.55 });
+const goldIrisM = new THREE.MeshPhysicalMaterial({ color: 0xd4840e, metalness: 0.7, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05, emissive: 0x4a2600, emissiveIntensity: 0.6, polygonOffset: true, polygonOffsetFactor: -0.25, polygonOffsetUnits: -0.25 });
+const goldPupilM = new THREE.MeshPhysicalMaterial({ color: 0x2e1402, metalness: 0.3, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03, emissive: 0x1a0a00, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 });
+const goldLidM = new THREE.MeshStandardMaterial({ color: 0xf2b422, metalness: 1, roughness: 0.24, emissive: 0x7a4c00, emissiveIntensity: 0.6 });
+/** turn the big eyes under root gold (call on the bug's own copy: it swaps materials, never edits the shared ones) */
+export function goldEyes(root: THREE.Object3D) {
+  root.traverse((o) => {
+    const m = o as THREE.Mesh; if (!m.isMesh || !m.userData.eye || m.material === glintM) return;
+    m.material = m.name === 'pupil' ? goldPupilM : m.name === 'iris' ? goldIrisM : m.name === 'up' || m.name === 'lo' ? goldLidM : goldScleraM;
+  });
+}
 const sphG = new THREE.SphereGeometry(1, 36, 24);
 const upG = new THREE.SphereGeometry(1, 36, 14, 0, Math.PI * 2, 0, Math.PI / 2);   // top half: the upper lid
 const loG = new THREE.SphereGeometry(1, 36, 10, 0, Math.PI * 2, Math.PI * 0.62, Math.PI * 0.38);   // a small cap: the lower lid
