@@ -241,6 +241,13 @@ const LEVELS: Level[] = [
 /** the hailstorm: each wave is a few volleys of red dots, then the ice comes down on them */
 const HAILW = [{ n: 6, warn: 2.4, vol: 1 }, { n: 9, warn: 2.0, vol: 1 }, { n: 10, warn: 1.7, vol: 2 }, { n: 12, warn: 1.4, vol: 3 }];
 const HR = 0.8;
+/** ?hail2 (2026-12-14 test, held for Luke's pick): the swarms are the storm, with a light shower between them. Golden bugs are on.
+ *  Bugs run to hide under Dad when the ice is coming: stay put, jump off LATE, and the hail ICES the lot for you (they count).
+ *  Jump off early and they see you go. From swarm 2 a big ice rock lands, stays and slides down the glass: hop it, or flick onto it and SMASH it.
+ *  Ice scrubs the goo it lands on, so the glass stays grippy. The old storm stays the default */
+const HAIL2 = /[?&]hail2\b/.test(location.search);
+const H2_LATE = 1.0, H2_ROCK = 0.95;   // leave his dot in the last H2_LATE s and they stay; rock size
+if (HAIL2) Object.assign(LEVELS[3], { need: 30, gold: true, hint: 'BUGS HIDE UNDER DAD FROM THE HAIL<br>WAIT FOR IT… JUMP OFF LATE' });
 const CRIT = ['grub', 'moth', 'fuzz', 'beetle', 'puff', 'spike', 'bean', 'tick', 'skeeter', 'firefly', 'stink', 'dot', 'fly3', 'aphid', 'honey', 'maggot', 'june', 'cricket', 'roach', 'batbug', 'angler', 'pillbug', 'molecricket', 'porc', 'thorn', 'jack', 'zap', 'storm', 'hopper', 'stalk', 'devil', 'peanut', 'herc', 'rosy', 'leaf', 'rainbow', 'hop', 'prionus', 'tenline', 'mantis', 'gobeetle', 'ghchrome', 'ghemerald', 'ghcopper', 'ghlava'];   // 28-34: the weird bugs (Luke 2026-12-13 picked 3,4,5,6,7,9,10 off sheet 66); 7-16: goo bugs (Luke 2026-12-12); 17-22: tunnel bugs
 /** who each kind is, and how it takes it when the one next to it gets plunged */
 type Mood = 'gasp' | 'mad' | 'laugh' | 'cower' | 'ooh' | 'slimed';
@@ -277,7 +284,8 @@ for (int i = 0; i < 3; i++) { vec4 e = uE[i]; if (e.w > 0.0) { vec3 d = transfor
 const GOO = [0x78d62a, 0xa35cf0, 0xff8a1f, 0x18c9b4, 0xff6fc0, 0xe8362c, 0xdba41c, 0xff7a1a, 0xe8202c, 0xffd21f, 0x44e04a, 0xff5fb8, 0x22e0d0, 0xa8e030, 0xffa020, 0xb070ff, 0x3aa0ff, 0xd8a040, 0x30d040, 0x9a40ff, 0x20e0c0, 0x60d0ff, 0xff9a2a, 0x48d050, 0x5ad040, 0x3aa8ff, 0x5fe8ff, 0x58c8ff, 0x50e040, 0x40e868, 0x48e048, 0x78e030, 0x38d878, 0xff70c0, 0x60e040, 0xff5ad8, 0xffa020, 0xff8a1f, 0x22d8c8, 0x6ae040, 0x9ae830, 0x4aa8ff, 0x30e060, 0xff9a30, 0xff3a1a];   // what each kind is full of
 const SPGOO: Record<string, number> = { bee: 0xffd21f, spider: 0x9a4a7a, frog: 0x2f9a4a };
 const OUCH = ['Right in the flannel.', ''];   // the 3D creatures. 'fuzz' is Gary
-interface Hail { m: THREE.Mesh; ring: THREE.Mesh; st: THREE.Mesh; x: number; y: number; r: number; at: number }
+interface Hail { m: THREE.Mesh; ring: THREE.Mesh; st: THREE.Mesh; x: number; y: number; r: number; at: number; me?: boolean; rock?: boolean; seen?: boolean }
+interface IceRock { m: THREE.Mesh; x: number; y: number; r: number; t: number }
 function crackTex() {
   return canvasTex(128, 128, (g) => {
     g.translate(64, 64); g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineCap = 'round';
@@ -4388,38 +4396,45 @@ export class RoadTrip {
     this.goalText();
   }
   // ---- the hailstorm ----
-  hl = { phase: 'calm' as 'calm' | 'warn', t: 0, gap: 1.5, wave: 0, vol: 0, fin: 0, dots: [] as Hail[], safe: { x: 0, y: 0 } };
+  hl = { phase: 'calm' as 'calm' | 'warn', t: 0, gap: 1.5, wave: 0, vol: 0, fin: 0, dots: [] as Hail[], safe: { x: 0, y: 0 }, cell: 0, cv: 0, ice: 0, rocks: [] as IceRock[], lph: '', told: 0 };
   private crackT: THREE.Texture | null = null;
-  private hailClear() { for (const d of this.hl.dots) { this.layer.remove(d.m); this.layer.remove(d.ring); this.layer.remove(d.st); } this.hl.dots = []; }
+  private hailClear() { for (const d of this.hl.dots) { this.layer.remove(d.m); this.layer.remove(d.ring); this.layer.remove(d.st); } this.hl.dots = []; for (const r of this.hl.rocks) this.layer.remove(r.m); this.hl.rocks = []; this.hl.cell = 0; this.hl.cv = 0; this.hl.ice = 0; }
   /** red dots go down all over the glass. One gap is always big enough for him, and it is never where he is now */
   private iceM: THREE.MeshStandardMaterial | null = null;
   private hailVolley() {
-    const h = this.hl, fin = h.fin === 1, pr = Math.min(1, this.got / LEVELS[this.lv].need), n = fin ? 1 : Math.round(6 + 7 * pr), warn = fin ? 2.5 : 1.45 - 0.55 * pr, gw = this.gw, gh = this.gh;
+    const h = this.hl, fin = h.fin === 1, pr = Math.min(1, this.got / LEVELS[this.lv].need), n = fin ? 1 : HAIL2 ? (this.wv.on && this.wv.st === 'flow' ? 3 : Math.round(4 + 4 * pr)) : Math.round(6 + 7 * pr), warn = fin ? 2.5 : HAIL2 ? 1.9 - 0.4 * pr : 1.45 - 0.55 * pr, gw = this.gw, gh = this.gh;
     const cx = this.phase === 'hang' ? this.ax : this.x, cy = this.phase === 'hang' ? this.ay : this.y + L;
     const sy0 = -gh + L + 0.9 + this.dashH, sy1 = gh - 2; let S = { x: 0, y: 0 };
     for (let i = 0; i < 40; i++) { S = { x: (Math.random() * 2 - 1) * (gw - 1.3), y: sy0 + Math.random() * (sy1 - sy0) }; if (Math.hypot(S.x - cx, S.y - cy) > 2.6) break; }
     h.safe = S;
     const big = pr > 0.45 || h.vol >= 4;   // later the first one, the one on him, is golf ball size
     const ok = (x: number, y: number, pts: { x: number; y: number; r: number }[]) => Math.hypot(x - S.x, y - S.y) > HR + 0.62 && Math.hypot(x - S.x, y - (S.y - L * 0.6)) > HR + 0.6 && pts.every((q) => Math.hypot(x - q.x, y - q.y) > q.r + 0.7);
-    const pts: { x: number; y: number; r: number }[] = [fin ? { x: 0, y: this.dashH / 2, r: Math.min(gw * 0.94, (gh - this.dashH / 2) * 0.8) } : { x: THREE.MathUtils.clamp(cx, -gw + 0.6, gw - 0.6), y: cy - 0.3, r: big ? 1.35 : HR }];
+    const pts: { x: number; y: number; r: number }[] = [fin ? { x: 0, y: this.dashH / 2, r: Math.min(gw * 0.94, (gh - this.dashH / 2) * 0.8) } : { x: THREE.MathUtils.clamp(cx, -gw + 0.6, gw - 0.6), y: cy - 0.3, r: HAIL2 ? 1.3 : big ? 1.35 : HR }];
+    const sw = this.wv.on ? this.wv.st === 'swarm' : true, rock = HAIL2 && !fin && sw && (this.wv.on ? this.wv.i >= 1 && h.cell !== this.wv.i + 1 : h.vol >= 3 && h.vol % 4 === 3) && !h.rocks.length; if (rock && this.wv.on) h.cell = this.wv.i + 1; let rp: { x: number; y: number; r: number } | null = null;   // ?hail2: from cell 2, the second volley brings a big rock that stays
     if (fin) this.banner('THE BIG ONE', 'TAP AS IT LANDS', 2.2);   // the first one is always on him: staying put never works
     for (let k = 1; k < n; k++) for (let i = 0; i < 60; i++) { const x = (Math.random() * 2 - 1) * (gw - 0.5), y = -gh + this.dashH + 0.7 + Math.random() * (2 * gh - this.dashH - 2); if (ok(x, y, pts)) { pts.push({ x, y, r: HR }); break; } }
+    if (rock) for (let i = 0; i < 60; i++) { const x = (Math.random() * 2 - 1) * (gw - 1.4), y = sy0 + 2 + Math.random() * (sy1 - sy0 - 2); if (ok(x, y, pts) && Math.hypot(x - pts[0].x, y - pts[0].y) > 3) { rp = { x, y, r: H2_ROCK + 0.35 }; pts.push(rp); break; } }
     for (const q of pts) {
       const m = new THREE.Mesh(new THREE.CircleGeometry(q.r, 36), new THREE.MeshBasicMaterial({ color: 0xff2a1c, transparent: true, opacity: 0.4, depthWrite: false, depthTest: false, toneMapped: false })); m.position.set(q.x, q.y, GZ + 0.008); m.renderOrder = 5; m.scale.setScalar(0.01);
       const ring = new THREE.Mesh(new THREE.RingGeometry(q.r * 0.9, q.r, 44), new THREE.MeshBasicMaterial({ color: 0xff5040, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, toneMapped: false })); ring.position.set(q.x, q.y, GZ + 0.009); ring.renderOrder = 5;
       const st = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3 * q.r / HR, 1), this.iceM ??= new THREE.MeshStandardMaterial({ color: 0xe6f2fc, roughness: 0.18, emissive: 0x6d8aa6, emissiveIntensity: 0.45, flatShading: true })); st.visible = false;
-      this.layer.add(m, ring, st); h.dots.push({ m, ring, st, x: q.x, y: q.y, r: q.r, at: warn + (fin ? 0 : Math.random() * 0.45) });
+      this.layer.add(m, ring, st); const isRock = q === rp, isMe = HAIL2 && !fin && q === pts[0]; h.dots.push({ m, ring, st, x: q.x, y: q.y, r: q.r, at: warn + (fin || isMe ? 0 : Math.random() * 0.45) + (isRock ? 0.5 : 0), me: isMe, rock: isRock });
+      if (isRock) { st.scale.setScalar(H2_ROCK / 0.3 * 0.75); (ring.material as THREE.MeshBasicMaterial).color.set(0xffffff); }
     }
     h.phase = 'warn'; h.t = 0; this.host.vibrate(30); if (!fin) this.teach('hail', pts[0].x, pts[0].y);
     this.snd('hail_warn', () => { for (let i = 0; i < 3; i++) this.host.audio.tone('square', 660, 660, 0.07, 0.1, i * 0.16); });
-    if (big && !fin && !h.wave) { h.wave = 1; this.banner('IT’S GETTING WORSE', 'GOLF BALL SIZE', 1.6); this.beat('hailw'); }
+    if (big && !fin && !h.wave && !HAIL2) { h.wave = 1; this.banner('IT’S GETTING WORSE', 'GOLF BALL SIZE', 1.6); this.beat('hailw'); }
+    if (HAIL2 && !fin && h.told < 2) { h.told++; this.banner('BUGS HIDE UNDER DAD', 'JUMP OFF LATE!', 1.7); }
+    if (rock && !h.cv) { h.cv = 1; this.say('That’s not hail. That’s a lawn ornament.', 1.8); }
   }
   /** hail comes in volleys the whole level, while he works the bugs. It squashes bugs too */
   private hailStep(dt: number, playing: boolean) {
     const h = this.hl; if (!LEVELS[this.lv].hail) return;
     if (!playing) { if (h.dots.length && this.phase !== 'ready' && this.phase !== 'wiped') this.hailClear(); return; }
     h.t += dt;
-    if (h.phase === 'calm') { if (h.t > h.gap && this.sw.phase === 'rest' && !(this.wv.on && this.wv.st !== 'swarm' && !h.fin)) this.hailVolley(); return; }   // no hail during a curve
+    if (HAIL2) this.h2Rocks(dt);
+    if (h.phase === 'calm') { if (h.t > h.gap && this.sw.phase === 'rest' && !(this.wv.on && this.wv.st !== 'swarm' && !(HAIL2 && this.wv.st === 'flow') && !h.fin)) this.hailVolley(); return; }   // ?hail2: a light shower between the swarms too, so the hiding trick is there all the way   // no hail during a curve
+    if (HAIL2) this.h2Hide(dt);
     for (let i = h.dots.length - 1; i >= 0; i--) {
       const d = h.dots[i], left = d.at - h.t, u = Math.max(0, 1 - h.t / d.at);
       d.m.scale.setScalar(Math.min(1, h.t / 0.18)); (d.m.material as THREE.MeshBasicMaterial).opacity = 0.34 + 0.16 * Math.sin(h.t * (8 + 10 * (1 - u))) + 0.25 * (1 - u);
@@ -4434,8 +4449,9 @@ export class RoadTrip {
       this.fx.ice(d.x, d.y, d.r);
       this.shake = Math.max(this.shake, bigOne ? 0.4 : 0.14); this.snd(bigOne ? 'hail_big' : 'hail', () => { this.host.audio.tone('triangle', 1300 + Math.random() * 700, 260, 0.07, 0.3); this.host.audio.tone('square', 130, 60, 0.05, 0.16); }, { pan: this.panX(d.x) }); this.host.vibrate(bigOne ? 40 : 12);
       if (bigOne) { if (!this.sx.has('hail_big')) this.host.audio.thonk(); this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); }
-      // a bug under it is done for (no points for that)
-      for (const k of this.things) if (k.kind === 'small' && !k.gold && this.live(k) && Math.hypot(k.x - d.x, k.y - d.y) < d.r + 0.3) { k.pop = 0; this.snd('squish', () => this.host.audio.squish(1.2), { pan: this.panX(k.x) }); this.leaveSplat(k.x, k.y, k.col); this.pop(k.x, k.y, 'SPLAT', ''); }
+      if (HAIL2) { this.h2Land(d); if (d.rock) this.h2Rock(d); }
+      // a bug under it is done for (no points for that; ?hail2 counts them above)
+      else for (const k of this.things) if (k.kind === 'small' && !k.gold && this.live(k) && Math.hypot(k.x - d.x, k.y - d.y) < d.r + 0.3) { k.pop = 0; this.snd('squish', () => this.host.audio.squish(1.2), { pan: this.panX(k.x) }); this.leaveSplat(k.x, k.y, k.col); this.pop(k.x, k.y, 'SPLAT', ''); }
       const hang = this.phase === 'hang', sx = Math.sin(this.th), cy = Math.cos(this.th);
       if (!hang && !(this.phase === 'jump' && !this.popJ)) { if (finD) { h.fin = 2; this.win(); } continue; }   // popped off the glass, or already falling: it misses
       const body: [number, number][] = hang ? [[this.ax, this.ay], [this.ax + sx * L * 0.6, this.ay - cy * L * 0.6]] : [[this.x, this.y + L], [this.x, this.y + L * 0.4]];
@@ -4449,6 +4465,74 @@ export class RoadTrip {
     // that volley is done: a breather, shorter each time
     h.phase = 'calm'; h.t = 0; h.vol++; h.gap = THREE.MathUtils.lerp(2.6, 1.3, Math.min(1, this.got / LEVELS[this.lv].need));
     if (h.vol === 1) this.beat('hailv');
+    if (HAIL2 && !h.fin) this.h2Done();
+  }
+  // ---- ?hail2 ----
+  /** the ice took it: it counts, like a plunged one (no splat left: the ice scrubs the glass) */
+  private iceKill(k: Thing, quiet = false) {
+    const v = LEVELS[this.lv]; k.pop = 0; this.guts(k.x, k.y, k.col ?? GOO[0], 14); this.snd('squish', () => this.host.audio.squish(1.25), { pan: this.panX(k.x), rate: 1.1 + Math.random() * 0.2 });
+    if (this.result) return;
+    this.got = Math.min(this.got + 1, v.need); this.addBugCoin(k.x, k.y, 1); this.hl.ice++;
+    if (!quiet) this.pop(k.x, k.y + 1.1, 'ICED +1', 'g'); this.goalText();
+    if (this.got >= v.need && !this.hl.fin) { this.hl.fin = 1; if (this.hl.phase === 'calm') { this.hl.t = 0; this.hl.gap = 0.9; } }
+  }
+  private h2Ok(k: Thing) { return k.kind === 'small' && this.live(k) && !k.gold && k.boss === undefined && !k.sp && k.gait !== 'jack' && k.qf === undefined && !k.zb && !k.ss && k.swell === undefined && !k.mad && k.shiny === undefined && !k.rb; }
+  /** ice coming: the bugs near him run to hide under Dad. If he leaves his dot early they see him go and scatter */
+  private h2Hide(dt: number) {
+    const h = this.hl, me = h.dots.find((d) => d.me); if (!me) return;
+    const left = me.at - h.t, hang = this.phase === 'hang', inDot = hang && Math.hypot(this.ax - me.x, this.ay - 0.4 - me.y) < me.r + 0.5;
+    if (inDot) {
+      const tx = this.ax, ty = this.ay - 0.55;
+      for (const k of this.things) { if (!this.h2Ok(k)) continue; const dx = tx - k.x, dy = ty - k.y, d = Math.hypot(dx, dy); if (d > 4.2 || d < 0.6) continue;
+        if (k.hop) continue; if (k.gait) k.daze = Math.max(k.daze ?? 0, 0.2);   // it stops its walking to run for cover
+        const v = Math.min(d - 0.6, dt * 3.4); k.x += dx / d * v; k.y += dy / d * v; k.m.rotation.z = Math.sin(k.born * 22) * 0.15; if (k.body && Math.random() < dt * 3) this.feel(k, 'cower', 0.6, tx, ty + 2); }
+      return;
+    }
+    if (me.seen || left < H2_LATE || h.t < 0.25) return;
+    me.seen = true;   // he went too soon: they saw, and they run back out
+    let n = 0; for (const k of this.things) { if (!this.h2Ok(k)) continue; const a = Math.atan2(k.y - me.y, k.x - me.x), d = Math.hypot(k.x - me.x, k.y - me.y); if (d > me.r + 0.6) continue; k.scx = Math.cos(a) * 12; k.scy = Math.sin(a) * 9; n++; if (n === 1) this.emote(k, '!'); }
+    if (n >= 2) this.pop(me.x, me.y + 1.4, 'TOO SOON!', 'e r');
+  }
+  /** a stone came down: every bug under it is iced, and the goo there is scrubbed off */
+  private h2Land(d: Hail) {
+    let n = 0; for (const k of this.things) if (this.h2Ok(k) && Math.hypot(k.x - d.x, k.y - d.y) < d.r + 0.3) { this.iceKill(k, true); n++; }
+    if (n && !this.result) this.pop(d.x, d.y + 1.3, n > 1 ? `ICED x${n}` : 'ICED +1', 'g');
+    for (const k of this.things) if (k.kind === 'tox' && k.pop === undefined && Math.hypot(k.x - d.x, k.y - d.y) < d.r + 0.5) k.pop = 0;
+  }
+  /** that volley is done: a combo if the ice got two or more; the next one comes quick in a swarm, slow between */
+  private h2Done() {
+    const h = this.hl, n = h.ice; h.ice = 0;
+    if (n >= 2) {
+      this.banner('ICE COMBO', `x${n}`, 1.2); this.addBugCoin(undefined, undefined, n - 1); this.hitStop = Math.max(this.hitStop, 0.08); this.host.vibrate(40);
+      this.snd('combo', () => [784, 988, 1319].forEach((f, i) => this.host.audio.tone('triangle', f, f, 0.12, 0.16, i * 0.06)), { vol: 0.8 });
+      if (n >= 3) this.say(['I’m not saying I planned that.', 'Me and the sky. We’re a team now.', 'Nobody touch anything. I’m on a roll.', 'I didn’t do that. I’m taking credit.'][Math.floor(Math.random() * 4)], 1.8);
+    }
+    h.gap = this.wv.on && this.wv.st !== 'swarm' ? 3.6 : 1.1;   // the swarms are the storm; between them a shower now and then
+  }
+  /** the big one stays: an ice rock on the glass */
+  private h2Rock(d: Hail) {
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(H2_ROCK, 1), this.iceM!); m.position.set(d.x, d.y, GZ + 0.25); m.scale.set(1, 0.92, 0.6); m.renderOrder = 6; this.layer.add(m);
+    { const path = new THREE.Mesh(new THREE.PlaneGeometry(H2_ROCK * 1.7, 14), new THREE.MeshBasicMaterial({ color: 0xff3b2a, transparent: true, opacity: 0.16, depthWrite: false, depthTest: false, toneMapped: false })); path.position.set(0, -7.2, -0.2); path.scale.set(1, 1 / 0.92, 1); path.renderOrder = 4; m.add(path); }   // a faint red lane: where it is sliding
+    this.hl.rocks.push({ m, x: d.x, y: d.y, r: H2_ROCK, t: 0 }); this.shake = Math.max(this.shake, 0.5); this.host.vibrate(60);
+  }
+  /** rocks slide down the glass and flatten bugs on the way. They knock him off if they reach him. Flick onto one and it shatters, icing every bug near it */
+  private h2Rocks(dt: number) {
+    const h = this.hl, landed = this.phase === 'hang' && h.lph === 'jump'; h.lph = this.phase;
+    for (let i = h.rocks.length - 1; i >= 0; i--) {
+      const r = h.rocks[i]; r.t += dt; r.y -= dt * Math.min(0.4, r.t * 0.3); r.m.position.set(r.x + Math.sin(r.t * 9) * 0.02, r.y, GZ + 0.25); 
+      const bye = () => { this.layer.remove(r.m); h.rocks.splice(i, 1); this.fx.ice(r.x, r.y, 1.6); };
+      if (landed && Math.hypot(this.ax - r.x, this.ay - r.y) < r.r + 0.55) {   // SMASH
+        bye(); this.shake = 0.8; this.hitStop = 0.22; this.camPunch = 2; this.host.vibrate(110); this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on');
+        this.snd('hail_big', () => this.host.audio.clunk(), { rate: 0.7 }); this.sx.play('slam', { vol: 0.8 }); for (let j = 0; j < 6; j++) { const a = j / 6 * 6.283; this.stars(r.x + Math.cos(a) * 1.4, r.y + Math.sin(a) * 1.4); }
+        if (!this.result) this.pop(r.x, r.y + 1.6, 'SMASH!', 'g');
+        let n = 0; for (const k of this.things) if (this.h2Ok(k) && Math.hypot(k.x - r.x, k.y - r.y) < 2.9) { this.iceKill(k, true); n++; } if (n > 1 && !this.result) this.pop(r.x, r.y + 0.4, `ICED x${n}`, 'g');
+        this.say(['Somebody’s paying for that.', 'Ice. Handled.', 'I’ve still got it. Whatever it is.'][Math.floor(Math.random() * 3)], 1.5); h.ice = 0; continue;
+      }
+      for (const k of this.things) if (this.h2Ok(k) && Math.hypot(k.x - r.x, k.y - r.y) < r.r + 0.25) this.iceKill(k);
+      for (const k of this.things) if (k.kind === 'tox' && k.pop === undefined && Math.hypot(k.x - r.x, k.y - r.y) < r.r + 0.3) k.pop = 0;
+      if (this.phase === 'hang' && !landed && this.t > 0.1) { const sx = Math.sin(this.th), cy = Math.cos(this.th); if ([[this.ax, this.ay], [this.ax + sx * L * 0.6, this.ay - cy * L * 0.6]].some(([px, py]) => Math.hypot(px - r.x, py - r.y) < r.r + 0.15)) { bye(); this.knock('Rock. Sure. Why not.', (this.ax > r.x ? 1 : -1) * 4, 'hail'); this.sy.hailHit = true; continue; } }
+      if (r.y < -this.gh + this.dashH - 0.5) bye();
+    }
   }
   private wipeX = 0;
   private wipe(side = 0) {
