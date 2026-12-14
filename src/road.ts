@@ -105,6 +105,7 @@ const WV_LINE: [string, string][] = [
   ['KIDS', 'Dad, you missed one. On your face.'], ['MOM', 'Honey, you’ve got something on your… everything.'], ['DAD', 'I’ve made my peace with the bugs.'],
   ['KIDS', 'Can we do that again?'], ['MOM', 'I packed sandwiches. Just saying.'], ['DAD', 'Nobody open a window.'], ['KIDS', 'It’s quiet. Too quiet.'],
   ['KIDS', 'If anyone asks, we’re adopted.'], ['KIDS', 'This is going in my therapy notes.'],
+  ['MOM', 'Everyone stay in the car.'], ['DAD', 'I can hear more.'], ['KIDS', 'Can we stop for fries?'],
 ];
 const WV_SAY = ['Here they come.', 'Oh good. More.', 'That’s a lot of bugs.'];   // Dad, under his breath, as the next one comes
 const A_PERF = 0.3, A_GOOD = 0.66, A_HIT = 1.05;   // bullseye: within this of the middle = PERFECT, GOOD, and the edge (he slips off)
@@ -129,25 +130,31 @@ function pic(n: string) { const t = new THREE.TextureLoader().load(`plunge/${n}.
 function webTex() { return canvasTex(256, 256, (g) => { g.clearRect(0, 0, 256, 256); g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 4; for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + Math.cos(a) * 124, 128 + Math.sin(a) * 124); g.stroke(); } for (let r = 26; r < 126; r += 22) { g.beginPath(); for (let i = 0; i <= 10; i++) { const a = i / 10 * 6.283, a2 = (i - 0.5) / 10 * 6.283; if (!i) g.moveTo(128 + r, 128); else g.quadraticCurveTo(128 + Math.cos(a2) * r * 0.86, 128 + Math.sin(a2) * r * 0.86, 128 + Math.cos(a) * r, 128 + Math.sin(a) * r); } g.stroke(); } }); }
 /** the family in the car, and what Dad says back through the glass */
 const CHAT: [string, string, string][] = [
-  ['KIDS', 'Dad, people are looking.', 'Good. Wave. We’re the fun family.'],
-  ['KIDS', 'Are we having fun?', 'This is the most fun we’ve ever had. Say it.'],
-  ['KIDS', 'Why a plunger?', 'It’s a plumbing tool. I know that now.'],
-  ['MOM', 'Honey, come inside.', 'Can’t. I’ve got a rhythm going.'],
-  ['KIDS', 'Dad, what’s the plan?', 'This is the plan.'],
-  ['MOM', 'Do you want your coffee?', 'Slide it under the wiper.'],
-  ['KIDS', 'Can you see the map from there?', 'I’m on the map.'],
-  ['MOM', 'Your phone’s ringing.', 'Tell them I’m outside.'],
-  ['MOM', 'We should have flown.', 'I am flying.'],
-  ['KIDS', 'What’s for supper?', 'I’ve eaten.'],
-  ['KIDS', 'Can I try?', 'When you’re forty.'],
-  ['MOM', 'The neighbours are filming.', 'Good. Somebody should.'],
-  ['KIDS', 'Dad, you’re blocking the view.', 'I am the view.'],
-  ['MOM', 'Everybody buckled?', 'Yep.'],
-  ['KIDS', 'Is this normal?', 'For us.'],
-  ['MOM', 'Remind me why we’re driving.', 'Flying’s expensive.'],
-  ['MOM', 'Want the radio on?', 'I can hear it from here.'],
-  ['KIDS', 'If anyone asks, we’re adopted.', ''],   // Luke 2026-12-13 picked these two: the kids alone, Dad doesn't answer
+  // ONE voice per line (Luke 2026-12-13: no back and forth). Family lines are [who, line, ''], Dad alone is ['', '', line]
+  ['', '', 'It’s a plumbing tool. I know that now.'],
+  ['KIDS', 'Dad, people are looking.', ''],
+  ['', '', 'This is the plan.'],
+  ['MOM', 'Honey, come inside.', ''],
+  ['', '', 'I am the view.'],
+  ['MOM', 'The neighbours are filming.', ''],
+  ['', '', 'Slide my coffee under the wiper.'],
+  ['KIDS', 'If anyone asks, we’re adopted.', ''],
+  ['', '', 'Tell them I’m outside.'],
+  ['MOM', 'We should have flown.', ''],
+  ['', '', 'I am flying.'],
   ['KIDS', 'This is going in my therapy notes.', ''],
+  ['KIDS', 'Dad’s on the car again.', ''],
+  ['', '', 'Best seat in the car.'],
+  ['MOM', 'He wanted to do this.', ''],
+  ['KIDS', 'I have to pee.', ''],
+  ['', '', 'Mom’s driving. I’m managing.'],
+  ['MOM', 'Everybody buckled?', ''],
+  ['KIDS', 'Is this normal?', ''],
+  ['', '', 'Don’t wait up.'],
+  ['MOM', 'I told him to bring a jacket.', ''],
+  ['KIDS', 'Is Dad allowed out there?', ''],
+  ['', '', 'I can still see the house.'],
+  ['MOM', 'Somebody tell Grandma we’ll be late.', ''],
 ];
 /** after a run the family says what everybody saw (Luke 2026-12-12: no time to read in the frenzy, so the talk is before and after).
  *  The writing bar (Luke 2026-12-12): OBLIVIOUS understatement. The family is calm and mundane about absurd chaos, Dad states the obvious flat.
@@ -155,48 +162,52 @@ const CHAT: [string, string, string][] = [
  *  Each cause has a few; the first is the one Luke already kept, then they take turns. ONE voice shows, never a back and forth (Luke 2026-12-13):
  *  the family line alone, or with no family line, Dad alone. */
 const AFTER: Record<string, [string, string, string][]> = {
-  wiper: [['MOM', 'Was that me?', 'It was you.'], ['', '', 'I’m on the hood.'], ['MOM', 'Should we stop the car?', 'Let’s not make a thing of it.'], ['KIDS', 'Dad, the wiper.', 'We’ve met.'], ['MOM', 'Honey, are you okay?', 'I’m on the hood.']],
-  web: [['KIDS', 'Dad, the spider got you.', 'And then the wiper got the rest.'], ['', '', 'I was all tied up.'], ['MOM', 'Why didn’t you move?', 'I was in a web. I had plans.'], ['KIDS', 'Dad, the wiper.', 'I saw it. I just couldn’t leave.']],
-  grip: [['KIDS', 'Dad fell off.', 'I got off.'], ['', '', 'I’m in the ditch.'], ['MOM', 'Should we stop the car?', 'Let’s not make a thing of it.'], ['MOM', 'Honey, are you okay?', 'I’m in the ditch.'], ['KIDS', 'Is Dad allowed out there?', 'Not anymore.']],
-  bug: [['KIDS', 'Dad, are you okay?', 'I’ve seen things. Mostly bugs.'], ['', '', 'I’ve seen things. Mostly bugs.'], ['MOM', 'Something big just hit the glass.', 'That was me.'], ['KIDS', 'A bug sat on Dad.', 'It’s his windshield now.']],
-  bee: [['KIDS', 'Did the bee get you?', 'Right in the flannel.'], ['', '', 'Right in the flannel.'], ['MOM', 'Are you allergic to bees?', 'We’re about to find out.']],
-  frog: [['KIDS', 'Dad. The frog.', 'It licked me.'], ['', '', 'It licked me.'], ['KIDS', 'Can we keep the frog?', 'He kept me.']],
-  hot: [['KIDS', 'Why was that one so mad?', 'He took that personally.'], ['', '', 'He took that personally.'], ['MOM', 'What did you say to him?', 'Nothing. I plunged his friend.']],
-  puff: [['MOM', 'Is this covered by insurance?', 'I’m covered in something.'], ['', '', 'I’m covered in something.'], ['KIDS', 'Something popped.', 'Mostly me.']],
-  spr: [['MOM', 'You’re soaking wet.', 'I showered already.'], ['', '', 'I showered already.'], ['MOM', 'Is it raining?', 'Just on me.']],
-  ball: [['', '', 'Good foot on that kid.'], ['KIDS', 'Can we keep the ball?', ''], ['MOM', 'Was that the Hendersons’ boy?', '']],
-  hail: [['KIDS', 'It got Dad.', 'Ice. Sure. Why not.'], ['', '', 'Ice. Sure. Why not.'], ['KIDS', 'Is Dad okay?', 'I’m dented.']],
-  quill: [['KIDS', 'Dad, you look like a cactus.', 'I feel like one.'], ['MOM', 'Hold still, I’ll get the tweezers.', 'I can’t hold still. I’m on the hood.'], ['', '', 'I’m a pincushion now.'], ['KIDS', 'Can we keep him?', 'He kept some of me.']],
-  crack: [['MOM', 'Is that the windshield?', 'It was.'], ['MOM', 'We just had that fixed.', 'Tell him.'], ['', '', 'That one’s coming out of my allowance.'], ['KIDS', 'Dad broke the car.', 'The bug broke the car. I was just on it.']],
-  boom: [['MOM', 'I can’t see anything.', 'I can see everything.'], ['KIDS', 'Dad, it exploded.', 'I was there.'], ['MOM', 'Is that on the inside or the outside?', 'Yes.'], ['', '', 'I’m wearing it now.'], ['KIDS', 'It’s all over the window.', 'It’s all over Dad.']],
-  blind: [['MOM', 'I can’t see the road.', 'Neither can I. I’m facing you.'], ['MOM', 'Is it bug season?', 'It is now.']],
-  boss: [['KIDS', 'Dad. Big one.', 'I noticed.'], ['MOM', 'Is he gone?', 'I’m gone. He’s fine.']],
-  swerve: [['MOM', 'Squirrel!', 'I saw it. Up close.'], ['', '', 'I saw it. Up close.'], ['MOM', 'Sorry! Deer.', 'Deer’s fine.']],
-  pop: [['KIDS', 'Okay, that was cool.', 'Thank you.'], ['', '', 'Group rate.'], ['MOM', 'What was that bang?', 'Teamwork.']],
-  gold: [['KIDS', 'Dad! A gold one!', 'That one’s going in the glovebox.'], ['', '', 'That one’s going in the glovebox.']],
-  coffee: [['MOM', 'Was that my coffee?', 'It was our coffee.'], ['', '', 'I’m vibrating. It’s different.'], ['KIDS', 'Dad’s shaking.', 'I’m vibrating. It’s different.']],
-  street: [['KIDS', 'Are we there yet?', 'We’re at the end of our street.']],
+  wiper: [['MOM', 'Was that me?', ''], ['', '', 'I’m on the hood.'], ['MOM', 'Should we stop the car?', ''], ['', '', 'We’ve met.'], ['MOM', 'Did the wiper get him again?', ''], ['', '', 'Let’s not make a thing of it.']],
+  web: [['', '', 'I was all tied up.'], ['KIDS', 'The spider won.', ''], ['', '', 'I had plans.'], ['MOM', 'Why didn’t you move?', ''], ['', '', 'I saw it coming. I just couldn’t leave.']],
+  grip: [['', '', 'I got off.'], ['KIDS', 'Dad fell off.', ''], ['MOM', 'He’ll catch up.', ''], ['', '', 'I’m in the ditch.'], ['KIDS', 'Is Dad allowed out there?', ''], ['', '', 'Let’s not make a thing of it.']],
+  splat: [['', '', 'That was not a bug.'], ['KIDS', 'Dad slipped in the guts.', ''], ['', '', 'Slippery. Noted.'], ['MOM', 'Wipe your feet before you come in.', '']],
+  bug: [['KIDS', 'A bug sat on Dad.', ''], ['', '', 'I’ve seen things. Mostly bugs.'], ['MOM', 'Something big just hit the glass.', ''], ['', '', 'It’s his windshield now.'], ['KIDS', 'Dad’s under that one.', '']],
+  bee: [['', '', 'Right in the flannel.'], ['MOM', 'Are you allergic to bees?', ''], ['', '', 'We’re about to find out.'], ['KIDS', 'The bee got Dad.', '']],
+  frog: [['', '', 'It licked me.'], ['KIDS', 'Can we keep the frog?', ''], ['', '', 'He kept me.'], ['MOM', 'Wash your face before Grandma’s.', '']],
+  hot: [['', '', 'He took that personally.'], ['MOM', 'What did you say to him?', ''], ['', '', 'I plunged his friend.']],
+  puff: [['', '', 'I’m covered in something.'], ['MOM', 'Is this covered by insurance?', ''], ['KIDS', 'Something popped.', ''], ['', '', 'Mostly me.']],
+  spr: [['', '', 'I showered already.'], ['MOM', 'You’re soaking wet.', ''], ['', '', 'It’s raining. Just on me.']],
+  ball: [['', '', 'Good foot on that kid.'], ['KIDS', 'Can we keep the ball?', ''], ['', '', 'Nobody tell him he scored.']],
+  hail: [['', '', 'Ice. Sure. Why not.'], ['KIDS', 'It got Dad.', ''], ['', '', 'I’m dented.'], ['MOM', 'I’ll add it to the list.', '']],
+  quill: [['KIDS', 'Dad, you look like a cactus.', ''], ['', '', 'I’m a pincushion now.'], ['MOM', 'Hold still. I’ll get the tweezers.', ''], ['', '', 'He kept some of me.']],
+  crack: [['MOM', 'Is that the windshield?', ''], ['', '', 'It was.'], ['MOM', 'We just had that fixed.', ''], ['', '', 'That one’s coming out of my allowance.'], ['KIDS', 'Dad broke the car.', '']],
+  boom: [['MOM', 'I can’t see anything.', ''], ['', '', 'I’m wearing it now.'], ['KIDS', 'It’s all over Dad.', ''], ['', '', 'I was there.']],
+  blind: [['MOM', 'I can’t see the road.', ''], ['', '', 'Neither can I. I’m facing you.'], ['MOM', 'Is it bug season?', ''], ['KIDS', 'Mom’s driving by feel.', '']],
+  boss: [['KIDS', 'Dad. Big one.', ''], ['', '', 'I noticed.'], ['', '', 'I’m gone. He’s fine.'], ['MOM', 'Was that a bird?', '']],
+  swerve: [['MOM', 'Sorry! Deer.', ''], ['', '', 'Deer’s fine.'], ['', '', 'I saw it. Up close.'], ['MOM', 'Squirrel!', '']],
+  pop: [['KIDS', 'Okay, that was cool.', ''], ['', '', 'Group rate.'], ['MOM', 'What was that bang?', ''], ['', '', 'Teamwork.']],
+  gold: [['', '', 'That one’s going in the glovebox.'], ['KIDS', 'Dad got a gold one!', ''], ['MOM', 'Is that real gold?', ''], ['', '', 'Real enough.']],
+  coffee: [['MOM', 'Was that my coffee?', ''], ['', '', 'I’m vibrating. It’s different.'], ['KIDS', 'Dad’s shaking.', ''], ['', '', 'I could rotate the tires.']],
+  zap: [['', '', 'My fillings are humming.'], ['MOM', 'Did the lights just flicker?', ''], ['KIDS', 'Dad’s hair is standing up.', ''], ['', '', 'I am the power company now.']],
+  swipe: [['MOM', 'Now do the inside.', ''], ['', '', 'I could do this for a living.'], ['KIDS', 'I can see!', ''], ['', '', 'Streak free.']],
+  street: [['', '', 'We’re at the end of our street.']],
 };
 /** the big lose titles and the line that sits under each one, for the game feel pass (Luke 2026-12-12: "WIPEOUT!" then the punchline).
  *  The card's punchline comes from AFTER[cause]; the title waits for that pass to give it its slam */
 export const FAIL_TITLE: Record<string, string> = { ball: 'HEADER!', crack: 'CRACKED!', quill: 'POKED!', boom: 'KERSPLOOSH!', wiper: 'WIPEOUT!', web: 'WEB WIPED!', grip: 'LET GO!', fall: 'LET GO!', bug: 'SQUASHED!', bee: 'STUNG!', frog: 'LICKED!', hot: 'HOTHEADED!', puff: 'KABOOM!', spr: 'HOSED!', hail: 'DENTED!', blind: 'BUGGED OUT!', boss: 'FLATTENED!', swerve: 'FLUNG!', splat: 'SLIPPED!' };
 /** short talk in the middle of a run, only at a calm moment right after something happens, one a while at most (see beat()) */
 const QUIP: Record<string, [string, string, string][]> = {
-  dodge: [['MOM', 'Did I get you?', 'No.'], ['MOM', 'Sorry. Wipers.', 'I know where the wipers are.'], ['KIDS', 'Mom almost got you.', 'Mom knows.']],
-  swerve: [['MOM', 'Squirrel!', 'Saw him.'], ['KIDS', 'Wheee.', 'Not wheee.'], ['MOM', 'Sorry! Pothole.', 'I’m aware.']],
-  bee: [['KIDS', 'The bee missed!', 'She’ll be back.'], ['MOM', 'Was that a bee?', 'Was.']],
-  pop: [['KIDS', 'Whoa.', 'Don’t tell your mother.'], ['MOM', 'What was that?', 'Group rate.'], ['KIDS', 'Do it again.', 'No.']],
-  coffee: [['MOM', 'Was that my coffee?', 'It was our coffee.'], ['MOM', 'That was decaf.', 'Not to me.']],
-  power: [['KIDS', 'Dad did a move.', 'I’ve always had the move.'], ['MOM', 'Did you hurt yourself?', 'Only on purpose.']],
-  half: [['MOM', 'How’s it going out there?', 'Windy.'], ['KIDS', 'Dad, wave!', 'I am waving.'], ['MOM', 'Do you need anything?', 'A helmet.'], ['KIDS', 'Are you having fun?', 'Yes. Don’t ask again.']],
-  gold: [['KIDS', 'Dad! A gold one!', 'Everybody stay calm.']],
-  chain: [['KIDS', 'Okay, that was cool.', 'Thank you.'], ['MOM', 'Are you showing off?', 'A little.']],
-  swell: [['KIDS', 'That one’s swelling.', 'Let it.']],
-  back: [['KIDS', 'He’s back.', 'I never left.'], ['MOM', 'Oh. You’re still out there.', 'Still out here.']],
-  hailw: [['MOM', 'Should I pull over?', 'Now you ask.']],
+  // in the run: one voice, [who, line, ''] (Dad too, as DAD), never an answer back
+  dodge: [['MOM', 'Did I get you?', ''], ['MOM', 'Sorry. Wipers.', ''], ['KIDS', 'Mom almost got Dad.', ''], ['DAD', 'I know where the wipers are.', '']],
+  swerve: [['MOM', 'Squirrel!', ''], ['KIDS', 'Wheee.', ''], ['MOM', 'Sorry! Pothole.', ''], ['DAD', 'Not wheee.', '']],
+  bee: [['KIDS', 'The bee missed!', ''], ['MOM', 'Was that a bee?', ''], ['DAD', 'She’ll be back.', '']],
+  pop: [['KIDS', 'Whoa.', ''], ['MOM', 'What was that?', ''], ['KIDS', 'Do it again.', ''], ['DAD', 'Don’t tell your mother.', '']],
+  coffee: [['MOM', 'Was that my coffee?', ''], ['MOM', 'That was decaf.', ''], ['KIDS', 'Dad’s going fast.', '']],
+  power: [['KIDS', 'Dad did a move.', ''], ['MOM', 'Did you hurt yourself?', ''], ['DAD', 'I’ve always had the move.', '']],
+  half: [['MOM', 'How’s it going out there?', ''], ['KIDS', 'Dad, wave!', ''], ['MOM', 'Do you need anything?', ''], ['KIDS', 'I have to pee.', ''], ['KIDS', 'Are you having fun?', ''], ['DAD', 'Windy.', '']],
+  gold: [['KIDS', 'Dad! A gold one!', ''], ['DAD', 'Everybody stay calm.', '']],
+  chain: [['KIDS', 'Okay, that was cool.', ''], ['MOM', 'Are you showing off?', ''], ['KIDS', 'Dad’s in the zone.', '']],
+  swell: [['KIDS', 'That one’s swelling.', ''], ['DAD', 'Let it.', '']],
+  back: [['KIDS', 'He’s back.', ''], ['MOM', 'Oh. You’re still out there.', ''], ['DAD', 'Still out here.', '']],
+  hailw: [['MOM', 'Should I pull over?', ''], ['DAD', 'Now you ask.', '']],
   tunnel: [['MOM', 'Can you see okay out there?', ''], ['KIDS', 'Hold your breath!', ''], ['MOM', 'Headlights. Where are the headlights.', '']],
   black: [['MOM', 'Is everyone still here?', ''], ['KIDS', 'Dad? Blink if you’re there.', ''], ['MOM', 'Nobody touch anything.', '']],
-  hailv: [['KIDS', 'Dad, is it over?', 'It’s never over.']],
+  hailv: [['KIDS', 'Dad, is it over?', ''], ['DAD', 'It’s never over.', '']],
   spr: [['DAD', 'That’s not on a timer. That’s personal.', '']],
 };
 const turn: Record<string, number> = {};
@@ -221,9 +232,9 @@ const TUNNEL_CRIT: number[] = [17, 18, 19, 20, 21, 22, 9, 9, 0, 33];   // the tu
 // soft: the swarms are one bug smaller, start one bug later and come a little slower (Luke 2026-12-13 8 PM PT could not pass the Gas Station)
 const LEVELS: Level[] = [
   { name: 'THE DRIVEWAY', nu: ['flick', 'tap'], to: 'YOU GOT OUT OF', need: 24, puff: 9, pop: 4, wiper: false, story: true, gold: true, crit: [40, 0, 1, 3], boss: { ci: 2, name: 'BIG GARY', hp: 3, sc: 2.15, intro: ['', '', ''], slam: ['', '', ''], bye: 'SORRY, GARY' }, sp: [1.5, 0.88], hint: 'FLICK DAD ONTO A BUG<br>POP THE PUFFER WHEN IT’S CROWDED', who: '', q: '', a: '', done: ['', '', ''] },
-  { name: 'GAS STATION', nu: ['wiper', 'hot', 'bee'], need: 28, puff: 4, pop: 5, gold: true, crit: [3, 0, 1, 5, 6, 11, 36, 36], boss: { sp: 'bee', move: 'track', tip: 'MOVE LATE', name: 'BIG BARB', hp: 4, sc: 2.0, intro: ['', '', ''], slam: ['', '', ''], bye: 'BYE, BARB' }, wiper: true, swerve: true, tox: 0.18, bee: 0.14, soft: true, sp: [1.35, 0.85], aim: 0.18, wg: [11, 7], hint: 'SPIKY ONES GET MAD. PLUNGE THEM FIRST<br>SPLATS DON’T HOLD. THE WIPER CLEANS THEM', who: 'KIDS', q: 'Are we there yet?', a: 'I’m on the windshield.', done: ['', '', ''], tool: 'SQUEEGEE', secret: 'WORLD’S BIGGEST FORK' },
+  { name: 'GAS STATION', nu: ['wiper', 'hot', 'bee'], need: 28, puff: 4, pop: 5, gold: true, crit: [3, 0, 1, 5, 6, 11, 36, 36], boss: { sp: 'bee', move: 'track', tip: 'MOVE LATE', name: 'BIG BARB', hp: 4, sc: 2.0, intro: ['', '', ''], slam: ['', '', ''], bye: 'BYE, BARB' }, wiper: true, swerve: true, tox: 0.18, bee: 0.14, soft: true, sp: [1.35, 0.85], aim: 0.18, wg: [11, 7], hint: 'SPIKY ONES GET MAD. PLUNGE THEM FIRST<br>SPLATS DON’T HOLD. THE WIPER CLEANS THEM', who: '', q: '', a: 'I’m on the windshield.', done: ['', '', ''], tool: 'SQUEEGEE', secret: 'WORLD’S BIGGEST FORK' },
   { name: 'THE HIGHWAY', nu: ['spider', 'frog', 'jack'], to: 'YOU GOT THROUGH', need: 32, puff: 4, pop: 6, gate: 3, gold: true, crit: [7, 12, 37, 37, 3, 0, 1, 6, 11, 36, 5], boss: { sp: 'frog', move: 'quake', tip: 'TAP WHEN HE LANDS', name: 'KEVIN', hp: 4, sc: 2.1, intro: ['', '', ''], slam: ['', '', ''], bye: 'LATER, KEVIN' }, wiper: true, swerve: true, tox: 0.16, bee: 0.14, spider: 0.14, frog: true, wipe2: true, soft: true, stain: 6, sp: [1.3, 0.86], aim: 0.2, wg: [8.5, 5.5], hint: 'SPIDERS WEB YOU. FROGS GRAB YOU.<br>PLUNGE THEM FIRST', who: '', q: '', a: '', done: ['', '', ''] },
-  { name: 'HAILSTORM', nu: ['hail'], to: 'YOU GOT THROUGH THE', need: 26, puff: 4, pop: 4, gate: 5, wiper: false, hail: true, crit: [33, 16, 38, 39, 33, 7, 12, 3, 0, 37, 6], swerve: true, swg: [18, 17, 6], bee: 0.14, sp: [1.2, 0.8], aim: 0.32, hint: 'PLUNGE THE BUGS<br>RED DOTS = HAIL. DON’T BE UNDER ONE', who: 'KIDS', q: 'Is that hail?', a: 'It’s fine. It’s small.', done: ['', '', ''] },
+  { name: 'HAILSTORM', nu: ['hail'], to: 'YOU GOT THROUGH THE', need: 26, puff: 4, pop: 4, gate: 5, wiper: false, hail: true, crit: [33, 16, 38, 39, 33, 7, 12, 3, 0, 37, 6], swerve: true, swg: [18, 17, 6], bee: 0.14, sp: [1.2, 0.8], aim: 0.32, hint: 'PLUNGE THE BUGS<br>RED DOTS = HAIL. DON’T BE UNDER ONE', who: '', q: '', a: 'It’s fine. It’s small.', done: ['', '', ''] },
   // THE TUNNEL (Luke 2026-12-13, change-up stop: LIGHTS OUT). TUNNEL_CRIT = the bug kinds that live in the tunnel: the bug thread adds the new tunnel bugs' CRIT indexes there
   { name: 'THE TUNNEL', nu: ['dark'], to: 'YOU GOT THROUGH', need: 30, puff: 5, pop: 5, gate: 6, gold: true, dark: true, crit: TUNNEL_CRIT, wiper: true, swerve: true, tox: 0.14, sp: [1.25, 0.8], aim: 0.22, wg: [10, 6], hint: 'THE LAMPS LIGHT THE GLASS<br>FLICK WHEN YOU CAN SEE', who: 'KIDS', q: 'Is it night now?', a: '', done: ['', '', ''] },
 ];
@@ -312,21 +323,20 @@ const HELP: Record<string, Help> = {
   flick: { ic: 'flick', t: 'FLICK', s: 'Dad flies that way' },
   tap: { ic: 'tap', t: 'TAP', s: 'Dad hops off the glass' },
   bug: { ic: 'c0', t: 'BUGS', s: 'Land on them' },
-  grip: { ic: 'grip', t: 'FLICK AGAIN', s: 'The ring is the cup letting go' },
-  ring: { ic: 'grip', t: 'WHITE RING', s: 'The cup is letting go. Flick again' },
+  grip: { ic: 'grip', t: 'HANG ON', s: 'Dad holds on till you flick' },
   splat: { ic: 'splat', t: 'SPLAT', s: 'Slippery. Don’t land on it' },
   red: { ic: 'red', t: 'RED RING', s: 'It lands on you. Move!' },
   gold: { ic: 'g0', t: 'GOLDEN BUG', s: 'Quick, before it goes' },
   puff: { ic: 'c4', t: 'PUFFER', s: 'Plunge her: all in her ring pop' },
   hot: { ic: 'c5', t: 'HOTHEAD', s: 'Squish his pal and he charges' },
-  coffee: { ic: 'cup', t: 'COFFEE', s: 'Plunge it. Dad gets two bugs on his own' },
+  coffee: { ic: 'cup', t: 'COFFEE', s: 'Plunge it. Dad zips through three bugs' },
   power: { ic: 'power', t: 'POWER PLUNGE', s: 'Tap it. Clears the glass' },
   porc: { ic: 'c23', t: 'PORCUPINE', s: 'Plunge him before he fires' },
   jack: { ic: 'c25', t: 'JACKHAMMER', s: 'Three drills cracks the glass' },
   storm: { ic: 'c27', t: 'STORM SPIDER', s: 'Blue ring = her web. Move!' },
   spr: { ic: 'spr', t: 'SPRINKLER', s: 'Tap as it reaches you' },
   ball: { ic: 'ball', t: 'SOCCER BALL', s: 'Red ring = where it hits. Move' },
-  wiper: { ic: 'wiper', t: 'WIPER', s: 'Tap as it reaches you' },
+  wiper: { ic: 'wiper', t: 'WIPER', s: 'Tap as it reaches you. Wiped bugs count' },
   swerve: { ic: 'swerve', t: 'CURVE', s: 'Tap to hop off the glass. Don\'t get flung' },
   streak: { ic: 'streak', t: 'STREAK', s: 'Bug after bug, no bare glass' },
   blast: { ic: 'blast', t: 'COLOUR BLAST', s: '3 of one colour in a row pops them all' },
@@ -341,12 +351,15 @@ const HELP: Record<string, Help> = {
   boss: { ic: 'red', t: 'THE BIG ONE', s: 'Stay out of the red ring, then plunge' },
   jar: { ic: 'jar', t: 'BUG JAR', s: '100 bugs = a spare plunger' },
   bank: { ic: 'jar', t: 'FINISH THE STOP', s: 'or the bugs spill' },
-  star: { ic: 'star', t: 'STARS', s: 'Open the stops down the road' },
+  star: { ic: 'star', t: 'STARS', s: 'Up to three a stop' },
+  sweep: { ic: 'c0', t: 'CLEAN SWEEP', s: 'Get every bug. It opens the next stop' },
+  away: { ic: 'c0', t: 'GOT AWAY', s: 'Wait too long and they fly off' },
+  zap: { ic: 'c26', t: 'ZAPPER', s: 'Catch the sparky one, then tap ZAP' },
   spare: { ic: 'spare', t: 'SPARE PLUNGER', s: 'One more go when you fall' },
 };
 /** what got him, for the lose card: the picture, what happened, what to do next time */
 const WHY: Record<string, [string, string, string]> = {
-  grip: ['grip', 'THE CUP LET GO', 'Keep flicking, bug to bug'],
+  grip: ['grip', 'SLID OFF THE BOTTOM', 'Keep flicking up, bug to bug'],
   splat: ['splat', 'SLIPPED ON A SPLAT', 'Splats are slippery. Land on bugs'],
   bug: ['red', 'A BUG LANDED ON YOU', 'Red ring on you = move'],
   bee: ['bee', 'THE BEE GOT YOU', 'Plunge her before she darts'],
@@ -426,7 +439,7 @@ const jarArt = (f: number, a = 0, open = false) => {
 };
 const jarSvg = (f: number) => jarArt(f);
 /** where each thing first turns up, so the guide knows what an old save has already met */
-const MET: Record<string, number> = { gold: 0, puff: 0, coffee: 0, spr: 0, hot: 1, wiper: 1, bee: 1, swerve: 1, sq: 1, spider: 2, frog: 2, hail: 3, dark: 4 };
+const MET: Record<string, number> = { gold: 0, puff: 0, coffee: 0, spr: 0, hot: 1, wiper: 1, bee: 1, swerve: 1, sq: 1, zap: 1, spider: 2, frog: 2, jack: 2, hail: 3, porc: 3, dark: 4, storm: 4 };
 SVG.streak = `<path d="M6 34 L14 26 L20 31 L30 16 L36 21 L44 8" fill="none" stroke="${INK}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 34 L14 26 L20 31 L30 16 L36 21 L44 8" fill="none" stroke="#ff8a1f" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><text x="24" y="46" text-anchor="middle" font-family="Alfa Slab One, serif" font-size="15" fill="#ffd23c" stroke="${INK}" stroke-width="3" paint-order="stroke">x10</text>`;
 SVG.blast = `<g stroke="${INK}" stroke-width="3"><circle cx="11" cy="36" r="7" fill="#a35cf0"/><circle cx="24" cy="36" r="7" fill="#a35cf0"/><circle cx="37" cy="36" r="7" fill="#a35cf0"/></g><path d="M24 4 L27 13 L36 9 L31 17 L40 20 L30 22 L24 26 L18 22 L8 20 L17 17 L12 9 L21 13Z" fill="#ffd23c" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>`;
 SVG.points = `<circle cx="24" cy="24" r="19" fill="#ffd23c" stroke="${INK}" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-family="Alfa Slab One, serif" font-size="13" fill="${INK}">PTS</text>`;
@@ -1528,7 +1541,7 @@ export class RoadTrip {
     this.wp.phase = 'rest'; this.wp.dir = 1; this.wp.ang = 0.07; this.wp.next = 8; this.wp.t = 0; this.wp.back = false;
     this.ui.warn?.classList.remove('on'); if (this.ui.fx) this.ui.fx.innerHTML = ''; this.barGot = 0; this.hush = 0; this.tipT = 0; this.pend = null; this.ui.vig?.classList.remove('on', 'hi'); this.ui.guide?.classList.remove('on'); this.ui.toast?.classList.remove('on');
     this.sw.phase = 'rest'; this.sw.next = LEVELS[this.lv].swg?.[0] ?? 13; this.sw.t = 0; this.stuckT = 0; this.lives = 1; this.result = ''; this.toolOut = false; this.signOut = false; this.onMap = false; this.ui.map.classList.remove('on');
-    { const v = LEVELS[this.lv]; (this.ui.ready.querySelector('.tag') as HTMLElement).textContent = `STOP ${this.lv + 1} OF 10`; { let j = 0; const h = this.ui.ready.querySelector('h2') as HTMLElement; h.style.setProperty('--fs', `${Math.min(44, Math.round(400 / Math.max(...v.name.split(' ').map((w) => w.length + 1.5))))}px`); (h.querySelector('span') as HTMLElement).innerHTML = v.name.split(' ').map((w) => `<i class="wd">${[...w].map((c) => `<em style="--j:${j++}">${c}</em>`).join('')}</i>`).join(' '); } this.tripDraw(); (this.ui.ready.querySelector('.mom') as HTMLElement).innerHTML = this.talk(v.q && !this.save.beaten.includes(this.lv) ? [v.who, v.q, v.a] : this.nextChat()); this.ui.hint.innerHTML = this.hintHTML(); }
+    { const v = LEVELS[this.lv]; (this.ui.ready.querySelector('.tag') as HTMLElement).textContent = `STOP ${this.lv + 1} OF 10`; { let j = 0; const h = this.ui.ready.querySelector('h2') as HTMLElement; h.style.setProperty('--fs', `${Math.min(44, Math.round(400 / Math.max(...v.name.split(' ').map((w) => w.length + 1.5))))}px`); (h.querySelector('span') as HTMLElement).innerHTML = v.name.split(' ').map((w) => `<i class="wd">${[...w].map((c) => `<em style="--j:${j++}">${c}</em>`).join('')}</i>`).join(' '); } this.tripDraw(); (this.ui.ready.querySelector('.mom') as HTMLElement).innerHTML = this.talk(((t) => t[1] ? [t[0], t[1], ''] as [string, string, string] : t)((v.q || v.a) && !this.save.beaten.includes(this.lv) ? [v.who, v.q, v.a] as [string, string, string] : this.nextChat())); this.ui.hint.innerHTML = this.hintHTML(); }
     this.ui.hud.classList.remove('on'); this.ui.stop.classList.remove('on'); this.ui.goal?.classList.remove('on'); this.ui.quit.style.display = '';
     this.stormReset();
     this.zapT = 0; this.zapNext = 8 + Math.random() * 6; this.zapGot = 0; this.sqHave = false; this.ui.sqb?.classList.remove('on'); this.zip = null; this.jitT = 0; this.el.classList.remove('joe'); this.el.classList.remove('zap'); this.ui.zap?.classList.remove('on', 'end'); this.ui.zpb?.classList.remove('on', 'end'); if (this.zs) { for (const m of this.zs.xr) this.layer.remove(m); for (const k of this.zs.ks) k.m.visible = true; this.zs = null; } this.goo?.clear(); for (const q of this.quills) this.layer.remove(q.m); this.quills = []; this.porcNext = 6 + Math.random() * 10; this.jackNext = 5; this.cracks = 0; this.mvN = 0;
@@ -1591,14 +1604,14 @@ export class RoadTrip {
     const P = 'plunge/ui/howto/';
     // 1 the flick
     const p1 = `<h4>THE FLICK</h4><div class="ps one">${pol(PHOTOS[0].art, 'flick = fly', -3, 0)}${pol(`<div class="ha-scene"><img src="${P}scene.webp" alt="">${TH.replace('class="th"', 'class="th tap"')}</div>`, 'tap = hop off', 3, 1)}</div>`
-      + note('Flick with your thumb. Dad flies that way.') + note('Longer flick = farther.') + note('Flick again before the cup lets go!');
+      + note('Flick with your thumb. Dad flies that way.') + note('Longer flick = farther.') + note('Dad hangs on till you flick again.');
     // 2 the job
     const p2 = `<h4>THE JOB</h4><div class="ps one">${pol(PHOTOS[1].art, 'squish bugs', -2, 0)}${pol(`<div class="ha-road"><i></i><b></b></div>`, 'reach the stop', 2, 1)}</div>`
-      + note('Land the plunger on a bug. Squish!') + `<div style="height:8px"></div>` + rows(['blind', 'spare', 'star']);
+      + note('Land the plunger on a bug. Squish!') + `<div style="height:8px"></div>` + rows(['sweep', 'away', 'blind', 'spare']);
     // 3 watch out
     const p3 = `<h4>WATCH OUT</h4>` + rows(['red', 'wiper', 'swerve', 'spr', 'hail', 'splat']) + note('Potholes too. Mom’s doing her best.');
     // 4 goodies
-    const p4 = `<h4>GOODIES</h4>` + rows(['gold', 'coffee', 'power', 'streak', 'jar']);
+    const p4 = `<h4>GOODIES</h4>` + rows(['gold', 'coffee', 'zap', 'sq', 'power', 'jar']);
     // 5 every bug Dad has met, and empty slots for the rest, in the order you meet them down the road
     const all: number[] = []; const add = (c?: number) => { if (c !== undefined && c >= 0 && c < CRIT.length && !all.includes(c)) all.push(c); };
     LEVELS.forEach((v) => { (v.crit ?? []).forEach(add); add(v.boss?.ci); if (v.puff) add(PUFF); });
@@ -2582,7 +2595,7 @@ export class RoadTrip {
   private zs: { t: number; ks: Thing[]; xr: THREE.Mesh[]; bt: number; on: boolean } | null = null; private zapN = 0;
   zapFire() {
     if (this.zapT <= 0 || this.result || !this.active || this.onMap || this.pwr || this.zs) return;
-    this.zapT = 0; this.ui.zap.classList.remove('on', 'end'); this.ui.zpb.classList.remove('on', 'end');
+    this.zapT = 0; this.notes.add('zap'); this.ui.zap.classList.remove('on', 'end'); this.ui.zpb.classList.remove('on', 'end');
     const ks = this.things.filter((k) => k.kind === 'small' && this.live(k) && !this.bq.some((q) => q.k === k) && !this.pq.some((q) => q.k === k));
     const xr: THREE.Mesh[] = [];   // skeleton flash dropped (Luke 12:36 PM PT: "they're all the same, we just need gooey splats")
     this.zs = { t: 0, ks, xr, bt: 0, on: false };
@@ -3423,7 +3436,7 @@ export class RoadTrip {
    *  and every bug it passes is wiped off for good (they count) */
   sqFire() {
     if (!this.sqHave || this.result || !this.active || this.onMap || this.pwr || this.zs || this.sqSwipe >= 0) return;
-    this.sqHave = false; this.ui.sqb.classList.remove('on'); this.sqSwipe = 0; this.sqKill = 0; this.ui.stop.classList.remove('on'); this.stopT = 0;
+    this.sqHave = false; this.notes.add('swipe'); this.ui.sqb.classList.remove('on'); this.sqSwipe = 0; this.sqKill = 0; this.ui.stop.classList.remove('on'); this.stopT = 0;
     this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on');
     this.el.classList.remove('bam'); void this.el.offsetWidth; this.el.classList.add('bam');
     this.hitStop = 0.22; this.shake = 0.6; this.camPunch = 2.6; this.shout('SWIPE!', '#fff', 'sw'); this.folk.react('gasp'); this.life.kick('tier', 1.2);
@@ -5061,7 +5074,7 @@ export class RoadTrip {
     this.toastT++; this.ui.toast.classList.remove('on');
     const s = this.save, met = (k: string) => (s.taught[k] || 0) > 0 || s.beaten.includes(MET[k]) || (k === 'sq' && s.tools.includes('SQUEEGEE'));
     const all = Object.keys(MET), seen = all.filter(met), sec = (t: string, ks: string[]) => ks.length ? `<h3>${t}</h3>${ks.map((k) => this.chip(k)).join('')}` : '';
-    this.ui.guide.innerHTML = `<div class="gc"><h2>HOW IT WORKS</h2>${sec('DAD', ['flick', 'tap', 'ring', 'splat', 'red', ...(this.save.taught.power ? ['power'] : [])])}${sec('ON THE ROAD', seen)}${all.length > seen.length ? `<p>+ ${all.length - seen.length} more to meet down the road</p>` : ''}${sec('THE TRIP', ['jar', 'bank', 'spare', 'star'])}<small>TAP TO CLOSE</small></div>`;
+    this.ui.guide.innerHTML = `<div class="gc"><h2>HOW IT WORKS</h2>${sec('DAD', ['flick', 'tap', 'grip', 'splat', 'red', ...(this.save.taught.power ? ['power'] : [])])}${sec('ON THE ROAD', seen)}${all.length > seen.length ? `<p>+ ${all.length - seen.length} more to meet down the road</p>` : ''}${sec('THE TRIP', ['sweep', 'away', 'jar', 'bank', 'spare', 'star'])}<small>TAP TO CLOSE</small></div>`;
     this.ui.guide.classList.add('on'); this.ui.guide.scrollTop = 0; this.paintIcons();
   }
 
