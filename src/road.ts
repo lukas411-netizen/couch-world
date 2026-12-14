@@ -484,6 +484,8 @@ function rr(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: num
 interface World { sky: [number, string][]; gnd: number; fog: [number, number, number]; hemi: [number, number, number]; key: [number, number]; road: number }
 // the sky behind the glass catches the edges of Dad and the bugs, a stop at a time: [colour, strength, which side the sun is]
 const V2 = new THREE.Vector2();
+/** a dark edge round a red warning ring, so it reads for red-green colour-blind players too (2026-12-14 polish) */
+const inkEdge = (r0: number, r1: number, ro = 5) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 44), new THREE.MeshBasicMaterial({ color: 0x14122a, transparent: true, opacity: 0.8, depthWrite: false, depthTest: false, toneMapped: false })); m.renderOrder = ro; return m; };
 const SOFT = [3.2, 0.82];   // the world behind the glass: how soft (the blur's reach, in dots of its half-size picture) and how much of its colour it keeps
 // Dad's truck (Luke 2026-12-13: the kind of vehicle Dad would have, an old 70s/80s pickup, our own, no badges) and a bobblehead that stands out.
 // a = cream/red two-tone, tan vinyl dash, hard-hat road crew bobblehead; b = green/cream, charcoal dash, grinning bass in a trucker cap; old = the wagon. art/pipeline/world/truck.py makes them
@@ -4268,7 +4270,7 @@ export class RoadTrip {
           const tex = canvasTex(256, 128, (g) => { g.fillStyle = '#f7f5ef'; g.fillRect(0, 0, 256, 128); g.fillStyle = '#1d1b22'; const pent = (cx: number, cy: number, r: number) => { g.beginPath(); for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * 1.2566; g.lineTo(cx + Math.cos(a) * r * 1.6, cy + Math.sin(a) * r); } g.fill(); }; for (let i = 0; i < 6; i++) { pent(i * 43 + 10, 40, 13); pent(i * 43 + 31, 92, 13); } pent(128, 4, 14); pent(128, 124, 14); g.strokeStyle = 'rgba(40,38,48,.35)'; g.lineWidth = 2; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(i * 43 + 10, 53); g.lineTo(i * 43 + 31, 79); g.stroke(); } });
           b.m = new THREE.Mesh(new THREE.SphereGeometry(0.62, 28, 20), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55 })); b.m.renderOrder = 8;
           b.dot = new THREE.Mesh(new THREE.CircleGeometry(R, 40), new THREE.MeshBasicMaterial({ color: 0xff2a1c, transparent: true, opacity: 0.35, depthWrite: false, depthTest: false, toneMapped: false })); b.dot.renderOrder = 5;
-          b.ring = new THREE.Mesh(new THREE.RingGeometry(R * 0.88, R, 48), new THREE.MeshBasicMaterial({ color: 0xff5040, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, toneMapped: false })); b.ring.renderOrder = 5;
+          b.ring = new THREE.Mesh(new THREE.RingGeometry(R * 0.88, R, 48), new THREE.MeshBasicMaterial({ color: 0xff5040, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, toneMapped: false })); b.ring.renderOrder = 5; b.ring.add(inkEdge(R, R * 1.1));
           this.layer.add(b.m, b.dot, b.ring);
         }
         b.m!.visible = false; b.dot!.visible = true; b.ring!.visible = true;
@@ -4420,7 +4422,7 @@ export class RoadTrip {
     if (rock) for (let i = 0; i < 60; i++) { const x = (Math.random() * 2 - 1) * (gw - 1.4), y = sy0 + 2 + Math.random() * (sy1 - sy0 - 2); if (ok(x, y, pts) && Math.hypot(x - pts[0].x, y - pts[0].y) > 3) { rp = { x, y, r: H2_ROCK + 0.35 }; pts.push(rp); break; } }
     for (const q of pts) {
       const m = new THREE.Mesh(new THREE.CircleGeometry(q.r, 36), new THREE.MeshBasicMaterial({ color: 0xff2a1c, transparent: true, opacity: 0.4, depthWrite: false, depthTest: false, toneMapped: false })); m.position.set(q.x, q.y, GZ + 0.008); m.renderOrder = 5; m.scale.setScalar(0.01);
-      const ring = new THREE.Mesh(new THREE.RingGeometry(q.r * 0.9, q.r, 44), new THREE.MeshBasicMaterial({ color: 0xff5040, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, toneMapped: false })); ring.position.set(q.x, q.y, GZ + 0.009); ring.renderOrder = 5;
+      const ring = new THREE.Mesh(new THREE.RingGeometry(q.r * 0.9, q.r, 44), new THREE.MeshBasicMaterial({ color: 0xff5040, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, toneMapped: false })); ring.position.set(q.x, q.y, GZ + 0.009); ring.renderOrder = 5; ring.add(inkEdge(q.r, q.r * 1.08));
       const st = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3 * q.r / HR, 1), this.iceM ??= new THREE.MeshStandardMaterial({ color: 0xe6f2fc, roughness: 0.18, emissive: 0x6d8aa6, emissiveIntensity: 0.45, flatShading: true })); st.visible = false;
       this.layer.add(m, ring, st); const isRock = q === rp, isMe = HAIL2 && !fin && q === pts[0]; h.dots.push({ m, ring, st, x: q.x, y: q.y, r: q.r, at: warn + (fin || isMe ? 0 : Math.random() * 0.45) + (isRock ? 0.5 : 0), me: isMe, rock: isRock });
       if (isRock) { st.scale.setScalar(H2_ROCK / 0.3 * 0.75); (ring.material as THREE.MeshBasicMaterial).color.set(0xffffff); }
