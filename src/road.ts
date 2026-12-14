@@ -163,6 +163,7 @@ const AFTER: Record<string, [string, string, string][]> = {
   hot: [['KIDS', 'Why was that one so mad?', 'He took that personally.'], ['', '', 'He took that personally.'], ['MOM', 'What did you say to him?', 'Nothing. I plunged his friend.']],
   puff: [['MOM', 'Is this covered by insurance?', 'I’m covered in something.'], ['', '', 'I’m covered in something.'], ['KIDS', 'Something popped.', 'Mostly me.']],
   spr: [['MOM', 'You’re soaking wet.', 'I showered already.'], ['', '', 'I showered already.'], ['MOM', 'Is it raining?', 'Just on me.']],
+  ball: [['', '', 'Good foot on that kid.'], ['KIDS', 'Can we keep the ball?', ''], ['MOM', 'Was that the Hendersons’ boy?', '']],
   hail: [['KIDS', 'It got Dad.', 'Ice. Sure. Why not.'], ['', '', 'Ice. Sure. Why not.'], ['KIDS', 'Is Dad okay?', 'I’m dented.']],
   quill: [['KIDS', 'Dad, you look like a cactus.', 'I feel like one.'], ['MOM', 'Hold still, I’ll get the tweezers.', 'I can’t hold still. I’m on the hood.'], ['', '', 'I’m a pincushion now.'], ['KIDS', 'Can we keep him?', 'He kept some of me.']],
   crack: [['MOM', 'Is that the windshield?', 'It was.'], ['MOM', 'We just had that fixed.', 'Tell him.'], ['', '', 'That one’s coming out of my allowance.'], ['KIDS', 'Dad broke the car.', 'The bug broke the car. I was just on it.']],
@@ -177,7 +178,7 @@ const AFTER: Record<string, [string, string, string][]> = {
 };
 /** the big lose titles and the line that sits under each one, for the game feel pass (Luke 2026-12-12: "WIPEOUT!" then the punchline).
  *  The card's punchline comes from AFTER[cause]; the title waits for that pass to give it its slam */
-export const FAIL_TITLE: Record<string, string> = { crack: 'CRACKED!', quill: 'POKED!', boom: 'KERSPLOOSH!', wiper: 'WIPEOUT!', web: 'WEB WIPED!', grip: 'LET GO!', fall: 'LET GO!', bug: 'SQUASHED!', bee: 'STUNG!', frog: 'LICKED!', hot: 'HOTHEADED!', puff: 'KABOOM!', spr: 'HOSED!', hail: 'DENTED!', blind: 'BUGGED OUT!', boss: 'FLATTENED!', swerve: 'FLUNG!', splat: 'SLIPPED!' };
+export const FAIL_TITLE: Record<string, string> = { ball: 'HEADER!', crack: 'CRACKED!', quill: 'POKED!', boom: 'KERSPLOOSH!', wiper: 'WIPEOUT!', web: 'WEB WIPED!', grip: 'LET GO!', fall: 'LET GO!', bug: 'SQUASHED!', bee: 'STUNG!', frog: 'LICKED!', hot: 'HOTHEADED!', puff: 'KABOOM!', spr: 'HOSED!', hail: 'DENTED!', blind: 'BUGGED OUT!', boss: 'FLATTENED!', swerve: 'FLUNG!', splat: 'SLIPPED!' };
 /** short talk in the middle of a run, only at a calm moment right after something happens, one a while at most (see beat()) */
 const QUIP: Record<string, [string, string, string][]> = {
   dodge: [['MOM', 'Did I get you?', 'No.'], ['MOM', 'Sorry. Wipers.', 'I know where the wipers are.'], ['KIDS', 'Mom almost got you.', 'Mom knows.']],
@@ -195,6 +196,7 @@ const QUIP: Record<string, [string, string, string][]> = {
   tunnel: [['MOM', 'Can you see okay out there?', ''], ['KIDS', 'Hold your breath!', ''], ['MOM', 'Headlights. Where are the headlights.', '']],
   black: [['MOM', 'Is everyone still here?', ''], ['KIDS', 'Dad? Blink if you’re there.', ''], ['MOM', 'Nobody touch anything.', '']],
   hailv: [['KIDS', 'Dad, is it over?', 'It’s never over.']],
+  spr: [['DAD', 'That’s not on a timer. That’s personal.', '']],
 };
 const turn: Record<string, number> = {};
 /** the next of a list in turn: the first time it is the first one (the line Luke kept), then round */
@@ -322,6 +324,7 @@ const HELP: Record<string, Help> = {
   jack: { ic: 'c25', t: 'JACKHAMMER', s: 'Three drills cracks the glass' },
   storm: { ic: 'c27', t: 'STORM SPIDER', s: 'Blue ring = her web. Move!' },
   spr: { ic: 'spr', t: 'SPRINKLER', s: 'Tap as it reaches you' },
+  ball: { ic: 'ball', t: 'SOCCER BALL', s: 'Red ring = where it hits. Move' },
   wiper: { ic: 'wiper', t: 'WIPER', s: 'Tap as it reaches you' },
   swerve: { ic: 'swerve', t: 'CURVE', s: 'Tap to hop off the glass. Don\'t get flung' },
   streak: { ic: 'streak', t: 'STREAK', s: 'Bug after bug, no bare glass' },
@@ -350,6 +353,7 @@ const WHY: Record<string, [string, string, string]> = {
   hot: ['c5', 'THE HOTHEAD GOT YOU', 'Plunge him first, or keep moving'],
   puff: ['c4', 'THE PUFFER BLEW', 'Plunge her before she blows'],
   spr: ['spr', 'THE SPRINKLER GOT YOU', 'Tap as it reaches you'],
+  ball: ['ball', 'THE BALL GOT YOU', 'Red ring on you = move'],
   wiper: ['wiper', 'THE WIPER GOT YOU', 'Tap as it reaches you'],
   web: ['wiper', 'WEBBED, THEN WIPED', 'Blue ring = her web. Move before it lands'],
   hail: ['hail', 'THE HAIL GOT YOU', 'Stay off the red dots'],
@@ -388,6 +392,7 @@ const SVG: Record<string, string> = {
   red: `<circle cx="24" cy="24" r="12" fill="rgba(20,18,42,.4)"/><circle cx="24" cy="24" r="18" fill="none" stroke="${INK}" stroke-width="8"/><circle cx="24" cy="24" r="18" fill="none" stroke="#ff3b2a" stroke-width="4.5"/>`,
   wiper: `<path d="M5 38 A36 36 0 0 1 41 6" fill="none" stroke="#ffd23c" stroke-width="11" opacity=".8"/><path d="M9 42 L39 13" stroke="${INK}" stroke-width="8" stroke-linecap="round"/><path d="M11 40 L37 15" stroke="#9a9ea6" stroke-width="2.5" stroke-linecap="round"/><circle cx="9" cy="42" r="4.5" fill="${INK}"/>`,
   spr: `<path d="M24 44 V30" stroke="${INK}" stroke-width="7" stroke-linecap="round"/><path d="M24 44 V30" stroke="#8a8e96" stroke-width="3" stroke-linecap="round"/><g fill="#bfe3ff" stroke="${INK}" stroke-width="2.5"><path d="M24 6 q6 8 0 12 q-6 -4 0 -12Z"/><path d="M10 12 q7 6 3 11 q-7 -2 -3 -11Z"/><path d="M38 12 q-7 6 -3 11 q7 -2 3 -11Z"/></g>`,
+  ball: `<circle cx="24" cy="24" r="19" fill="#fff" stroke="${INK}" stroke-width="3"/><path d="M24 15 L32 21 L29 31 L19 31 L16 21Z" fill="${INK}"/><path d="M24 15 V6 M32 21 L41 18 M29 31 L35 39 M19 31 L13 39 M16 21 L7 18" stroke="${INK}" stroke-width="2.5"/>`,
   swerve: `<path d="M12 43 C12 22 22 15 36 15" fill="none" stroke="${INK}" stroke-width="9" stroke-linecap="round"/><path d="M12 43 C12 22 22 15 36 15" fill="none" stroke="#ffd23c" stroke-width="4.5" stroke-linecap="round"/><path d="M33 5 L45 15 L33 25Z" fill="#ffd23c" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`,
   hail: `<circle cx="24" cy="27" r="17" fill="rgba(255,42,28,.5)" stroke="#ff3b2a" stroke-width="3.5"/><circle cx="24" cy="17" r="8" fill="#f2f8ff" stroke="${INK}" stroke-width="3"/>`,
   jar: `<path d="M13 13 H35 V34 A8 8 0 0 1 27 42 H21 A8 8 0 0 1 13 34Z" fill="#e9f2f4" stroke="${INK}" stroke-width="3"/><path d="M14.5 24 H33.5 V34 A6.5 6.5 0 0 1 27 40.5 H21 A6.5 6.5 0 0 1 14.5 34Z" fill="#7cc23a"/><rect x="11" y="5" width="26" height="8" rx="2" fill="#c8352f" stroke="${INK}" stroke-width="3"/>`,
@@ -1880,7 +1885,7 @@ export class RoadTrip {
     const playing = this.phase === 'hang' || this.phase === 'jump' || this.phase === 'fall';
     if (playing) { this.time += dt; this.spawnStep(dt); this.chatStep(dt); this.beatStep(); if (!this.halfSaid && this.got >= LEVELS[this.lv].need / 2) { this.halfSaid = true; this.beat('half', 0.8); } if (this.joe > 0) { this.joe -= dt; this.joeDraw(); if (this.joe <= 0) { this.joe = 0; this.host.audio.tone('sine', 660, 330, 0.3, 0.12); this.say('Wearing off.', 1); } if (Math.floor(this.joe) !== Math.floor(this.joe + dt)) this.goalText(); } }
     this.wvStep(dt, playing);
-    this.worldStep(dt); this.sqStep(dt); this.zipStep(dt); this.wiperStep(dt, playing); this.swerveStep(dt, playing); this.hailStep(dt, playing); this.sprStep(dt, playing);
+    this.worldStep(dt); this.sqStep(dt); this.zipStep(dt); this.wiperStep(dt, playing); this.swerveStep(dt, playing); this.hailStep(dt, playing); this.sprStep(dt, playing); this.ballStep(dt, playing);
     // everything on the glass slides down
     for (let i = this.things.length - 1; i >= 0; i--) {
       const k = this.things[i]; if (this.phase !== 'ready') k.y -= k.v * dt;
@@ -3941,13 +3946,13 @@ export class RoadTrip {
     return this.things.some((k) => k.kind === 'wide' && pts.some(([px, py, r]) => this.overlap(k, px, py, r)));
   }
   // ---- level one's story: tutorial flick, golden bugs, the sprinkler, Big Gary ----
-  private sy = { shOut: false, rbOut: false, wasClean: false, gold: 0, goldOut: 0, lost: false, best: 0, stars: 0, spr: { phase: 'rest' as 'rest' | 'warn' | 'go', t: 0, next: 13, dir: -1, said: false, cue: false }, boss: null as Thing | null, bossPh: 'none' as 'none' | 'shadow' | 'on' | 'leave' | 'dead', bossT: 0, bossHp: 3, tx: 0, ty: 0, launched: false, big: 0, lit: 0, had: 0, hailHit: false, cupOut: false, hotSaid: false, blewSaid: false, popSaid: false, puffSaid: false };
+  private sy = { shOut: false, rbOut: false, wasClean: false, gold: 0, goldOut: 0, lost: false, best: 0, stars: 0, spr: { phase: 'rest' as 'rest' | 'warn' | 'go', t: 0, next: 13, dir: -1, said: false, cue: false, ret: 0 }, boss: null as Thing | null, bossPh: 'none' as 'none' | 'shadow' | 'on' | 'leave' | 'dead', bossT: 0, bossHp: 3, tx: 0, ty: 0, launched: false, big: 0, lit: 0, had: 0, hailHit: false, cupOut: false, hotSaid: false, blewSaid: false, popSaid: false, puffSaid: false };
   private sprM: THREE.Mesh | null = null; private shadowM: THREE.Mesh | null = null; private shadowR: THREE.Mesh | null = null; private glowT: THREE.Texture | null = null;
   private storyReset() {
     this.sqSwipe = -1; this.pw = 0; this.pwr = null; this.diveA = 0; this.pq = []; this.pwN = 0; this.pwDraw(); this.el.classList.remove('bam', 'pwo', 'fever'); this.ui.pwo?.classList.remove('on', 'go');
     this.dk.band = -1; this.dk.flash = 0; this.dk.black = false; this.dk.out = -1; this.dk.warnA = 0; this.dk.said = false;
-    const s = this.sy; s.shOut = false; s.rbOut = false; s.gold = 0; s.goldOut = 0; s.lost = false; s.best = 0; s.stars = 0; s.big = 0; s.lit = 0; s.had = 0; s.hailHit = false; s.cupOut = false; this.joe = 0; s.hotSaid = false; s.blewSaid = false; s.popSaid = false; s.puffSaid = false; this.bq = []; this.popN = 0; this.puffNext = 0; this.run = 0; this.escN = 0; this.escDraw(); s.spr.phase = 'rest'; s.spr.t = 0; s.spr.next = 13; s.boss = null; s.bossPh = 'none'; s.bossT = 0; s.bossHp = 3; s.launched = false;
-    if (this.sprM) this.sprM.visible = false; if (this.shadowM) this.shadowM.visible = false; if (this.shadowR) this.shadowR.visible = false;
+    const s = this.sy; s.shOut = false; s.rbOut = false; s.gold = 0; s.goldOut = 0; s.lost = false; s.best = 0; s.stars = 0; s.big = 0; s.lit = 0; s.had = 0; s.hailHit = false; s.cupOut = false; this.joe = 0; s.hotSaid = false; s.blewSaid = false; s.popSaid = false; s.puffSaid = false; this.bq = []; this.popN = 0; this.puffNext = 0; this.run = 0; this.escN = 0; this.escDraw(); s.spr.phase = 'rest'; s.spr.t = 0; s.spr.next = 13; s.spr.ret = 0; this.ballReset(); s.boss = null; s.bossPh = 'none'; s.bossT = 0; s.bossHp = 3; s.launched = false;
+    if (this.sprM) this.sprM.visible = false; if (this.sprJ) this.sprJ.visible = false; if (this.sprR) this.sprR.visible = false; if (this.shadowM) this.shadowM.visible = false; if (this.shadowR) this.shadowR.visible = false;
     if (this.stopSign) { this.world.remove(this.stopSign); this.stopSign = null; }
     if (this.ui.pops) this.ui.pops.innerHTML = ''; if (this.ui.tips) this.ui.tips.innerHTML = '';
     this.setWorld(this.lv); if (LEVELS[this.lv].story) this.carV = 0;
@@ -4026,21 +4031,118 @@ export class RoadTrip {
     const p = this.sy.spr; if (!LEVELS[this.lv].story) return;
     if (p.phase === 'rest') {
       if (playing && !SKB && !SKC && this.time > p.next && this.got >= 11 && this.sy.bossPh === 'none') {
-        p.phase = 'warn'; p.t = 0; p.dir = -p.dir; p.cue = (this.save.taught.spr || 0) < 3; this.ui.warn.innerHTML = `${this.ic('spr')}<span>SPRINKLER!</span>`; this.ui.warn.classList.add('on'); this.host.vibrate(40); this.host.audio.spray();
+        p.phase = 'warn'; p.t = 0; p.dir = -p.dir; p.cue = (this.save.taught.spr || 0) < 3; this.ui.warn.innerHTML = `${this.ic('spr')}<span>SPRINKLER!</span>`; this.ui.warn.classList.add('on'); this.host.vibrate(40);
       }
+      if (p.ret > 0) { const r0 = p.ret; p.ret -= dt; if (Math.floor(r0 * 17) !== Math.floor(p.ret * 17)) this.host.audio.sprTick(0.55, true); }   // the head ratchets back: tktktktk
       return;
     }
     if (!playing && p.phase === 'warn') return;
     p.t += dt;
+    if (Math.floor(p.t * (p.phase === 'warn' ? 5 : 7)) !== Math.floor((p.t - dt) * (p.phase === 'warn' ? 5 : 7))) this.host.audio.sprTick(p.phase === 'warn' ? 0.8 : 1);   // chk... chk... chk
     if (p.cue && this.phase === 'hang' && (p.phase === 'warn' ? p.t - 1.35 : p.t) >= (p.dir * this.ax + this.gw + 2 - 0.85) / (2 * this.gw + 4) * 1.15 - 0.4) { p.cue = false; this.tapCue('spr'); }
-    if (p.phase === 'warn') { if (p.t > 1.35) { p.phase = 'go'; p.t = 0; this.ui.warn.classList.remove('on'); this.snd('sprinkler', () => this.host.audio.gush()); } return; }
+    if (p.phase === 'warn') { if (p.t > 1.35) { p.phase = 'go'; p.t = 0; this.ui.warn.classList.remove('on'); this.snd('sprinkler', () => this.host.audio.gush()); this.beat('spr', 0.6); } return; }
     if (!this.sprM) { this.sprM = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: canvasTex(128, 256, (g) => { g.clearRect(0, 0, 128, 256); const gr = g.createLinearGradient(0, 0, 128, 0); gr.addColorStop(0, 'rgba(190,225,255,0)'); gr.addColorStop(0.5, 'rgba(215,238,255,.8)'); gr.addColorStop(1, 'rgba(190,225,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 256); g.fillStyle = 'rgba(255,255,255,.95)'; for (let i = 0; i < 120; i++) { const x = 20 + Math.random() * 88, y = Math.random() * 256; g.beginPath(); g.ellipse(x, y, 1.5 + Math.random() * 2.5, 4 + Math.random() * 9, 0.3, 0, 6.3); g.fill(); } }), transparent: true, depthWrite: false, depthTest: false, toneMapped: false })); this.sprM.renderOrder = 7; this.layer.add(this.sprM); }
     const u = p.t / 1.15, x = p.dir * (-(this.gw + 2) + u * (2 * this.gw + 4)), m = this.sprM;
-    m.visible = true; m.scale.set(2.6, this.gh * 2 + 2, 1); m.position.set(x, Math.sin(p.t * 40) * 0.3, GZ + 0.02); m.rotation.z = -p.dir * 0.12;
+    m.visible = true; m.scale.set(1.5, this.gh * 2 + 2, 1); m.position.set(x, Math.sin(p.t * 40) * 0.3, GZ + 0.02); m.rotation.z = -p.dir * 0.12; (m.material as THREE.MeshBasicMaterial).opacity = 0.4;
+    this.sprJets(x, p.dir, dt);
     for (const k of this.things) { if (Math.abs(k.x - x) > 1) continue; if (k.kind === 'tox' && k.pop === undefined) k.pop = 0; else if (k.body) k.jv = (k.jv || 0) + p.dir * 40 * dt; }
     if (Math.floor(p.t * 14) !== Math.floor((p.t - dt) * 14)) this.addMark('fog', x - p.dir * 0.8, (Math.random() * 2 - 1) * (this.gh - 2));
     if (this.phase === 'hang' && this.t > 0.03 && Math.abs(this.ax - x) < 0.85) this.knock('I showered already.', p.dir * 5, 'spr');
-    if (u >= 1) { p.phase = 'rest'; p.next = this.time + 13 + Math.random() * 5; m.visible = false; }
+    if (u >= 1) { p.phase = 'rest'; p.next = this.time + 13 + Math.random() * 5; m.visible = false; if (this.sprJ) this.sprJ.visible = false; if (this.sprR) this.sprR.visible = false; p.ret = 0.75; }
+  }
+  /** the jets: a fan of water streams arcing in from the Hendersons' sprinkler off the side of the glass, landing on the sweep line, with spray flying off them */
+  private sprJ: THREE.Points | null = null; private sprR: THREE.Mesh | null = null; private sprD: { ty: number; s: number; h: number; j: number }[] = [];
+  private sprJets(x: number, dir: number, dt: number) {
+    const N = 260, S = 13, SEG = 22, gh = this.gh, tt = this.sy.spr.t;
+    if (!this.sprJ) {
+      const tex = canvasTex(32, 32, (g) => { g.clearRect(0, 0, 32, 32); const r = g.createRadialGradient(16, 16, 0, 16, 16, 15); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.45, 'rgba(225,242,255,.85)'); r.addColorStop(1, 'rgba(190,225,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); });
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+      this.sprJ = new THREE.Points(geo, new THREE.PointsMaterial({ map: tex, size: 0.42, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, color: 0xeef8ff })); this.sprJ.renderOrder = 7; this.sprJ.frustumCulled = false; this.layer.add(this.sprJ);
+      for (let i = 0; i < N; i++) this.sprD.push({ ty: 0, s: Math.random(), h: 0, j: 0 });
+      // the streams: ribbons with water dashes running down them
+      const st = canvasTex(256, 32, (g) => { g.clearRect(0, 0, 256, 32); const v = g.createLinearGradient(0, 0, 0, 32); v.addColorStop(0, 'rgba(200,230,255,0)'); v.addColorStop(0.5, 'rgba(225,243,255,.75)'); v.addColorStop(1, 'rgba(200,230,255,0)'); g.fillStyle = v; g.fillRect(0, 0, 256, 32); g.fillStyle = 'rgba(255,255,255,.95)'; for (let i = 0; i < 26; i++) { g.beginPath(); g.ellipse(Math.random() * 256, 16 + (Math.random() - 0.5) * 10, 6 + Math.random() * 14, 2 + Math.random() * 2, 0, 0, 6.3); g.fill(); } });
+      st.wrapS = THREE.RepeatWrapping; st.repeat.set(3, 1);
+      const rg = new THREE.BufferGeometry(), V = S * (SEG + 1) * 2, uv = new Float32Array(V * 2), idx: number[] = [];
+      for (let k = 0; k < S; k++) for (let i = 0; i <= SEG; i++) { const o = (k * (SEG + 1) + i) * 2; uv.set([i / SEG, 0, i / SEG, 1], o * 2); if (i < SEG) idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
+      rg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(V * 3), 3)); rg.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); rg.setIndex(idx);
+      this.sprR = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ map: st, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, side: THREE.DoubleSide })); this.sprR.renderOrder = 7; this.sprR.frustumCulled = false; this.layer.add(this.sprR);
+    }
+    const xn = -dir * (this.gw + 0.5), yn = -gh * 0.4, far = Math.abs(x - xn);
+    const arc = (tx: number, ty: number, h: number, s: number, out: THREE.Vector2) => { const cx = (xn + tx) / 2, cy = Math.max(yn, ty) + (0.2 * far + 0.9) * h, o = 1 - s; return out.set(o * o * xn + 2 * o * s * cx + s * s * tx, o * o * yn + 2 * o * s * cy + s * s * ty); };
+    // the streams
+    const R = this.sprR!, ra = R.geometry.getAttribute('position') as THREE.BufferAttribute, A = new THREE.Vector2(), B = new THREE.Vector2();
+    R.visible = true; (R.material as THREE.MeshBasicMaterial).map!.offset.x = -tt * 3.2 * dir * dir;
+    for (let k = 0; k < S; k++) {
+      const ty = -gh - 0.3 + (2 * gh + 0.6) * (k + 0.5) / S + Math.sin(tt * 5 + k * 1.7) * 0.35, h = 0.85 + 0.3 * Math.sin(k * 2.3);
+      for (let i = 0; i <= SEG; i++) {
+        const s = i / SEG; arc(x, ty, h, s, A); arc(x, ty, h, Math.min(1, s + 0.02), B); if (i === SEG) { arc(x, ty, h, s - 0.02, B); B.sub(A).negate(); } else B.sub(A);
+        const n = B.normalize(), w = 0.04 + 0.16 * s, o = (k * (SEG + 1) + i) * 2;
+        ra.setXYZ(o, A.x - n.y * w, A.y + n.x * w, GZ + 0.03); ra.setXYZ(o + 1, A.x + n.y * w, A.y - n.x * w, GZ + 0.03);
+      }
+    }
+    ra.needsUpdate = true;
+    // spray coming off them
+    const pts = this.sprJ, a = pts.geometry.getAttribute('position') as THREE.BufferAttribute; pts.visible = true;
+    for (let i = 0; i < N; i++) {
+      const d = this.sprD[i]; d.s += dt * (1.9 + (i % 5) * 0.12);
+      if (d.s >= 1) { d.s -= 1; d.ty = (Math.random() * 2 - 1) * (gh + 0.5); d.h = 0.7 + Math.random() * 0.6; d.j = (Math.random() - 0.5) * 0.6; }
+      arc(x + d.j, d.ty, d.h, d.s, A); a.setXYZ(i, A.x, A.y + Math.sin(i * 7.1) * 0.25 * d.s, GZ + 0.03);
+    }
+    a.needsUpdate = true;
+  }
+  /** once a run on the Driveway a neighbour kid boots a soccer ball at the glass (Luke 2026-12-14). The red ring follows Dad, then locks: move or pop off */
+  private bl = { st: 'wait' as 'wait' | 'warn' | 'fly' | 'off' | 'done', t: 0, x: 0, y: 0, side: 1, vx: 0, vy: 0, vz: 0, m: null as THREE.Mesh | null, ring: null as THREE.Mesh | null, dot: null as THREE.Mesh | null };
+  private ballReset() { const b = this.bl; b.st = 'wait'; b.t = 0; for (const o of [b.m, b.ring, b.dot]) if (o) o.visible = false; }
+  private ballStep(dt: number, playing: boolean) {
+    const b = this.bl, R = 1.05, WARN = 1.7, LOCK = 0.75, FLY = 0.6; if (!LEVELS[this.lv].story || b.st === 'done') return;
+    if (b.st === 'wait') {
+      const sp = this.sy.spr;
+      if (playing && this.phase === 'hang' && this.got >= 15 && sp.phase === 'rest' && sp.ret <= 0 && sp.next - this.time > 4 && this.sy.bossPh === 'none' && !this.pwr && !SKB && !SKC) {
+        b.st = 'warn'; b.t = 0; b.side = Math.random() < 0.5 ? -1 : 1;
+        if (!b.m) {
+          const tex = canvasTex(256, 128, (g) => { g.fillStyle = '#f7f5ef'; g.fillRect(0, 0, 256, 128); g.fillStyle = '#1d1b22'; const pent = (cx: number, cy: number, r: number) => { g.beginPath(); for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * 1.2566; g.lineTo(cx + Math.cos(a) * r * 1.6, cy + Math.sin(a) * r); } g.fill(); }; for (let i = 0; i < 6; i++) { pent(i * 43 + 10, 40, 13); pent(i * 43 + 31, 92, 13); } pent(128, 4, 14); pent(128, 124, 14); g.strokeStyle = 'rgba(40,38,48,.35)'; g.lineWidth = 2; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(i * 43 + 10, 53); g.lineTo(i * 43 + 31, 79); g.stroke(); } });
+          b.m = new THREE.Mesh(new THREE.SphereGeometry(0.62, 28, 20), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55 })); b.m.renderOrder = 8;
+          b.dot = new THREE.Mesh(new THREE.CircleGeometry(R, 40), new THREE.MeshBasicMaterial({ color: 0xff2a1c, transparent: true, opacity: 0.35, depthWrite: false, depthTest: false, toneMapped: false })); b.dot.renderOrder = 5;
+          b.ring = new THREE.Mesh(new THREE.RingGeometry(R * 0.88, R, 48), new THREE.MeshBasicMaterial({ color: 0xff5040, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, toneMapped: false })); b.ring.renderOrder = 5;
+          this.layer.add(b.m, b.dot, b.ring);
+        }
+        b.m!.visible = false; b.dot!.visible = true; b.ring!.visible = true;
+        this.ui.warn.innerHTML = `${this.ic('ball')}<span>HEADS UP!</span>`; this.ui.warn.classList.add('on'); this.host.vibrate(40);
+        this.snd('hail_warn', () => { for (let i = 0; i < 3; i++) this.host.audio.tone('square', 660, 660, 0.07, 0.1, i * 0.16); });
+        this.teach('ball', this.ax, this.ay);
+      }
+      return;
+    }
+    if (b.st === 'off') {   // it bounces back off the glass into the street
+      b.t += dt; b.vy -= 22 * dt; const m = b.m!; m.position.x += b.vx * dt; m.position.y += b.vy * dt; m.position.z += b.vz * dt; m.rotation.x -= dt * 9; m.rotation.z += dt * 6 * b.side;
+      if (b.t > 1.3) { m.visible = false; b.st = 'done'; }
+      return;
+    }
+    if (!playing) return;
+    b.t += dt;
+    if (b.st === 'warn') {
+      if (b.t < WARN - LOCK) { const tx = this.phase === 'hang' ? this.ax : this.x, ty = this.phase === 'hang' ? this.ay - 0.4 : this.y + L - 0.4, k = Math.min(1, dt * 10); b.x += (THREE.MathUtils.clamp(tx, -this.gw + 1, this.gw - 1) - b.x) * (b.t < dt * 1.5 ? 1 : k); b.y += (ty - b.y) * (b.t < dt * 1.5 ? 1 : k); }
+      const u = b.t / WARN, lock = b.t >= WARN - LOCK;
+      b.dot!.position.set(b.x, b.y, GZ + 0.008); b.ring!.position.set(b.x, b.y, GZ + 0.009); b.dot!.scale.setScalar(Math.min(1, b.t / 0.2)); b.ring!.scale.setScalar(lock ? 1 : 1 + 0.25 * Math.sin(b.t * 14));
+      (b.dot!.material as THREE.MeshBasicMaterial).opacity = (lock ? 0.5 : 0.3) + 0.15 * Math.sin(b.t * (10 + 14 * u));
+      if (b.t >= WARN - FLY) {   // the ball comes in from the kid's yard, way down the street
+        const e = (b.t - (WARN - FLY)) / FLY, m = b.m!; m.visible = true;
+        m.position.set(b.x + b.side * (1 - e) * 9, b.y - (1 - e) * 1.5 + Math.sin(e * Math.PI) * 3.2, GZ - 0.62 - (1 - e) * 34); m.rotation.x -= dt * 14; m.rotation.y += dt * 8 * b.side;
+      }
+      if (b.t < WARN) return;
+      // smack
+      this.ui.warn.classList.remove('on'); b.dot!.visible = false; b.ring!.visible = false;
+      b.st = 'off'; b.t = 0; b.vx = b.side * 3.5; b.vy = 5; b.vz = -14;
+      this.shake = Math.max(this.shake, 0.45); this.hitStop = Math.max(this.hitStop, 0.08); this.camPunch = Math.max(this.camPunch, 1.4); this.host.vibrate(70);
+      this.snd('hail_big', () => this.host.audio.thonk(), { rate: 0.6, pan: this.panX(b.x) }); this.host.audio.thonk();
+      this.addMark('ring', b.x, b.y); for (let i = 0; i < 4; i++) this.stars(b.x + (Math.random() - 0.5) * 1.2, b.y + (Math.random() - 0.5) * 1.2);
+      for (const k of this.things) if (k.body && Math.hypot(k.x - b.x, k.y - b.y) < R + 1.5) k.jv = (k.jv || 0) + Math.sign(k.x - b.x || 1) * 6;
+      const hang = this.phase === 'hang', sx = Math.sin(this.th), cy = Math.cos(this.th);
+      if (!hang && !(this.phase === 'jump' && !this.popJ)) { this.pop(b.x, b.y, 'MISSED!', ''); return; }   // popped off: it sails under him
+      const body: [number, number][] = hang ? [[this.ax, this.ay], [this.ax + sx * L * 0.6, this.ay - cy * L * 0.6]] : [[this.x, this.y + L], [this.x, this.y + L * 0.4]];
+      if (body.some(([px, py]) => Math.hypot(px - b.x, py - b.y) < R + 0.14)) { if (!hang) { this.ax = this.x; this.ay = this.y + L; } this.knock('Good foot on him.', b.side * -4, 'ball'); }
+      else this.pop(b.x, b.y, 'MISSED!', '');
+    }
   }
   // Big Gary: three plunges. His shadow shows where he is about to land. Do not be under it
   private bossStart() {

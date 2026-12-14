@@ -248,6 +248,8 @@ export class Audio {
   /** a bug under the cup: a thud, a wet burst, a spit and two drips */
   /** a lawn sprinkler: tsk tsk tsk, then the wet sweep */
   spray() { for (let i = 0; i < 7; i++) this.hiss(0.07, 0.3, 5200, 7200, i * 0.18, 1.6, 'highpass'); }
+  /** an impact sprinkler's tick: chk (back = the quick ratchet home, tktktk) */
+  sprTick(v = 1, back = false) { this.hiss(back ? 0.02 : 0.04, 0.34 * v, back ? 4200 : 3300, back ? 3600 : 2500, 0, 4, 'bandpass'); this.tone('square', back ? 2900 : 2300, back ? 2500 : 1700, 0.012, 0.045 * v); if (!back) this.hiss(0.09, 0.07 * v, 6000, 7500, 0.01, 1, 'highpass'); }
   gush() { this.hiss(1.15, 0.4, 2600, 6200, 0, 0.8, 'highpass'); this.hiss(1.1, 0.2, 900, 1400, 0, 0.7); }
   squish(k = 1) {
     this.tone('sine', 130, 42, 0.14, 0.8); this.hiss(0.2, 0.75, 2800 * k, 380, 0, 1.1, 'lowpass'); this.hiss(0.07, 0.4, 4200, 6500, 0.03, 2, 'highpass');
