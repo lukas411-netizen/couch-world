@@ -13,12 +13,16 @@ export const LOOP = 320;    // the things beside the road come round again every
 // THE WORLD'S FINISH (Luke 2026-12-13: "i like the clay but i also like the shiny toy town ... i'd like to try both"): ?world=clay = a matte clay
 // playset (soft, pale, no fine detail, so the glossy bugs stay the shiniest thing), ?world=toy = a shiny plastic toy town (bright, clean, glossy).
 // Same street and the same models: their paint is drawn tiny (which melts the detail away), re-coloured in the shader, and the finish changed.
-export const WSTYLE = ((v) => (v === 'clay' || v === 'toy' ? v : ''))((new URLSearchParams(location.search).get('world') || '').toLowerCase()) as '' | 'clay' | 'toy';
+// the world is matte clay (Luke 2026-12-13: "Plunger A with clay"); ?world=toy is the shiny toy town, ?world=old the painted one
+export const WSTYLE = ((v) => (v === 'toy' ? 'toy' : v === 'old' ? '' : 'clay'))((new URLSearchParams(location.search).get('world') || '').toLowerCase()) as '' | 'clay' | 'toy';
 const WS = { '': null, clay: { px: 28, street: 384, rough: 1, sat: 0.85, gain: 0.95, lift: 0.07, veil: 0.5 }, toy: { px: 36, street: 512, rough: 0.16, sat: 1.7, gain: 1.15, lift: 0.0, veil: 0.45 } }[WSTYLE];
 // the stops whose street and sky have been repainted in the finish (public/plunge/world/street<w>-<finish>.jpg, sky<w>-<finish>.jpg, art/pipeline/world/restyle.py):
 // their grass colour, haze and light. The other stops only get the re-coloured paint
 const WS_ART: Record<string, Record<number, { grass: number; fog: number; veil: number; bgc: number; key: [number, number]; hemi: [number, number, number] }>> = {
-  clay: { 0: { grass: 0xa6d09e, fog: 0xc4d4d4, veil: 0xe6f0f4, bgc: 0xa3bcc1, key: [0xfff2e0, 1.7], hemi: [0xe8f2ff, 0xa8b89a, 1.25] } },
+  clay: { 0: { grass: 0xa6d09e, fog: 0xc4d4d4, veil: 0xe6f0f4, bgc: 0xa3bcc1, key: [0xfff2e0, 1.7], hemi: [0xe8f2ff, 0xa8b89a, 1.25] },
+    1: { grass: 0xb09271, fog: 0xe0996a, veil: 0xffcfa8, bgc: 0x614997, key: [0xffa868, 1.6], hemi: [0xc4aee6, 0x9a6e5a, 0.95] },     // sunset: clay clouds on purple (sky1-clay.jpg, Meshy image-to-image from sky1 + sky0-clay; street by restyle2.py)
+    2: { grass: 0xd6ae5c, fog: 0xc0dcea, veil: 0xe6f2f8, bgc: 0x2e8cc7, key: [0xfff4e0, 1.9], hemi: [0xdcecff, 0xb8a468, 1.1] },      // noon
+    3: { grass: 0x3e4e3a, fog: 0x7f968a, veil: 0x9fb3a6, bgc: 0x566572, key: [0xc0d4cc, 1.0], hemi: [0xa4bcbc, 0x35443a, 1.05] } },   // the storm
   toy: { 0: { grass: 0x68ce60, fog: 0xa8dcf4, veil: 0xe4f4ff, bgc: 0x61b8eb, key: [0xffffff, 2.6], hemi: [0xd8ecff, 0x8ac27a, 1.1] } },
 };
 const flatTex = (c: number) => { const t = canvas(4, 4, (g) => { g.fillStyle = '#' + c.toString(16).padStart(6, '0'); g.fillRect(0, 0, 4, 4); }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };

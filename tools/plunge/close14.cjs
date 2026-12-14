@@ -34,7 +34,7 @@ const fs = require('fs'); const OUT = process.env.OUT || '/tmp/close14'; fs.mkdi
   const N = +(process.env.N || 10), STEP = +(process.env.STEP || 60);
   // FLICKS="12:-0.5,0.4;26:0.4,0.5": more flicks, at those frame numbers
   const more = Object.fromEntries((process.env.FLICKS || '').split(';').filter(Boolean).map((f) => { const [i, v] = f.split(':'); return [+i, v.split(',').map(Number)]; }));
-  for (let i = 1; i <= N; i++) { if (more[i]) await P(([x, y]) => { window.__phone.p.flickNow(x, y); }, more[i]); save(i, await run(STEP, true)); }
+  for (let i = 1; i <= N; i++) { if (more[i]) await P(([x, y]) => { window.__phone.p.flickNow(x, y); }, more[i]); save(i, await run(STEP, true)); if (process.env.LOG) console.log(i, await P(() => { const p = window.__phone.p; return p.phase + ' gap ' + (p.fistGap || 0).toFixed(2); })); }   // LOG=1: how far apart his fists are in each frame
   console.log('errors', errors.slice(0, 5));
   await browser.close();
 })();

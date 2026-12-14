@@ -40,7 +40,8 @@ export class DadLife {
     if (k === 'flinch') { this.kickSq -= 2; }
     if (k === 'win') { this.kickSq += 6; this.hv -= 4; }
   }
-  private age(k: string) { const e = this.ev.find((v) => v.k === k); return e ? e : null; }
+  /** the event of that name if it is still going (his face reads these too) */
+  age(k: string) { const e = this.ev.find((v) => v.k === k); return e ? e : null; }
 
   /** layer the acting onto the blended pose. Returns what his eyelids should do (null = blink as normal) */
   step(dt: number, f: Ov, c: LifeCtx): number | null {
