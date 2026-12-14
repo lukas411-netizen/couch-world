@@ -3189,7 +3189,7 @@ export class RoadTrip {
       }
       if (!tox && !sp && o.slot) { k.col = o.col; this.giveBody(k, o.slot, o.sc ?? 1); }
       else if (!tox && !sp) {
-        const ros = LEVELS[this.lv].crit ?? [0, 1, 2, 3], c0 = o.ci ?? ros[(this.nIcon - 1) % ros.length], ci = this.crit[c0].calm ? c0 : 0; k.col = GOO[ci]; k.ci = ci;
+        const ros = LEVELS[this.lv].crit ?? [0, 1, 2, 3], c0 = o.ci ?? this.rosPick(ros), ci = this.crit[c0].calm ? c0 : 0; k.col = GOO[ci]; k.ci = ci;
         if (ci === PUFF && !o.gold && o.sc === undefined) this.makePuffer(k);
         if (ci === PORC_CI && !o.gold && o.sc === undefined) k.qf = PORC_T;
         if (this.mv() && !(this.lv === 0 && !MOVE && this.got < 3) && !o.gold && o.sc === undefined && ci !== PUFF && ci !== PORC_CI) { k.gait = ci === JACK_CI ? 'jack' : this.gaitPick(); k.hd = Math.random() * 6.283; k.gT = 0.6 + Math.random(); k.gPh = 0; k.spT = 3 + Math.random() * 5; if (k.gait === 'jack') { k.jk = { ph: 'walk', t: 0.2, tick: 0 }; k.jhp = JACK_HP; } }
@@ -3237,6 +3237,13 @@ export class RoadTrip {
   private jarKey = ''; private barGot = 0; private yumN = 0; private bugLine = false; private yumAt = 4; private yumI = Math.floor(Math.random() * 9);
   private banner(small: string, big: string, secs = 1.6) { this.ui.stop.innerHTML = `<small>${small}</small>${big}`; this.ui.stop.classList.add('on'); this.stopT = secs; }
   /** every bug is a coin: a hundred of them buys a spare plunger */
+  /** the next kind off the stop's list, skipping kinds already on the glass while another loaded kind is free
+   *  (Luke 2026-12-14: the Highway opened with two of the same brown bug; the opening bugs should all be different) */
+  private rosPick(ros: number[]) {
+    const on = new Set(this.things.filter((k) => k.kind === 'small' && k.pop === undefined && k.ci !== undefined).map((k) => k.ci));
+    for (let i = 0; i < ros.length; i++) { const c = ros[(this.nIcon - 1 + i) % ros.length]; if (this.crit[c]?.calm && !on.has(c)) { this.nIcon += i; return c; } }
+    return ros[(this.nIcon - 1) % ros.length];
+  }
   private addBugCoin(x?: number, y?: number, n = 1) { this.run += n; if (x !== undefined && y !== undefined) this.toJar(x, y, n); }
   /** little blobs fly from the bug to the jar in the corner, so you can see where the bugs go */
   private toJar(x: number, y: number, n: number) {
