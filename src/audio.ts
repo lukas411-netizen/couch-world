@@ -247,6 +247,8 @@ export class Audio {
   slurp(k = 1) { this.tone('sine', 150, 520 * k, 0.3, 0.55); this.tone('triangle', 90, 300 * k, 0.3, 0.22); this.hiss(0.32, 0.45, 400, 2400, 0, 2.2, 'bandpass'); this.tone('sine', 700 * k, 180, 0.09, 0.5, 0.3); this.hiss(0.06, 0.4, 1200, 500, 0.3, 1, 'lowpass'); }
   /** a bug under the cup: a thud, a wet burst, a spit and two drips */
   /** a lawn sprinkler: tsk tsk tsk, then the wet sweep */
+  /** washer fluid squirt (Luke 2026-12-14): a pump click then a wet two-jet hiss */
+  squirt() { this.tone('square', 220, 90, 0.05, 0.25); this.hiss(0.35, 0.55, 3200, 1400, 0.03, 1.1, 'bandpass'); this.hiss(0.3, 0.35, 6500, 4200, 0.06, 1.4, 'highpass'); }
   spray() { for (let i = 0; i < 7; i++) this.hiss(0.07, 0.3, 5200, 7200, i * 0.18, 1.6, 'highpass'); }
   gush() { this.hiss(1.15, 0.4, 2600, 6200, 0, 0.8, 'highpass'); this.hiss(1.1, 0.2, 900, 1400, 0, 0.7); }
   squish(k = 1) {
