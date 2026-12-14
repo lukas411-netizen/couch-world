@@ -89,7 +89,7 @@ float gCr = uCrack > 0.0 ? gCrack(vOP) * uCrack : 0.0;
   diffuseColor.rgb *= 0.86 + 0.2 * smoothstep(-0.9, 0.7, vOP.y); }                                                                   // a touch darker underneath: rounder, more solid
 `;
 export const GOO_EM = `
-{ float gF = pow(1.0 - abs(normalize(normal).z), 1.8);
+{ float gF = pow(max(0.0, 1.0 - abs(normalize(normal).z)), 1.8);
   totalEmissiveRadiance += uGoo * (0.02 + 0.32 * gF * (0.5 + vGoo) + gWet * (0.38 + 0.3 * vGoo)) * uGlow;   // lit from inside: thin edges glow, the goo glows, flaring on the beat
   totalEmissiveRadiance += (uGoo * 1.25 + vec3(0.12)) * gLine * 0.8 * uGlow;                                  // the shiny surface of the goo inside
   totalEmissiveRadiance += uGoo * 1.8 * gCr * (0.8 + 1.0 * vGoo); diffuseColor.rgb *= 1.0 - gCr * 0.5; }                         // light leaking out of the cracks
@@ -104,7 +104,7 @@ export const GOO_WET = `
   float tw = max(0.0, sin(uGT2 * (2.0 + gr * 5.0) + gr * 40.0)); vec3 gfp = fract(vOP * 8.0) - 0.5;
   float glint = step(0.84, gr) * pow(tw, 4.0) * pow(max(0.0, 1.0 - length(gfp) * 2.6), 2.0);
   float sw = dot(vOP, vec3(0.8, 0.6, 0.0)) - (fract(uGT2 * 0.22) * 4.0 - 2.0);
-  float sheen = exp(-sw * sw * 30.0) * (0.3 + 0.7 * pow(1.0 - abs(gN.z), 1.5));
+  float sheen = exp(-sw * sw * 30.0) * (0.3 + 0.7 * pow(max(0.0, 1.0 - abs(gN.z)), 1.5));
   outgoingLight += (vec3(1.0) * glint * 2.6 + mix(vec3(1.0), uGoo, 0.4) * sheen * 0.5) * uWet; }
 `;
 /** where its cysts are: on the top and the sides, never over the face */

@@ -37,7 +37,7 @@ import { makeCrumb } from './lost';
 import { standOut } from './world';
 import { Level, Platform, PLAT_H, CATCH, Hazard, Power, Bolt, setWeirdPlatforms, makePeeper, makeMoth, makeSnapper, makeLantern, makePower, makePlatform, makePenny, SNAP_CYCLE, SNAP_OPEN } from './world';
 import * as clash from './clash';
-import { goCss, GO_HTML, GO_PRESS_MS } from './gobtn';
+import { goCss, GO_HTML, GO_PRESS_MS, goIcon, type GoIcon } from './gobtn';
 import { SOLO, boxAdd, boxLoad, FAMILY, unlocked, FLOORS, floorAt, goalsLoad, goalsStore, goalsDone, settingsLoad, settingsStore, GEORGE_M, MOM_M, REMOTE_M, JOIN_M, oldPlayer, DAD_ONLY } from './solo';
 import type { GoalKind, Member } from './solo';
 import * as meta from './meta';
@@ -2249,7 +2249,7 @@ function startSpit() {
   outro = { t: 0, who: Math.max(0, kids.indexOf(bob as Buddy)), lit: false, landed: false, spit: true };
   state = 'out'; hold = null; endRide(); shove = 0; geoOff();
   audio.fall(); vibrate(60); fadeEl?.classList.add('on');
-  ui.toast.classList.remove('show'); goBig(!goingHome);
+  ui.toast.classList.remove('show'); goBig(!goingHome, 'redo');
   show(ui.hint, false); if (kickEl) show(kickEl, false);
 }
 function roomish() { return !!outro && (state === 'out' || state === 'over'); }
@@ -3903,7 +3903,7 @@ function dailyPay(streak: number) {
   meta.penniesAdd(pay); return pay;
 }
 function gameOver() {
-  state = 'over'; dead = 0; goBig(true);
+  state = 'over'; dead = 0; goBig(true, 'redo');
   if (SOLO) { PK.puffTimer(ui.hud, chipEl, 0, 1); PK.toastOff(); PK.bannerOff(); puffReset(); }
   if (teachEl) show(teachEl, false); { fcWant = false; const fc = document.getElementById('firstCard'); if (fc) show(fc, false); lvCard.want = false; lvCard.t = 0; lvCard.el?.classList.remove('on'); }
   overT = 0; hold = null; endRide(); for (const k of kids) (k as any).hang = 0;
@@ -4485,7 +4485,7 @@ $('again').onclick = againGo;
 // THE BIG GREEN GO (Luke 2026-12-13, after his nephews played): the moment Dad falls a huge green GO is there, and a tap
 // anywhere does the same. The family's lines still play for whoever waits, but they never stand between you and the couch.
 var goQ = false;   // var: toTitle can run before this line does
-function goBig(on: boolean) {
+function goBig(on: boolean, ic: GoIcon = 'play') {
   if (!SOLO) return;
   let b = document.getElementById('goBig');
   if (!b) {
@@ -4498,7 +4498,7 @@ html.gobig #over .rc-btns { margin-bottom:calc(min(44vw,184px) + 22px + env(safe
     b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); const t = e.currentTarget as HTMLElement; if (t.classList.contains('press')) return; t.classList.add('press'); setTimeout(() => { goPress(); setTimeout(() => t.classList.remove('press'), 260); }, GO_PRESS_MS); });   // it squishes and splats first, then go
     document.body.appendChild(b);
   }
-  b.classList.toggle('on', on); document.documentElement.classList.toggle('gobig', on);
+  b.classList.toggle('on', on); if (on) goIcon(b, ic); document.documentElement.classList.toggle('gobig', on);
 }
 function goPress() {
   audio.unlock(); vibrate(20);

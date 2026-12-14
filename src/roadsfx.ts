@@ -37,12 +37,15 @@ const D: Record<string, Def> = {
   coin: { bus: 'ui', vol: 0.3, jit: 0.4, vj: 0.2, max: 3, gap: 0.03 }, gold: { bus: 'ui', vol: 0.55 }, slurp: { bus: 'act', vol: 0.7 }, tool: { bus: 'ui', vol: 0.6 },
   sparkle: { bus: 'ui', vol: 0.4, jit: 1, max: 2 }, spare: { bus: 'ui', vol: 0.55 }, star: { bus: 'ui', vol: 0.6 },
   win: { bus: 'ui', vol: 0.7 }, lose: { bus: 'ui', vol: 0.7 }, slam: { bus: 'ui', vol: 0.6, jit: 0.5 }, click: { bus: 'ui', vol: 0.5, jit: 0.5 },
+  // Luke 2026-12-13: every bug that flies in hits the GLASS too (his picks from /sfx/glass.html). Big ones ring, the rest thunk.
+  // One big ring at a time and never two in a quick row, so a wave doesn't turn into a church bell
+  glass_big: { bus: 'world', vol: 0.62, jit: 0.8, vj: 0.15, max: 1, gap: 0.45 }, glass_mid: { bus: 'world', vol: 0.5, jit: 1.2, vj: 0.2, max: 2, gap: 0.1, steal: true },
   tip: { bus: 'ui', vol: 0.45, jit: 1 }, boss_in: { bus: 'world', vol: 0.8 }, sprinkler: { bus: 'world', vol: 0.55 }, squeegee: { bus: 'act', vol: 0.5 },
 };
 const BUS_VOL: Record<Bus, number> = { hero: 1, act: 0.8, world: 0.7, ui: 0.62 };
 
 interface Take { b: AudioBuffer; off: number }
-export interface PlayOpts { vol?: number; rate?: number; at?: number; pan?: number; take?: number }
+export interface PlayOpts { vol?: number; rate?: number; at?: number; pan?: number; take?: number; tune?: (take: number, rate: number) => number }
 
 export class RoadSfx {
   private takes = new Map<string, Take[]>();
@@ -89,6 +92,12 @@ export class RoadSfx {
   }
 
   has(name: string) { return this.takes.has(name); }
+  /** would a play of this sound start right now (not held back by its voice limit or gap)? */
+  free(name: string) {
+    const ctx = this.audio.ctx, def = D[name]; if (!ctx || !def || !this.takes.has(name)) return false;
+    if (def.max && !def.steal && (this.voices.get(name)?.length ?? 0) >= def.max) return false;
+    return !def.gap || ctx.currentTime - (this.lastT.get(name) ?? -9) >= def.gap;
+  }
 
   /** play a sound. Returns false when it is not loaded yet (the caller can fall back to a synth sound) */
   play(name: string, o: PlayOpts = {}) {
@@ -108,7 +117,7 @@ export class RoadSfx {
     const t = list[i];
     const src = ctx.createBufferSource(); src.buffer = t.b;
     const semi = (Math.random() * 2 - 1) * (def.jit ?? 0);
-    src.playbackRate.value = (o.rate ?? 1) * Math.pow(2, semi / 12);
+    src.playbackRate.value = o.tune ? o.tune(i, o.rate ?? 1) : (o.rate ?? 1) * Math.pow(2, semi / 12);   // tune: in key with the music, no random nudge
     const g = ctx.createGain(); g.gain.value = def.vol * (o.vol ?? 1) * (1 - Math.random() * (def.vj ?? 0));
     src.connect(g);
     let out: AudioNode = g;

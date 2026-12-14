@@ -4,6 +4,7 @@
 // painted on the street stay under their houses.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { shrinkTextures } from './gltex';
 
 const DIR = 'plunge/world/';
 export const TILE = 64;     // the street art repeats every 64 along the road
@@ -34,7 +35,7 @@ const files = new Map<string, Promise<THREE.Mesh>>();
 /** a model's one mesh, stood on the ground at the middle of its footprint, `size` tall (by 'h') or long (by 'w'). `lit` = how much it glows by itself (windows, lamps at dusk) */
 async function model(name: string, size: number, by: 'h' | 'w' = 'h', lit = 0, turn = 0): Promise<Model> {
   let f = files.get(name);
-  if (!f) { f = new GLTFLoader().loadAsync(DIR + name + '.glb').then((g) => { const sc = g.scene; sc.updateMatrixWorld(true); let mesh: THREE.Mesh | null = null; sc.traverse((o) => { if (!mesh && (o as THREE.Mesh).isMesh) mesh = o as THREE.Mesh; }); return mesh! as THREE.Mesh; }); files.set(name, f); }
+  if (!f) { f = new GLTFLoader().loadAsync(DIR + name + '.glb').then((g) => { const sc = g.scene; sc.updateMatrixWorld(true); shrinkTextures(sc, 512); let mesh: THREE.Mesh | null = null; sc.traverse((o) => { if (!mesh && (o as THREE.Mesh).isMesh) mesh = o as THREE.Mesh; }); return mesh! as THREE.Mesh; }); files.set(name, f); }
   const m = await f, geo = m.geometry.clone(); geo.applyMatrix4(m.matrixWorld); if (turn) geo.rotateY(turn); geo.computeBoundingBox();
   const b = geo.boundingBox!, c = b.getCenter(new THREE.Vector3()), d = b.getSize(new THREE.Vector3()), s = size / (by === 'h' ? d.y : Math.max(d.x, d.z));
   geo.translate(-c.x, -b.min.y, -c.z); geo.scale(s, s, s);
