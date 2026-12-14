@@ -3762,7 +3762,7 @@ export class RoadTrip {
       for (const k of this.things) if ((k.kind === 'wide' || (k.kind === 'tox' && this.live(k))) && !k.fling && dist(k.x, k.y) < 0.8) { k.fling = (w.dir > 0 ? -1 : 1) * 16; }
       const reach = (px: number, py: number) => { const t = Math.max(0, (px - p.x) * bx + (py - p.y) * by); return Math.hypot(px - p.x - bx * t, py - p.y - by * t); };   // under ?waves the wiper reaches the top of the glass too
       if (this.wv.on) for (const k of this.things) if (k.kind === 'small' && this.live(k) && !k.gold && k.boss === undefined && !k.fling && reach(k.x, k.y) < 1.05) {   // ?waves (Luke 2026-12-13): the wiper does what a wiper does, every bug it reaches goes
-        if (this.escOk(k)) this.gotAway(k, true);
+        this.wipeKill(k);   // Luke 2026-12-13: a bug the wiper takes is a kill, not one that got away
         k.fling = (w.dir > 0 ? -1 : 1) * (15 + Math.random() * 5); k.off = true; this.guts(k.x, k.y, k.col ?? GOO[0], 8); if (k.body) this.feel(k, 'gasp', 1, p.x, p.y);
         this.snd('wiper_squash', () => this.host.audio.rubberSqueak(0.55), { pan: this.panX(k.x), vol: 0.7 });
       }
@@ -4426,11 +4426,18 @@ export class RoadTrip {
       if (k.esc >= T) { this.gotAway(k); k.off = true; k.gone = 0; }
     }
   }
+  /** the wiper took him: he counts toward the finish and the clean sweep, like a plunged bug (Luke 2026-12-13: only the ones that
+   *  leave on their own got away). The boss still has to be beaten: the count stops where he comes in */
+  private wipeKill(k: Thing) {
+    const v = LEVELS[this.lv]; if (this.result || this.bossOn()) return;
+    this.got = Math.min(this.got + 1, v.boss ? v.need - v.boss.hp : v.need); this.addBugCoin(k.x, k.y, 1);
+    this.pop(k.x, k.y + 1.1, 'WIPED +1', 'g'); this.goalText();
+  }
   /** one got away: counted, and everybody hears about it */
-  private gotAway(k: Thing, wiped = false) {
+  private gotAway(k: Thing) {
     this.escN++; this.escDraw(true);
-    this.pop(k.x, k.y + 1.1, wiped ? 'WIPED' : 'GOT AWAY!', 'e r');
-    if (!wiped) this.host.audio.tone('sine', 420, 1300, 0.35, 0.05);
+    this.pop(k.x, k.y + 1.1, 'GOT AWAY!', 'e r');
+    this.host.audio.tone('sine', 420, 1300, 0.35, 0.05);
     if (this.escN === 1) this.say(['One got away.', 'He’ll be back.', 'Rude.'][this.lv % 3], 1.3);
   }
   private escDraw(bump = false) {
