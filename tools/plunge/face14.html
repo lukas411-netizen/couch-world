@@ -1,0 +1,18 @@
+<!doctype html><html><body style="margin:0;background:#cfd3d8"><script type="module">
+// face14.html?f=/plunge/dadbob2.glb : Dad's head from the front, flat on (no perspective), to find where his painted eyes, brows and mouth are.
+// window.pick([[px,py],...]) gives each pixel's spot on the model (the model's own coordinates, as loaded); window.unit() = pixels per unit. Needs vite on 5174 (tools/plunge/face14.cjs)
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+const q = new URLSearchParams(location.search), S = 800;
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(S, S); r.toneMapping = THREE.NeutralToneMapping; document.body.appendChild(r.domElement);
+const sc = new THREE.Scene(); sc.background = new THREE.Color(0xcfd3d8); sc.add(new THREE.HemisphereLight(0xffffff, 0xcccccc, 3));
+const g = await new GLTFLoader().loadAsync(q.get('f') || '/plunge/dadbob2.glb'); sc.add(g.scene); sc.updateMatrixWorld(true);
+let head; g.scene.traverse((o) => { if (o.isBone && /^Head$/i.test(o.name)) head = o; });
+const box = new THREE.Box3().setFromObject(g.scene), hp = head.getWorldPosition(new THREE.Vector3()), top = box.max.y, ry = +(q.get('yaw') || 0);
+const h = (top - hp.y) * (+(q.get('zoom') || 1.15)), cy = (top + hp.y) / 2, cam = new THREE.OrthographicCamera(-h / 2, h / 2, h / 2, -h / 2, 0.01, 50);
+cam.position.set(hp.x + Math.sin(ry) * 10, cy, hp.z + Math.cos(ry) * 10); cam.lookAt(hp.x, cy, hp.z); cam.updateMatrixWorld(true);
+r.render(sc, cam);
+const meshes = []; g.scene.traverse((o) => { if (o.isMesh) meshes.push(o); });
+window.pick = (pts) => pts.map(([x, y]) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(x / S * 2 - 1, 1 - y / S * 2), cam); const hit = rc.intersectObjects(meshes, false)[0]; return hit ? hit.point.toArray().map((v) => +v.toFixed(4)) : null; });
+window.unit = () => S / h; window.info = { inv: head.matrixWorld.clone().invert().toArray().map((n) => +n.toFixed(5)), head: hp.toArray(), top, box: [box.min.toArray(), box.max.toArray()], bones: [] }; g.scene.traverse((o) => { if (o.isBone) window.info.bones.push(o.name); }); window.ready = true;
+</script></body></html>

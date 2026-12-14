@@ -158,8 +158,9 @@ export function makeHandle2() {
   g.add(rod, knob); return g;
 }
 // hanging off the handle, both hands up on it, legs loose
-/** ?dad=bob: the bobblehead toy Dad (public/plunge/dadbob.glb). His arms arch out round his big head to the handle */
-export const DADBOB = /[?&]dad=bob\b/.test(location.search);
+/** the bobblehead toy Dad (public/plunge/dadbob2.glb). His arms arch out round his big head to the handle */
+// the bobblehead Dad is the Dad of the road trip game (Luke 2026-12-13: "the new dad makes more sense in this world"); ?dad=old brings the first one back
+export const DADBOB = /plunger/.test(location.pathname) && !/[?&]dad=old\b/.test(location.search);
 export const HANG: Ov = { ...(DADBOB ? { UpperArm_L: [0.12, 0, 2.55], UpperArm_R: [0.12, 0, -2.55], LowerArm_L: [0, 0, 1.0], LowerArm_R: [0, 0, -1.0], Head: [-0.1, 0, 0] } : { UpperArm_L: [0.3, 0, 3.0], UpperArm_R: [0.3, 0, -3.0], LowerArm_L: [0, 0, 0.12], LowerArm_R: [0, 0, -0.12], Head: [-0.25, 0, 0] }) as Ov, Spine: [0.05, 0, 0], UpperLeg_L: [-0.15, 0, 0.08], UpperLeg_R: [-0.05, 0, -0.08], LowerLeg_L: [0.35, 0, 0], LowerLeg_R: [0.2, 0, 0], Foot_L: [0.3, 0, 0], Foot_R: [0.3, 0, 0] };
 // the slam: knees up, chin tucked
 export const SLAM: Ov = { ...HANG, UpperLeg_L: [-1.0, 0, 0.2], UpperLeg_R: [-0.9, 0, -0.2], LowerLeg_L: [1.4, 0, 0], LowerLeg_R: [1.3, 0, 0], Head: [0.05, 0, 0] };
@@ -168,7 +169,7 @@ export const PUSH: Ov = { UpperArm_L: [-1.45, 0, 0.35], UpperArm_R: [-1.45, 0, -
 // flying: plunger hand up, the other out for balance, legs bicycling (the flail adds the wiggle)
 export const FLY: Ov = { UpperArm_R: [-0.5, 0, -2.3], LowerArm_R: [-0.1, 0, -0.3], UpperArm_L: [0.1, 0, 1.3], LowerArm_L: [0, 0, 0.6], Head: [-0.15, 0, 0], UpperLeg_L: [-0.6, 0, 0.15], UpperLeg_R: [0.1, 0, -0.15], LowerLeg_L: [0.9, 0, 0], LowerLeg_R: [0.4, 0, 0] };
 // the plunge itself: both hands driving the plunger at you
-export const STAB: Ov = { UpperArm_L: [-1.9, 0, 0.6], UpperArm_R: [-1.9, 0, -0.6], LowerArm_L: [0, 0, 0], LowerArm_R: [0, 0, 0], Head: [-0.2, 0, 0], Spine: [-0.15, 0, 0], UpperLeg_L: [-0.5, 0, 0.1], UpperLeg_R: [0.1, 0, -0.1], LowerLeg_L: [0.8, 0, 0], LowerLeg_R: [0.4, 0, 0] };
+export const STAB: Ov = { ...(DADBOB ? { UpperArm_L: [-0.5, 0, 2.5], UpperArm_R: [-0.5, 0, -2.5], LowerArm_L: [0, 0, 1.05], LowerArm_R: [0, 0, -1.05] } : { UpperArm_L: [-1.9, 0, 0.6], UpperArm_R: [-1.9, 0, -0.6], LowerArm_L: [0, 0, 0], LowerArm_R: [0, 0, 0] }) as Ov, Head: [-0.2, 0, 0], Spine: [-0.15, 0, 0], UpperLeg_L: [-0.5, 0, 0.1], UpperLeg_R: [0.1, 0, -0.1], LowerLeg_L: [0.8, 0, 0], LowerLeg_R: [0.4, 0, 0] };
 const FLAT: Ov = { UpperArm_L: [0.25, 0, 1.75], UpperArm_R: [0.25, 0, -1.75], LowerArm_L: [0, 0, 0.25], LowerArm_R: [0, 0, -0.25], UpperLeg_L: [0.3, 0, 0.5], UpperLeg_R: [0.3, 0, -0.5], LowerLeg_L: [0.35, 0, 0], LowerLeg_R: [0.35, 0, 0], Foot_L: [0.7, 0, 0], Foot_R: [0.7, 0, 0], Spine: [-0.1, 0, 0], Head: [-0.35, 0, 0.15] };
 
 // ------------------------------------------------------------------ the page on top

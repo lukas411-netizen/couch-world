@@ -26,6 +26,7 @@ import { GooCover } from './boomgoo';
 import { BELLY_CSS, BELLY_KEYS, bellyZip, bellyChip, bellySprite, glovebox } from './bellyui';
 import { BELLY_BY, type BellyKey } from './bellies';
 import { hasEyes, addEyes, driveEyes, newEyes, BOB, type EyeState } from './bugeyes';
+import { DadFace } from './dadface';
 import { makeCup, makeCup2, makeHandle2, DADBOB, HANG, SLAM, PUSH, FLY, STAB, canvasTex, ringTex, fogTex, type Ov } from './plunge';
 
 export interface RoadHost {
@@ -48,6 +49,16 @@ const STEP = 1 / 120;
 const GY = -7.2;             // the road, far enough down that its near edge hides behind the dashboard
 const CUP = 0.68;            // the cup's size
 const BOB_DROP = +(new URLSearchParams(location.search).get('bobdrop') || 0.16);
+// THE HERO START (Luke 2026-12-13: "maybe dad is big size forefront of screen in the level screen with the plunger in his hand from a different angle.
+// you know its a plunger then. you press start or go and he flies onto the screen"): ?hero. On the stop card Dad stands big on the hood behind the GO
+// button, plunger held up beside him like a staff. GO (or the first flick): he swings it up over his head, crouches, and leaps onto the glass.
+const FIST_NEAR = 0.56, FIST_FAR = 0.85;   // how far apart his fists may be and still both hold the stick
+const HERO = /[?&]hero\b/.test(location.search), HERO_S = +(new URLSearchParams(location.search).get('heros') || 2.25), HERO_Y = +(new URLSearchParams(location.search).get('heroy') || 0.83), HERO_DUR = 0.85, HERO_UP = 0.38;   // how big, where his feet are (share of the half screen below the middle), how long the leap takes, how much of that is the wind-up
+const HERO_D = +(new URLSearchParams(location.search).get('herod') || 0.6);
+const HERO_X = +(new URLSearchParams(location.search).get('herox') || 0.42), HERO_U = (new URLSearchParams(location.search).get('herou') || '-0.4,0.87,0.3').split(',').map(Number);
+const HEROP: Ov = { UpperArm_R: [0, 0, -0.9], LowerArm_R: [0, 0, -1.9], UpperArm_L: [0.2, 0, 1.05], LowerArm_L: [0, 0, -2.3], Head: [-0.1, -0.2, 0], Spine: [-0.08, 0, 0], UpperLeg_L: [0, 0, 0.2], UpperLeg_R: [0, 0, -0.2], LowerLeg_L: [0, 0, 0], LowerLeg_R: [0, 0, 0], Foot_L: [0, 0.25, 0], Foot_R: [0, -0.25, 0] };
+Object.assign(HEROP, JSON.parse(new URLSearchParams(location.search).get('herop') || '{}'));
+const HEROW: Ov = { UpperArm_R: [0.45, 0, -2.75], LowerArm_R: [0, 0, -0.6], UpperArm_L: [0.45, 0, 2.75], LowerArm_L: [0, 0, 0.6], Head: [0.12, 0, 0], Spine: [0.22, 0, 0], UpperLeg_L: [-0.9, 0, 0.2], UpperLeg_R: [-0.9, 0, -0.2], LowerLeg_L: [1.5, 0, 0], LowerLeg_R: [1.5, 0, 0], Foot_L: [-0.3, 0.25, 0], Foot_R: [-0.3, -0.25, 0] };
 const SAG_TILT = +(new URLSearchParams(location.search).get('sagt') || 1.0), SAG_BEND = +(new URLSearchParams(location.search).get('sagb') || 0.6);   // plunger b: how far the lip tips back and the bell bends
 const FLICK = 2.0;           // a flick this long on the glass sends him this many times as far
 const MAXD = 6.2, MIND = 1.3; // the farthest and the least a flick moves the cup
@@ -445,7 +456,7 @@ const SOFT = [3.2, 0.82];   // the world behind the glass: how soft (the blur's 
 // a = cream/red two-tone, tan vinyl dash, hard-hat road crew bobblehead; b = green/cream, charcoal dash, grinning bass in a trucker cap; old = the wagon. art/pipeline/world/truck.py makes them
 // the toy plunger (Luke 2026-12-13: "not sure about the plunger. we'll have to try it in game"): ?plunger=a = glossy toy cup straight on the glass,
 // ?plunger=b = it lands straight, then its top lip peels and the bell sags under his weight. Anything else = the old red ring
-const PLUNGER = (new URLSearchParams(location.search).get('plunger') || '').toLowerCase(), CUP2 = PLUNGER === 'a' || PLUNGER === 'b';
+const PLUNGER = (new URLSearchParams(location.search).get('plunger') || 'a').toLowerCase(), CUP2 = PLUNGER === 'a' || PLUNGER === 'b';   // the toy plunger a is the plunger (Luke 2026-12-13: "Plunger A with clay"); ?plunger=b bends, ?plunger=old is the first one
 const TRUCK = (new URLSearchParams(location.search).get('truck') || 'b').toLowerCase();   // Luke 2026-12-13 picked b
 const TRUCKS: Record<string, { sub: string; dog: number[] }> = {
   old: { sub: '', dog: [0.0997, 0.6821, 0.0785, 0.2364, 0.52, 0.184] },
@@ -1305,7 +1316,7 @@ type Phase = 'ready' | 'hang' | 'jump' | 'fall' | 'wiped' | 'over' | 'out';
 /** Gail on her silk: drop in, hang, aim (the ring locks on), shoot, a few times, then back up the line */
 interface Storm { ph: 'drop' | 'hang' | 'aim' | 'up'; t: number; y1: number; shots: number; tx: number; ty: number; ring?: THREE.Mesh; life: number }
 interface Shot { m: THREE.Mesh; strand: THREE.Mesh; x0: number; y0: number; x1: number; y1: number; t: number; mark: boolean }
-interface Thing { dr?: { tube: THREE.Mesh; bulb: THREE.Mesh; L: number; w: number; d: number }[]; esc?: number; gone?: number; m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; sl?: number; slv?: number; id?: BugId; beatP?: number; press?: number; evT?: number; evS?: number; seal?: THREE.Mesh; trailT?: number; belly?: THREE.Mesh; boils?: THREE.Mesh[]; ioff?: number[]; fp?: number[]; col?: number; aim?: boolean; thud?: boolean; nw?: number; cring?: THREE.Mesh; bt?: number; bt0?: number; bglow?: THREE.Mesh; qf?: number; gait?: 'crawl' | 'hop' | 'flee' | 'jack' | 'zoom'; hd?: number; zb?: { n: number; h: number; d: number; x0: number; y0: number; x1: number; y1: number; dj?: number; out?: boolean; ck: number; dg?: number }; gT?: number; gPh?: number; hop?: { x0: number; y0: number; x1: number; y1: number; t: number; spin: boolean; zoom?: boolean }; spT?: number; spin?: number; mvo?: number[]; mvy?: number; mvx?: number; jk?: { ph: 'walk' | 'rear' | 'drill'; t: number; tick: number }; jhp?: number; daze?: number; eyes?: EyeState; eblT?: number; erollT?: number; glr?: number; ss?: Storm; shiny?: number; rb?: boolean }
+interface Thing { dr?: { m: THREE.Mesh; u: Record<string, { value: number }>; h0: number; H: number; d: number }[]; esc?: number; gone?: number; m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; sl?: number; slv?: number; id?: BugId; beatP?: number; press?: number; evT?: number; evS?: number; seal?: THREE.Mesh; trailT?: number; belly?: THREE.Mesh; boils?: THREE.Mesh[]; ioff?: number[]; fp?: number[]; col?: number; aim?: boolean; thud?: boolean; nw?: number; cring?: THREE.Mesh; bt?: number; bt0?: number; bglow?: THREE.Mesh; qf?: number; gait?: 'crawl' | 'hop' | 'flee' | 'jack' | 'zoom'; hd?: number; zb?: { n: number; h: number; d: number; x0: number; y0: number; x1: number; y1: number; dj?: number; out?: boolean; ck: number; dg?: number }; gT?: number; gPh?: number; hop?: { x0: number; y0: number; x1: number; y1: number; t: number; spin: boolean; zoom?: boolean }; spT?: number; spin?: number; mvo?: number[]; mvy?: number; mvx?: number; jk?: { ph: 'walk' | 'rear' | 'drill'; t: number; tick: number }; jhp?: number; daze?: number; eyes?: EyeState; eblT?: number; erollT?: number; glr?: number; ss?: Storm; shiny?: number; rb?: boolean }
 interface Mark { m: THREE.Mesh; t: number; life: number; kind: 'ring' | 'fog' | 'wave' | 'smear' | 'crack' | 'pow' | 'slime' | 'drip'; s?: number }
 
 export class RoadTrip {
@@ -1315,6 +1326,7 @@ export class RoadTrip {
   private dad: CastHero | null = null;
   private cup = CUP2 ? makeCup2() : makeCup();
   private handle: THREE.Object3D;
+  private heroK = 0; private heroJ = false; private heroS = 1; private heroE = 1; private heroW = 0;   // the hero start: on, leaping, his size now, how far into the leap, how wound up
   private sag = 0; private sagV = 0; private sagHold = 0;   // plunger b: how far the bell has drooped (0 straight on, 1 hanging)
   private gauge: THREE.Mesh; private gaugeMat: THREE.MeshBasicMaterial;
   private glass: THREE.Mesh; private dash: THREE.Mesh; private dashH = 1.5;
@@ -1477,7 +1489,7 @@ export class RoadTrip {
     this.hold.add(dad.root);
     this.el.classList.remove('off'); document.documentElement.classList.add('road');
     this.save = load();
-    if (!this.wideT.length) { for (let i = 0; i < WIDE; i++) this.wideT.push(wideTex(i)); for (let i = 0; i < SMALL; i++) this.smallT.push(pic(BUGS[i])); for (const n of ['bee', 'spider', 'frog']) this.spT[n] = pic(n); this.toxV = [0, 1, 2].map((i) => pic('goo' + i)); this.toxT = this.toxV[0]; this.webT = webTex(); this.loadGrub(); }
+    if (!this.wideT.length) { for (let i = 0; i < WIDE; i++) this.wideT.push(wideTex(i)); for (let i = 0; i < SMALL; i++) this.smallT.push(pic(BUGS[i])); for (const n of ['bee', 'spider', 'frog']) this.spT[n] = pic(n); this.toxV = [0, 1, 2].map((i) => pic('goo' + i)); this.toxT = this.toxV[0]; this.dripPic = pic('drip'); this.webT = webTex(); this.loadGrub(); }
     this.measure();
     this.lv = Math.min(LEVELS.length - 1, this.save.beaten.length ? Math.max(...this.save.beaten) + 1 : 0);
     if (STORM) { this.lv = 4; this.reset(); } else if (!this.save.plays && !this.save.beaten.length) { this.lv = 0; this.reset(); } else { this.reset(); this.showMap(); }
@@ -1512,7 +1524,7 @@ export class RoadTrip {
     this.hold.rotation.set(0, 0, 0);
     this.target = HANG; this.cur = { ...HANG };
     this.swing(0);
-    this.go('ready'); this.goShow(true, this.save.beaten.includes(this.lv) ? 'redo' : 'play');
+    this.go('ready'); this.goShow(true, this.save.beaten.includes(this.lv) ? 'redo' : 'play'); this.heroK = HERO ? 1 : 0; this.heroJ = false;
     this.storyReset();
     this.hailClear(); this.hl.phase = 'calm'; this.hl.t = 0; this.hl.gap = 3.2; this.hl.wave = 0; this.hl.vol = 0; this.hl.fin = 0;
     this.el.classList.toggle('hail', !!LEVELS[this.lv].hail);
@@ -1681,12 +1693,13 @@ export class RoadTrip {
     if (!dur && !SKA) {   // a bug near where he is headed: the cup goes for it
       let bd = this.joe > 0 ? 2.1 : 1.35; for (const k of this.things) if (k.kind !== 'wide' && k.sp !== 'spider' && !this.moving(k) && (k.kind !== 'tox' || this.sq()) && this.live(k)) { const d = Math.hypot(k.x - tx, k.y - ty); if (d < bd) { bd = d; tx = k.x; ty = k.y; } }
     }
-    if (this.phase === 'hang' || this.phase === 'ready') { this.snd('hop', () => this.host.audio.popOff(true), { pan: this.panX(this.ax) }); this.addMark('ring', this.ax, this.ay); }
+    if (this.phase === 'hang' || this.phase === 'ready') { this.snd('hop', () => this.host.audio.popOff(true), { pan: this.panX(this.ax) }); if (!this.heroK) this.addMark('ring', this.ax, this.ay); }
     if (!this.pwr) { this.life.kick('takeoff'); const fd = Math.hypot(tx - this.x, ty - this.y); this.sx.play('flick', { vol: THREE.MathUtils.clamp(fd / 6, 0.35, 1), rate: fd > 5 ? 0.9 : 1.1, pan: this.panX(tx) }); }
     j.t = 0; j.x0 = this.x; j.y0 = this.y; j.cx = tx; j.cy = ty; j.x1 = tx; j.y1 = ty - L;
     const d = Math.hypot(j.x1 - j.x0, j.y1 - j.y0);
     j.dur = dur || 0.26 + Math.min(0.2, d * 0.03);
     if (this.joe > 0 && !this.pwr) { if (!dur) j.dur *= JOE_FLY; else if (dur === POP) j.dur = POP + JOE_POP; }   // coffee: quicker across the glass, longer in the air on a tap
+    if (this.heroK > 0 && this.phase === 'ready') { this.heroJ = true; j.dur = HERO_DUR; }   // the hero start: a longer first leap, wind-up first
     j.from.copy(this.cup.position); j.fromQ.copy(this.cup.quaternion);
     this.target = PUSH; this.poseK = 30; this.smooshT = -1; this.next = null;
     this.go('jump');
@@ -1694,6 +1707,7 @@ export class RoadTrip {
   private popJ = false;
   private land() {
     const j = this.jump;
+    if (this.heroK) { this.heroK = 0; this.heroJ = false; this.shake = 0.12; }
     // the spot is taken: the cup bounces off whatever is there and he drops
     const hit = this.things.find((k) => k.kind === 'wide' && this.overlap(k, j.cx, j.cy, CUP * 0.5));
     this.x = j.x1; this.y = j.y1;
@@ -2051,11 +2065,15 @@ export class RoadTrip {
   private gooTex(col: number) {
     if (this.gooT[col]) return this.gooT[col];
     const gi = GOO.indexOf(col), src = this.toxV[(gi >= 0 ? gi : col) % 2 ? 2 : 0] ?? this.toxT;      // two fat splat shapes: each kind of bug always leaves its own (the starburst one is for goo that gets thrown)
-    const im = src?.image as HTMLImageElement | undefined; if (!im || !im.width) return this.toxT!;
+    const t = this.gooTint(src, col); if (!t) return this.toxT!; return (this.gooT[col] = t);
+  }
+  /** a green goo picture in another bug's colour: same light, same white shine */
+  private gooTint(src: THREE.Texture | null | undefined, col: number) {
+    const im = src?.image as HTMLImageElement | undefined; if (!im || !im.width) return null;
     const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d')!; g.drawImage(im, 0, 0);
     const d = g.getImageData(0, 0, c.width, c.height), p = d.data, R = (col >> 16) & 255, G = (col >> 8) & 255, B = col & 255;
     for (let i = 0; i < p.length; i += 4) { if (!p[i + 3]) continue; const mx = Math.max(p[i], p[i + 1], p[i + 2]), mn = Math.min(p[i], p[i + 1], p[i + 2]), l = mx / 255, w = mn / 255 * (mn > 150 ? 1 : 0.35); p[i] = Math.min(255, R * l * (1 - w) * 1.15 + 255 * w); p[i + 1] = Math.min(255, G * l * (1 - w) * 1.15 + 255 * w); p[i + 2] = Math.min(255, B * l * (1 - w) * 1.15 + 255 * w); }
-    g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (this.gooT[col] = t);
+    g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   }
   /** what was inside comes out */
   private guts(x: number, y: number, col: number, n = 16) {
@@ -2079,33 +2097,55 @@ export class RoadTrip {
     let n = 0; for (const t of this.things) if (t.kind === 'tox' && t.pop === undefined) n++;
     if (n > 9) { const o = this.things.find((t) => t.kind === 'tox' && t.pop === undefined); if (o) o.pop = 0; }
   }
-  private tubeT: Record<number, THREE.Texture> = {}; private tubeG: THREE.PlaneGeometry | null = null;
-  /** the run of a drip, side to side: dark edge, its colour, a light streak where the light hits, dark edge (stretches up and down without changing) */
-  private tubeTex(col: number) {
-    return this.tubeT[col] ??= canvasTex(32, 4, (g) => {
-      const c = new THREE.Color(col), hex = (k: THREE.Color) => '#' + k.getHexString(), lite = c.clone().lerp(new THREE.Color(0xffffff), 0.45), dark = c.clone().multiplyScalar(0.45);
-      const gr = g.createLinearGradient(0, 0, 32, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.06, hex(dark)); gr.addColorStop(0.2, hex(c)); gr.addColorStop(0.32, hex(lite)); gr.addColorStop(0.36, '#ffffff'); gr.addColorStop(0.42, hex(lite)); gr.addColorStop(0.62, hex(c)); gr.addColorStop(0.88, hex(c.clone().lerp(dark, 0.6))); gr.addColorStop(0.95, hex(dark)); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      g.clearRect(0, 0, 32, 4); g.fillStyle = gr; g.fillRect(0, 0, 32, 4);
-    });
+  private dripT: Record<number, THREE.Texture> = {}; private dripG: THREE.PlaneGeometry | null = null; private lobeC = new Map<THREE.Texture, { x: number; y: number; w: number }[]>();
+  /** the drip picture (public/plunge/drip.png: neck, run, fat bead, lit like the splats) in this goo's colour */
+  private dripTex(col: number) {
+    if (this.dripT[col]) return this.dripT[col];
+    const t = col === GOO[0] ? this.dripPic : this.gooTint(this.dripPic, col); if (t) this.dripT[col] = t; return t;
   }
-  /** two or three drips hang off the bottom of a fresh splat: they start under it, run out and down, and stay put */
-  private splatDrips(k: Thing, col: number, sz: number) {
-    const n = Math.random() < 0.45 ? 3 : 2, xs: number[] = [];
-    for (let i = 0; i < n; i++) {
-      let x = 0; for (let t = 0; t < 8; t++) { x = (Math.random() - 0.5) * sz * 0.6; if (xs.every((o) => Math.abs(o - x) > sz * 0.17)) break; } xs.push(x);
-      const w = sz * (0.045 + Math.random() * 0.03), mat = (map: THREE.Texture) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
-      const tube = new THREE.Mesh(this.tubeG ??= new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0), mat(this.tubeTex(col))), bulb = new THREE.Mesh(this.gutG ??= new THREE.PlaneGeometry(2, 2), mat(this.dropTex(col)));
-      tube.name = bulb.name = 'drip'; tube.renderOrder = bulb.renderOrder = 3;   // under the splat: they come out from beneath it
-      tube.position.set(x, -sz * 0.16, -0.006); tube.scale.set(w, 0.001, 1); bulb.position.set(x, -sz * 0.16, -0.005); bulb.scale.set(w * 0.78, w * 0.9, 1);
-      k.m.add(tube, bulb); (k.dr ??= []).push({ tube, bulb, L: sz * 0.32 + 0.15 + Math.random() * 0.55 * (i === 0 ? 1.2 : 0.8), w, d: 0.06 + Math.random() * 0.22 });
+  /** where a splat picture's lobes hang lowest: drips come out of those (x, bottom y, lobe width, all in picture units -0.5..0.5) */
+  private lobes(tex: THREE.Texture) {
+    const got = this.lobeC.get(tex); if (got) return got;
+    const im = tex.image as HTMLImageElement | undefined; if (!im || !im.width) return [];
+    const N = 128, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d')!; g.drawImage(im, 0, 0, N, N);
+    const a = g.getImageData(0, 0, N, N).data, on = new Uint8Array(N * N), body = new Uint8Array(N * N);
+    for (let i = 0; i < N * N; i++) on[i] = a[i * 4 + 3] > 140 ? 1 : 0;
+    const st = [(N >> 1) * N + (N >> 1)]; body[st[0]] = 1;   // the main blob only, not the loose drops baked round it
+    while (st.length) { const i = st.pop()!, x = i % N, y = (i / N) | 0; for (const j of [x > 0 ? i - 1 : -1, x < N - 1 ? i + 1 : -1, y > 0 ? i - N : -1, y < N - 1 ? i + N : -1]) if (j >= 0 && on[j] && !body[j]) { body[j] = 1; st.push(j); } }
+    const bot = new Int16Array(N).fill(-1); for (let x = 0; x < N; x++) for (let y = N - 1; y >= 0; y--) if (body[y * N + x]) { bot[x] = y; break; }
+    const out: { x: number; y: number; w: number }[] = [];
+    const cand = [...Array(N).keys()].filter((x) => bot[x] > N * 0.66 && [-5, -3, -1, 1, 3, 5].every((k) => x + k < 0 || x + k >= N || bot[x + k] <= bot[x])).sort((p, q) => bot[q] - bot[p]);
+    for (const x of cand) {
+      if (out.some((o) => Math.abs((o.x + 0.5) * N - x) < 14)) continue;
+      const r = bot[x] - 9; let l = x, rr = x; while (l > 0 && body[r * N + l - 1]) l--; while (rr < N - 1 && body[r * N + rr + 1]) rr++;
+      out.push({ x: (x + 0.5) / N - 0.5, y: 0.5 - (bot[x] + 1) / N, w: (rr - l + 1) / N }); if (out.length >= 4) break;
     }
+    this.lobeC.set(tex, out); return out;
+  }
+  /** two or three drips grow out of the splat's lowest lobes, one piece with it: same jelly, same light, the neck melts into the lobe, a fat bead at the tip. They stay till the splat goes */
+  private splatDrips(k: Thing, col: number, sz: number) {
+    const map = this.dripTex(col), lb = this.lobes((k.m.material as THREE.MeshBasicMaterial).map!); if (!map || !lb.length) return;
+    const n = Math.min(lb.length, Math.random() < 0.45 ? 3 : 2), pick = lb.slice().sort(() => Math.random() - 0.5).slice(0, n);
+    pick.forEach((o, i) => {
+      const w = THREE.MathUtils.clamp(o.w * sz * 0.95, 0.14, 0.34), u = { uH: { value: 0.01 }, uN: { value: w * 0.875 }, uB: { value: w * 0.818 } };
+      const mat = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
+      mat.onBeforeCompile = (sh) => {   // a stretchy middle: the neck and the bead keep their shape however long the run gets
+        Object.assign(sh.uniforms, u);
+        sh.fragmentShader = 'uniform float uH, uN, uB;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+          float dy = (1.0 - vMapUv.y) * uH, dk = min(1.0, uH / (uN + uB)), dn = uN * dk, db = uB * dk, dv;
+          if (dy < dn) dv = dy / dn * 0.21875; else if (dy > uH - db) dv = 0.7955 + (dy - (uH - db)) / db * 0.2045; else dv = 0.21875 + (dy - dn) / max(1e-4, uH - dn - db) * (0.7955 - 0.21875);
+          diffuseColor *= textureGrad(map, vec2(vMapUv.x, 1.0 - dv), dFdx(vMapUv), dFdy(vMapUv));   // the plain uv's slope picks the mip, so the squeezed middle doesn't blur to grey`);
+      };
+      const m = new THREE.Mesh(this.dripG ??= new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0), mat); m.name = 'drip'; m.renderOrder = 4;
+      m.position.set(o.x * sz, (o.y + 0.075) * sz, 0.004); m.scale.set(w, 1, 1);
+      const h0 = w * 1.1; (k.dr ??= []).push({ m, u: u as unknown as Record<string, { value: number }>, h0, H: w * 1.7 + 0.1 + Math.random() * 0.55 * (i === 0 ? 1.25 : 0.75), d: 0.05 + Math.random() * 0.2 }); k.m.add(m);
+    });
   }
   private dripStep(k: Thing) {
     if (!k.dr) return; const t = k.born - (k.fly || 0), op = (k.m.material as THREE.MeshBasicMaterial).opacity;
     for (const d of k.dr) {
-      const u = Math.max(0, t - d.d), L = d.L * (1 - Math.exp(-u / 0.55)) + Math.min(0.12, u * 0.012);   // quick at first, then a slow creep
-      d.tube.scale.y = Math.max(0.001, L); d.bulb.position.y = d.tube.position.y - L; d.bulb.scale.y = d.w * (0.9 + 0.25 * Math.exp(-u / 0.8));
-      (d.tube.material as THREE.MeshBasicMaterial).opacity = op; (d.bulb.material as THREE.MeshBasicMaterial).opacity = op;
+      const u = Math.max(0, t - d.d), H = d.h0 * Math.min(1, 0.35 + u * 4) + (d.H - d.h0) * (1 - Math.exp(-u / 0.6)) + Math.min(0.1, u * 0.01);   // swells out of the lobe, runs, then creeps
+      d.m.scale.y = H; d.u.uH.value = H; (d.m.material as THREE.MeshBasicMaterial).opacity = op;
     }
   }
   /** a drop of goo on the glass that runs down slowly, then thins out */
@@ -2164,7 +2204,7 @@ export class RoadTrip {
    *  the shape and the picture are shared with every bug of its kind and stay) */
   private bye(k: Thing) {
     this.layer.remove(k.m);
-    if (k.dr) { for (const d of k.dr) { (d.tube.material as THREE.Material).dispose(); (d.bulb.material as THREE.Material).dispose(); } k.dr = undefined; }
+    if (k.dr) { for (const d of k.dr) (d.m.material as THREE.Material).dispose(); k.dr = undefined; }
     for (const nm of ['contact', 'drop']) { const o = k.m.getObjectByName(nm) as THREE.Mesh | undefined; if (o) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } }
     if (k.mats) { for (const m of k.mats) m.dispose(); k.mats = undefined; }
   }
@@ -3134,7 +3174,7 @@ export class RoadTrip {
   private starStep(dt: number) {
     for (let i = this.starsL.length - 1; i >= 0; i--) { const s = this.starsL[i]; s.t += dt; s.vy -= 14 * dt; s.m.position.x += s.vx * dt; s.m.position.y += s.vy * dt; if (s.drop) { const v = Math.hypot(s.vx, s.vy); s.m.rotation.z = Math.atan2(s.vy, s.vx); s.m.scale.set(s.drop * (1 + v * 0.07), s.drop * (1 - Math.min(0.35, v * 0.025)), 1); (s.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, Math.min(1, (0.6 - s.t) / 0.2)); } else { s.m.rotation.z += dt * 9; (s.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - s.t / 0.6); } if (s.t > 0.6) { this.layer.remove(s.m); this.starsL.splice(i, 1); } }
   }
-  private toxT: THREE.Texture | null = null; private toxV: THREE.Texture[] = []; private spT: Record<string, THREE.Texture> = {}; private webT: THREE.Texture | null = null; private stuckT = 0;
+  private toxT: THREE.Texture | null = null; private dripPic: THREE.Texture | null = null; private toxV: THREE.Texture[] = []; private spT: Record<string, THREE.Texture> = {}; private webT: THREE.Texture | null = null; private stuckT = 0;
   /** a bug (or a blob of goo) comes out of the distance and hits the windshield, and stays there */
   private addBug(quiet = false, tox = false, sp: Thing['sp'] = undefined, o: { at?: { x: number; y: number }; ci?: number; sc?: number; gold?: boolean; aim?: boolean; slot?: { calm?: THREE.Object3D; hit?: THREE.Object3D }; col?: number } = {}): Thing | undefined {
     if (o.aim && this.sw.phase !== 'rest') o.aim = false;   // fair (balancing pass): nothing comes for him while he has to hold on through a curve
@@ -4178,6 +4218,16 @@ export class RoadTrip {
     if (!this.pwr && this.diveA) { this.diveA *= Math.exp(-dt * 9); if (Math.abs(this.diveA) < 0.01 || this.phase !== 'hang') this.diveA = 0; }
     this.hold.rotation.z = tilt; this.hold.rotation.x = this.diveA;
     this.hold.rotation.y += ((hanging || wiped ? 0.1 : this.pwr ? 0 : this.phase === 'jump' ? Math.sign(this.jump.x1 - this.jump.x0 || 1) * 0.5 : 0.3) - this.hold.rotation.y) * Math.min(1, dt * 8);
+    // the hero start: big on the hood until GO, then the wind-up, then he shrinks into the game as he flies at the glass
+    let hs = 1, he = 1, wind = 0;
+    if (this.heroK > 0) {
+      const u = this.heroJ ? Math.min(1, this.jump.t / this.jump.dur) : 0, hip = (DADBOB ? 1.07 + BOB_DROP : 1.1) * HERO_S;
+      he = THREE.MathUtils.smoothstep(u, HERO_UP, 0.95); hs = HERO_S + (1 - HERO_S) * he; wind = this.heroJ ? Math.sin(Math.min(1, u / HERO_UP) * Math.PI / 2) : 0;
+      const hy = -this.gh * HERO_Y + hip - wind * 0.34 * HERO_S + Math.sin(this.t * 2.1) * 0.03 * (this.heroJ ? 0 : 1);
+      this.hold.position.set(HERO_X + (this.x - HERO_X) * he, hy + (this.y - hy) * he + Math.sin(Math.PI * he) * 1.1, z * he);
+      this.hold.rotation.z *= he; this.hold.rotation.x *= he;
+    }
+    this.hold.scale.setScalar(hs); this.heroS = hs; this.heroE = he; this.heroW = wind;
     const head = dad.nodes.Head; if (head) { const sm = wiped || (hanging && this.smooshT > 0.06 && this.smooshT < 0.5) ? 1 : 0; const want = sm ? 0.72 : 1; const cur = head.scale.z + (want - head.scale.z) * Math.min(1, dt * 30); head.scale.set(1 + (1 - cur) * 0.5, 1 + (1 - cur) * 0.3, cur); }
     const k = Math.min(1, dt * this.poseK);
     const o: Ov = {};
@@ -4193,6 +4243,10 @@ export class RoadTrip {
       for (const [b, ax, v] of [['UpperArm_L', 2, 0.5 * w1], ['LowerArm_L', 0, 0.5 * w2], ['UpperLeg_L', 0, 0.6 * w2], ['UpperLeg_R', 0, -0.6 * w1], ['LowerLeg_L', 0, 0.3 + 0.4 * w1], ['LowerLeg_R', 0, 0.3 + 0.4 * w2]] as [string, number, number][]) { if (!f[b]) f[b] = [0, 0, 0]; f[b][ax] += v * a; }
     }
     this.acting(dt, f);
+    if (this.heroK > 0) {   // his stance, then the wind-up, then the game's own flying poses take over
+      for (const b of new Set([...Object.keys(f), ...Object.keys(HEROP)])) { const a = HEROP[b] ?? [0, 0, 0], w = HEROW[b] ?? a, g = f[b] ?? [0, 0, 0]; f[b] = [0, 1, 2].map((i) => { const st = a[i] + (w[i] - a[i]) * wind; return st + (g[i] - st) * he; }) as [number, number, number]; }
+      if (!this.heroJ) { f.Head[2] += Math.sin(this.t * 2.6) * 0.07; f.Head[0] += Math.sin(this.t * 1.3) * 0.04; f.Spine[0] += Math.sin(this.t * 2.1) * 0.02; }   // a bobblehead's nod while he waits
+    }
     dad.ov = f; dad.ovW = 1;
     dad.update(dt);
     const hp = new THREE.Vector3();
@@ -4219,18 +4273,28 @@ export class RoadTrip {
     const eye = this.life.step(dt, f, { phase: this.phase, u: this.phase === 'hang' ? Math.min(1, this.grip / this.gripMax) : 0, calm: this.calm(), fev: this.fev > 0, brace: this.bracing() || this.sw.lock > 0.5, swG: this.swG(), stuck: this.stuckT > 0 || this.webStick > 0, warn: w.phase === 'warn' ? (w.dir > 0 ? 1 : -1) : 0, look });
     dad.squashV += this.life.kickSq; this.life.kickSq = 0;
     if (this.phase === 'hang' || this.phase === 'ready' || this.phase === 'jump' || this.phase === 'fall') dad.eyeShut = eye;
+    this.face?.step(dt, { phase: this.phase, stab: this.phase === 'jump' && this.target === STAB, t: this.t, u: this.phase === 'hang' ? Math.min(1, this.grip / this.gripMax) : 0, warn: w.phase === 'warn' ? (w.dir > 0 ? 1 : -1) : 0, look,
+      jx: this.jump.x1 - this.jump.x0, jy: this.jump.y1 - this.jump.y0, pwr: !!this.pwr, smoosh: this.phase === 'wiped' || (hanging && this.smooshT > 0.06 && this.smooshT < 0.5),
+      hero: this.heroK > 0 ? (!this.heroJ ? 1 : this.heroE < 0.3 ? 2 : 0) : 0, lidMax: eye, ev: (k) => this.life.age(k) });
     this.folk.lean = this.phase === 'hang' ? THREE.MathUtils.clamp((this.grip / this.gripMax - 0.6) / 0.4, 0, 1) : 0;
     this.folk.step(dt, this.gw, -this.gh + this.dashH, GZ - 0.03, this.active && !this.onMap && !FOLK_OFF, this.swG(), FOLK_A);
   }
+  fistGap = 0;
+  /** the bobblehead Dad's moving face (plunger_main.ts builds it once his model is in) */
+  face: DadFace | null = null;
   private placePlunger() {
     const d = this.dad!, H = new THREE.Vector3(), b = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
-    const two = this.phase === 'hang' || this.phase === 'ready' || this.phase === 'wiped' || (this.phase === 'jump' && this.target === STAB) || !!this.pwr;
+    const hero = this.heroK > 0, hs = hero ? this.heroS : 1, he = hero ? this.heroE : 1;
+    // the stick is ALWAYS in his right fist; the left fist shares it only while the two fists are really together
+    // (it used to sit halfway between his hands, so with his arms apart it floated beside his head)
     if (d.nodes.Hand_R) d.nodes.Hand_R.getWorldPosition(H); else this.hold.getWorldPosition(H);
-    if (two && d.nodes.Hand_L) { d.nodes.Hand_L.getWorldPosition(b); H.add(b).multiplyScalar(0.5); }
+    if (d.nodes.Hand_L) { d.nodes.Hand_L.getWorldPosition(b); const gap = H.distanceTo(b) / hs; this.fistGap = gap; H.lerp(b, 0.5 * (1 - THREE.MathUtils.smoothstep(gap, FIST_NEAR, FIST_FAR))); }
     const at = new THREE.Vector3(), q = new THREE.Quaternion();
-    const carry = () => { const up = this.pwr ? new THREE.Vector3(0, 1, 0).applyQuaternion(this.hold.quaternion) : new THREE.Vector3(Math.sin(this.tilt) * -0.5 + 0.2, 0.7, 0.7).normalize(); at.copy(H).addScaledVector(up, 1.25); q.setFromUnitVectors(Z, up); };
+    const carry = () => { const up = this.pwr ? new THREE.Vector3(0, 1, 0).applyQuaternion(this.hold.quaternion) : new THREE.Vector3(Math.sin(this.tilt) * -0.5 + 0.2, 0.7, 0.7).normalize();
+      if (hero) { const st = new THREE.Vector3(HERO_U[0], HERO_U[1], HERO_U[2]).lerp(new THREE.Vector3(0, 0.8, -0.6), this.heroW).normalize(); up.copy(st.lerp(up, he).normalize()); }   // held up like a staff, swung back over his head, then at the glass
+      at.copy(H).addScaledVector(up, (hero ? HERO_D + (1.25 - HERO_D) * he : 1.25) * hs); q.setFromUnitVectors(Z, up); };
     this.gauge.visible = false;
-    if (this.phase === 'hang' || this.phase === 'ready' || this.phase === 'wiped') {
+    if (!hero && (this.phase === 'hang' || this.phase === 'ready' || this.phase === 'wiped')) {
       at.set(this.ax, this.ay, GZ - 0.07);
       const u = this.phase === 'hang' ? Math.min(1, this.grip / this.gripMax) : 0, peel = u > 0.4 ? (u - 0.4) / 0.6 : 0;
       q.setFromEuler(new THREE.Euler(-peel * 0.32 + Math.sin(this.t * 40) * peel * 0.04, peel * 0.18, 0)); at.z -= peel * 0.1;
@@ -4249,27 +4313,28 @@ export class RoadTrip {
         this.gaugeMat.color.setHex(this.sw.lock > 0.5 ? 0x7fe0ff : this.joe > 0 ? (Math.sin(this.t * 18) > 0 ? 0xffd23c : 0xff9a2a) : left > 0.45 ? 0xffffff : left > 0.2 ? 0xf2c14e : 0xe8452f); this.gaugeMat.opacity = left > 0.2 ? 0.9 : 0.6 + 0.35 * Math.sin(this.t * 30);
       }
     } else {
-      this.cup.scale.setScalar(CUP);
+      this.cup.scale.setScalar(CUP * hs);
       carry();
       if (this.phase === 'jump') {
         // the last part of the jump: the cup comes at the glass, at your thumb
-        const j = this.jump, u = Math.min(1, j.t / j.dur), e = this.pwr ? THREE.MathUtils.smoothstep(this.pwr.t / PW_T, PW_B, 1) : THREE.MathUtils.smoothstep(u, 0.62, 1);
+        const j = this.jump, u = Math.min(1, j.t / j.dur), e = this.pwr ? THREE.MathUtils.smoothstep(this.pwr.t / PW_T, PW_B, 1) : THREE.MathUtils.smoothstep(u, hero ? 0.8 : 0.62, 1);
         if (e > 0) { at.lerp(new THREE.Vector3(j.cx, j.cy, GZ - 0.07), e * e); q.slerp(new THREE.Quaternion(), e * e); }
       }
     }
     this.cup.position.copy(at); this.cup.quaternion.copy(q);
     if (CUP2) {   // the stick runs from the neck through his fists and a little past them, with a knob on the end
-      if (!(this.phase === 'hang' || this.phase === 'ready' || this.phase === 'wiped')) this.cup.userData.bend(this.sag * SAG_BEND);
+      if (hero || !(this.phase === 'hang' || this.phase === 'ready' || this.phase === 'wiped')) this.cup.userData.bend(this.sag * SAG_BEND);
       const B = this.cup.userData.back(new THREE.Vector3()).multiply(this.cup.scale).applyQuaternion(q).add(at), dir = H.clone().sub(B), n = dir.length() || 1; dir.divideScalar(n);
-      const K = H.clone().addScaledVector(dir, 0.2), len = n + 0.2 + 0.06, rod = this.handle.children[0];
-      this.handle.position.copy(K); this.handle.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.negate());
-      rod.scale.y = len; rod.position.y = len / 2; return;
+      const past = hero ? Math.max(0.2, (1.25 - HERO_D) * (1 - he) + 0.2) : 0.2;   // on the start card he holds it nearer the cup, so the rest of the stick shows below his fist
+      const K = H.clone().addScaledVector(dir, past * hs), len = n + (past + 0.06) * hs, rod = this.handle.children[0];
+      this.handle.position.copy(K); this.handle.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.negate()); this.handle.scale.setScalar(hs);
+      rod.scale.y = len / hs; rod.position.y = len / hs / 2; return;
     }
     const back = new THREE.Vector3(0, 0, -0.62).applyQuaternion(q).multiply(this.cup.scale).add(at);
     const dd = back.clone().sub(H), len = Math.max(0.01, dd.length());
     this.handle.position.copy(H).addScaledVector(dd, 0.5);
     this.handle.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dd.normalize());
-    this.handle.scale.set(1, len, 1);
+    this.handle.scale.set(hs, len, hs);
   }
   private sayT = 0; private carT = 0; private chatT = 3; private chatN = 0; private chatO: number[] = []; 
   /** somebody in the car says something (a dark bubble down by the dash); Dad may answer a beat later */
