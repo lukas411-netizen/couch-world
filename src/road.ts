@@ -444,6 +444,7 @@ const MET: Record<string, number> = { gold: 0, puff: 0, coffee: 0, spr: 0, hot: 
 /** ?spread (test, 2026-12-14, held for Luke): one or two new things a stop instead of 18 in the first two. Nothing is removed; Bert, the shiny hoppers,
  *  the rainbow Gold Rush and the soccer ball wait for stops 6-10. FIRST = the first stop (0-based) each thing can show up */
 const SPREAD = /[?&]spread\b/.test(location.search);
+const MAN_LATER = /[?&]manlater\b/.test(location.search);   // test (held for Luke): the Owner's Manual opens by itself on the second stop card, not before the very first flick (the hand-flick intro teaches the first stop)
 const FIRST = SPREAD ? { coffee: 2, zap: 3, sq: 4, shiny: 99, rainbow: 99, jack: 99, ball: 99 } : { coffee: 0, zap: ZAP_LV, sq: 0, shiny: 1, rainbow: 2, jack: JACK_LV, ball: 0 };
 if (SPREAD) {
   LEVELS[0].puff = undefined;
@@ -2017,7 +2018,7 @@ export class RoadTrip {
     this.escStep(dt, playing);
     if (SKM) this.skStep(dt, playing);
     this.quillStep(dt); if (ZAP) this.zapStep(dt, playing); this.stormStep(dt, playing);
-    this.bodyLate(); { const card = this.phase === 'ready' && !this.lesson && !this.onMap && this.active && !this.result; this.howto.ask(card); if (card && !this.save.taught.howto && !this.howto.open && !SKM) this.howto.show(); }   // HOW TO PLAY opens by itself once on the first stop card anyone sees, old saves too (Luke didn't get it on his) if (this.lesson) this.lessonPlace();
+    this.bodyLate(); { const card = this.phase === 'ready' && !this.lesson && !this.onMap && this.active && !this.result; this.howto.ask(card); if (card && !this.save.taught.howto && !this.howto.open && !SKM && (!MAN_LATER || this.save.beaten.length > 0)) this.howto.show(); }   // HOW TO PLAY opens by itself once on the first stop card anyone sees, old saves too (Luke didn't get it on his) if (this.lesson) this.lessonPlace();
     this.bossStep(dt, playing); this.tutStep(); this.blastStep(dt); this.colStep(dt); if (playing) this.feverStep(dt); this.powerStep(dt); this.pwShow(playing && !this.result);
     if (this.auto && this.pw >= this.pwNeed() && this.bugs() >= 4) this.power();
     switch (this.phase) {
