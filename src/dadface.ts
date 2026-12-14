@@ -37,7 +37,6 @@ export type FaceCtx = {
   look: { x: number; y: number } | null;     // the nearest bug, from his head
   jx: number; jy: number;                    // where a jump is taking him
   pwr: boolean; smoosh: boolean;             // the power plunge; his face is flat on the glass
-  hero: number;                              // the start card: 1 standing on the hood, 2 winding up
   lidMax: number | null;                     // the acting pass wants his lids at most this open (1 open .. 0.1 shut)
   ev: (k: string) => { t: number; a: number; d: number } | null;   // the acting pass's events: land, gotbug, bare, tier, flinch, win
 };
@@ -93,9 +92,7 @@ export class DadFace {
     const set = (o: Partial<Look>, w = 1) => { for (const k in o) { const kk = k as keyof Look; L[kk] += (o[kk]! - L[kk]) * w; } };
     if (c.look) { L.lx = cl(c.look.x * 0.22, -0.55, 0.55); L.ly = cl(c.look.y * 0.18, -0.4, 0.45); }
     this.dz = 0;
-    if (c.hero === 1) set({ lid: 0.3, ba: 1, by: 0.15, bt: -0.15, curve: -0.5, wide: 1.05, lx: 0, ly: 0 });                                             // on the hood: one brow up, a little smirk
-    else if (c.hero === 2) set({ lid: 0.12, by: -0.5, bt: -0.5, open: 0.3, wide: 1.15, teeth: 1, curve: 0.2, lx: 0, ly: 0.2 });                        // winding up
-    else if (c.phase === 'over' || c.phase === 'out') set({ lid: 0.5, by: 0.2, bt: 0.6, curve: 1, ly: -0.35, lx: 0 });
+    if (c.phase === 'over' || c.phase === 'out') set({ lid: 0.5, by: 0.2, bt: 0.6, curve: 1, ly: -0.35, lx: 0 });
     else if (c.phase === 'wiped') { set({ lid: 0.32, lo: 0.2, by: 0.1, bt: 0.2, ba: 0.9, open: 0.3, wide: 0.8, curve: Math.sin(T * 7) * 0.8 }); this.dz = 1; }   // the wiper got him: eyes going round, mouth all over the place
     else if (c.phase === 'fall') {
       if (c.t < 0.34) set({ lid: 0, pupil: 0.6, by: 0.7, bt: 0.3, open: 0.14, wide: 0.5, curve: 0, lx: 0, ly: 0 });                                       // the realization...
