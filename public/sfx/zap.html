@@ -28,7 +28,7 @@
 <body>
 <div class="bar"><span style="flex:1">Tap to hear. Tell me the number.</span><button id="stop">Stop all</button></div>
 <h1>ZAP button sounds</h1>
-<p class="s">Turn the silent switch off on the iPhone. Each one plays like the game: the press, the bugs held in the bolts, then they all pop. Number 1 is in the game now. Try any one in the real game with the link under it.</p>
+<p class="s">Turn the silent switch off on the iPhone. Each one plays like the game: the press, the bugs held in the bolts, then they all pop. Number 5 is in the game now. Try any one in the real game with the link under it.</p>
 <div id="b"></div>
 <script>
 const Z = (n, o = {}) => ({ zap: n, ...o }), R = (n, o = {}) => ({ road: n, ...o });
@@ -37,11 +37,11 @@ const VOL = { zap: 1.1, zap_crackle: 0.55, zap_end: 0.6, zap_get: 0.8, zap_thund
 const press = (n) => [Z(n, { vol: 1.3 }), R('zap', { at: 0.75, rate: 0.9 }), R('zap_crackle', { at: 0.75, vol: 1.8 }), R('zap_end', { at: 1.25 })];
 const GROUPS = [
   ['Press ZAP: pick one', 'new', 'The whole moment, as the game plays it.', [
-    ['Giant bug zapper', 'ZZZZZT, sputters, snaps. In the game now', press('bug_zapper'), 'bug_zapper'],
+    ['Giant bug zapper', 'ZZZZZT, sputters, snaps', press('bug_zapper'), 'bug_zapper'],
     ['Tesla coil', 'a singing, screaming arc', press('tesla_coil'), 'tesla_coil'],
     ['Cartoon electrocution', 'BZZT-BZZT-BZZT', press('cartoon_bzzt'), 'cartoon_bzzt'],
     ['Lightning crack', 'a bolt right beside you', press('lightning_crack'), 'lightning_crack'],
-    ['Power surge', 'whine, then KA-ZAP', press('power_surge'), 'power_surge'],
+    ['Power surge', 'whine, then KA-ZAP. In the game now', press('power_surge'), 'power_surge'],
     ['Stun gun', 'tk-tk-tk-tk, mean and bright', press('taser'), 'taser'],
   ]],
   ['The press alone', 'one', 'Just the first part, no pop.', [

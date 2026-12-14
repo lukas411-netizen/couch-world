@@ -133,7 +133,7 @@ def _():  # a stun gun: hard fast clicks, tk-tk-tk-tk, every one a tiny crack, m
     return loud(y, 2.6)
 
 
-GAME = 'bug_zapper'   # the one the game plays for now (public/sfx/road/zap_press_0.mp3); try the others in game with plunger.html?zap&zapsfx=<name>
+GAME = 'power_surge'   # the one the game plays for now (public/sfx/road/zap_press_0.mp3); try the others in game with plunger.html?zap&zapsfx=<name>
 
 
 def main(only):

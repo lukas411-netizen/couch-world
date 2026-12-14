@@ -2488,7 +2488,7 @@ export class RoadTrip {
     this.el.classList.remove('bam'); void this.el.offsetWidth; this.el.classList.add('bam');
     this.shake = 1.6; this.camPunch = 3.4; if (LEVELS[this.lv].dark) this.dk.flash = 3;
     this.shout('ZAP!', '#e8fbff', 'zp'); this.folk.react('gasp'); this.life.kick('tier', 1.3);
-    // the press (Luke 2026-12-14: "front and center and loud"): a giant bug zapper ZZZZT through the whole shock, mid-range so a phone speaker
+    // the press (Luke 2026-12-14: "front and center and loud"): a power surge (Luke's pick 2026-12-13): a whine, then KA-ZAP and a fat buzz through the whole shock, mid-range so a phone speaker
     // plays it (the old thunder was mostly under 250 Hz, which an iPhone speaker can't make)
     this.snd('zap_press', () => { this.host.audio.tone('square', 120, 110, 0.75, 0.5); this.host.audio.tone('sawtooth', 2400, 900, 0.75, 0.25); }); this.host.vibrate(220);
     this.zapBolts();
