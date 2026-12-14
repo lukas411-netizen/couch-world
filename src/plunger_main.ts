@@ -12,6 +12,7 @@ import { Audio } from './audio';
 import { RoadTrip } from './road';
 import { shrinkTextures } from './gltex';
 import { DADBOB } from './plunge';
+import { DadFace } from './dadface';
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -30,15 +31,17 @@ const vibrate = (ms: number) => { try { navigator.vibrate?.(ms); } catch { /* no
 
 (async () => {
   const [{ DAD_GLB }] = await Promise.all([import('./dad_glb'), Promise.race([Promise.all(["900 20px 'Nunito'", "800 20px 'Nunito'", "400 20px 'Alfa Slab One'", "400 20px 'Special Elite'"].map((f) => (document as any).fonts?.load(f).catch(() => 0))), new Promise((r) => setTimeout(r, 2500))])]);
-  // Luke 2026-12-13 "i agree with bobblehead dad": the toy Dad (big head, tired eyes, bold checks, long arms for hanging) behind ?dad=bob until he has seen him move
+  // Luke 2026-12-13 "i agree with bobblehead dad": the toy Dad (big head, tired eyes, bold checks, long arms for hanging) the Dad of this game since 2026-12-13 (?dad=old = the first one)
   let dadUrl = DAD_GLB;
-  if (DADBOB) try { const u8 = new Uint8Array(await (await fetch('./plunge/dadbob.glb')).arrayBuffer()); let b = ''; for (let i = 0; i < u8.length; i += 0x8000) b += String.fromCharCode(...u8.subarray(i, i + 0x8000)); dadUrl = 'data:model/gltf-binary;base64,' + btoa(b); } catch { /* the old Dad */ }
+  if (DADBOB) try { const u8 = new Uint8Array(await (await fetch('./plunge/dadbob2.glb')).arrayBuffer()); let b = ''; for (let i = 0; i < u8.length; i += 0x8000) b += String.fromCharCode(...u8.subarray(i, i + 0x8000)); dadUrl = 'data:model/gltf-binary;base64,' + btoa(b); } catch { /* the old Dad */ }
   const dad = await CastHero.load(dadUrl);
   if (DADBOB && dadUrl !== DAD_GLB) { dad.limiter = null; dad.shoulders = null; dad.root.traverse((o: any) => { if (o.isMesh && o.material?.isMeshStandardMaterial) { o.material.color.setScalar(0.8); o.material.roughness = 0.42; o.material.metalness = 0; } }); }   // a toy: his arms arch round his big head, which a person's joints would not allow
+  const face = DADBOB && dadUrl !== DAD_GLB && dad.nodes.Head ? new DadFace(dad.nodes.Head) : null;   // his eyes, brows and mouth move (dadbob2.glb has the painted brows and mouth taken off)
   shrinkTextures(dad.root, 1024);   // Dad is a few hundred px tall on a phone: his 2048 skin was a big share of the graphics memory
   dad.showRockets = false; dad.root.remove(dad.flameLight);
   for (const [name, o] of Object.entries(dad.nodes)) if (/_(shades|lenses|nozzles|jets|flame_[LR])$/.test(name)) o.visible = false;
   const game = new RoadTrip({ renderer, env, audio, vibrate, done: () => game.start(dad) });
+  game.face = face;
   onRestore = () => game.swapEnv(roomLight());
   await game.ready;   // the street art (or 9 s, whichever comes first)
   game.start(dad);

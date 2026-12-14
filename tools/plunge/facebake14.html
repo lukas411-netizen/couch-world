@@ -1,0 +1,36 @@
+<!doctype html><html><body style="margin:0;background:#888"><script type="module">
+// facebake14.html?f=/plunge/dadbob2.glb : paints Dad's painted eyebrows and mouth OUT of his texture (skin over the brows, beard over the mouth),
+// so the game can give him brows and a mouth that move. Drawn in the texture's own layout, each texel asked where on his face it sits.
+// window.bake() -> PNG data URL of the new texture (tools/plunge/facebake14.cjs saves it and puts it in the model). Needs vite on 5174
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+const q = new URLSearchParams(location.search);
+const g = await new GLTFLoader().loadAsync(q.get('f') || '/plunge/dadbob2.glb'); g.scene.updateMatrixWorld(true);
+let mesh; g.scene.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; });
+const tex = mesh.material.map, img = tex.image, S = img.width;
+// where each corner of the mesh really is (his pose as loaded), for the painter
+const pos = mesh.geometry.attributes.position, wp = new Float32Array(pos.count * 3), v = new THREE.Vector3();
+for (let i = 0; i < pos.count; i++) { mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld); wp[i * 3] = v.x; wp[i * 3 + 1] = v.y; wp[i * 3 + 2] = v.z; }
+const geo = mesh.geometry.clone(); geo.setAttribute('wpos', new THREE.BufferAttribute(wp, 3));
+// the patches: [centre x, y, half width, half height, colour above (r,g,b 0..1 as stored), colour below, lean]. Front of his face only (z > 0.15)
+window.bake = (patches) => {
+  const r = new THREE.WebGLRenderer({ preserveDrawingBuffer: true, alpha: false }); r.setSize(S, S); r.outputColorSpace = THREE.LinearSRGBColorSpace; document.body.appendChild(r.domElement);
+  const sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const raw = new THREE.Texture(img); raw.flipY = tex.flipY; raw.colorSpace = THREE.NoColorSpace; raw.needsUpdate = true;
+  const bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { t: { value: raw } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform sampler2D t; varying vec2 u; void main(){ gl_FragColor = vec4(texture2D(t, ' + (tex.flipY ? 'u' : 'vec2(u.x, 1. - u.y)') + ').rgb, 1.); }', depthTest: false })); bg.renderOrder = 0; sc.add(bg);
+  // (drawn again a texel or two to every side first, so the gaps between the texture's pieces get the paint too: no fine outline left on him)
+  for (const p of patches) for (const [ox, oy] of [[2, 0], [-2, 0], [0, 2], [0, -2], [1.5, 1.5], [-1.5, 1.5], [1.5, -1.5], [-1.5, -1.5], [1, 0], [-1, 0], [0, 1], [0, -1], [0, 0]]) {
+    const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthTest: false,
+      uniforms: { off: { value: new THREE.Vector2(ox * 2 / S, oy * 2 / S) }, c: { value: new THREE.Vector4(p[0], p[1], p[2], p[3]) }, a: { value: new THREE.Vector3(...p[4]) }, b: { value: new THREE.Vector3(...p[5]) }, lean: { value: p[6] || 0 } },
+      vertexShader: 'attribute vec3 wpos; uniform vec2 off; varying vec3 w; void main(){ w = wpos; gl_Position = vec4(off.x + uv.x * 2. - 1., off.y + ' + (tex.flipY ? 'uv.y * 2. - 1.' : '1. - uv.y * 2.') + ', 0., 1.); }',
+      fragmentShader: 'uniform vec4 c; uniform vec3 a, b; uniform float lean; varying vec3 w; void main(){ vec2 d = w.xy - c.xy; d = vec2(d.x * cos(lean) + d.y * sin(lean), d.y * cos(lean) - d.x * sin(lean)) / c.zw; float e = length(d); if (w.z < 0.15 || e > 1.) discard; gl_FragColor = vec4(mix(b, a, clamp(d.y * .5 + .5, 0., 1.)), 1. - smoothstep(.8, 1., e)); }' }));
+    m.frustumCulled = false; m.renderOrder = ox || oy ? 1 : 2; sc.add(m);
+  }
+  r.render(sc, cam); return r.domElement.toDataURL('image/png');
+};
+// the colour stored in the texture where a spot on the model is (nearest corner of the mesh)
+window.colourAt = (pts) => { const cv = document.createElement('canvas'); cv.width = cv.height = S; const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0); const uv = mesh.geometry.attributes.uv;
+  return pts.map(([x, y, z]) => { let bi = 0, bd = 1e9; for (let i = 0; i < pos.count; i++) { const d = (wp[i * 3] - x) ** 2 + (wp[i * 3 + 1] - y) ** 2 + (wp[i * 3 + 2] - z) ** 2; if (d < bd) { bd = d; bi = i; } }
+    const px = cx.getImageData(Math.floor(uv.getX(bi) * S), Math.floor((tex.flipY ? 1 - uv.getY(bi) : uv.getY(bi)) * S), 1, 1).data; return [px[0] / 255, px[1] / 255, px[2] / 255].map((n) => +n.toFixed(3)); }); };
+window.info = { S, flipY: tex.flipY, verts: pos.count }; window.ready = true;
+</script></body></html>
