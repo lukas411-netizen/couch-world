@@ -390,7 +390,8 @@ const SUPER: Ov = { ...HANG, Head: [DADBOB ? -0.45 : -0.95, 0, 0], Spine: [-0.16
 const STREAK_STAR = [8, 10, 10, 8, 8];   // the hailstorm makes you jump to bare glass now and then: 8 there   // star 2: a streak this long, once, anywhere in the run
 const FEVER_AT = 10, FEVER_T = 5;      // a streak of 10 lights the glass up for a few seconds: more bugs, double points
 const PTS = 10;                        // one bug, before the streak multiplies it
-const ptsStar = (need: number) => Math.round(need * PTS * 2.4 / 50) * 50;   // star 3: points (a run with good streaks gets there; a careful one does not)
+const STARS2 = /[?&]stars2\b/.test(location.search);   // test (2026-12-14, held for Luke): star 2 = a clean sweep (nobody got away), star 3 = a points bar about twice as high. Every win was 3 stars before
+const ptsStar = (need: number) => Math.round(need * PTS * (STARS2 ? 5.2 : 2.4) / 50) * 50;   // star 3: points (a run with good streaks gets there; a careful one does not)
 const tier = (c: number) => c >= 10 ? 4 : c >= 6 ? 3 : c >= 3 ? 2 : 1;
 const TIER_COL = ['#ffffff', '#ffffff', '#ffd23c', '#ff8a1f', '#ff4fb0'];
 const LOSE_ALL = 0.35;   // the lose card is all in by then (a tap before it shows it all at once)
@@ -450,7 +451,7 @@ const svg = (k: string) => `<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/20
 const FRESH = /[?&]new\b/.test(location.search);
 const SAVE = FRESH ? 'cw.road.new' : 'cw.road.v1';
 if (FRESH) try { localStorage.removeItem(SAVE); } catch { /* blocked */ }
-interface PSave { clean?: number[]; escB?: number[]; best: number; plays: number; bugs: number; spare: number; spSeen?: number; beaten: number[]; tools: string[]; secrets: string[]; stars: number[]; chains: number[]; seen: number[]; chat: number; at: number; taught: Record<string, number>; sg: number[]; belly?: Record<string, number>; bellyNew?: boolean; named?: number[]; sq?: Record<number, number>; met?: Record<number, number> }
+interface PSave { sg2?: number[]; clean?: number[]; escB?: number[]; best: number; plays: number; bugs: number; spare: number; spSeen?: number; beaten: number[]; tools: string[]; secrets: string[]; stars: number[]; chains: number[]; seen: number[]; chat: number; at: number; taught: Record<string, number>; sg: number[]; belly?: Record<string, number>; bellyNew?: boolean; named?: number[]; sq?: Record<number, number>; met?: Record<number, number> }
 function load(): PSave { let s: PSave = { best: 0, plays: 0, bugs: 0, spare: 0, beaten: [], tools: [], secrets: [], stars: [], chains: [], seen: [], chat: 0, at: 0, taught: {}, sg: [] }; try { s = { ...s, ...JSON.parse(localStorage.getItem(SAVE) || '{}') }; } catch { /* blocked */ }
   if (!s.clean) s.clean = [...s.beaten];   // saves from before the clean-sweep rule keep every stop they had opened
   s.stars.forEach((n, i) => { if (s.sg[i] === undefined && n) s.sg[i] = [0, 1, 3, 7][Math.min(3, n)]; });   // saves from before each star was remembered on its own
@@ -949,6 +950,18 @@ const CSS5 = `
 #rd .map .auto b { left:-11px; top:-20px; width:22px; height:40px; }
 #rd .map .auto.park b { left:calc(-11px + var(--ox)); top:-20px; }
 #rd .quit { background:rgba(16,14,36,.55); border:2px solid rgba(255,255,255,.75); box-sizing:border-box; box-shadow:0 3px 0 rgba(0,0,0,.3); }
+/* PAUSE (2026-12-14 polish): the top-left button pauses a run; leaving the app pauses it too, and the sound sleeps */
+#rd .quit i { display:block; width:5px; height:16px; margin:0 2.5px; border-radius:2px; background:#fff; }
+#rd .pz { position:absolute; inset:0; z-index:40; display:none; align-items:center; justify-content:center; background:rgba(12,10,30,.62); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); }
+#rd .pz.on { display:flex; }
+#rd.pzon .gobig { z-index:41; }
+#rd .pz .pzc { margin-bottom:min(30vh,240px); }
+#rd .pzc { display:flex; flex-direction:column; gap:14px; align-items:stretch; width:min(78vw,300px); }
+#rd .pzc h3 { margin:0 0 6px; text-align:center; font:400 44px/1 'Alfa Slab One',serif; color:#fff; letter-spacing:1px; text-shadow:0 4px 0 #14122a, 0 0 14px rgba(0,0,0,.5); }
+#rd .pzc button { all:unset; cursor:pointer; text-align:center; padding:14px 0; border-radius:18px; font:900 22px/1 Nunito,system-ui; color:#fff; letter-spacing:.5px; background:linear-gradient(#5a5876,#3a3856); box-shadow:0 5px 0 #1c1a30, 0 8px 16px rgba(0,0,0,.35); }
+#rd .pzc button:active { transform:translateY(3px); box-shadow:0 2px 0 #1c1a30; }
+#rd .pzc .pzgo { padding:20px 0; font-size:30px; background:linear-gradient(#8ef05a,#3cb81e); box-shadow:0 6px 0 #1f6e0e, 0 10px 20px rgba(0,0,0,.35); text-shadow:0 2px 0 rgba(0,0,0,.25); }
+#rd .pzc .pzsnd.off { background:linear-gradient(#8a3a3a,#5a2222); }
 #rd .hud .bar { height:18px; border-radius:11px; background:linear-gradient(#0c0b1c,#262442); box-shadow:0 3px 0 rgba(0,0,0,.35), 0 6px 12px rgba(0,0,0,.25), inset 0 2px 4px rgba(0,0,0,.7); }
 #rd .hud .bar::before { content:''; position:absolute; left:10px; right:8px; top:50%; height:2px; margin-top:-1px; background:repeating-linear-gradient(90deg, rgba(255,255,255,.28) 0 7px, transparent 7px 15px); }
 #rd .hud .bar i { background:linear-gradient(#fff6ae,#ffd23c 42%,#f29c0c); border-radius:8px; box-shadow:inset 0 -2px 0 rgba(150,70,0,.3), 0 0 8px rgba(255,200,60,.5); }
@@ -1472,7 +1485,7 @@ export class RoadTrip {
     this.gauge = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.7, 40), this.gaugeMat); this.gauge.renderOrder = 7; this.scene.add(this.gauge);
 
     const el = document.createElement('div'); el.id = 'rd'; el.className = 'off';
-    el.innerHTML = `<div class="flash"></div><button class="quit" aria-label="Go home">✕</button>
+    el.innerHTML = `<div class="flash"></div><button class="quit" aria-label="Pause"><i></i><i></i></button><div class="pz"><div class="pzc"><h3>PAUSED</h3><button class="pzsnd">SOUND ON</button><button class="pzmap">MAP</button></div></div>
       <div class="score">0</div><div class="hud"><div class="bar"><b class="bz"></b><i></i><s class="cr"></s><u></u></div><div class="row"><span class="lives"></span><span class="joe"><i></i><b></b></span><span class="sg"></span><span class="esc"></span><span class="jar"><span class="gl"></span><em></em></span></div></div><div class="goal"></div><div class="pts"></div><div class="pwo"><i></i><b>POWER<br>PLUNGE!</b></div><button class="mus" aria-label="Music">♪</button><div class="mvol"><b>♪ MUSIC</b><input type="range" min="0" max="100" step="1" aria-label="Music volume"></div><div class="stop"></div>
       <div class="ready"><span class="tag">PLUNGER GAME · TEST 4</span><div class="trip"></div><h2><span>ROAD TRIP</span></h2><div class="mom"><b>MOM</b> Why do you have the plunger?<br><b>DAD</b> I’m on the windshield.</div></div>
       <div class="hint"></div>
@@ -1499,7 +1512,19 @@ export class RoadTrip {
     }
     this.ui.gobig.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.host.audio.unlock(); this.sx.init(); this.mu.init(); const b = this.ui.gobig; if (b.classList.contains('press')) return; b.classList.add('press'); setTimeout(() => { this.goPress(); setTimeout(() => b.classList.remove('press'), 260); }, GO_PRESS_MS); });   // it squishes and splats first, then go
     this.ui.pw.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.host.audio.unlock(); this.sx.init(); this.mu.init(); this.power(); });
-    this.ui.quit.addEventListener('click', (e) => { e.stopPropagation(); if (!this.active) return; if (this.onMap) this.finish(); else { store(this.save); this.showMap(); } });
+    this.ui.quit.addEventListener('click', (e) => { e.stopPropagation(); if (!this.active) return; if (this.onMap) this.finish(); else if (this.result) { store(this.save); this.showMap(); } else this.pauseOn(); });
+    { // PAUSE (2026-12-14): a menu over the frozen run; leaving the app (a call, the home button, the lock button) pauses it and puts the sound to sleep
+      const pz = el.querySelector('.pz') as HTMLElement; this.ui.pz = pz;
+      for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove']) pz.addEventListener(ev, (e) => e.stopPropagation());
+      const snd = pz.querySelector('.pzsnd') as HTMLElement, paintSnd = () => { snd.textContent = this.host.audio.muted ? 'SOUND OFF' : 'SOUND ON'; snd.classList.toggle('off', this.host.audio.muted); };
+      try { if (localStorage.getItem('cw.road.mute') === '1') this.host.audio.setMuted(true); } catch { /* storage blocked */ }
+      paintSnd();
+      pz.addEventListener('click', (e) => { e.stopPropagation(); const t = e.target as HTMLElement;
+        if (t.closest('.pzsnd')) { this.host.audio.unlock(); this.host.audio.setMuted(!this.host.audio.muted); try { localStorage.setItem('cw.road.mute', this.host.audio.muted ? '1' : '0'); } catch { /* blocked */ } paintSnd(); this.snd('click', () => this.host.audio.click()); }
+        else if (t.closest('.pzmap')) { this.pauseOff(false); store(this.save); this.showMap(); } else if (t === pz) this.pauseOff(); });
+      const away = () => { if (document.hidden) { this.pauseOn(true); this.host.audio.sleep(); this.host.audio.ctx?.suspend().catch(() => 0); } };
+      document.addEventListener('visibilitychange', away); window.addEventListener('pagehide', () => { this.pauseOn(true); this.host.audio.sleep(); this.host.audio.ctx?.suspend().catch(() => 0); });
+    }
     this.ui.map.addEventListener('click', (e) => { const t = e.target as HTMLElement, b = t.closest('.pin.go, .pin.ok') as HTMLElement | null; this.host.audio.unlock(); this.sx.init(); this.mu.init(); if (t.closest('.gbx')) { this.snd('click', () => this.host.audio.click()); this.openGlovebox(); return; } if (t.closest('.mm')) { this.musPanel(); return; } if (b) { this.snd('click', () => this.host.audio.click()); this.startLevel(+b.dataset.i!); return; } const no = t.closest('.pin.no') as HTMLElement | null; if (no) { this.whyLocked(+no.dataset.i!, no); return; } if (t.closest('.ms')) { this.snd('click', () => this.host.audio.click()); this.showGuide(); } });
     this.ui.guide.addEventListener('pointerdown', (e) => e.stopPropagation()); this.ui.guide.addEventListener('click', () => { this.snd('click', () => this.host.audio.click()); this.ui.guide.classList.remove('on'); });
     this.ui.map.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -1584,6 +1609,7 @@ export class RoadTrip {
   private goShow(on: boolean, ic?: GoIcon, stop = this.lv) { this.ui.gobig?.classList.toggle('on', on); if (on && this.ui.gobig) { goSkin(this.ui.gobig, stop); if (ic) goIcon(this.ui.gobig, ic); } this.el?.classList.toggle('go-up', on); }
   private goPress() {
     if (!this.active) return;
+    if (this.paused) { this.pauseOff(); return; }
     this.snd('click', () => this.host.audio.click()); this.host.vibrate(20);
     if (this.onMap) { this.startLevel(this.mapAt); return; }
     if (this.phase === 'over') { this.overTap(true); return; }
@@ -1844,6 +1870,22 @@ export class RoadTrip {
     { const dp = Math.round(this.dashH / (2 * this.gh) * h); if (dp !== this.dashPx) { this.dashPx = dp; this.el.style.setProperty('--dash', dp + 'px'); } }
   }
   private dashPx = -1;
+  private get sgs(): number[] { return STARS2 ? (this.save.sg2 ??= []) : this.save.sg; }   // ?stars2 keeps its own star marks
+  paused = false; private pzGo = false; private qIc = 'p';
+  /** pause the run (the button, or the app went to the background). On the map or an end card there is nothing to stop */
+  pauseOn(away = false) {
+    if (this.paused || !this.active || this.onMap || this.result || !this.ui.pz) return;
+    this.paused = true; this.drag = null; this.ui.pz.classList.add('on'); this.ui.mvol.classList.remove('on');
+    this.pzGo = !!this.ui.gobig?.classList.contains('on'); this.el.classList.add('pzon'); this.goShow(true, 'play');   // the stop's own bug button is the play button (Luke's rule: big buttons are a bug hugging the button)
+    if (!away) this.snd('click', () => this.host.audio.click());
+    try { this.host.audio.ctx?.suspend(); } catch { /* fine */ }
+  }
+  pauseOff(play = true) {
+    if (!this.paused) return;
+    this.paused = false; this.ui.pz.classList.remove('on'); this.drag = null; this.el.classList.remove('pzon'); if (!this.pzGo) this.goShow(false);
+    this.host.audio.unlock();
+    if (play) this.snd('click', () => this.host.audio.click());
+  }
   render() {
     const r = this.host.renderer, s = this.soft; r.autoClear = true;
     if (s && s.on) {   // the world, small and soft; then the car's hood over it, sharp
@@ -1869,7 +1911,8 @@ export class RoadTrip {
   private scr(v: THREE.Vector3) { const r = this.host.renderer.domElement.getBoundingClientRect(), p = v.clone().project(this.cam); return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height }; }
 
   update(dt: number) {
-    if (!this.active || !this.dad) return;
+    if (!this.active || !this.dad || this.paused) return;
+    { const q = this.result ? 'x' : 'p'; if (this.qIc !== q) { this.qIc = q; this.ui.quit.innerHTML = q === 'x' ? '✕' : '<i></i><i></i>'; this.ui.quit.setAttribute('aria-label', q === 'x' ? 'Map' : 'Pause'); } }   // pause in a run, back to the map from an end card
     { // MUSIC: the map's waltz on the map, the stop's own theme while you play (a stinger takes over at the end card); the lift rides on top in fever, the power plunge and a boss
       if (this.onMap) this.mu.play('map'); else if (!this.result) this.mu.play(this.tune());
       if (this.musOnMap !== this.onMap) { this.musOnMap = this.onMap; this.ui.mus.style.display = this.onMap ? 'none' : ''; this.ui.mvol.classList.remove('on'); }
@@ -3314,7 +3357,7 @@ export class RoadTrip {
   /** the jar in a card: how full it is on the way to the next spare plunger */
   private jarHTML(bugs: number, add: number, spilled = false) {
     const lo = Math.floor(bugs / 100) * 100, f = (bugs - lo) / 100, a = spilled ? 0 : Math.min(f, add / 100);
-    return `<div class="bigjar${spilled ? ' spill' : ''}"><div class="gl">${spilled ? jarArt(0, 0, true) + '<b class="pud"></b>' : jarArt(f - a, a)}</div><div class="tx"><b>${spilled ? `${add} BUGS SPILLED` : add ? `+${add} IN THE JAR` : 'THE BUG JAR'}</b><small>${spilled ? 'FINISH THE STOP TO KEEP THEM' : `${bugs - lo} OF 100 FOR A SPARE`}</small></div>${spilled ? '' : `<i class="pz">${svg('spare')}</i>`}</div>`;
+    return `<div class="bigjar${spilled ? ' spill' : ''}"><div class="gl">${spilled ? jarArt(0, 0, true) + '<b class="pud"></b>' : jarArt(f - a, a)}</div><div class="tx"><b>${spilled ? `${add} BUG${add === 1 ? '' : 'S'} SPILLED` : add ? `+${add} IN THE JAR` : 'THE BUG JAR'}</b><small>${spilled ? 'FINISH THE STOP TO KEEP THEM' : `${bugs - lo} OF 100 FOR A SPARE`}</small></div>${spilled ? '' : `<i class="pz">${svg('spare')}</i>`}</div>`;
   }
   private run = 0; private runSp = 0; private escN = 0;
   /** made it: the bugs from this run go in the jar. Every hundred buys a spare plunger */
@@ -3482,7 +3525,7 @@ export class RoadTrip {
     this.life.kick('win'); this.folk.react('cheer'); this.result = 'win'; if (!this.save.beaten.includes(this.lv)) this.save.beaten.push(this.lv); this.bank();
     { const c = this.save.clean ??= []; this.sy.wasClean = c.includes(this.lv); if (!this.escN && !c.includes(this.lv)) c.push(this.lv); const e = this.save.escB ??= []; e[this.lv] = Math.min(e[this.lv] ?? 99, this.escN); }
     this.joe = 0; this.slow = 1.25; this.snapAt = 0.1; this.snap = ''; this.camPunch = 2.6; this.hitStop = 0;
-    { let m = this.save.sg[this.lv] || 0; this.sy.had = m; this.starList().forEach((q, i) => { if (q[0]) m |= 1 << i; }); this.save.sg[this.lv] = m; const n = (m & 1) + (m >> 1 & 1) + (m >> 2 & 1); this.sy.stars = n; this.save.stars[this.lv] = n; this.save.chains[this.lv] = Math.max(this.save.chains[this.lv] || 0, this.sy.best); this.arrive(); }
+    { let m = this.sgs[this.lv] || 0; this.sy.had = m; this.starList().forEach((q, i) => { if (q[0]) m |= 1 << i; }); this.sgs[this.lv] = m; const n = (m & 1) + (m >> 1 & 1) + (m >> 2 & 1); this.sy.stars = n; this.save.stars[this.lv] = n; this.save.chains[this.lv] = Math.max(this.save.chains[this.lv] || 0, this.sy.best); this.arrive(); }
     store(this.save);
     for (const k of this.things) if (k.kind !== 'wide' && k.pop === undefined) k.pop = 0;
     this.host.audio.magic(); this.host.vibrate(60);
@@ -3496,22 +3539,22 @@ export class RoadTrip {
    *  1 make the stop, 2 a streak of N anywhere in the run, 3 enough points (streaks, colour blasts and FEVER multiply them) */
   private starList(): [boolean, string][] {
     const v = LEVELS[this.lv], won = this.result === 'win', sn = STREAK_STAR[this.lv] ?? 10, pt = ptsStar(v.need);
-    return [[won, ''], [this.sy.best >= sn, `(BEST x${this.sy.best})`], [this.pts >= pt, `(${this.pts.toLocaleString('en-US')})`]];
+    return [[won, ''], STARS2 ? [won && !this.escN, this.escN ? `(${this.escN} GOT AWAY)` : ''] : [this.sy.best >= sn, `(BEST x${this.sy.best})`], [this.pts >= pt, `(${this.pts.toLocaleString('en-US')})`]];
   }
   /** the same three, as a picture and a few words (the stop card on a replay, the win card) */
   private starGoals(): [string, string][] {
     const v = LEVELS[this.lv], sn = STREAK_STAR[this.lv] ?? 10;
-    return [v.boss ? [v.boss.sp ?? 'c' + (v.boss.ci ?? 2), 'BEAT ' + v.boss.name] : ['flick', 'MAKE THE STOP'], ['streak', `A x${sn} STREAK`], ['points', `${ptsStar(v.need).toLocaleString('en-US')} POINTS`]];
+    return [v.boss ? [v.boss.sp ?? 'c' + (v.boss.ci ?? 2), 'BEAT ' + v.boss.name] : ['flick', 'MAKE THE STOP'], STARS2 ? ['jar', 'GET EVERY BUG'] : ['streak', `A x${sn} STREAK`], ['points', `${ptsStar(v.need).toLocaleString('en-US')} POINTS`]];
   }
   /** a star earned in the middle of a run lights up in the corner right then */
   private starCheck() {
     const l = this.starList(); let m = 0; l.forEach((q, i) => { if (q[0]) m |= 1 << i; });
-    const nu = m & ~this.sy.lit & ~(this.save.sg[this.lv] || 0); this.sy.lit |= m;
+    const nu = m & ~this.sy.lit & ~(this.sgs[this.lv] || 0); this.sy.lit |= m;
     if (nu && this.result !== 'win') { this.snd('star', () => this.host.audio.magic(), { take: 2 }); this.pop(0, this.gh - 2.6, '★ ' + this.starGoals()[nu & 2 ? 1 : 2][1] + '!', 'g'); }
     this.sgDraw(nu);
   }
   private sgDraw(nu = 0) {
-    const e = this.ui.hud.querySelector('.sg') as HTMLElement, have = (this.save.sg[this.lv] || 0) | this.sy.lit, key = have + ':' + nu; if (e.dataset.k === key && !nu) return; e.dataset.k = key;
+    const e = this.ui.hud.querySelector('.sg') as HTMLElement, have = (this.sgs[this.lv] || 0) | this.sy.lit, key = have + ':' + nu; if (e.dataset.k === key && !nu) return; e.dataset.k = key;
     e.innerHTML = [0, 1, 2].map((i) => `<b class="${have >> i & 1 ? 'y' : ''}${nu >> i & 1 ? ' nu' : ''}">★</b>`).join('');
   }
   /** a spare saves him: it leaves the top bar and flies down to where he climbs back on, so you see what it was for */
@@ -3548,6 +3591,7 @@ export class RoadTrip {
   }
   /** the road trip as a real map: a road winding from home to Grandma's, a pin per stop, the family car where you are */
   showMap(from = -1) {
+    this.paused = false; this.ui.pz?.classList.remove('on'); this.el?.classList.remove('pzon');
     this.reset(); this.onMap = true; this.ui.ready.classList.add('hide'); this.ui.hint.classList.add('hide'); this.ui.over.classList.remove('on', 'win'); this.ui.cele.classList.remove('on');
     const s = this.save, tot = s.stars.reduce((a, b) => a + (b || 0), 0), all = /[?&]all\b/.test(location.search), starsOk = (i: number) => (s.clean ?? []).includes(i - 1), open = (i: number) => i < LEVELS.length && (i === 0 || all || s.beaten.includes(i) || (s.beaten.includes(i - 1) && starsOk(i)));   // the next stop opens on a CLEAN SWEEP of this one (Luke 2026-12-13; was a star count)   // in order, one stop after the other
     const names = [...LEVELS.map((v) => v.name), ...LATER], N = names.length, W = 360, H = 640;
@@ -3587,7 +3631,7 @@ export class RoadTrip {
     car.style.setProperty('--ox', '0px');   // it stays on the pin it drove to (Luke 2026-12-12: the hop to the side looked bad)
     const mb = this.ui.map.querySelector('.mb') as HTMLElement; setTimeout(() => { const r = mb.getBoundingClientRect(), y = r.top + r.height * P[at][1] / H; this.ui.map.scrollTop += y - window.innerHeight * 0.55; }, 30);
   }
-  startLevel(i: number) { this.lv = Math.max(0, Math.min(LEVELS.length - 1, i)); this.reset(); }
+  startLevel(i: number) { this.paused = false; this.ui.pz?.classList.remove('on'); this.el?.classList.remove('pzon'); this.lv = Math.max(0, Math.min(LEVELS.length - 1, i)); this.reset(); }
   private spawnStep(dt: number) {
     if (this.stopT > 0) { this.stopT -= dt; if (this.stopT <= 0) this.ui.stop.classList.remove('on'); }
     if (this.pend) { const q = this.pend; if (!this.things.includes(q.k) || (q.key === 'red' && q.k.born > (q.k.fly || 0) - 0.3)) this.pend = null; else if (this.teach(q.key, q.k.x, q.k.y + (q.key === 'red' ? 0.5 : 0))) this.pend = null; }
@@ -4355,7 +4399,7 @@ export class RoadTrip {
     const n = o.querySelector('.n') as HTMLElement; n.textContent = win ? v.name : this.cause === 'boss' && v.boss ? `${v.boss.name} ${why[1]}` : why[1]; n.style.fontSize = win ? '30px' : '25px'; n.style.lineHeight = '1.1';
     const b = o.querySelector('.b') as HTMLElement; b.classList.remove('new');
     if (win) {
-      const m = this.save.sg[this.lv] || 0, had = this.sy.had, l = this.starList(), g = this.starGoals();
+      const m = this.sgs[this.lv] || 0, had = this.sy.had, l = this.starList(), g = this.starGoals();
       b.innerHTML = (this.snap ? `<div class="snap"><img src="${this.snap}" alt=""><small>${v.name.replace('THE ', '')}. ${['NICE.', 'WE WERE THERE.', 'NO FILTER.', 'DAD’S IN THIS ONE.'][this.lv % 4]}</small></div>` : '')
         + `<div class="stars">${[0, 1, 2].map((i) => `<b class="${m >> i & 1 ? 'y' : ''}${(m & ~had) >> i & 1 ? ' nu' : ''}">★</b>`).join('')}</div>`
         + `<div class="why">${g.map(([ic, t], i) => `<div class="${m >> i & 1 ? 'y' : ''}"><em>${m >> i & 1 ? '★' : '☆'}</em>${this.ic(ic)}<span>${t}${m >> i & 1 ? '' : ' <i>' + l[i][1] + '</i>'}</span></div>`).join('')}</div>`
@@ -4387,7 +4431,7 @@ export class RoadTrip {
     const c = this.ui.cele, cf = c.querySelector('.cf') as HTMLElement, cols = ['#ffd23c', '#e8452f', '#3f8fd9', '#7cc23a', '#ff7aa8', '#fbf8f0'];
     let h = ''; for (let i = 0; i < 46; i++) { const x = Math.random() * 100, d = Math.random() * 0.9, t = 2.2 + Math.random() * 1.6, w = 6 + Math.random() * 7, r = Math.random() * 720 - 360, sx = (Math.random() - 0.5) * 120; h += `<i style="left:${x.toFixed(1)}%;width:${w.toFixed(0)}px;height:${(w * (0.4 + Math.random() * 0.5)).toFixed(0)}px;background:${cols[i % cols.length]};animation-delay:${d.toFixed(2)}s;animation-duration:${t.toFixed(2)}s;--r:${r.toFixed(0)}deg;--sx:${sx.toFixed(0)}px;--fx:${Math.round((3 + Math.random() * 7) * 360)}deg"></i>`; }
     cf.innerHTML = h; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on');
-    const m = this.save.sg[this.lv] || 0; let k = 0; for (let i = 0; i < 3; i++) if (m >> i & 1) { const f = 660 * Math.pow(2, k * 4 / 12), kk = k; this.snd('star', () => { this.host.audio.tone('triangle', f, f * 1.5, 0.18, 0.16, 0.45 + i * 0.32); this.host.audio.tone('sine', f * 2, f * 2, 0.3, 0.06, 0.45 + i * 0.32); }, { take: kk, at: 0.45 + i * 0.32 }); k++; }
+    const m = this.sgs[this.lv] || 0; let k = 0; for (let i = 0; i < 3; i++) if (m >> i & 1) { const f = 660 * Math.pow(2, k * 4 / 12), kk = k; this.snd('star', () => { this.host.audio.tone('triangle', f, f * 1.5, 0.18, 0.16, 0.45 + i * 0.32); this.host.audio.tone('sine', f * 2, f * 2, 0.3, 0.06, 0.45 + i * 0.32); }, { take: kk, at: 0.45 + i * 0.32 }); k++; }
     this.mu.sting('win', 0.55); this.snd('win', () => { this.host.audio.tone('square', 392, 392, 0.1, 0.05, 0.1); this.host.audio.tone('square', 523, 523, 0.1, 0.05, 0.2); this.host.audio.tone('square', 784, 784, 0.25, 0.06, 0.3); });
     if (this.runSp) setTimeout(() => { if (this.result === 'win' && this.ui.over.classList.contains('on')) this.reward(svg('spare'), this.runSp > 1 ? `+${this.runSp} SPARE PLUNGERS!` : 'SPARE PLUNGER!', 'FROM THE BUG JAR'); }, 1700);
   }
@@ -5044,7 +5088,7 @@ export class RoadTrip {
   }
   /** the bottom of the stop card. First time at a stop: what is new here, as pictures. After that: the stars still to get */
   private hintHTML() {
-    if (this.save.beaten.includes(this.lv)) { const m = this.save.sg[this.lv] || 0; return `<div class="goals">${this.starGoals().map(([ic, t], i) => `<div class="${m >> i & 1 ? 'y' : ''}"><em>${m >> i & 1 ? '★' : '☆'}</em>${this.ic(ic)}<span>${t}</span></div>`).join('')}</div>`; }
+    if (this.save.beaten.includes(this.lv)) { const m = this.sgs[this.lv] || 0; return `<div class="goals">${this.starGoals().map(([ic, t], i) => `<div class="${m >> i & 1 ? 'y' : ''}"><em>${m >> i & 1 ? '★' : '☆'}</em>${this.ic(ic)}<span>${t}</span></div>`).join('')}</div>`; }
     if (BOOM) return `<div class="nu"><small>BOOM TEST</small><div class="boomh">EVERY BUG IS A TIME BOMB.<br>THE SHAKY ONES ARE ABOUT TO BLOW</div></div>`;
     return '';   // Luke 2026-12-13: no "new at this stop" tiles, they'll figure out what's new as they play (v.nu still feeds the guide)
   }
