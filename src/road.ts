@@ -51,6 +51,9 @@ const POP = 0.52;            // how long a pop keeps him off the glass
 // (the bug next to the one he lands on goes too) and a tap keeps him off the glass half a second longer. The cup never slips.
 /** the double wipe (Luke 2026-12-12: "I like the double wipe but maybe we start it in level 3"): from the Highway on the wiper goes up AND back,
  *  a double timed hop. Same warning and same sweep speed; it pauses this long between. ?wipe2 forces it on every stop for tests */
+// ?groove test (Luke 2026-12-13): glass hits tuned to the music's chord and nudged onto the beat. GLASS_F = each take's main
+// note in Hz (tools/sfx/glass.py GAME order) so it can be bent to the chord
+const GROOVE = /[?&]groove\b/.test(location.search), GLASS_F = { glass_big: [196, 262, 72, 330, 148], glass_mid: [180, 210, 310] };
 const WIPE2_ALL = /[?&]wipe2\b/.test(location.search), WIPE2_GAP = 0.4;
 // ONE SKILL tests (Luke 2026-12-13, after the nephews' playtest: "something to grab onto, some skill you can hone").
 // ?skill=a BULLSEYE (flick strength, hit dead centre), ?skill=b CLIMB THE GLASS (bug to bug, up), ?skill=c WAVES (clear the glass before the wipe).
@@ -92,6 +95,7 @@ const WV_LINE: [string, string][] = [
   ['KIDS', 'Is it over?'], ['DAD', 'That’s the last of them. I’m almost sure.'], ['MOM', 'Nobody say anything. You’ll jinx it.'],
   ['KIDS', 'Dad, you missed one. On your face.'], ['MOM', 'Honey, you’ve got something on your… everything.'], ['DAD', 'I’ve made my peace with the bugs.'],
   ['KIDS', 'Can we do that again?'], ['MOM', 'I packed sandwiches. Just saying.'], ['DAD', 'Nobody open a window.'], ['KIDS', 'It’s quiet. Too quiet.'],
+  ['KIDS', 'If anyone asks, we’re adopted.'], ['KIDS', 'This is going in my therapy notes.'],
 ];
 const WV_SAY = ['Here they come.', 'Oh good. More.', 'That’s a lot of bugs.'];   // Dad, under his breath, as the next one comes
 const A_PERF = 0.3, A_GOOD = 0.66, A_HIT = 1.05;   // bullseye: within this of the middle = PERFECT, GOOD, and the edge (he slips off)
@@ -132,6 +136,8 @@ const CHAT: [string, string, string][] = [
   ['KIDS', 'Is this normal?', 'For us.'],
   ['MOM', 'Remind me why we’re driving.', 'Flying’s expensive.'],
   ['MOM', 'Want the radio on?', 'I can hear it from here.'],
+  ['KIDS', 'If anyone asks, we’re adopted.', ''],   // Luke 2026-12-13 picked these two: the kids alone, Dad doesn't answer
+  ['KIDS', 'This is going in my therapy notes.', ''],
 ];
 /** after a run the family says what everybody saw (Luke 2026-12-12: no time to read in the frenzy, so the talk is before and after).
  *  The writing bar (Luke 2026-12-12): OBLIVIOUS understatement. The family is calm and mundane about absurd chaos, Dad states the obvious flat.
@@ -2173,7 +2179,7 @@ export class RoadTrip {
     if (t - dt <= 0) {
       // WHAM. Everything stops for a beat, the glass rings, stars fly. How hard depends on who it is
       k.thud = false; k.jx = 0; k.jv = (Math.random() - 0.5) * 10 * LD.jig; this.hitStop = Math.max(this.hitStop, id.land === 'thunk' ? 0.11 : 0.07); this.shake = Math.max(this.shake, 0.22 * LD.hit); this.camPunch = Math.max(this.camPunch, 0.8 * LD.hit);
-      if (this.sx.has('bug_thunk')) { const bp = this.panX(k.x), lnd = id.land === 'face' ? 'bug_splat' : 'bug_' + id.land; this.sx.play(lnd, { pan: bp, rate: Math.pow(id.pitch, 0.35) }); if (id.land === 'thunk' || LD.hit > 1.1) this.sx.play('bug_thunk', { pan: bp, vol: 0.6 * LD.hit }); else this.sx.play('bug_tap', { pan: bp, vol: 0.5, rate: Math.pow(id.pitch, 0.3) }); } else { this.host.audio.tone('sine', 150 * id.pitch, 48 * id.pitch, 0.16, 0.6); this.host.audio.thonk(); } this.host.vibrate(Math.round(30 * LD.hit)); if (LD.stars) this.stars(k.x, k.y);
+      if (this.sx.has('bug_thunk')) { const bp = this.panX(k.x), lnd = id.land === 'face' ? 'bug_splat' : 'bug_' + id.land; this.sx.play(lnd, { pan: bp, rate: Math.pow(id.pitch, 0.35) }); if (!this.glassHit(k, id, bp)) { if (id.land === 'thunk' || LD.hit > 1.1) this.sx.play('bug_thunk', { pan: bp, vol: 0.6 * LD.hit }); else this.sx.play('bug_tap', { pan: bp, vol: 0.5, rate: Math.pow(id.pitch, 0.3) }); } } else { this.host.audio.tone('sine', 150 * id.pitch, 48 * id.pitch, 0.16, 0.6); this.host.audio.thonk(); } this.host.vibrate(Math.round(30 * LD.hit)); if (LD.stars) this.stars(k.x, k.y);
       if (this.sx.has('bug_thunk')) { /* the foley above covers it */ } else if (id.land === 'splat' || id.land === 'boing') this.host.audio.smoosh(); else if (id.land === 'tap') this.host.audio.tone('square', 900, 1300, 0.04, 0.05); else if (id.land === 'stab') this.host.audio.tone('square', 1500, 700, 0.06, 0.06);
       for (let i = 0; i < 2; i++) this.addMark('wave', k.x, k.y);
       if (k.boss) this.bossSlam(k);
@@ -3847,6 +3853,24 @@ export class RoadTrip {
     } else if (s.bossPh === 'leave' && s.bossT > 0.95) {
       if (k) k.m.visible = false; s.bossPh = 'shadow'; s.bossT = 0; s.launched = false; this.bossAim(true);
     }
+  }
+  /** Luke 2026-12-13: the bug hits the windshield glass and you hear the GLASS, not just the bug. Big and heavy ones get a ringing
+   *  hit (glass_big), the rest a thunk (glass_mid), small ones the same thunk higher and quieter. If the big ring is still going
+   *  (one at a time), a mid thunk plays instead. False when the sounds aren't loaded, so the old thunk/tap plays */
+  private glassHit(k: Thing, id: { land: string; pitch: number }, pan: number) {
+    if (!this.sx.has('glass_mid')) return false;
+    const big = k.boss || id.land === 'thunk' || id.pitch <= 0.8, small = !big && (id.land === 'tap' || id.pitch >= 1.3);
+    // ?groove (Luke 2026-12-13: "blend it to the background music, like a percussive piece"): the ring is bent to a note of the
+    // chord playing, and the hit waits for the next sixteenth note, but only when that is under 70 ms away so it never feels late
+    const m = GROOVE ? this.mu.now() : null, at = m && m.next16 < 0.07 ? m.next16 : 0;
+    const tune = m && m.pcs.length ? (take: number, r: number) => {
+      const f = (big ? GLASS_F.glass_big : GLASS_F.glass_mid)[take] * r, p = 12 * Math.log2(f / 261.63), pc = ((p % 12) + 12) % 12;
+      let best = 0, bd = 99;
+      m.pcs.slice(0, 3).forEach((c, j) => { let d = c - pc; d -= 12 * Math.round(d / 12); const w = Math.abs(d) + j * 0.6; if (w < bd) { bd = w; best = d; } });
+      return r * Math.pow(2, best / 12);
+    } : undefined;
+    if (big && this.sx.free('glass_big')) return this.sx.play('glass_big', { pan, rate: Math.pow(id.pitch / 0.7, 0.3), vol: k.boss ? 1.3 : 1, at, tune });
+    return this.sx.play('glass_mid', { pan, rate: Math.pow(id.pitch, small ? 0.6 : 0.4), vol: small ? 0.55 : big ? 1.1 : 0.85, at, tune });
   }
   private bossSlam(k: Thing) {
     const s = this.sy; s.bossPh = 'on'; s.bossT = 0; if (this.shadowM) this.shadowM.visible = false;
