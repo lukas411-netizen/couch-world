@@ -16,7 +16,13 @@ import { DadFace } from './dadface';
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+// adaptive sharpness (2026-12-14 polish): start at the sharpness this device last kept up with; if frames run slow for a few seconds, draw
+// fewer dots (1.75 -> 1.4 -> 1.1). Never goes back up in a session; a fast phone never notices. ?dpr=1.75 pins it for tests
+const DPR_PIN = +(new URLSearchParams(location.search).get('dpr') || 0);
+const DPR_STEPS = [1.75, 1.4, 1.1], DPR_GAP = +(new URLSearchParams(location.search).get('dprgap') || 0.25);   // a frame longer than this is a hiccup (tab switch, loading), not slowness; tests raise it
+let dprI = 0; try { dprI = Math.min(DPR_STEPS.length - 1, Math.max(0, +(localStorage.getItem('cw.road.dpr') || 0) | 0)); } catch { /* storage blocked */ }
+const dprSet = () => renderer.setPixelRatio(Math.min(window.devicePixelRatio, DPR_PIN || DPR_STEPS[dprI]));
+dprSet();
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
 const roomLight = () => new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 const env = roomLight();
@@ -50,6 +56,13 @@ const vibrate = (ms: number) => { try { navigator.vibrate?.(ms); } catch { /* no
   document.getElementById('loading')?.remove();
   (window as any).__phone = { get p() { return game; } };
   let last = performance.now();
-  const loop = (now: number) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; game.autoStep(); game.update(dt); game.render(); requestAnimationFrame(loop); };
+  let slowT = 0, fastT = 0;
+  const loop = (now: number) => {
+    const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; game.autoStep(); game.update(dt); game.render(); requestAnimationFrame(loop);
+    if (!DPR_PIN && raw < DPR_GAP && !document.hidden && !game.paused && dprI < DPR_STEPS.length - 1) {   // under ~40 fps for 3 s of play: one step less sharp
+      if (raw > 1 / 40) slowT += raw; else fastT += raw;
+      if (slowT + fastT > 4) { if (slowT > 3) { dprI++; dprSet(); size(); try { localStorage.setItem('cw.road.dpr', String(dprI)); } catch { /* blocked */ } } slowT = 0; fastT = 0; }
+    }
+  };
   requestAnimationFrame(loop);
 })();
