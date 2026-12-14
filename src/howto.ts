@@ -7,6 +7,7 @@
 //     SKIP or a tap closes it, the big GO starts. Opens by itself once, then from the "?" on every stop card.
 // The hand is a THUMB (Luke: "an animated thumb doing the thumbing, that way you can hold the phone with the same hand"):
 // it comes in from the bottom right like the hand holding the phone.
+import { BUGCARD_HTML } from './bugcard';
 const P = 'plunge/ui/howto/';
 
 /** wiper, hail, curve sign, pothole: little moving icons for the WATCH OUT card */
@@ -88,6 +89,9 @@ export const HOWTO_CSS = `
 #rd .hto .bg { position:relative; aspect-ratio:1; border-radius:10px; background:#fff; box-shadow:0 2px 0 rgba(0,0,0,.15); display:flex; flex-direction:column; align-items:center; justify-content:flex-end; overflow:hidden; }
 #rd .hto .bg i { position:absolute; inset:4px 4px 14px; background-size:contain; background-repeat:no-repeat; background-position:center; }
 #rd .hto .bg span { position:relative; font:900 min(10px,2.6vw)/1 'Nunito',sans-serif; color:#2a241b; padding-bottom:3px; }
+#rd .hto .bg[data-bug] span { font:400 min(13px,3.3vw)/1 'Permanent Marker',cursive; color:#2f55b0; transform:rotate(-4deg); }   /* Dad's name for him, in pen */
+#rd .hto .bg[data-bug] { cursor:pointer; transition:transform .12s; }
+#rd .hto .bg[data-bug]:active { transform:scale(.9); }
 #rd .hto .bg.no { background:#e6dcc2; }
 #rd .hto .bg.no i { filter:brightness(0) opacity(.28); }
 #rd .hto .bg.no span { color:#9a8a6a; }
@@ -152,7 +156,7 @@ export const HOWTO_CSS = `
 `;
 
 export const LESSON_HTML = `<div class="lsn"><div class="dim"></div><div class="ring"></div><div class="ring"></div><div class="wd">${[...'FLICK!'].map((c, j) => `<em style="--j:${j}">${c}</em>`).join('')}</div><div class="hd">${TH}</div></div>`;
-export const HOWTO_HTML = `<button class="htq" aria-label="How to play">?</button><div class="hto" role="dialog" aria-label="How to play"><button class="skip">CLOSE</button><div class="man"></div></div>`;
+export const HOWTO_HTML = `<button class="htq" aria-label="How to play">?</button><div class="hto" role="dialog" aria-label="How to play"><button class="skip">CLOSE</button><div class="man"></div>${BUGCARD_HTML}</div>`;
 export const TABS = ['FLICK', 'THE JOB', 'WATCH OUT', 'GOODIES', 'BUGS', 'BELLIES'];
 /** one taped photo */
 export const pol = (art: string, w: string, r: number, i: number) => `<div class="pol" style="--r:${r}deg;--i:${i}"><i class="tape"></i><div class="art">${art}</div><p>${w}</p></div>`;
@@ -161,13 +165,16 @@ export const pol = (art: string, w: string, r: number, i: number) => `<div class
 export class HowTo {
   private el: HTMLElement; private q: HTMLElement; private man: HTMLElement; private trk: HTMLElement | null = null; private i = 0;
   open = false;
-  constructor(root: HTMLElement, private o: { click: () => void; closed: () => void; pages: () => string[] }) {
+  private swT = 0;
+  constructor(root: HTMLElement, private o: { click: () => void; closed: () => void; pages: () => string[]; bug?: (ci: number) => void; unbug?: () => void }) {
     this.el = root.querySelector('.hto') as HTMLElement; this.q = root.querySelector('.htq') as HTMLElement; this.man = this.el.querySelector('.man') as HTMLElement;
     for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchmove']) this.el.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
     this.q.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.o.click(); this.show(); });
     (this.el.querySelector('.skip') as HTMLElement).addEventListener('click', (e) => { e.stopPropagation(); this.o.click(); this.hide(); });
     this.el.addEventListener('click', (e) => { if (e.target === this.el) { this.o.click(); this.hide(); } });   // a tap off the page closes it
     this.man.addEventListener('click', (e) => {
+      const bg = (e.target as HTMLElement).closest('[data-bug]') as HTMLElement | null;   // a found bug: his close-up (not when that was the end of a page swipe)
+      if (bg) { e.stopPropagation(); if (performance.now() - this.swT > 350) { this.o.click(); this.o.bug?.(+bg.dataset.bug!); } return; }
       const t = (e.target as HTMLElement).closest('[data-go]') as HTMLElement | null; if (!t) return;
       e.stopPropagation(); this.o.click(); this.go(t.dataset.go === '+' ? this.i + 1 : t.dataset.go === '-' ? this.i - 1 : +t.dataset.go!);
     });
@@ -187,11 +194,11 @@ export class HowTo {
     // swipe left/right turns the page (touch, a laptop touchscreen or a mouse drag)
     let sx = 0, sy = 0, on = false;
     this.trk!.addEventListener('pointerdown', (e) => { on = true; sx = e.clientX; sy = e.clientY; });
-    const end = (e: PointerEvent) => { if (!on) return; on = false; const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) * 1.2) { this.o.click(); this.go(this.i + (dx < 0 ? 1 : -1)); } };
+    const end = (e: PointerEvent) => { if (!on) return; on = false; const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) * 1.2) { this.swT = performance.now(); this.o.click(); this.go(this.i + (dx < 0 ? 1 : -1)); } };
     this.trk!.addEventListener('pointerup', end); this.trk!.addEventListener('pointercancel', end);
     this.open = true; this.i = -1; this.at(0); this.el.classList.remove('on'); void this.el.offsetWidth; this.el.classList.add('on'); this.q.classList.remove('on');
   }
-  hide() { if (!this.open) return; this.open = false; this.el.classList.remove('on'); this.o.closed(); }
+  hide() { if (!this.open) return; this.open = false; this.o.unbug?.(); this.el.classList.remove('on'); this.o.closed(); }
   /** the "?" shows on the stop card only */
   ask(on: boolean) { this.q.classList.toggle('on', on && !this.open); }
 }
