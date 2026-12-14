@@ -16,7 +16,13 @@ import { DadFace } from './dadface';
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+// adaptive sharpness (2026-12-14 polish): start at the sharpness this device last kept up with; if frames run slow for a few seconds, draw
+// fewer dots (1.75 -> 1.4 -> 1.1). Never goes back up in a session; a fast phone never notices. ?dpr=1.75 pins it for tests
+const DPR_PIN = +(new URLSearchParams(location.search).get('dpr') || 0);
+const DPR_STEPS = [1.75, 1.4, 1.1], DPR_GAP = +(new URLSearchParams(location.search).get('dprgap') || 0.25);   // a frame longer than this is a hiccup (tab switch, loading), not slowness; tests raise it
+let dprI = 0; try { dprI = Math.min(DPR_STEPS.length - 1, Math.max(0, +(localStorage.getItem('cw.road.dpr') || 0) | 0)); } catch { /* storage blocked */ }
+const dprSet = () => renderer.setPixelRatio(Math.min(window.devicePixelRatio, DPR_PIN || DPR_STEPS[dprI]));
+dprSet();
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
 const roomLight = () => new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 const env = roomLight();
@@ -30,13 +36,15 @@ const audio = new Audio();
 const vibrate = (ms: number) => { try { navigator.vibrate?.(ms); } catch { /* not supported */ } };
 
 (async () => {
-  const [{ DAD_GLB }] = await Promise.all([import('./dad_glb'), Promise.race([Promise.all(["900 20px 'Nunito'", "800 20px 'Nunito'", "400 20px 'Alfa Slab One'", "400 20px 'Special Elite'"].map((f) => (document as any).fonts?.load(f).catch(() => 0))), new Promise((r) => setTimeout(r, 2500))])]);
-  // Luke 2026-12-13 "i agree with bobblehead dad": the toy Dad (big head, tired eyes, bold checks, long arms for hanging) the Dad of this game since 2026-12-13 (?dad=old = the first one)
-  let dadUrl = DAD_GLB;
-  if (DADBOB) try { const u8 = new Uint8Array(await (await fetch('./plunge/dadbob2.glb')).arrayBuffer()); let b = ''; for (let i = 0; i < u8.length; i += 0x8000) b += String.fromCharCode(...u8.subarray(i, i + 0x8000)); dadUrl = 'data:model/gltf-binary;base64,' + btoa(b); } catch { /* the old Dad */ }
+  const fonts = Promise.race([Promise.all(["900 20px 'Nunito'", "800 20px 'Nunito'", "400 20px 'Alfa Slab One'", "400 20px 'Special Elite'"].map((f) => (document as any).fonts?.load(f).catch(() => 0))), new Promise((r) => setTimeout(r, 2500))]);
+  // Luke 2026-12-13 "i agree with bobblehead dad": the toy Dad (big head, tired eyes, bold checks, long arms for hanging) the Dad of this game since 2026-12-13 (?dad=old = the first one).
+  // The first Dad (6 MB) only downloads when he is the one asked for, or the toy can't be had (2026-12-14: every phone was pulling him for nothing)
+  const bobUrl = DADBOB ? fetch('./plunge/dadbob2.glb').then(async (r) => { if (!r.ok) throw new Error('dadbob2 ' + r.status); const u8 = new Uint8Array(await r.arrayBuffer()); let b = ''; for (let i = 0; i < u8.length; i += 0x8000) b += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return 'data:model/gltf-binary;base64,' + btoa(b); }).catch(() => null) : Promise.resolve(null);
+  const [got] = await Promise.all([bobUrl, fonts]);
+  const bob = !!got, dadUrl = got ?? (await import('./dad_glb')).DAD_GLB;
   const dad = await CastHero.load(dadUrl);
-  if (DADBOB && dadUrl !== DAD_GLB) { dad.limiter = null; dad.shoulders = null; dad.root.traverse((o: any) => { if (o.isMesh && o.material?.isMeshStandardMaterial) { o.material.color.setScalar(0.8); o.material.roughness = 0.42; o.material.metalness = 0; } }); }   // a toy: his arms arch round his big head, which a person's joints would not allow
-  const face = DADBOB && dadUrl !== DAD_GLB && dad.nodes.Head ? new DadFace(dad.nodes.Head) : null;   // his eyes, brows and mouth move (dadbob2.glb has the painted brows and mouth taken off)
+  if (bob) { dad.limiter = null; dad.shoulders = null; dad.root.traverse((o: any) => { if (o.isMesh && o.material?.isMeshStandardMaterial) { o.material.color.setScalar(0.8); o.material.roughness = 0.42; o.material.metalness = 0; } }); }   // a toy: his arms arch round his big head, which a person's joints would not allow
+  const face = bob && dad.nodes.Head ? new DadFace(dad.nodes.Head) : null;   // his eyes, brows and mouth move (dadbob2.glb has the painted brows and mouth taken off)
   shrinkTextures(dad.root, 1024);   // Dad is a few hundred px tall on a phone: his 2048 skin was a big share of the graphics memory
   dad.showRockets = false; dad.root.remove(dad.flameLight);
   for (const [name, o] of Object.entries(dad.nodes)) if (/_(shades|lenses|nozzles|jets|flame_[LR])$/.test(name)) o.visible = false;
@@ -48,6 +56,13 @@ const vibrate = (ms: number) => { try { navigator.vibrate?.(ms); } catch { /* no
   document.getElementById('loading')?.remove();
   (window as any).__phone = { get p() { return game; } };
   let last = performance.now();
-  const loop = (now: number) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; game.autoStep(); game.update(dt); game.render(); requestAnimationFrame(loop); };
+  let slowT = 0, fastT = 0;
+  const loop = (now: number) => {
+    const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; game.autoStep(); game.update(dt); game.render(); requestAnimationFrame(loop);
+    if (!DPR_PIN && raw < DPR_GAP && !document.hidden && !game.paused && dprI < DPR_STEPS.length - 1) {   // under ~40 fps for 3 s of play: one step less sharp
+      if (raw > 1 / 40) slowT += raw; else fastT += raw;
+      if (slowT + fastT > 4) { if (slowT > 3) { dprI++; dprSet(); size(); try { localStorage.setItem('cw.road.dpr', String(dprI)); } catch { /* blocked */ } } slowT = 0; fastT = 0; }
+    }
+  };
   requestAnimationFrame(loop);
 })();

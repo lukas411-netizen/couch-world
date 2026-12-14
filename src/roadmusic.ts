@@ -3,12 +3,15 @@
 // The map has its own little waltz. A win and a lose stinger close a stop.
 // MIX: under the sound effects, always. Every hero sound (a plunge, a splat) dips the music for a moment (roadsfx calls
 // duck()), and the power plunge's freeze muffles it. Volume (and off) is the ♪ button, saved on the phone.
+// MIX PASS (2026-12-14, ?oldmix = before): the music also steps back while a line is on screen (watchTalk), so the words
+// read like a scene, and dips deeper and longer for a big moment (big(): the boss arriving, a power plunge's BAM, a zap).
 import type { Audio } from './audio';
 
 export type Track = 'driveway' | 'gas' | 'highway' | 'hail' | 'map';
 interface Loop { b: AudioBuffer; start: number; len: number }
 const KEY = 'cw.road.music';
 const LIFT = 0.85;     // how loud the lift sits when it is on
+const TALK = 0.6;     // the music while somebody in the car is talking (about -4.5 dB)
 const LEVEL = 1.5;     // the music before the player's volume (audio.ts musicBus is 0.32 under the master): about 12 dB under a plunge
 
 export class RoadMusic {
@@ -32,7 +35,8 @@ export class RoadMusic {
   init() {
     const ctx = this.audio.ctx; if (!ctx || this.out || !this.audio.musicBus) return;
     this.vol = ctx.createGain(); this.vol.gain.value = this.curve(this.level); this.vol.connect(this.audio.musicBus);
-    this.duckG = ctx.createGain(); this.duckG.gain.value = 1; this.duckG.connect(this.vol);
+    this.talkG = ctx.createGain(); this.talkG.gain.value = 1; this.talkG.connect(this.vol);
+    this.duckG = ctx.createGain(); this.duckG.gain.value = 1; this.duckG.connect(this.talkG);
     this.lp = ctx.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 20000; this.lp.Q.value = 0.5; this.lp.connect(this.duckG);
     this.calmG = ctx.createGain(); this.calmG.gain.value = 1; this.calmG.connect(this.lp);
     this.out = ctx.createGain(); this.out.gain.value = LEVEL; this.out.connect(this.calmG);
@@ -123,9 +127,30 @@ export class RoadMusic {
     const g = this.calmG.gain; g.cancelScheduledValues(ctx.currentTime); g.setTargetAtTime(on ? 0.45 : 1, ctx.currentTime, on ? 0.5 : 0.15);
     if (!this.muf && this.lp) { const f = this.lp.frequency; f.cancelScheduledValues(ctx.currentTime); f.setTargetAtTime(on ? 1800 : 20000, ctx.currentTime, on ? 0.5 : 0.15); }
   }
+  /** ?oldmix: no talk or big-moment dips (the listen page flips it live) */
+  oldMix = /[?&]oldmix\b/.test(location.search);
+  private talkG?: GainNode; private talking = false; private bigTo = 0;
+  /** a line is up (the car bubble, Dad's say): the music steps back until it goes */
+  talk(on: boolean) {
+    if (this.oldMix) on = false;
+    const ctx = this.audio.ctx; if (!ctx || !this.talkG || on === this.talking) return; this.talking = on;
+    const g = this.talkG.gain; g.cancelScheduledValues(ctx.currentTime); g.setTargetAtTime(on ? TALK : 1, ctx.currentTime, on ? 0.12 : 0.45);
+  }
+  /** watch these line bubbles: while any of them shows (class 'on'), the music sits under the words */
+  watchTalk(els: (HTMLElement | undefined)[]) {
+    const list = els.filter((e): e is HTMLElement => !!e); if (!list.length || typeof MutationObserver === 'undefined') return;
+    const check = () => this.talk(list.some((e) => e.classList.contains('on')));
+    const mo = new MutationObserver(check); for (const e of list) mo.observe(e, { attributes: true, attributeFilter: ['class'] });
+  }
+  /** a big moment: the music dips (depth 0..1 of the way down) and stays down for hold seconds, then comes back */
+  big(at: number, depth: number, hold: number) {
+    const g = this.duckG?.gain; if (!g || this.oldMix) return;
+    const to = Math.max(0.15, 1 - depth); this.bigTo = at + hold + 0.3;
+    try { g.cancelScheduledValues(at); g.setValueAtTime(Math.min(1, g.value), at); g.linearRampToValueAtTime(to, at + 0.04); g.setValueAtTime(to, at + hold); g.setTargetAtTime(1, at + hold, 0.35); } catch { /* old Safari */ }
+  }
   /** a hero sound plays: the music steps back for it (k = how big, 0..1) */
   duck(at: number, k: number) {
-    const g = this.duckG?.gain; if (!g) return;
+    const g = this.duckG?.gain; if (!g || at < this.bigTo) return;   // a big moment's dip is already deeper: leave it
     try { g.cancelScheduledValues(at); g.setValueAtTime(Math.min(1, g.value), at); g.linearRampToValueAtTime(1 - 0.4 * Math.min(1, k), at + 0.03); g.setTargetAtTime(1, at + 0.3, 0.25); } catch { /* old Safari */ }
   }
   /** the end of a stop: the theme bows out and the stinger plays */

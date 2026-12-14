@@ -5,7 +5,7 @@
 // glass and back. Bugs, bird droppings and vacation junk slide down the glass; the wiper sweeps right across (be off the
 // glass). Hit while stuck on = wiped down the windshield. The cup only holds a moment. One number: things dodged.
 // Same play as phone.ts (the phone-screen test), new setting.
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { gltfLoader } from './gltf';
 import { shrinkTextures } from './gltex';
 import { loadStreet, loadNose, Street, TILE, NOSE, glassArt } from './roadart';
 import * as THREE from 'three';
@@ -105,6 +105,7 @@ const WV_LINE: [string, string][] = [
   ['KIDS', 'Dad, you missed one. On your face.'], ['MOM', 'Honey, you’ve got something on your… everything.'], ['DAD', 'I’ve made my peace with the bugs.'],
   ['KIDS', 'Can we do that again?'], ['MOM', 'I packed sandwiches. Just saying.'], ['DAD', 'Nobody open a window.'], ['KIDS', 'It’s quiet. Too quiet.'],
   ['KIDS', 'If anyone asks, we’re adopted.'], ['KIDS', 'This is going in my therapy notes.'],
+  ['MOM', 'Everyone stay in the car.'], ['DAD', 'I can hear more.'], ['KIDS', 'Can we stop for fries?'],
 ];
 const WV_SAY = ['Here they come.', 'Oh good. More.', 'That’s a lot of bugs.'];   // Dad, under his breath, as the next one comes
 const A_PERF = 0.3, A_GOOD = 0.66, A_HIT = 1.05;   // bullseye: within this of the middle = PERFECT, GOOD, and the edge (he slips off)
@@ -129,25 +130,31 @@ function pic(n: string) { const t = new THREE.TextureLoader().load(`plunge/${n}.
 function webTex() { return canvasTex(256, 256, (g) => { g.clearRect(0, 0, 256, 256); g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 4; for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + Math.cos(a) * 124, 128 + Math.sin(a) * 124); g.stroke(); } for (let r = 26; r < 126; r += 22) { g.beginPath(); for (let i = 0; i <= 10; i++) { const a = i / 10 * 6.283, a2 = (i - 0.5) / 10 * 6.283; if (!i) g.moveTo(128 + r, 128); else g.quadraticCurveTo(128 + Math.cos(a2) * r * 0.86, 128 + Math.sin(a2) * r * 0.86, 128 + Math.cos(a) * r, 128 + Math.sin(a) * r); } g.stroke(); } }); }
 /** the family in the car, and what Dad says back through the glass */
 const CHAT: [string, string, string][] = [
-  ['KIDS', 'Dad, people are looking.', 'Good. Wave. We’re the fun family.'],
-  ['KIDS', 'Are we having fun?', 'This is the most fun we’ve ever had. Say it.'],
-  ['KIDS', 'Why a plunger?', 'It’s a plumbing tool. I know that now.'],
-  ['MOM', 'Honey, come inside.', 'Can’t. I’ve got a rhythm going.'],
-  ['KIDS', 'Dad, what’s the plan?', 'This is the plan.'],
-  ['MOM', 'Do you want your coffee?', 'Slide it under the wiper.'],
-  ['KIDS', 'Can you see the map from there?', 'I’m on the map.'],
-  ['MOM', 'Your phone’s ringing.', 'Tell them I’m outside.'],
-  ['MOM', 'We should have flown.', 'I am flying.'],
-  ['KIDS', 'What’s for supper?', 'I’ve eaten.'],
-  ['KIDS', 'Can I try?', 'When you’re forty.'],
-  ['MOM', 'The neighbours are filming.', 'Good. Somebody should.'],
-  ['KIDS', 'Dad, you’re blocking the view.', 'I am the view.'],
-  ['MOM', 'Everybody buckled?', 'Yep.'],
-  ['KIDS', 'Is this normal?', 'For us.'],
-  ['MOM', 'Remind me why we’re driving.', 'Flying’s expensive.'],
-  ['MOM', 'Want the radio on?', 'I can hear it from here.'],
-  ['KIDS', 'If anyone asks, we’re adopted.', ''],   // Luke 2026-12-13 picked these two: the kids alone, Dad doesn't answer
+  // ONE voice per line (Luke 2026-12-13: no back and forth). Family lines are [who, line, ''], Dad alone is ['', '', line]
+  ['', '', 'It’s a plumbing tool. I know that now.'],
+  ['KIDS', 'Dad, people are looking.', ''],
+  ['', '', 'This is the plan.'],
+  ['MOM', 'Honey, come inside.', ''],
+  ['', '', 'I am the view.'],
+  ['MOM', 'The neighbours are filming.', ''],
+  ['', '', 'Slide my coffee under the wiper.'],
+  ['KIDS', 'If anyone asks, we’re adopted.', ''],
+  ['', '', 'Tell them I’m outside.'],
+  ['MOM', 'We should have flown.', ''],
+  ['', '', 'I am flying.'],
   ['KIDS', 'This is going in my therapy notes.', ''],
+  ['KIDS', 'Dad’s on the car again.', ''],
+  ['', '', 'Best seat in the car.'],
+  ['MOM', 'He wanted to do this.', ''],
+  ['KIDS', 'I have to pee.', ''],
+  ['', '', 'Mom’s driving. I’m managing.'],
+  ['MOM', 'Everybody buckled?', ''],
+  ['KIDS', 'Is this normal?', ''],
+  ['', '', 'Don’t wait up.'],
+  ['MOM', 'I told him to bring a jacket.', ''],
+  ['KIDS', 'Is Dad allowed out there?', ''],
+  ['', '', 'I can still see the house.'],
+  ['MOM', 'Somebody tell Grandma we’ll be late.', ''],
 ];
 /** after a run the family says what everybody saw (Luke 2026-12-12: no time to read in the frenzy, so the talk is before and after).
  *  The writing bar (Luke 2026-12-12): OBLIVIOUS understatement. The family is calm and mundane about absurd chaos, Dad states the obvious flat.
@@ -155,48 +162,52 @@ const CHAT: [string, string, string][] = [
  *  Each cause has a few; the first is the one Luke already kept, then they take turns. ONE voice shows, never a back and forth (Luke 2026-12-13):
  *  the family line alone, or with no family line, Dad alone. */
 const AFTER: Record<string, [string, string, string][]> = {
-  wiper: [['MOM', 'Was that me?', 'It was you.'], ['', '', 'I’m on the hood.'], ['MOM', 'Should we stop the car?', 'Let’s not make a thing of it.'], ['KIDS', 'Dad, the wiper.', 'We’ve met.'], ['MOM', 'Honey, are you okay?', 'I’m on the hood.']],
-  web: [['KIDS', 'Dad, the spider got you.', 'And then the wiper got the rest.'], ['', '', 'I was all tied up.'], ['MOM', 'Why didn’t you move?', 'I was in a web. I had plans.'], ['KIDS', 'Dad, the wiper.', 'I saw it. I just couldn’t leave.']],
-  grip: [['KIDS', 'Dad fell off.', 'I got off.'], ['', '', 'I’m in the ditch.'], ['MOM', 'Should we stop the car?', 'Let’s not make a thing of it.'], ['MOM', 'Honey, are you okay?', 'I’m in the ditch.'], ['KIDS', 'Is Dad allowed out there?', 'Not anymore.']],
-  bug: [['KIDS', 'Dad, are you okay?', 'I’ve seen things. Mostly bugs.'], ['', '', 'I’ve seen things. Mostly bugs.'], ['MOM', 'Something big just hit the glass.', 'That was me.'], ['KIDS', 'A bug sat on Dad.', 'It’s his windshield now.']],
-  bee: [['KIDS', 'Did the bee get you?', 'Right in the flannel.'], ['', '', 'Right in the flannel.'], ['MOM', 'Are you allergic to bees?', 'We’re about to find out.']],
-  frog: [['KIDS', 'Dad. The frog.', 'It licked me.'], ['', '', 'It licked me.'], ['KIDS', 'Can we keep the frog?', 'He kept me.']],
-  hot: [['KIDS', 'Why was that one so mad?', 'He took that personally.'], ['', '', 'He took that personally.'], ['MOM', 'What did you say to him?', 'Nothing. I plunged his friend.']],
-  puff: [['MOM', 'Is this covered by insurance?', 'I’m covered in something.'], ['', '', 'I’m covered in something.'], ['KIDS', 'Something popped.', 'Mostly me.']],
-  spr: [['MOM', 'You’re soaking wet.', 'I showered already.'], ['', '', 'I showered already.'], ['MOM', 'Is it raining?', 'Just on me.']],
-  ball: [['', '', 'Good foot on that kid.'], ['KIDS', 'Can we keep the ball?', ''], ['MOM', 'Was that the Hendersons’ boy?', '']],
-  hail: [['KIDS', 'It got Dad.', 'Ice. Sure. Why not.'], ['', '', 'Ice. Sure. Why not.'], ['KIDS', 'Is Dad okay?', 'I’m dented.']],
-  quill: [['KIDS', 'Dad, you look like a cactus.', 'I feel like one.'], ['MOM', 'Hold still, I’ll get the tweezers.', 'I can’t hold still. I’m on the hood.'], ['', '', 'I’m a pincushion now.'], ['KIDS', 'Can we keep him?', 'He kept some of me.']],
-  crack: [['MOM', 'Is that the windshield?', 'It was.'], ['MOM', 'We just had that fixed.', 'Tell him.'], ['', '', 'That one’s coming out of my allowance.'], ['KIDS', 'Dad broke the car.', 'The bug broke the car. I was just on it.']],
-  boom: [['MOM', 'I can’t see anything.', 'I can see everything.'], ['KIDS', 'Dad, it exploded.', 'I was there.'], ['MOM', 'Is that on the inside or the outside?', 'Yes.'], ['', '', 'I’m wearing it now.'], ['KIDS', 'It’s all over the window.', 'It’s all over Dad.']],
-  blind: [['MOM', 'I can’t see the road.', 'Neither can I. I’m facing you.'], ['MOM', 'Is it bug season?', 'It is now.']],
-  boss: [['KIDS', 'Dad. Big one.', 'I noticed.'], ['MOM', 'Is he gone?', 'I’m gone. He’s fine.']],
-  swerve: [['MOM', 'Squirrel!', 'I saw it. Up close.'], ['', '', 'I saw it. Up close.'], ['MOM', 'Sorry! Deer.', 'Deer’s fine.']],
-  pop: [['KIDS', 'Okay, that was cool.', 'Thank you.'], ['', '', 'Group rate.'], ['MOM', 'What was that bang?', 'Teamwork.']],
-  gold: [['KIDS', 'Dad! A gold one!', 'That one’s going in the glovebox.'], ['', '', 'That one’s going in the glovebox.']],
-  coffee: [['MOM', 'Was that my coffee?', 'It was our coffee.'], ['', '', 'I’m vibrating. It’s different.'], ['KIDS', 'Dad’s shaking.', 'I’m vibrating. It’s different.']],
-  street: [['KIDS', 'Are we there yet?', 'We’re at the end of our street.']],
+  wiper: [['MOM', 'Was that me?', ''], ['', '', 'I’m on the hood.'], ['MOM', 'Should we stop the car?', ''], ['', '', 'We’ve met.'], ['MOM', 'Did the wiper get him again?', ''], ['', '', 'Let’s not make a thing of it.']],
+  web: [['', '', 'I was all tied up.'], ['KIDS', 'The spider won.', ''], ['', '', 'I had plans.'], ['MOM', 'Why didn’t you move?', ''], ['', '', 'I saw it coming. I just couldn’t leave.']],
+  grip: [['', '', 'I got off.'], ['KIDS', 'Dad fell off.', ''], ['MOM', 'He’ll catch up.', ''], ['', '', 'I’m in the ditch.'], ['KIDS', 'Is Dad allowed out there?', ''], ['', '', 'Let’s not make a thing of it.']],
+  splat: [['', '', 'That was not a bug.'], ['KIDS', 'Dad slipped in the guts.', ''], ['', '', 'Slippery. Noted.'], ['MOM', 'Wipe your feet before you come in.', '']],
+  bug: [['KIDS', 'A bug sat on Dad.', ''], ['', '', 'I’ve seen things. Mostly bugs.'], ['MOM', 'Something big just hit the glass.', ''], ['', '', 'It’s his windshield now.'], ['KIDS', 'Dad’s under that one.', '']],
+  bee: [['', '', 'Right in the flannel.'], ['MOM', 'Are you allergic to bees?', ''], ['', '', 'We’re about to find out.'], ['KIDS', 'The bee got Dad.', '']],
+  frog: [['', '', 'It licked me.'], ['KIDS', 'Can we keep the frog?', ''], ['', '', 'He kept me.'], ['MOM', 'Wash your face before Grandma’s.', '']],
+  hot: [['', '', 'He took that personally.'], ['MOM', 'What did you say to him?', ''], ['', '', 'I plunged his friend.']],
+  puff: [['', '', 'I’m covered in something.'], ['MOM', 'Is this covered by insurance?', ''], ['KIDS', 'Something popped.', ''], ['', '', 'Mostly me.']],
+  spr: [['', '', 'I showered already.'], ['MOM', 'You’re soaking wet.', ''], ['', '', 'It’s raining. Just on me.']],
+  ball: [['', '', 'Good foot on that kid.'], ['KIDS', 'Can we keep the ball?', ''], ['', '', 'Nobody tell him he scored.']],
+  hail: [['', '', 'Ice. Sure. Why not.'], ['KIDS', 'It got Dad.', ''], ['', '', 'I’m dented.'], ['MOM', 'I’ll add it to the list.', '']],
+  quill: [['KIDS', 'Dad, you look like a cactus.', ''], ['', '', 'I’m a pincushion now.'], ['MOM', 'Hold still. I’ll get the tweezers.', ''], ['', '', 'He kept some of me.']],
+  crack: [['MOM', 'Is that the windshield?', ''], ['', '', 'It was.'], ['MOM', 'We just had that fixed.', ''], ['', '', 'That one’s coming out of my allowance.'], ['KIDS', 'Dad broke the car.', '']],
+  boom: [['MOM', 'I can’t see anything.', ''], ['', '', 'I’m wearing it now.'], ['KIDS', 'It’s all over Dad.', ''], ['', '', 'I was there.']],
+  blind: [['MOM', 'I can’t see the road.', ''], ['', '', 'Neither can I. I’m facing you.'], ['MOM', 'Is it bug season?', ''], ['KIDS', 'Mom’s driving by feel.', '']],
+  boss: [['KIDS', 'Dad. Big one.', ''], ['', '', 'I noticed.'], ['', '', 'I’m gone. He’s fine.'], ['MOM', 'Was that a bird?', '']],
+  swerve: [['MOM', 'Sorry! Deer.', ''], ['', '', 'Deer’s fine.'], ['', '', 'I saw it. Up close.'], ['MOM', 'Squirrel!', '']],
+  pop: [['KIDS', 'Okay, that was cool.', ''], ['', '', 'Group rate.'], ['MOM', 'What was that bang?', ''], ['', '', 'Teamwork.']],
+  gold: [['', '', 'That one’s going in the glovebox.'], ['KIDS', 'Dad got a gold one!', ''], ['MOM', 'Is that real gold?', ''], ['', '', 'Real enough.']],
+  coffee: [['MOM', 'Was that my coffee?', ''], ['', '', 'I’m vibrating. It’s different.'], ['KIDS', 'Dad’s shaking.', ''], ['', '', 'I could rotate the tires.']],
+  zap: [['', '', 'My fillings are humming.'], ['MOM', 'Did the lights just flicker?', ''], ['KIDS', 'Dad’s hair is standing up.', ''], ['', '', 'I am the power company now.']],
+  swipe: [['MOM', 'Now do the inside.', ''], ['', '', 'I could do this for a living.'], ['KIDS', 'I can see!', ''], ['', '', 'Streak free.']],
+  street: [['', '', 'We’re at the end of our street.']],
 };
 /** the big lose titles and the line that sits under each one, for the game feel pass (Luke 2026-12-12: "WIPEOUT!" then the punchline).
  *  The card's punchline comes from AFTER[cause]; the title waits for that pass to give it its slam */
 export const FAIL_TITLE: Record<string, string> = { ball: 'HEADER!', crack: 'CRACKED!', quill: 'POKED!', boom: 'KERSPLOOSH!', wiper: 'WIPEOUT!', web: 'WEB WIPED!', grip: 'LET GO!', fall: 'LET GO!', bug: 'SQUASHED!', bee: 'STUNG!', frog: 'LICKED!', hot: 'HOTHEADED!', puff: 'KABOOM!', spr: 'HOSED!', hail: 'DENTED!', blind: 'BUGGED OUT!', boss: 'FLATTENED!', swerve: 'FLUNG!', splat: 'SLIPPED!' };
 /** short talk in the middle of a run, only at a calm moment right after something happens, one a while at most (see beat()) */
 const QUIP: Record<string, [string, string, string][]> = {
-  dodge: [['MOM', 'Did I get you?', 'No.'], ['MOM', 'Sorry. Wipers.', 'I know where the wipers are.'], ['KIDS', 'Mom almost got you.', 'Mom knows.']],
-  swerve: [['MOM', 'Squirrel!', 'Saw him.'], ['KIDS', 'Wheee.', 'Not wheee.'], ['MOM', 'Sorry! Pothole.', 'I’m aware.']],
-  bee: [['KIDS', 'The bee missed!', 'She’ll be back.'], ['MOM', 'Was that a bee?', 'Was.']],
-  pop: [['KIDS', 'Whoa.', 'Don’t tell your mother.'], ['MOM', 'What was that?', 'Group rate.'], ['KIDS', 'Do it again.', 'No.']],
-  coffee: [['MOM', 'Was that my coffee?', 'It was our coffee.'], ['MOM', 'That was decaf.', 'Not to me.']],
-  power: [['KIDS', 'Dad did a move.', 'I’ve always had the move.'], ['MOM', 'Did you hurt yourself?', 'Only on purpose.']],
-  half: [['MOM', 'How’s it going out there?', 'Windy.'], ['KIDS', 'Dad, wave!', 'I am waving.'], ['MOM', 'Do you need anything?', 'A helmet.'], ['KIDS', 'Are you having fun?', 'Yes. Don’t ask again.']],
-  gold: [['KIDS', 'Dad! A gold one!', 'Everybody stay calm.']],
-  chain: [['KIDS', 'Okay, that was cool.', 'Thank you.'], ['MOM', 'Are you showing off?', 'A little.']],
-  swell: [['KIDS', 'That one’s swelling.', 'Let it.']],
-  back: [['KIDS', 'He’s back.', 'I never left.'], ['MOM', 'Oh. You’re still out there.', 'Still out here.']],
-  hailw: [['MOM', 'Should I pull over?', 'Now you ask.']],
+  // in the run: one voice, [who, line, ''] (Dad too, as DAD), never an answer back
+  dodge: [['MOM', 'Did I get you?', ''], ['MOM', 'Sorry. Wipers.', ''], ['KIDS', 'Mom almost got Dad.', ''], ['DAD', 'I know where the wipers are.', '']],
+  swerve: [['MOM', 'Squirrel!', ''], ['KIDS', 'Wheee.', ''], ['MOM', 'Sorry! Pothole.', ''], ['DAD', 'Not wheee.', '']],
+  bee: [['KIDS', 'The bee missed!', ''], ['MOM', 'Was that a bee?', ''], ['DAD', 'She’ll be back.', '']],
+  pop: [['KIDS', 'Whoa.', ''], ['MOM', 'What was that?', ''], ['KIDS', 'Do it again.', ''], ['DAD', 'Don’t tell your mother.', '']],
+  coffee: [['MOM', 'Was that my coffee?', ''], ['MOM', 'That was decaf.', ''], ['KIDS', 'Dad’s going fast.', '']],
+  power: [['KIDS', 'Dad did a move.', ''], ['MOM', 'Did you hurt yourself?', ''], ['DAD', 'I’ve always had the move.', '']],
+  half: [['MOM', 'How’s it going out there?', ''], ['KIDS', 'Dad, wave!', ''], ['MOM', 'Do you need anything?', ''], ['KIDS', 'I have to pee.', ''], ['KIDS', 'Are you having fun?', ''], ['DAD', 'Windy.', '']],
+  gold: [['KIDS', 'Dad! A gold one!', ''], ['DAD', 'Everybody stay calm.', '']],
+  chain: [['KIDS', 'Okay, that was cool.', ''], ['MOM', 'Are you showing off?', ''], ['KIDS', 'Dad’s in the zone.', '']],
+  swell: [['KIDS', 'That one’s swelling.', ''], ['DAD', 'Let it.', '']],
+  back: [['KIDS', 'He’s back.', ''], ['MOM', 'Oh. You’re still out there.', ''], ['DAD', 'Still out here.', '']],
+  hailw: [['MOM', 'Should I pull over?', ''], ['DAD', 'Now you ask.', '']],
   tunnel: [['MOM', 'Can you see okay out there?', ''], ['KIDS', 'Hold your breath!', ''], ['MOM', 'Headlights. Where are the headlights.', '']],
   black: [['MOM', 'Is everyone still here?', ''], ['KIDS', 'Dad? Blink if you’re there.', ''], ['MOM', 'Nobody touch anything.', '']],
-  hailv: [['KIDS', 'Dad, is it over?', 'It’s never over.']],
+  hailv: [['KIDS', 'Dad, is it over?', ''], ['DAD', 'It’s never over.', '']],
   spr: [['DAD', 'That’s not on a timer. That’s personal.', '']],
 };
 const turn: Record<string, number> = {};
@@ -221,11 +232,11 @@ const TUNNEL_CRIT: number[] = [17, 18, 19, 20, 21, 22, 9, 9, 0, 33];   // the tu
 // soft: the swarms are one bug smaller, start one bug later and come a little slower (Luke 2026-12-13 8 PM PT could not pass the Gas Station)
 const LEVELS: Level[] = [
   { name: 'THE DRIVEWAY', nu: ['flick', 'tap'], to: 'YOU GOT OUT OF', need: 24, puff: 9, pop: 4, wiper: false, story: true, gold: true, crit: [40, 0, 1, 3], boss: { ci: 2, name: 'BIG GARY', hp: 3, sc: 2.15, intro: ['', '', ''], slam: ['', '', ''], bye: 'SORRY, GARY' }, sp: [1.5, 0.88], hint: 'FLICK DAD ONTO A BUG<br>POP THE PUFFER WHEN IT’S CROWDED', who: '', q: '', a: '', done: ['', '', ''] },
-  { name: 'GAS STATION', nu: ['wiper', 'hot', 'bee'], need: 28, puff: 4, pop: 5, gold: true, crit: [3, 0, 1, 5, 6, 11, 36, 36], boss: { sp: 'bee', move: 'track', tip: 'MOVE LATE', name: 'BIG BARB', hp: 4, sc: 2.0, intro: ['', '', ''], slam: ['', '', ''], bye: 'BYE, BARB' }, wiper: true, swerve: true, tox: 0.18, bee: 0.14, soft: true, sp: [1.35, 0.85], aim: 0.18, wg: [11, 7], hint: 'SPIKY ONES GET MAD. PLUNGE THEM FIRST<br>SPLATS DON’T HOLD. THE WIPER CLEANS THEM', who: 'KIDS', q: 'Are we there yet?', a: 'I’m on the windshield.', done: ['', '', ''], tool: 'SQUEEGEE', secret: 'WORLD’S BIGGEST FORK' },
+  { name: 'GAS STATION', nu: ['wiper', 'hot', 'bee'], need: 28, puff: 4, pop: 5, gold: true, crit: [3, 0, 1, 5, 6, 11, 36, 36], boss: { sp: 'bee', move: 'track', tip: 'MOVE LATE', name: 'BIG BARB', hp: 4, sc: 2.0, intro: ['', '', ''], slam: ['', '', ''], bye: 'BYE, BARB' }, wiper: true, swerve: true, tox: 0.18, bee: 0.14, soft: true, sp: [1.35, 0.85], aim: 0.18, wg: [11, 7], hint: 'SPIKY ONES GET MAD. PLUNGE THEM FIRST<br>SPLATS DON’T HOLD. THE WIPER CLEANS THEM', who: '', q: '', a: 'I’m on the windshield.', done: ['', '', ''], tool: 'SQUEEGEE', secret: 'WORLD’S BIGGEST FORK' },
   { name: 'THE HIGHWAY', nu: ['spider', 'frog', 'jack'], to: 'YOU GOT THROUGH', need: 32, puff: 4, pop: 6, gate: 3, gold: true, crit: [7, 12, 37, 37, 3, 0, 1, 6, 11, 36, 5], boss: { sp: 'frog', move: 'quake', tip: 'TAP WHEN HE LANDS', name: 'KEVIN', hp: 4, sc: 2.1, intro: ['', '', ''], slam: ['', '', ''], bye: 'LATER, KEVIN' }, wiper: true, swerve: true, tox: 0.16, bee: 0.14, spider: 0.14, frog: true, wipe2: true, soft: true, stain: 6, sp: [1.3, 0.86], aim: 0.2, wg: [8.5, 5.5], hint: 'SPIDERS WEB YOU. FROGS GRAB YOU.<br>PLUNGE THEM FIRST', who: '', q: '', a: '', done: ['', '', ''] },
-  { name: 'HAILSTORM', nu: ['hail'], to: 'YOU GOT THROUGH THE', need: 26, puff: 4, pop: 4, gate: 5, wiper: false, hail: true, crit: [33, 16, 38, 39, 33, 7, 12, 3, 0, 37, 6], swerve: true, swg: [18, 17, 6], bee: 0.14, sp: [1.2, 0.8], aim: 0.32, hint: 'PLUNGE THE BUGS<br>RED DOTS = HAIL. DON’T BE UNDER ONE', who: 'KIDS', q: 'Is that hail?', a: 'It’s fine. It’s small.', done: ['', '', ''] },
-  // THE TUNNEL (Luke 2026-12-13, change-up stop: LIGHTS OUT). TUNNEL_CRIT = the bug kinds that live in the tunnel: the bug thread adds the new tunnel bugs' CRIT indexes there
-  { name: 'THE TUNNEL', nu: ['dark'], to: 'YOU GOT THROUGH', need: 30, puff: 5, pop: 5, gate: 6, gold: true, dark: true, crit: TUNNEL_CRIT, wiper: true, swerve: true, tox: 0.14, sp: [1.25, 0.8], aim: 0.22, wg: [10, 6], hint: 'THE LAMPS LIGHT THE GLASS<br>FLICK WHEN YOU CAN SEE', who: 'KIDS', q: 'Is it night now?', a: '', done: ['', '', ''] },
+  { name: 'HAILSTORM', nu: ['hail'], to: 'YOU GOT THROUGH THE', need: 26, puff: 4, pop: 4, gate: 5, wiper: false, hail: true, crit: [33, 16, 38, 39, 33, 7, 12, 3, 0, 37, 6], swerve: true, swg: [18, 17, 6], bee: 0.14, sp: [1.2, 0.8], aim: 0.32, hint: 'PLUNGE THE BUGS<br>RED DOTS = HAIL. DON’T BE UNDER ONE', who: '', q: '', a: 'It’s fine. It’s small.', done: ['', '', ''] },
+  // THE TUNNEL (Luke 2026-12-13, change-up stop: LIGHTS OUT). 2026-12-14 polish: the breather after the Hailstorm (sawtooth): soft swarms, a little slower, fewer aimed bugs, the wiper a bit rarer (sweep timing untouched). TUNNEL_CRIT = the bug kinds that live in the tunnel: the bug thread adds the new tunnel bugs' CRIT indexes there
+  { name: 'THE TUNNEL', nu: ['dark'], to: 'YOU GOT THROUGH', need: 30, puff: 5, pop: 5, gate: 6, gold: true, dark: true, crit: TUNNEL_CRIT, wiper: true, swerve: true, tox: 0.14, soft: true, sp: [1.3, 0.86], aim: 0.16, wg: [11, 7], hint: 'THE LAMPS LIGHT THE GLASS<br>FLICK WHEN YOU CAN SEE', who: 'KIDS', q: 'Is it night now?', a: '', done: ['', '', ''] },
 ];
 /** the hailstorm: each wave is a few volleys of red dots, then the ice comes down on them */
 const HAILW = [{ n: 6, warn: 2.4, vol: 1 }, { n: 9, warn: 2.0, vol: 1 }, { n: 10, warn: 1.7, vol: 2 }, { n: 12, warn: 1.4, vol: 3 }];
@@ -320,21 +331,20 @@ const HELP: Record<string, Help> = {
   flick: { ic: 'flick', t: 'FLICK', s: 'Dad flies that way' },
   tap: { ic: 'tap', t: 'TAP', s: 'Dad hops off the glass' },
   bug: { ic: 'c0', t: 'BUGS', s: 'Land on them' },
-  grip: { ic: 'grip', t: 'FLICK AGAIN', s: 'The ring is the cup letting go' },
-  ring: { ic: 'grip', t: 'WHITE RING', s: 'The cup is letting go. Flick again' },
+  grip: { ic: 'grip', t: 'HANG ON', s: 'Dad holds on till you flick' },
   splat: { ic: 'splat', t: 'SPLAT', s: 'Slippery. Don’t land on it' },
   red: { ic: 'red', t: 'RED RING', s: 'It lands on you. Move!' },
   gold: { ic: 'g0', t: 'GOLDEN BUG', s: 'Quick, before it goes' },
   puff: { ic: 'c4', t: 'PUFFER', s: 'Plunge her: all in her ring pop' },
   hot: { ic: 'c5', t: 'HOTHEAD', s: 'Squish his pal and he charges' },
-  coffee: { ic: 'cup', t: 'COFFEE', s: 'Plunge it. Dad gets two bugs on his own' },
+  coffee: { ic: 'cup', t: 'COFFEE', s: 'Plunge it. Dad zips through three bugs' },
   power: { ic: 'power', t: 'POWER PLUNGE', s: 'Tap it. Clears the glass' },
   porc: { ic: 'c23', t: 'PORCUPINE', s: 'Plunge him before he fires' },
   jack: { ic: 'c25', t: 'JACKHAMMER', s: 'Three drills cracks the glass' },
   storm: { ic: 'c27', t: 'STORM SPIDER', s: 'Blue ring = her web. Move!' },
   spr: { ic: 'spr', t: 'SPRINKLER', s: 'Tap as it reaches you' },
   ball: { ic: 'ball', t: 'SOCCER BALL', s: 'Red ring = where it hits. Move' },
-  wiper: { ic: 'wiper', t: 'WIPER', s: 'Tap as it reaches you' },
+  wiper: { ic: 'wiper', t: 'WIPER', s: 'Tap as it reaches you. Wiped bugs count' },
   swerve: { ic: 'swerve', t: 'CURVE', s: 'Tap to hop off the glass. Don\'t get flung' },
   streak: { ic: 'streak', t: 'STREAK', s: 'Bug after bug, no bare glass' },
   blast: { ic: 'blast', t: 'COLOUR BLAST', s: '3 of one colour in a row pops them all' },
@@ -349,12 +359,15 @@ const HELP: Record<string, Help> = {
   boss: { ic: 'red', t: 'THE BIG ONE', s: 'Stay out of the red ring, then plunge' },
   jar: { ic: 'jar', t: 'BUG JAR', s: '100 bugs = a spare plunger' },
   bank: { ic: 'jar', t: 'FINISH THE STOP', s: 'or the bugs spill' },
-  star: { ic: 'star', t: 'STARS', s: 'Open the stops down the road' },
+  star: { ic: 'star', t: 'STARS', s: 'Up to three a stop' },
+  sweep: { ic: 'c0', t: 'CLEAN SWEEP', s: 'Get every bug. It opens the next stop' },
+  away: { ic: 'c0', t: 'GOT AWAY', s: 'Wait too long and they fly off' },
+  zap: { ic: 'c26', t: 'ZAPPER', s: 'Catch the sparky one, then tap ZAP' },
   spare: { ic: 'spare', t: 'SPARE PLUNGER', s: 'One more go when you fall' },
 };
 /** what got him, for the lose card: the picture, what happened, what to do next time */
 const WHY: Record<string, [string, string, string]> = {
-  grip: ['grip', 'THE CUP LET GO', 'Keep flicking, bug to bug'],
+  grip: ['grip', 'SLID OFF THE BOTTOM', 'Keep flicking up, bug to bug'],
   splat: ['splat', 'SLIPPED ON A SPLAT', 'Splats are slippery. Land on bugs'],
   bug: ['red', 'A BUG LANDED ON YOU', 'Red ring on you = move'],
   bee: ['bee', 'THE BEE GOT YOU', 'Plunge her before she darts'],
@@ -385,7 +398,8 @@ const SUPER: Ov = { ...HANG, Head: [DADBOB ? -0.45 : -0.95, 0, 0], Spine: [-0.16
 const STREAK_STAR = [8, 10, 10, 8, 8];   // the hailstorm makes you jump to bare glass now and then: 8 there   // star 2: a streak this long, once, anywhere in the run
 const FEVER_AT = 10, FEVER_T = 5;      // a streak of 10 lights the glass up for a few seconds: more bugs, double points
 const PTS = 10;                        // one bug, before the streak multiplies it
-const ptsStar = (need: number) => Math.round(need * PTS * 2.4 / 50) * 50;   // star 3: points (a run with good streaks gets there; a careful one does not)
+const STARS2 = /[?&]stars2\b/.test(location.search);   // test (2026-12-14, held for Luke): star 2 = a clean sweep (nobody got away), star 3 = a points bar about twice as high. Every win was 3 stars before
+const ptsStar = (need: number) => Math.round(need * PTS * (STARS2 ? 5.2 : 2.4) / 50) * 50;   // star 3: points (a run with good streaks gets there; a careful one does not)
 const tier = (c: number) => c >= 10 ? 4 : c >= 6 ? 3 : c >= 3 ? 2 : 1;
 const TIER_COL = ['#ffffff', '#ffffff', '#ffd23c', '#ff8a1f', '#ff4fb0'];
 const LOSE_ALL = 0.35;   // the lose card is all in by then (a tap before it shows it all at once)
@@ -434,7 +448,19 @@ const jarArt = (f: number, a = 0, open = false) => {
 };
 const jarSvg = (f: number) => jarArt(f);
 /** where each thing first turns up, so the guide knows what an old save has already met */
-const MET: Record<string, number> = { gold: 0, puff: 0, coffee: 0, spr: 0, hot: 1, wiper: 1, bee: 1, swerve: 1, sq: 1, spider: 2, frog: 2, hail: 3, dark: 4 };
+const MET: Record<string, number> = { gold: 0, puff: 0, coffee: 0, spr: 0, hot: 1, wiper: 1, bee: 1, swerve: 1, sq: 1, zap: 1, spider: 2, frog: 2, jack: 2, hail: 3, porc: 3, dark: 4, storm: 4 };
+/** ?spread (test, 2026-12-14, held for Luke): one or two new things a stop instead of 18 in the first two. Nothing is removed; Bert, the shiny hoppers,
+ *  the rainbow Gold Rush and the soccer ball wait for stops 6-10. FIRST = the first stop (0-based) each thing can show up */
+const SPREAD = /[?&]spread\b/.test(location.search);
+const MAN_LATER = /[?&]manlater\b/.test(location.search);   // test (held for Luke): the Owner's Manual opens by itself on the second stop card, not before the very first flick (the hand-flick intro teaches the first stop)
+const FIRST = SPREAD ? { coffee: 2, zap: 3, sq: 4, shiny: 99, rainbow: 99, jack: 99, ball: 99 } : { coffee: 0, zap: ZAP_LV, sq: 0, shiny: 1, rainbow: 2, jack: JACK_LV, ball: 0 };
+if (SPREAD) {
+  LEVELS[0].puff = undefined;
+  LEVELS[1].crit = (LEVELS[1].crit ?? []).filter((c) => c !== HOT); LEVELS[1].nu = ['wiper', 'bee', 'puff'];
+  LEVELS[2].nu = ['spider', 'frog', 'hot', 'coffee'];
+  LEVELS[3].nu = ['hail', 'porc', 'zap']; LEVELS[4].nu = ['dark', 'sq'];
+  Object.assign(MET, { puff: 1, coffee: 2, hot: 2, zap: 3, sq: 4, jack: 9 });
+}
 SVG.streak = `<path d="M6 34 L14 26 L20 31 L30 16 L36 21 L44 8" fill="none" stroke="${INK}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 34 L14 26 L20 31 L30 16 L36 21 L44 8" fill="none" stroke="#ff8a1f" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><text x="24" y="46" text-anchor="middle" font-family="Alfa Slab One, serif" font-size="15" fill="#ffd23c" stroke="${INK}" stroke-width="3" paint-order="stroke">x10</text>`;
 SVG.blast = `<g stroke="${INK}" stroke-width="3"><circle cx="11" cy="36" r="7" fill="#a35cf0"/><circle cx="24" cy="36" r="7" fill="#a35cf0"/><circle cx="37" cy="36" r="7" fill="#a35cf0"/></g><path d="M24 4 L27 13 L36 9 L31 17 L40 20 L30 22 L24 26 L18 22 L8 20 L17 17 L12 9 L21 13Z" fill="#ffd23c" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>`;
 SVG.points = `<circle cx="24" cy="24" r="19" fill="#ffd23c" stroke="${INK}" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-family="Alfa Slab One, serif" font-size="13" fill="${INK}">PTS</text>`;
@@ -445,7 +471,7 @@ const svg = (k: string) => `<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/20
 const FRESH = /[?&]new\b/.test(location.search);
 const SAVE = FRESH ? 'cw.road.new' : 'cw.road.v1';
 if (FRESH) try { localStorage.removeItem(SAVE); } catch { /* blocked */ }
-interface PSave { clean?: number[]; escB?: number[]; best: number; plays: number; bugs: number; spare: number; spSeen?: number; beaten: number[]; tools: string[]; secrets: string[]; stars: number[]; chains: number[]; seen: number[]; chat: number; at: number; taught: Record<string, number>; sg: number[]; belly?: Record<string, number>; bellyNew?: boolean; named?: number[]; sq?: Record<number, number>; met?: Record<number, number> }
+interface PSave { sg2?: number[]; clean?: number[]; escB?: number[]; best: number; plays: number; bugs: number; spare: number; spSeen?: number; beaten: number[]; tools: string[]; secrets: string[]; stars: number[]; chains: number[]; seen: number[]; chat: number; at: number; taught: Record<string, number>; sg: number[]; belly?: Record<string, number>; bellyNew?: boolean; named?: number[]; sq?: Record<number, number>; met?: Record<number, number> }
 function load(): PSave { let s: PSave = { best: 0, plays: 0, bugs: 0, spare: 0, beaten: [], tools: [], secrets: [], stars: [], chains: [], seen: [], chat: 0, at: 0, taught: {}, sg: [] }; try { s = { ...s, ...JSON.parse(localStorage.getItem(SAVE) || '{}') }; } catch { /* blocked */ }
   if (!s.clean) s.clean = [...s.beaten];   // saves from before the clean-sweep rule keep every stop they had opened
   s.stars.forEach((n, i) => { if (s.sg[i] === undefined && n) s.sg[i] = [0, 1, 3, 7][Math.min(3, n)]; });   // saves from before each star was remembered on its own
@@ -944,6 +970,24 @@ const CSS5 = `
 #rd .map .auto b { left:-11px; top:-20px; width:22px; height:40px; }
 #rd .map .auto.park b { left:calc(-11px + var(--ox)); top:-20px; }
 #rd .quit { background:rgba(16,14,36,.55); border:2px solid rgba(255,255,255,.75); box-sizing:border-box; box-shadow:0 3px 0 rgba(0,0,0,.3); }
+/* PAUSE (2026-12-14 polish): the top-left button pauses a run; leaving the app pauses it too, and the sound sleeps */
+#rd .quit i { display:block; width:5px; height:16px; margin:0 2.5px; border-radius:2px; background:#fff; }
+#rd .pz { position:absolute; inset:0; z-index:40; display:none; align-items:center; justify-content:center; background:rgba(12,10,30,.62); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); }
+#rd .pz.on { display:flex; }
+#rd.pzon .gobig { z-index:41; }
+#rd .say.hush { opacity:0 !important; transition:opacity .12s; }
+/* a phone on its side: the game is made upright (2026-12-14 polish); laptops and tablets are tall enough and never see this */
+#rd .rot { position:absolute; inset:0; z-index:60; display:none; align-items:center; justify-content:center; text-align:center; background:#14122a; color:#fff; }
+#rd .rot div { display:flex; flex-direction:column; align-items:center; gap:10px; }
+#rd .rot b { font:400 30px/1.05 'Alfa Slab One',serif; letter-spacing:.5px; } #rd .rot small { font:800 16px/1.2 Nunito,system-ui; opacity:.8; }
+@media (orientation:landscape) and (max-height:500px) and (pointer:coarse) { #rd .rot { display:flex; } }
+#rd .pz .pzc { margin-bottom:min(30vh,240px); }
+#rd .pzc { display:flex; flex-direction:column; gap:14px; align-items:stretch; width:min(78vw,300px); }
+#rd .pzc h3 { margin:0 0 6px; text-align:center; font:400 44px/1 'Alfa Slab One',serif; color:#fff; letter-spacing:1px; text-shadow:0 4px 0 #14122a, 0 0 14px rgba(0,0,0,.5); }
+#rd .pzc button { all:unset; cursor:pointer; text-align:center; padding:14px 0; border-radius:18px; font:900 22px/1 Nunito,system-ui; color:#fff; letter-spacing:.5px; background:linear-gradient(#5a5876,#3a3856); box-shadow:0 5px 0 #1c1a30, 0 8px 16px rgba(0,0,0,.35); }
+#rd .pzc button:active { transform:translateY(3px); box-shadow:0 2px 0 #1c1a30; }
+#rd .pzc .pzgo { padding:20px 0; font-size:30px; background:linear-gradient(#8ef05a,#3cb81e); box-shadow:0 6px 0 #1f6e0e, 0 10px 20px rgba(0,0,0,.35); text-shadow:0 2px 0 rgba(0,0,0,.25); }
+#rd .pzc .pzsnd.off { background:linear-gradient(#8a3a3a,#5a2222); }
 #rd .hud .bar { height:18px; border-radius:11px; background:linear-gradient(#0c0b1c,#262442); box-shadow:0 3px 0 rgba(0,0,0,.35), 0 6px 12px rgba(0,0,0,.25), inset 0 2px 4px rgba(0,0,0,.7); }
 #rd .hud .bar::before { content:''; position:absolute; left:10px; right:8px; top:50%; height:2px; margin-top:-1px; background:repeating-linear-gradient(90deg, rgba(255,255,255,.28) 0 7px, transparent 7px 15px); }
 #rd .hud .bar i { background:linear-gradient(#fff6ae,#ffd23c 42%,#f29c0c); border-radius:8px; box-shadow:inset 0 -2px 0 rgba(150,70,0,.3), 0 0 8px rgba(255,200,60,.5); }
@@ -1280,6 +1324,14 @@ ${BELLY_CSS}
 #rd.go-up .hint .goals > div { flex:1 1 0; min-width:0; flex-direction:column; text-align:center; font-size:11px; padding:6px 4px; }
 #rd.go-up .over.lose { top:calc(150px + env(safe-area-inset-top)); }
 #rd.go-up .map { padding-bottom:calc(214px + env(safe-area-inset-bottom)); }
+/* short phones (iPhone SE, small Androids, 2026-12-14 polish): a smaller bug button so the goal tiles don't sit on Dad and the map pins stay clear */
+@media (max-height:720px) {
+  #rd .gobig { width:clamp(112px,21vh,150px); height:clamp(112px,21vh,150px); margin-left:calc(clamp(112px,21vh,150px) / -2); bottom:calc(8px + env(safe-area-inset-bottom)); }
+  #rd.go-up .hint { bottom:calc(clamp(112px,21vh,150px) + 16px + env(safe-area-inset-bottom)); }
+  #rd.go-up .hint .goals > div { flex-direction:row; justify-content:center; padding:4px 5px; font-size:10px; gap:4px; }
+  #rd.go-up .hint .goals > div svg, #rd.go-up .hint .goals > div img, #rd.go-up .hint .goals > div i { width:22px !important; height:22px !important; flex:none; }
+  #rd.go-up .map { padding-bottom:calc(168px + env(safe-area-inset-bottom)); }
+}
 @media (max-height:740px) { #rd .over.lose { top:calc(150px + env(safe-area-inset-top)); padding-bottom:10px; } #rd .over.lose .rp { top:-118px; width:104px; margin-left:-52px; } #rd .over.lose .rp img { width:90px; height:90px; } #rd .over.lose .bigjar { display:none; } #rd .over.lose .ft { font-size:44px; } }
 /* THE LINES AS MOVIE SUBTITLES (Luke 2026-12-13 picked B over comic bubbles and a taped note): in a run, white words on a dark strip across the bottom,
    the name small and coloured above; on a card, a quote with big red quote marks and "— MOM" under it. Read at a glance, no boxes to look at */
@@ -1405,7 +1457,7 @@ export class RoadTrip {
   active = false;
 
   constructor(private host: RoadHost) {
-    this.sx = new RoadSfx(host.audio); this.mu = new RoadMusic(host.audio); this.sx.onHero = (at, k) => this.mu.duck(at, k);
+    this.sx = new RoadSfx(host.audio); this.mu = new RoadMusic(host.audio); this.sx.onHero = (at, k) => this.mu.duck(at, k); this.sx.onBig = (at, d, h) => this.mu.big(at, d, h);   // mix pass 2026-12-14
     ensureCss();
     this.scene.environment = host.env; this.scene.environmentIntensity = 0.55;
     this.bg.background = skyTex(); this.scene.fog = this.bg.fog = new THREE.Fog(0xe2ecdd, 70, 240); this.bg.environment = host.env; this.bg.environmentIntensity = 0.55;
@@ -1425,7 +1477,8 @@ export class RoadTrip {
     // the studio-look street (roadart.ts) loads beside the old one and takes over the Driveway when it is in
     const nose = loadNose(NOSEK.sub).then((n) => { const dm = this.dash.material as THREE.MeshBasicMaterial; dm.map = n.dashT; dm.needsUpdate = true; this.hood = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: n.hoodT, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false })); this.hood.renderOrder = 50; (this.soft ? this.soft.mid : this.bg).add(this.hood);
       { const g = new THREE.PlaneGeometry(DOG[2], DOG[3]); g.translate((0.5 - DOG[4]) * DOG[2], (0.5 - DOG[5]) * DOG[3], 0); this.dog = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: n.dogT, transparent: true, depthWrite: false, toneMapped: false })); this.dog.renderOrder = 9.1; this.scene.add(this.dog); } this.setWorld(Math.max(0, this.wld), true); }).catch((e) => { console.warn('nose art', e); });
-    this.ready = Promise.race([Promise.all([nose, this.loadArt(Math.max(0, Math.min(WORLDS.length - 1, LEVELS.findIndex((_, i) => !this.save.beaten.includes(i)))))]).then(() => { }), new Promise<void>((r) => setTimeout(r, 9000))]);
+    { const first = Math.max(0, LEVELS.findIndex((_, i) => !this.save.beaten.includes(i)));   // the stop the map will offer first: its world and its bugs
+      this.ready = Promise.race([Promise.all([nose, this.loadArt(Math.min(WORLDS.length - 1, first)), this.loadStop(first)]).then(() => { }), new Promise<void>((r) => setTimeout(r, 9000))]); }
     // the wiper: parked along the bottom, it sweeps right across the glass (be off the glass when it does)
     const bar = (stops: [number, string][]) => { const t = canvasTex(8, 64, (g) => { const gr = g.createLinearGradient(0, 0, 0, 64); for (const [o, c] of stops) gr.addColorStop(o, c); g.fillStyle = gr; g.fillRect(0, 0, 8, 64); }); t.colorSpace = THREE.SRGBColorSpace; return t; };
     const blade = new THREE.Mesh(new THREE.BoxGeometry(1, 0.34, 0.08), mat(0xffffff, 0.45, { map: bar([[0, '#3a3d44'], [0.1, '#1b1d22'], [0.3, '#2c2f36'], [0.36, '#6a707c'], [0.42, '#24262c'], [0.8, '#0c0d10'], [0.86, '#000000'], [1, '#17181c']]) })); blade.position.x = 0.5; this.wiper.add(blade);
@@ -1467,7 +1520,7 @@ export class RoadTrip {
     this.gauge = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.7, 40), this.gaugeMat); this.gauge.renderOrder = 7; this.scene.add(this.gauge);
 
     const el = document.createElement('div'); el.id = 'rd'; el.className = 'off';
-    el.innerHTML = `<div class="flash"></div><button class="quit" aria-label="Go home">✕</button>
+    el.innerHTML = `<div class="flash"></div><button class="quit" aria-label="Pause"><i></i><i></i></button><div class="rot"><div><svg viewBox="0 0 64 64" width="84" height="84"><rect x="20" y="6" width="24" height="44" rx="5" fill="none" stroke="#fff" stroke-width="4"/><circle cx="32" cy="43" r="2.6" fill="#fff"/><path d="M50 30 a18 18 0 0 1 -8 22" fill="none" stroke="#9cf05a" stroke-width="4" stroke-linecap="round"/><path d="M38 50 l4 3 l-1 -5" fill="#9cf05a" stroke="#9cf05a" stroke-width="3" stroke-linejoin="round"/></svg><b>TURN YOUR PHONE UPRIGHT</b><small>Dad needs the whole windshield.</small></div></div><div class="pz"><div class="pzc"><h3>PAUSED</h3><button class="pzsnd">SOUND ON</button><button class="pzmap">MAP</button></div></div>
       <div class="score">0</div><div class="hud"><div class="bar"><b class="bz"></b><i></i><s class="cr"></s><u></u></div><div class="row"><span class="lives"></span><span class="joe"><i></i><b></b></span><span class="sg"></span><span class="esc"></span><span class="jar"><span class="gl"></span><em></em></span></div></div><div class="goal"></div><div class="pts"></div><div class="pwo"><i></i><b>POWER<br>PLUNGE!</b></div><button class="mus" aria-label="Music">♪</button><div class="mvol"><b>♪ MUSIC</b><input type="range" min="0" max="100" step="1" aria-label="Music volume"></div><div class="stop"></div>
       <div class="ready"><span class="tag">PLUNGER GAME · TEST 4</span><div class="trip"></div><h2><span>ROAD TRIP</span></h2><div class="mom"><b>MOM</b> Why do you have the plunger?<br><b>DAD</b> I’m on the windshield.</div></div>
       <div class="hint"></div>
@@ -1476,7 +1529,8 @@ export class RoadTrip {
       <div class="say"></div><div class="warn"></div><div class="fx"></div><div class="map"></div><div class="car"></div><div class="chain"></div><div class="tut"><i></i></div><div class="vig"></div><div class="fevg"></div><div class="zapg"></div><div class="joeg"></div><div class="zapb"><b>ZAPPER</b><u><i></i></u></div><div class="pops"></div><div class="tips"></div><div class="toast"></div><div class="guide"></div><button class="zpb" aria-label="Zapper"><span><svg viewBox="0 0 48 48"><path d="M28 2 L9 27 L22 27 L17 46 L39 18 L26 18 Z" fill="#e8fbff" stroke="#102a4a" stroke-width="3.5" stroke-linejoin="round"/></svg></span><b>ZAP</b></button><button class="sqb" aria-label="Squeegee"><span><svg viewBox="0 0 48 48"><g transform="rotate(-32 24 24)"><rect x="20.5" y="17" width="7" height="28" rx="3.5" fill="#ffd23c" stroke="#0e2350" stroke-width="3"/><rect x="5" y="9" width="38" height="11" rx="3" fill="#eaf6ff" stroke="#0e2350" stroke-width="3"/><rect x="4" y="4" width="40" height="6.5" rx="2.5" fill="#0e2350"/></g></svg></span><b>SWIPE</b></button><button class="pw" aria-label="Power plunge"><span>${svg('power')}</span><b>POWER</b></button>${LESSON_HTML}${HOWTO_HTML}<button class="gobig" aria-label="Go">${GO_HTML}</button>`;
     el.prepend(this.darkCv); document.documentElement.appendChild(el); this.el = el; if (BOOM) this.goo = new GooCover(el, el.querySelector('.quit')); if (SKM) el.classList.add('sk', 'sk' + SKM);
     for (const k of ['flash', 'quit', 'score', 'goal', 'stop', 'ready', 'hint', 'over', 'say', 'car', 'chain', 'hud', 'map', 'warn', 'fx', 'tut', 'pops', 'tips', 'vig', 'toast', 'guide', 'pw', 'cele', 'wedge', 'pts', 'pwo', 'mus', 'mvol', 'gobig', 'lsn']) this.ui[k] = el.querySelector('.' + k) as HTMLElement;
-    this.howto = new HowTo(el, { click: () => this.snd('click', () => this.host.audio.click()), closed: () => { this.save.taught.howto = 1; store(this.save); }, pages: () => this.manual(), bug: (ci) => this.bugCard.show(ci, this.bugList), unbug: () => this.bugCard.hide() });
+    this.mu.watchTalk([this.ui.car, this.ui.say]);   // the music steps back while a line is up (mix pass 2026-12-14)
+    this.howto = new HowTo(el, { click: () => this.snd('click', () => this.host.audio.click()), closed: () => { this.save.taught.howto = 1; store(this.save); }, pages: () => this.manual(), bug: (ci) => { void this.loadKind(CRIT[ci]).then(() => this.bugCard.show(ci, this.bugList)); }, unbug: () => this.bugCard.hide() });
     this.bugCard = new BugCard(el, { bug: (ci) => this.cardBug(ci), info: (ci) => ({ key: CRIT[ci], name: WHO[ci] ?? '', epic: NAMES[CRIT[ci]]?.epic ?? '', sq: this.save.sq?.[ci] ?? 0, met: this.save.met?.[ci] !== undefined ? LEVELS[this.save.met[ci]]?.name : undefined }),
       poke: (ci) => this.cardPoke(ci), click: () => this.snd('click', () => this.host.audio.click()), glow: (on) => this.host.audio.tone('sine', on ? 300 : 700, on ? 900 : 250, 0.18, 0.25), toneMapping: this.host.renderer.toneMapping });
     this.ui.zap = el.querySelector('.zapb') as HTMLElement; this.ui.zpb = el.querySelector('.zpb') as HTMLElement;
@@ -1493,7 +1547,20 @@ export class RoadTrip {
     }
     this.ui.gobig.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.host.audio.unlock(); this.sx.init(); this.mu.init(); const b = this.ui.gobig; if (b.classList.contains('press')) return; b.classList.add('press'); setTimeout(() => { this.goPress(); setTimeout(() => b.classList.remove('press'), 260); }, GO_PRESS_MS); });   // it squishes and splats first, then go
     this.ui.pw.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.host.audio.unlock(); this.sx.init(); this.mu.init(); this.power(); });
-    this.ui.quit.addEventListener('click', (e) => { e.stopPropagation(); if (!this.active) return; if (this.onMap) this.finish(); else { store(this.save); this.showMap(); } });
+    this.ui.quit.addEventListener('click', (e) => { e.stopPropagation(); if (!this.active) return; if (this.onMap) this.finish(); else if (this.result) { store(this.save); this.showMap(); } else this.pauseOn(); });
+    { // PAUSE (2026-12-14): a menu over the frozen run; leaving the app (a call, the home button, the lock button) pauses it and puts the sound to sleep
+      const pz = el.querySelector('.pz') as HTMLElement; this.ui.pz = pz;
+      for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove']) pz.addEventListener(ev, (e) => e.stopPropagation());
+      const snd = pz.querySelector('.pzsnd') as HTMLElement, paintSnd = () => { snd.textContent = this.host.audio.muted ? 'SOUND OFF' : 'SOUND ON'; snd.classList.toggle('off', this.host.audio.muted); };
+      try { if (localStorage.getItem('cw.road.mute') === '1') this.host.audio.setMuted(true); } catch { /* storage blocked */ }
+      paintSnd();
+      pz.addEventListener('click', (e) => { e.stopPropagation(); const t = e.target as HTMLElement;
+        if (t.closest('.pzsnd')) { this.host.audio.unlock(); this.host.audio.setMuted(!this.host.audio.muted); try { localStorage.setItem('cw.road.mute', this.host.audio.muted ? '1' : '0'); } catch { /* blocked */ } paintSnd(); this.snd('click', () => this.host.audio.click()); }
+        else if (t.closest('.pzmap')) { this.pauseOff(false); store(this.save); this.showMap(); } else if (t === pz) this.pauseOff(); });
+      const side = matchMedia('(orientation:landscape) and (max-height:500px) and (pointer:coarse)'); side.addEventListener?.('change', () => { if (side.matches) this.pauseOn(true); });   // turned on its side mid-run: pause under the turn-me card
+      const away = () => { if (document.hidden) { this.pauseOn(true); this.host.audio.sleep(); this.host.audio.ctx?.suspend().catch(() => 0); } };
+      document.addEventListener('visibilitychange', away); window.addEventListener('pagehide', () => { this.pauseOn(true); this.host.audio.sleep(); this.host.audio.ctx?.suspend().catch(() => 0); });
+    }
     this.ui.map.addEventListener('click', (e) => { const t = e.target as HTMLElement, b = t.closest('.pin.go, .pin.ok') as HTMLElement | null; this.host.audio.unlock(); this.sx.init(); this.mu.init(); if (t.closest('.gbx')) { this.snd('click', () => this.host.audio.click()); this.openGlovebox(); return; } if (t.closest('.mm')) { this.musPanel(); return; } if (b) { this.snd('click', () => this.host.audio.click()); this.startLevel(+b.dataset.i!); return; } const no = t.closest('.pin.no') as HTMLElement | null; if (no) { this.whyLocked(+no.dataset.i!, no); return; } if (t.closest('.ms')) { this.snd('click', () => this.host.audio.click()); this.showGuide(); } });
     this.ui.guide.addEventListener('pointerdown', (e) => e.stopPropagation()); this.ui.guide.addEventListener('click', () => { this.snd('click', () => this.host.audio.click()); this.ui.guide.classList.remove('on'); });
     this.ui.map.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -1516,7 +1583,7 @@ export class RoadTrip {
     this.hold.add(dad.root);
     this.el.classList.remove('off'); document.documentElement.classList.add('road');
     this.save = load();
-    if (!this.wideT.length) { for (let i = 0; i < WIDE; i++) this.wideT.push(wideTex(i)); for (let i = 0; i < SMALL; i++) this.smallT.push(pic(BUGS[i])); for (const n of ['bee', 'spider', 'frog']) this.spT[n] = pic(n); this.toxV = [0, 1, 2].map((i) => pic('goo' + i)); this.toxT = this.toxV[0]; this.dripPic = pic('drip'); this.webT = webTex(); this.loadGrub(); }
+    if (!this.wideT.length) { for (let i = 0; i < WIDE; i++) this.wideT.push(wideTex(i)); for (let i = 0; i < SMALL; i++) this.smallT.push(pic(BUGS[i])); for (const n of ['bee', 'spider', 'frog']) this.spT[n] = pic(n); this.toxV = [0, 1, 2].map((i) => pic('goo' + i)); this.toxT = this.toxV[0]; this.dripPic = pic('drip'); this.webT = webTex(); }
     this.measure();
     this.lv = Math.min(LEVELS.length - 1, this.save.beaten.length ? Math.max(...this.save.beaten) + 1 : 0);
     if (STORM) { this.lv = 4; this.reset(); } else if (!this.save.plays && !this.save.beaten.length) { this.lv = 0; this.reset(); } else { this.reset(); this.showMap(); }
@@ -1536,7 +1603,7 @@ export class RoadTrip {
     this.wp.phase = 'rest'; this.wp.dir = 1; this.wp.ang = 0.07; this.wp.next = 8; this.wp.t = 0; this.wp.back = false;
     this.ui.warn?.classList.remove('on'); if (this.ui.fx) this.ui.fx.innerHTML = ''; this.barGot = 0; this.hush = 0; this.tipT = 0; this.pend = null; this.ui.vig?.classList.remove('on', 'hi'); this.ui.guide?.classList.remove('on'); this.ui.toast?.classList.remove('on');
     this.sw.phase = 'rest'; this.sw.next = LEVELS[this.lv].swg?.[0] ?? 13; this.sw.t = 0; this.stuckT = 0; this.lives = 1; this.result = ''; this.toolOut = false; this.signOut = false; this.onMap = false; this.ui.map.classList.remove('on');
-    { const v = LEVELS[this.lv]; (this.ui.ready.querySelector('.tag') as HTMLElement).textContent = `STOP ${this.lv + 1} OF 10`; { let j = 0; const h = this.ui.ready.querySelector('h2') as HTMLElement; h.style.setProperty('--fs', `${Math.min(44, Math.round(400 / Math.max(...v.name.split(' ').map((w) => w.length + 1.5))))}px`); (h.querySelector('span') as HTMLElement).innerHTML = v.name.split(' ').map((w) => `<i class="wd">${[...w].map((c) => `<em style="--j:${j++}">${c}</em>`).join('')}</i>`).join(' '); } this.tripDraw(); (this.ui.ready.querySelector('.mom') as HTMLElement).innerHTML = this.talk(v.q && !this.save.beaten.includes(this.lv) ? [v.who, v.q, v.a] : this.nextChat()); this.ui.hint.innerHTML = this.hintHTML(); }
+    { const v = LEVELS[this.lv]; (this.ui.ready.querySelector('.tag') as HTMLElement).textContent = `STOP ${this.lv + 1} OF 10`; { let j = 0; const h = this.ui.ready.querySelector('h2') as HTMLElement; h.style.setProperty('--fs', `${Math.min(44, Math.round(400 / Math.max(...v.name.split(' ').map((w) => w.length + 1.5))))}px`); (h.querySelector('span') as HTMLElement).innerHTML = v.name.split(' ').map((w) => `<i class="wd">${[...w].map((c) => `<em style="--j:${j++}">${c}</em>`).join('')}</i>`).join(' '); } this.tripDraw(); (this.ui.ready.querySelector('.mom') as HTMLElement).innerHTML = this.talk(((t) => t[1] ? [t[0], t[1], ''] as [string, string, string] : t)((v.q || v.a) && !this.save.beaten.includes(this.lv) ? [v.who, v.q, v.a] as [string, string, string] : this.nextChat())); this.ui.hint.innerHTML = this.hintHTML(); }
     this.ui.hud.classList.remove('on'); this.ui.stop.classList.remove('on'); this.ui.goal?.classList.remove('on'); this.ui.quit.style.display = '';
     this.stormReset();
     this.zapT = 0; this.zapNext = 8 + Math.random() * 6; this.zapGot = 0; this.sqHave = false; this.ui.sqb?.classList.remove('on'); this.zip = null; this.jitT = 0; this.el.classList.remove('joe'); this.el.classList.remove('zap'); this.ui.zap?.classList.remove('on', 'end'); this.ui.zpb?.classList.remove('on', 'end'); if (this.zs) { for (const m of this.zs.xr) this.layer.remove(m); for (const k of this.zs.ks) k.m.visible = true; this.zs = null; } this.goo?.clear(); for (const q of this.quills) this.layer.remove(q.m); this.quills = []; this.porcNext = 6 + Math.random() * 10; this.jackNext = 5; this.cracks = 0; this.mvN = 0;
@@ -1558,7 +1625,12 @@ export class RoadTrip {
     this.el.classList.toggle('hail', !!LEVELS[this.lv].hail);
     this.wvReset();
     if (SKM) this.skReset();
-    else if (LEVELS[this.lv].hail) { for (let i = 0; i < 2; i++) this.addBug(true); } else if (LEVELS[this.lv].story) this.addBug(true, false, undefined, { at: { x: STORY_BUG_X, y: -0.3 } }); else for (let i = 0; i < 3; i++) this.addBug(true);
+    else {
+      // the bugs already on the glass when a stop starts. If the stop's models are still coming (a stop picked straight off the
+      // map on a slow phone), they go on as soon as the models are in, so none starts as a stand-in
+      const lv = this.lv, tok = ++this.firstTok, first = () => { if (LEVELS[lv].hail) { for (let i = 0; i < 2; i++) this.addBug(true); } else if (LEVELS[lv].story) this.addBug(true, false, undefined, { at: { x: STORY_BUG_X, y: -0.3 } }); else for (let i = 0; i < 3; i++) this.addBug(true); };
+      if (this.stopIn[lv]) first(); else void this.loadStop(lv).then(() => { if (tok === this.firstTok && this.lv === lv && !this.result && !this.onMap) first(); });
+    }
     this.goalText();
     this.lesson = false; this.ui.lsn.classList.remove('on', 'nope');
     if (this.howto.open) this.howto.hide();
@@ -1578,6 +1650,7 @@ export class RoadTrip {
   private goShow(on: boolean, ic?: GoIcon, stop = this.lv) { this.ui.gobig?.classList.toggle('on', on); if (on && this.ui.gobig) { goSkin(this.ui.gobig, stop); if (ic) goIcon(this.ui.gobig, ic); } this.el?.classList.toggle('go-up', on); }
   private goPress() {
     if (!this.active) return;
+    if (this.paused) { this.pauseOff(); return; }
     this.snd('click', () => this.host.audio.click()); this.host.vibrate(20);
     if (this.onMap) { this.startLevel(this.mapAt); return; }
     if (this.phase === 'over') { this.overTap(true); return; }
@@ -1599,20 +1672,20 @@ export class RoadTrip {
     const P = 'plunge/ui/howto/';
     // 1 the flick
     const p1 = `<h4>THE FLICK</h4><div class="ps one">${pol(PHOTOS[0].art, 'flick = fly', -3, 0)}${pol(`<div class="ha-scene"><img src="${P}scene.webp" alt="">${TH.replace('class="th"', 'class="th tap"')}</div>`, 'tap = hop off', 3, 1)}</div>`
-      + note('Flick with your thumb. Dad flies that way.') + note('Longer flick = farther.') + note('Flick again before the cup lets go!');
+      + note('Flick with your thumb. Dad flies that way.') + note('Longer flick = farther.') + note('Dad hangs on till you flick again.');
     // 2 the job
     const p2 = `<h4>THE JOB</h4><div class="ps one">${pol(PHOTOS[1].art, 'squish bugs', -2, 0)}${pol(`<div class="ha-road"><i></i><b></b></div>`, 'reach the stop', 2, 1)}</div>`
-      + note('Land the plunger on a bug. Squish!') + `<div style="height:8px"></div>` + rows(['blind', 'spare', 'star']);
+      + note('Land the plunger on a bug. Squish!') + `<div style="height:8px"></div>` + rows(['sweep', 'away', 'blind', 'spare']);
     // 3 watch out
     const p3 = `<h4>WATCH OUT</h4>` + rows(['red', 'wiper', 'swerve', 'spr', 'hail', 'splat']) + note('Potholes too. Mom’s doing her best.');
     // 4 goodies
-    const p4 = `<h4>GOODIES</h4>` + rows(['gold', 'coffee', 'power', 'streak', 'jar']);
+    const p4 = `<h4>GOODIES</h4>` + rows(['gold', 'coffee', 'zap', 'sq', 'power', 'jar']);
     // 5 every bug Dad has met, and empty slots for the rest, in the order you meet them down the road
     const all: number[] = []; const add = (c?: number) => { if (c !== undefined && c >= 0 && c < CRIT.length && !all.includes(c)) all.push(c); };
     LEVELS.forEach((v) => { (v.crit ?? []).forEach(add); add(v.boss?.ci); if (v.puff) add(PUFF); });
     [HOT, PORC_CI, JACK_CI, ZAP_CI, STORM_CI].forEach(add);
     const seen = (c: number) => this.save.seen.includes(c) || (c === 2 && this.save.beaten.includes(0));
-    const got = all.filter(seen).length; this.bugList = all.filter(seen);
+    const got = all.filter(seen).length; this.bugList = all.filter(seen); for (const c of this.bugList) void this.loadKind(CRIT[c]);   // their pictures and close-ups
     const p5 = `<h4>BUGS <small>${got} of ${all.length} found</small></h4><div class="grid">${all.map((c) => { const u = this.icons['c' + c]; return `<div class="bg${seen(c) ? '' : ' no'}"${seen(c) ? ` data-bug="${c}"` : ''}><i data-ic="c${c}"${u ? ` style="background-image:url(${u})"` : ''}></i><span>${seen(c) ? WHO[c] ?? '' : '?'}</span></div>`; }).join('')}</div>`
       + note(got ? 'Tap one for a closer look.' : 'Dad knows them all by name.');
     // 6 the goo bellies
@@ -1838,6 +1911,22 @@ export class RoadTrip {
     { const dp = Math.round(this.dashH / (2 * this.gh) * h); if (dp !== this.dashPx) { this.dashPx = dp; this.el.style.setProperty('--dash', dp + 'px'); } }
   }
   private dashPx = -1;
+  private get sgs(): number[] { return STARS2 ? (this.save.sg2 ??= []) : this.save.sg; }   // ?stars2 keeps its own star marks
+  paused = false; private pzGo = false; private qIc = 'p';
+  /** pause the run (the button, or the app went to the background). On the map or an end card there is nothing to stop */
+  pauseOn(away = false) {
+    if (this.paused || !this.active || this.onMap || this.result || !this.ui.pz) return;
+    this.paused = true; this.drag = null; this.ui.pz.classList.add('on'); this.ui.mvol.classList.remove('on');
+    this.pzGo = !!this.ui.gobig?.classList.contains('on'); this.el.classList.add('pzon'); this.goShow(true, 'play');   // the stop's own bug button is the play button (Luke's rule: big buttons are a bug hugging the button)
+    if (!away) this.snd('click', () => this.host.audio.click());
+    try { this.host.audio.ctx?.suspend(); } catch { /* fine */ }
+  }
+  pauseOff(play = true) {
+    if (!this.paused) return;
+    this.paused = false; this.ui.pz.classList.remove('on'); this.drag = null; this.el.classList.remove('pzon'); if (!this.pzGo) this.goShow(false);
+    this.host.audio.unlock();
+    if (play) this.snd('click', () => this.host.audio.click());
+  }
   render() {
     const r = this.host.renderer, s = this.soft; r.autoClear = true;
     if (s && s.on) {   // the world, small and soft; then the car's hood over it, sharp
@@ -1863,7 +1952,9 @@ export class RoadTrip {
   private scr(v: THREE.Vector3) { const r = this.host.renderer.domElement.getBoundingClientRect(), p = v.clone().project(this.cam); return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height }; }
 
   update(dt: number) {
-    if (!this.active || !this.dad) return;
+    if (!this.active || !this.dad || this.paused) return;
+    { const q = this.result ? 'x' : 'p'; if (this.qIc !== q) { this.qIc = q; this.ui.quit.innerHTML = q === 'x' ? '✕' : '<i></i><i></i>'; this.ui.quit.setAttribute('aria-label', q === 'x' ? 'Map' : 'Pause'); } }   // pause in a run, back to the map from an end card
+    this.ui.say.classList.toggle('hush', !this.result && (this.wp.phase === 'warn' || this.wp.phase === 'sweep' || this.sw.phase !== 'rest'));   // Dad's words never sit on top of a wiper or curve warning
     { // MUSIC: the map's waltz on the map, the stop's own theme while you play (a stinger takes over at the end card); the lift rides on top in fever, the power plunge and a boss
       if (this.onMap) this.mu.play('map'); else if (!this.result) this.mu.play(this.tune());
       if (this.musOnMap !== this.onMap) { this.musOnMap = this.onMap; this.ui.mus.style.display = this.onMap ? 'none' : ''; this.ui.mvol.classList.remove('on'); }
@@ -1941,7 +2032,7 @@ export class RoadTrip {
     this.escStep(dt, playing);
     if (SKM) this.skStep(dt, playing);
     this.quillStep(dt); if (ZAP) this.zapStep(dt, playing); this.stormStep(dt, playing);
-    this.bodyLate(); { const card = this.phase === 'ready' && !this.lesson && !this.onMap && this.active && !this.result; this.howto.ask(card); if (card && !this.save.taught.howto && !this.howto.open && !SKM) this.howto.show(); }   // HOW TO PLAY opens by itself once on the first stop card anyone sees, old saves too (Luke didn't get it on his) if (this.lesson) this.lessonPlace();
+    this.bodyLate(); { const card = this.phase === 'ready' && !this.lesson && !this.onMap && this.active && !this.result; this.howto.ask(card); if (card && !this.save.taught.howto && !this.howto.open && !SKM && (!MAN_LATER || this.save.beaten.length > 0)) this.howto.show(); }   // HOW TO PLAY opens by itself once on the first stop card anyone sees, old saves too (Luke didn't get it on his) if (this.lesson) this.lessonPlace();
     this.bossStep(dt, playing); this.tutStep(); this.blastStep(dt); this.colStep(dt); if (playing) this.feverStep(dt); this.powerStep(dt); this.pwShow(playing && !this.result);
     if (this.auto && this.pw >= this.pwNeed() && this.bugs() >= 4) this.power();
     switch (this.phase) {
@@ -2240,15 +2331,50 @@ export class RoadTrip {
   }
   get grub() { return this.crit[0].calm ?? null; }
   private goldM = new THREE.MeshStandardMaterial({ color: 0xffc928, metalness: 1, roughness: 0.2, emissive: 0x8a5200, emissiveIntensity: 0.7 });
-  private sp3: Record<string, { calm?: THREE.Object3D; hit?: THREE.Object3D }> = {}; private shG: THREE.RingGeometry | null = null; private shD: THREE.CircleGeometry | null = null;
-  private loadGrub() {
-    const all: [string, { calm?: THREE.Object3D; hit?: THREE.Object3D }, boolean][] = []; CRIT.forEach((n, i) => { all.push([n, this.crit[i], false], [n + '-hit', this.crit[i], true]); }); for (const n of ['bee', 'spider', 'frog']) { this.sp3[n] = {}; all.push([n + '3', this.sp3[n], false], [n + '3-hit', this.sp3[n], true]); }
-    all.forEach(([file, slot, hit]) => { const bob = !hit && BOB.has(file); new GLTFLoader().load(bob ? `plunge/bob/${file}.glb` : `plunge/${file}.glb`, (g) => {
+  private sp3: Record<string, { calm?: THREE.Object3D; hit?: THREE.Object3D }> = { bee: {}, spider: {}, frog: {} }; private shG: THREE.RingGeometry | null = null; private shD: THREE.CircleGeometry | null = null;
+  /** the bugs come in by the stop (2026-12-14: every kind loading up front was 42 MB on a phone's first open): the kinds this
+   *  stop can throw at you first, the next stop's while you play, the ones you've met when the manual opens. Until a kind is in,
+   *  its flat picture stands in and turns into the live creature as soon as it lands (bodyLate) */
+  private kindP = new Map<string, Promise<void>>();
+  private loadKind(n: string): Promise<void> {
+    let p = this.kindP.get(n); if (p) return p;
+    const ci = CRIT.indexOf(n), slot = ci >= 0 ? this.crit[ci] : (this.sp3[n] ??= {}), file = ci >= 0 ? n : n + '3';
+    p = Promise.all([this.loadModel(file, slot, false), this.loadModel(file + '-hit', slot, true)]).then(() => { this.bodyLate(); });
+    this.kindP.set(n, p); return p;
+  }
+  /** every kind a stop can put on the glass: its roster, its boss, its puffer, and the specials that turn up there */
+  private rosterOf(lv: number): string[] {
+    const v = LEVELS[lv]; if (!v) return [];
+    const out = new Set<number>([0]), sp = new Set<string>();   // the grub stands in for any kind that isn't in yet
+    (v.crit ?? [0, 1, 2, 3]).forEach((c) => out.add(c));
+    if (v.boss?.ci !== undefined) out.add(v.boss.ci); if (v.boss?.sp) sp.add(v.boss.sp);
+    if (v.puff) out.add(PUFF);
+    if (ZAP && (ZAP_FORCE || lv >= ZAP_LV)) out.add(ZAP_CI);
+    if (PORC && (PORC_FORCE || lv >= PORC_LV)) out.add(PORC_CI);
+    if (MOVE || (!SKM && lv >= JACK_LV)) out.add(JACK_CI);
+    if (STORM || v.dark) out.add(STORM_CI);
+    if (lv >= 1) out.add(SHINY[(lv - 1) % 4]);
+    if (lv >= 2) out.add(RAINBOW_CI);
+    if (v.bee) sp.add('bee'); if (v.spider) sp.add('spider'); if (v.frog) sp.add('frog');
+    return [...[...out].filter((c) => c >= 0 && c < CRIT.length).map((c) => CRIT[c]), ...sp];
+  }
+  /** this stop's bugs; once they are in, the next stop's start coming in the background */
+  private stopP: Promise<void>[] = []; private stopIn: boolean[] = []; private firstTok = 0;
+  loadStop(lv: number, ahead = true): Promise<void> {
+    lv = Math.max(0, Math.min(LEVELS.length - 1, lv));
+    const p = this.stopP[lv] ??= Promise.all(this.rosterOf(lv).map((n) => this.loadKind(n))).then(() => { this.stopIn[lv] = true; });
+    if (ahead && lv + 1 < LEVELS.length) void p.then(() => this.loadStop(lv + 1, false));
+    return p;
+  }
+  private loadModel(file: string, slot: { calm?: THREE.Object3D; hit?: THREE.Object3D }, hit: boolean): Promise<void> {
+    const bob = !hit && BOB.has(file);
+    return new Promise<void>((done) => gltfLoader().load(bob ? `plunge/bob/${file}.glb` : `plunge/${file}.glb`, (g) => {
       const o = g.scene, b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), h = Math.max(b.max.y - b.min.y, (b.max.x - b.min.x) * 0.8);
       o.position.sub(c); const w = new THREE.Group(); w.add(o); w.scale.setScalar(1.75 / h * (file.startsWith('porc') ? 1.2 : file.startsWith('zap') ? 1.3 : file.startsWith('storm') ? 1.15 : 1));   // the porcupine's quills make his box big: his body would come out tiny
       o.traverse((m) => { const mm = (m as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (mm) { const shn = file.startsWith('gh'); if (bob) mm.color.setScalar(shn ? 1 : 0.78); mm.metalness = 0; mm.roughness = shn ? 0.16 : bob ? 0.5 : 0.75; mm.metalnessMap = null; mm.roughnessMap = null; } }); shrinkTextures(o, BUG_TEX); rimAll(o);
       const top = new THREE.Group(); top.add(w); if (hit) slot.hit = top; else { slot.calm = top; const fl = bob ? FACE_BOB[file] : FACE[file]; top.userData.face = fl ?? NOFACE; top.userData.bob = bob; top.userData.key = file; top.userData.boils = boilSpots(top, file); if (hasEyes(file) && fl) { addEyes(top, fl, file); top.userData.eyes = true; } const ci = CRIT.indexOf(file); this.shoot(ci >= 0 ? 'c' + ci : file.replace('3', ''), top); if (ci === 0) this.shoot('g0', top, true); this.paintIcons(); }
-    }, undefined, () => { /* no such model yet: the flat picture stands in */ }); });
+          done();
+    }, undefined, () => { done(); /* no such model yet: the flat picture stands in */ }));
   }
   /** the first bugs of a fresh load came on before their 3D models had loaded and sat there as flat pictures that never moved
    *  (Luke 2026-12-13: "a couple of static bugs that don't animate for the first couple"). As soon as the model is in, the picture
@@ -2529,7 +2655,7 @@ export class RoadTrip {
   private zapHaloT: THREE.Texture | null = null;
   /** Rod turns up once a stop: not while the zapper is on, not in a boss fight */
   private zapSpawn() {
-    if ((!ZAP_FORCE && this.lv < ZAP_LV) || !this.crit[ZAP_CI]?.calm || !this.puOk() || this.zapT > 0 || this.time < this.zapNext || this.sy.bossPh !== 'none' || this.result || this.things.some((k) => k.zb)) return;
+    if ((!ZAP_FORCE && this.lv < FIRST.zap) || !this.crit[ZAP_CI]?.calm || !this.puOk() || this.zapT > 0 || this.time < this.zapNext || this.sy.bossPh !== 'none' || this.result || this.things.some((k) => k.zb)) return;
     this.zapNext = 1e9;   // once a stop, caught or not (Luke 2026-12-13: special bugs come once a round)
     const k = this.addBug(false, false, undefined, { ci: ZAP_CI }); if (!k) { this.zapNext = this.time + 0.4; return; }
     k.zb = { n: 0.6, h: -1, d: 0.4, x0: 0, y0: 0, x1: 0, y1: 0, ck: 0, dg: 0 }; k.tm = 11;   // Luke 2026-12-13: catch him about half the time (was 9 s, 60% dodge every time). Luke 2026-12-13 8 PM PT: a little easier (was 8 s)
@@ -2590,7 +2716,7 @@ export class RoadTrip {
   private zs: { t: number; ks: Thing[]; xr: THREE.Mesh[]; bt: number; on: boolean } | null = null; private zapN = 0;
   zapFire() {
     if (this.zapT <= 0 || this.result || !this.active || this.onMap || this.pwr || this.zs) return;
-    this.zapT = 0; this.ui.zap.classList.remove('on', 'end'); this.ui.zpb.classList.remove('on', 'end');
+    this.zapT = 0; this.notes.add('zap'); this.ui.zap.classList.remove('on', 'end'); this.ui.zpb.classList.remove('on', 'end');
     const ks = this.things.filter((k) => k.kind === 'small' && this.live(k) && !this.bq.some((q) => q.k === k) && !this.pq.some((q) => q.k === k));
     const xr: THREE.Mesh[] = [];   // skeleton flash dropped (Luke 12:36 PM PT: "they're all the same, we just need gooey splats")
     this.zs = { t: 0, ks, xr, bt: 0, on: false };
@@ -2821,7 +2947,7 @@ export class RoadTrip {
     const pool: ('crawl' | 'hop' | 'flee' | 'zoom')[] = this.lv === 0 && !MOVE ? ['crawl', 'hop', 'crawl'] : this.lv < 3 ? ['crawl', 'hop', 'flee'] : ['crawl', 'hop', 'flee', 'zoom'];
     return pool[this.mvN++ % pool.length];
   }
-  private jackOn() { return MOVE || (!SKM && this.lv >= JACK_LV); }
+  private jackOn() { return MOVE || (!SKM && this.lv >= FIRST.jack); }
   private moving(k: Thing) { return this.mv() && (k.gait === 'crawl' || k.gait === 'hop' || k.gait === 'zoom' || k.gait === 'jack'); }
   /** Dad just landed: the runners near him scuttle off the other way */
   private scatter(x: number, y: number) {
@@ -3308,7 +3434,7 @@ export class RoadTrip {
   /** the jar in a card: how full it is on the way to the next spare plunger */
   private jarHTML(bugs: number, add: number, spilled = false) {
     const lo = Math.floor(bugs / 100) * 100, f = (bugs - lo) / 100, a = spilled ? 0 : Math.min(f, add / 100);
-    return `<div class="bigjar${spilled ? ' spill' : ''}"><div class="gl">${spilled ? jarArt(0, 0, true) + '<b class="pud"></b>' : jarArt(f - a, a)}</div><div class="tx"><b>${spilled ? `${add} BUGS SPILLED` : add ? `+${add} IN THE JAR` : 'THE BUG JAR'}</b><small>${spilled ? 'FINISH THE STOP TO KEEP THEM' : `${bugs - lo} OF 100 FOR A SPARE`}</small></div>${spilled ? '' : `<i class="pz">${svg('spare')}</i>`}</div>`;
+    return `<div class="bigjar${spilled ? ' spill' : ''}"><div class="gl">${spilled ? jarArt(0, 0, true) + '<b class="pud"></b>' : jarArt(f - a, a)}</div><div class="tx"><b>${spilled ? `${add} BUG${add === 1 ? '' : 'S'} SPILLED` : add ? `+${add} IN THE JAR` : 'THE BUG JAR'}</b><small>${spilled ? 'FINISH THE STOP TO KEEP THEM' : `${bugs - lo} OF 100 FOR A SPARE`}</small></div>${spilled ? '' : `<i class="pz">${svg('spare')}</i>`}</div>`;
   }
   private run = 0; private runSp = 0; private escN = 0;
   /** made it: the bugs from this run go in the jar. Every hundred buys a spare plunger */
@@ -3322,7 +3448,7 @@ export class RoadTrip {
   /** Luke 2026-12-14: a power-up never turns up on an empty glass just after a wipe (or just before one): it waits till a few bugs are on */
   private wpEndT = -99;
   private puOk() { const w = this.wp; return this.bugs() >= 3 && w.phase === 'rest' && this.time - this.wpEndT > 2.5 && (!LEVELS[this.lv].wiper || this.time < w.next - 1.5); }
-  private cupCan(v: Level) { if (SKM || !this.puOk()) return false; const cap = v.need - (v.boss?.hp ?? 0); return !this.sy.cupOut && this.got >= cap * (v.story ? 0.62 : 0.4) && this.sy.bossPh === 'none' && !this.joe && !this.zip; }
+  private cupCan(v: Level) { if (SKM || !this.puOk()) return false; const cap = v.need - (v.boss?.hp ?? 0); return this.lv >= FIRST.coffee && !this.sy.cupOut && this.got >= cap * (v.story ? 0.62 : 0.4) && this.sy.bossPh === 'none' && !this.joe && !this.zip; }
   private cupTex() {
     return this.cupT ??= canvasTex(256, 256, (g) => {
       const gr = g.createRadialGradient(128, 140, 10, 128, 140, 124); gr.addColorStop(0, 'rgba(255,236,170,.9)'); gr.addColorStop(0.5, 'rgba(255,190,70,.45)'); gr.addColorStop(1, 'rgba(255,170,40,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
@@ -3431,7 +3557,7 @@ export class RoadTrip {
    *  and every bug it passes is wiped off for good (they count) */
   sqFire() {
     if (!this.sqHave || this.result || !this.active || this.onMap || this.pwr || this.zs || this.sqSwipe >= 0) return;
-    this.sqHave = false; this.ui.sqb.classList.remove('on'); this.sqSwipe = 0; this.sqKill = 0; this.ui.stop.classList.remove('on'); this.stopT = 0;
+    this.sqHave = false; this.notes.add('swipe'); this.ui.sqb.classList.remove('on'); this.sqSwipe = 0; this.sqKill = 0; this.ui.stop.classList.remove('on'); this.stopT = 0;
     this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on');
     this.el.classList.remove('bam'); void this.el.offsetWidth; this.el.classList.add('bam');
     this.hitStop = 0.22; this.shake = 0.6; this.camPunch = 2.6; this.shout('SWIPE!', '#fff', 'sw'); this.folk.react('gasp'); this.life.kick('tier', 1.2);
@@ -3476,7 +3602,7 @@ export class RoadTrip {
     this.life.kick('win'); this.folk.react('cheer'); this.result = 'win'; if (!this.save.beaten.includes(this.lv)) this.save.beaten.push(this.lv); this.bank();
     { const c = this.save.clean ??= []; this.sy.wasClean = c.includes(this.lv); if (!this.escN && !c.includes(this.lv)) c.push(this.lv); const e = this.save.escB ??= []; e[this.lv] = Math.min(e[this.lv] ?? 99, this.escN); }
     this.joe = 0; this.slow = 1.25; this.snapAt = 0.1; this.snap = ''; this.camPunch = 2.6; this.hitStop = 0;
-    { let m = this.save.sg[this.lv] || 0; this.sy.had = m; this.starList().forEach((q, i) => { if (q[0]) m |= 1 << i; }); this.save.sg[this.lv] = m; const n = (m & 1) + (m >> 1 & 1) + (m >> 2 & 1); this.sy.stars = n; this.save.stars[this.lv] = n; this.save.chains[this.lv] = Math.max(this.save.chains[this.lv] || 0, this.sy.best); this.arrive(); }
+    { let m = this.sgs[this.lv] || 0; this.sy.had = m; this.starList().forEach((q, i) => { if (q[0]) m |= 1 << i; }); this.sgs[this.lv] = m; const n = (m & 1) + (m >> 1 & 1) + (m >> 2 & 1); this.sy.stars = n; this.save.stars[this.lv] = n; this.save.chains[this.lv] = Math.max(this.save.chains[this.lv] || 0, this.sy.best); this.arrive(); }
     store(this.save);
     for (const k of this.things) if (k.kind !== 'wide' && k.pop === undefined) k.pop = 0;
     this.host.audio.magic(); this.host.vibrate(60);
@@ -3490,22 +3616,22 @@ export class RoadTrip {
    *  1 make the stop, 2 a streak of N anywhere in the run, 3 enough points (streaks, colour blasts and FEVER multiply them) */
   private starList(): [boolean, string][] {
     const v = LEVELS[this.lv], won = this.result === 'win', sn = STREAK_STAR[this.lv] ?? 10, pt = ptsStar(v.need);
-    return [[won, ''], [this.sy.best >= sn, `(BEST x${this.sy.best})`], [this.pts >= pt, `(${this.pts.toLocaleString('en-US')})`]];
+    return [[won, ''], STARS2 ? [won && !this.escN, this.escN ? `(${this.escN} GOT AWAY)` : ''] : [this.sy.best >= sn, `(BEST x${this.sy.best})`], [this.pts >= pt, `(${this.pts.toLocaleString('en-US')})`]];
   }
   /** the same three, as a picture and a few words (the stop card on a replay, the win card) */
   private starGoals(): [string, string][] {
     const v = LEVELS[this.lv], sn = STREAK_STAR[this.lv] ?? 10;
-    return [v.boss ? [v.boss.sp ?? 'c' + (v.boss.ci ?? 2), 'BEAT ' + v.boss.name] : ['flick', 'MAKE THE STOP'], ['streak', `A x${sn} STREAK`], ['points', `${ptsStar(v.need).toLocaleString('en-US')} POINTS`]];
+    return [v.boss ? [v.boss.sp ?? 'c' + (v.boss.ci ?? 2), 'BEAT ' + v.boss.name] : ['flick', 'MAKE THE STOP'], STARS2 ? ['jar', 'GET EVERY BUG'] : ['streak', `A x${sn} STREAK`], ['points', `${ptsStar(v.need).toLocaleString('en-US')} POINTS`]];
   }
   /** a star earned in the middle of a run lights up in the corner right then */
   private starCheck() {
     const l = this.starList(); let m = 0; l.forEach((q, i) => { if (q[0]) m |= 1 << i; });
-    const nu = m & ~this.sy.lit & ~(this.save.sg[this.lv] || 0); this.sy.lit |= m;
+    const nu = m & ~this.sy.lit & ~(this.sgs[this.lv] || 0); this.sy.lit |= m;
     if (nu && this.result !== 'win') { this.snd('star', () => this.host.audio.magic(), { take: 2 }); this.pop(0, this.gh - 2.6, '★ ' + this.starGoals()[nu & 2 ? 1 : 2][1] + '!', 'g'); }
     this.sgDraw(nu);
   }
   private sgDraw(nu = 0) {
-    const e = this.ui.hud.querySelector('.sg') as HTMLElement, have = (this.save.sg[this.lv] || 0) | this.sy.lit, key = have + ':' + nu; if (e.dataset.k === key && !nu) return; e.dataset.k = key;
+    const e = this.ui.hud.querySelector('.sg') as HTMLElement, have = (this.sgs[this.lv] || 0) | this.sy.lit, key = have + ':' + nu; if (e.dataset.k === key && !nu) return; e.dataset.k = key;
     e.innerHTML = [0, 1, 2].map((i) => `<b class="${have >> i & 1 ? 'y' : ''}${nu >> i & 1 ? ' nu' : ''}">★</b>`).join('');
   }
   /** a spare saves him: it leaves the top bar and flies down to where he climbs back on, so you see what it was for */
@@ -3542,6 +3668,7 @@ export class RoadTrip {
   }
   /** the road trip as a real map: a road winding from home to Grandma's, a pin per stop, the family car where you are */
   showMap(from = -1) {
+    this.paused = false; this.ui.pz?.classList.remove('on'); this.el?.classList.remove('pzon');
     this.reset(); this.onMap = true; this.ui.ready.classList.add('hide'); this.ui.hint.classList.add('hide'); this.ui.over.classList.remove('on', 'win'); this.ui.cele.classList.remove('on');
     const s = this.save, tot = s.stars.reduce((a, b) => a + (b || 0), 0), all = /[?&]all\b/.test(location.search), starsOk = (i: number) => (s.clean ?? []).includes(i - 1), open = (i: number) => i < LEVELS.length && (i === 0 || all || s.beaten.includes(i) || (s.beaten.includes(i - 1) && starsOk(i)));   // the next stop opens on a CLEAN SWEEP of this one (Luke 2026-12-13; was a star count)   // in order, one stop after the other
     const names = [...LEVELS.map((v) => v.name), ...LATER], N = names.length, W = 360, H = 640;
@@ -3570,7 +3697,7 @@ export class RoadTrip {
       + (s.spare ? `<span class="sp">${svg('spare')}<b>×${s.spare}</b></span>` : '') + (s.tools.includes('SQUEEGEE') ? `<span class="tl">${this.ic('sq')}</span>` : '') + this.gbxHtml() + `<span class="mm${this.mu.level > 0 ? '' : ' no'}">♪</span><span class="q">?</span></div></div>`
       + `<div class="mb"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${deco}<path d="${d}" fill="none" stroke="#2a2118" stroke-opacity=".28" stroke-width="19" stroke-linecap="round" transform="translate(0,3)"/><path d="${d}" fill="none" stroke="#f6ecd2" stroke-width="16" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#4d4f5a" stroke-width="12" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#6b6e7a" stroke-width="12" stroke-linecap="round" stroke-dasharray="1 7" opacity=".35"/><path class="rd" d="${d}" fill="none" stroke="#ffd23c" stroke-width="2" stroke-dasharray="7 8"/>${LATER.length ? `<rect width="${W}" height="${veil + 22}" fill="url(#mpv)"/>` : ''}</svg>${pins}<div class="auto"><b></b></div></div>`;
     this.ui.map.innerHTML = h; this.ui.map.classList.add('on'); this.ui.quit.style.display = 'none'; this.paintIcons();
-    this.mapAt = at; this.goShow(true, s.beaten.includes(at) ? 'redo' : 'play', at);
+    this.mapAt = at; void this.loadStop(at); this.goShow(true, s.beaten.includes(at) ? 'redo' : 'play', at);
     // the car: parked at the stop you are on, or driving there from the one you just made
     const car = this.ui.map.querySelector('.auto') as HTMLElement, path = this.ui.map.querySelector('path.rd') as SVGPathElement, Lp = path.getTotalLength();
     const lenAt = (i: number) => { let best = 0, bd = 1e9; for (let l = 0; l <= Lp; l += 2) { const q = path.getPointAtLength(l), dd = (q.x - P[i][0]) ** 2 + (q.y - P[i][1]) ** 2; if (dd < bd) { bd = dd; best = l; } } return best; };
@@ -3581,11 +3708,12 @@ export class RoadTrip {
     car.style.setProperty('--ox', '0px');   // it stays on the pin it drove to (Luke 2026-12-12: the hop to the side looked bad)
     const mb = this.ui.map.querySelector('.mb') as HTMLElement; setTimeout(() => { const r = mb.getBoundingClientRect(), y = r.top + r.height * P[at][1] / H; this.ui.map.scrollTop += y - window.innerHeight * 0.55; }, 30);
   }
-  startLevel(i: number) { this.lv = Math.max(0, Math.min(LEVELS.length - 1, i)); this.reset(); }
+  startLevel(i: number) { this.paused = false; this.ui.pz?.classList.remove('on'); this.el?.classList.remove('pzon'); this.lv = Math.max(0, Math.min(LEVELS.length - 1, i)); this.reset(); }
   private spawnStep(dt: number) {
     if (this.stopT > 0) { this.stopT -= dt; if (this.stopT <= 0) this.ui.stop.classList.remove('on'); }
     if (this.pend) { const q = this.pend; if (!this.things.includes(q.k) || (q.key === 'red' && q.k.born > (q.k.fly || 0) - 0.3)) this.pend = null; else if (this.teach(q.key, q.k.x, q.k.y + (q.key === 'red' ? 0.5 : 0))) this.pend = null; }
     if (SKB || SKC) return;
+    if (!this.stopIn[this.lv] && this.time < 6) return;   // the stop's bugs are still coming down the wire: hold the first ones (6 s at most) so none come on as a stand-in
     if (LEVELS[this.lv].story) { this.storySpawn(dt); return; }
     const v = LEVELS[this.lv], cap = v.need - (v.boss?.hp ?? 0), d = Math.min(1, this.got / cap);
     if (v.boss && this.sy.bossPh === 'none' && this.got >= cap) this.bossStart();
@@ -3596,10 +3724,10 @@ export class RoadTrip {
     if (this.puffCan(v)) { this.addPuff(); return; }
     if (v.gold && this.sy.goldOut < 1 && this.got >= cap * [0.42, 0.42, 0.72][this.sy.goldOut] && !this.things.some((k) => k.gold)) { this.addGold(); return; }
     if (v.dark && this.dk.black && !this.things.some((k) => k.gold)) { this.addGold(); return; }
-    if (this.lv >= 1 && !this.sy.shOut && this.got >= cap * 0.3 && this.crit[SHINY[(this.lv - 1) % 4]]?.calm) { this.addShiny(false); return; }
-    if (this.lv >= 2 && !this.sy.rbOut && this.got >= cap * 0.58 && this.crit[RAINBOW_CI]?.calm && !this.things.some((k) => k.gold)) { this.addShiny(true); return; }   // the blackout: golden bugs light the way out
+    if (this.lv >= FIRST.shiny && !this.sy.shOut && this.got >= cap * 0.3 && this.crit[SHINY[(this.lv - 1) % 4]]?.calm) { this.addShiny(false); return; }
+    if (this.lv >= FIRST.rainbow && !this.sy.rbOut && this.got >= cap * 0.58 && this.crit[RAINBOW_CI]?.calm && !this.things.some((k) => k.gold)) { this.addShiny(true); return; }   // the blackout: golden bugs light the way out
     if (this.cupCan(v)) { this.addCup(); return; }
-    if ((v.tool || (v.tox ?? 0) > 0) && !SKM && !this.toolOut && !this.sqHave && this.got >= 7 && this.puOk()) { this.addSpecial('tool'); return; }   // the squeegee: once a stop wherever there are splats (Luke 2026-12-14)
+    if ((v.tool || (v.tox ?? 0) > 0) && this.lv >= FIRST.sq && !SKM && !this.toolOut && !this.sqHave && this.got >= 7 && this.puOk()) { this.addSpecial('tool'); return; }   // the squeegee: once a stop wherever there are splats (Luke 2026-12-14)
     if (SECRETS && v.secret && !this.signOut && !this.save.secrets.includes(v.secret) && this.got >= 13) { this.addSpecial('sign'); return; }
     let nt = 0; for (const k of this.things) if (k.kind === 'tox') nt++;
     const cnt = (sp: string) => this.things.filter((k) => k.sp === sp).length, r = Math.random();
@@ -3988,7 +4116,7 @@ export class RoadTrip {
     if (this.sprM) this.sprM.visible = false; if (this.sprJ) this.sprJ.visible = false; if (this.sprR) this.sprR.visible = false; if (this.shadowM) this.shadowM.visible = false; if (this.shadowR) this.shadowR.visible = false;
     if (this.stopSign) { this.world.remove(this.stopSign); this.stopSign = null; }
     if (this.ui.pops) this.ui.pops.innerHTML = ''; if (this.ui.tips) this.ui.tips.innerHTML = '';
-    this.setWorld(this.lv); if (LEVELS[this.lv].story) this.carV = 0;
+    this.setWorld(this.lv); void this.loadStop(this.lv); if (LEVELS[this.lv].story) this.carV = 0;
   }
   /** a number that jumps out of the spot */
   private pop(x: number, y: number, text: string, cls: string) {
@@ -4127,7 +4255,7 @@ export class RoadTrip {
   private bl = { st: 'wait' as 'wait' | 'warn' | 'fly' | 'off' | 'done', t: 0, x: 0, y: 0, side: 1, vx: 0, vy: 0, vz: 0, m: null as THREE.Mesh | null, ring: null as THREE.Mesh | null, dot: null as THREE.Mesh | null };
   private ballReset() { const b = this.bl; b.st = 'wait'; b.t = 0; for (const o of [b.m, b.ring, b.dot]) if (o) o.visible = false; }
   private ballStep(dt: number, playing: boolean) {
-    const b = this.bl, R = 1.05, WARN = 1.7, LOCK = 0.75, FLY = 0.6; if (!LEVELS[this.lv].story || b.st === 'done') return;
+    const b = this.bl, R = 1.05, WARN = 1.7, LOCK = 0.75, FLY = 0.6; if (!LEVELS[this.lv].story || this.lv < FIRST.ball || b.st === 'done') return;
     if (b.st === 'wait') {
       const sp = this.sy.spr;
       if (playing && this.phase === 'hang' && this.got >= 15 && sp.phase === 'rest' && sp.ret <= 0 && sp.next - this.time > 4 && this.sy.bossPh === 'none' && !this.pwr && !SKB && !SKC) {
@@ -4425,7 +4553,7 @@ export class RoadTrip {
     const n = o.querySelector('.n') as HTMLElement; n.textContent = win ? v.name : this.cause === 'boss' && v.boss ? `${v.boss.name} ${why[1]}` : why[1]; n.style.fontSize = win ? '30px' : '25px'; n.style.lineHeight = '1.1';
     const b = o.querySelector('.b') as HTMLElement; b.classList.remove('new');
     if (win) {
-      const m = this.save.sg[this.lv] || 0, had = this.sy.had, l = this.starList(), g = this.starGoals();
+      const m = this.sgs[this.lv] || 0, had = this.sy.had, l = this.starList(), g = this.starGoals();
       b.innerHTML = (this.snap ? `<div class="snap"><img src="${this.snap}" alt=""><small>${v.name.replace('THE ', '')}. ${['NICE.', 'WE WERE THERE.', 'NO FILTER.', 'DAD’S IN THIS ONE.'][this.lv % 4]}</small></div>` : '')
         + `<div class="stars">${[0, 1, 2].map((i) => `<b class="${m >> i & 1 ? 'y' : ''}${(m & ~had) >> i & 1 ? ' nu' : ''}">★</b>`).join('')}</div>`
         + `<div class="why">${g.map(([ic, t], i) => `<div class="${m >> i & 1 ? 'y' : ''}"><em>${m >> i & 1 ? '★' : '☆'}</em>${this.ic(ic)}<span>${t}${m >> i & 1 ? '' : ' <i>' + l[i][1] + '</i>'}</span></div>`).join('')}</div>`
@@ -4457,7 +4585,7 @@ export class RoadTrip {
     const c = this.ui.cele, cf = c.querySelector('.cf') as HTMLElement, cols = ['#ffd23c', '#e8452f', '#3f8fd9', '#7cc23a', '#ff7aa8', '#fbf8f0'];
     let h = ''; for (let i = 0; i < 46; i++) { const x = Math.random() * 100, d = Math.random() * 0.9, t = 2.2 + Math.random() * 1.6, w = 6 + Math.random() * 7, r = Math.random() * 720 - 360, sx = (Math.random() - 0.5) * 120; h += `<i style="left:${x.toFixed(1)}%;width:${w.toFixed(0)}px;height:${(w * (0.4 + Math.random() * 0.5)).toFixed(0)}px;background:${cols[i % cols.length]};animation-delay:${d.toFixed(2)}s;animation-duration:${t.toFixed(2)}s;--r:${r.toFixed(0)}deg;--sx:${sx.toFixed(0)}px;--fx:${Math.round((3 + Math.random() * 7) * 360)}deg"></i>`; }
     cf.innerHTML = h; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on');
-    const m = this.save.sg[this.lv] || 0; let k = 0; for (let i = 0; i < 3; i++) if (m >> i & 1) { const f = 660 * Math.pow(2, k * 4 / 12), kk = k; this.snd('star', () => { this.host.audio.tone('triangle', f, f * 1.5, 0.18, 0.16, 0.45 + i * 0.32); this.host.audio.tone('sine', f * 2, f * 2, 0.3, 0.06, 0.45 + i * 0.32); }, { take: kk, at: 0.45 + i * 0.32 }); k++; }
+    const m = this.sgs[this.lv] || 0; let k = 0; for (let i = 0; i < 3; i++) if (m >> i & 1) { const f = 660 * Math.pow(2, k * 4 / 12), kk = k; this.snd('star', () => { this.host.audio.tone('triangle', f, f * 1.5, 0.18, 0.16, 0.45 + i * 0.32); this.host.audio.tone('sine', f * 2, f * 2, 0.3, 0.06, 0.45 + i * 0.32); }, { take: kk, at: 0.45 + i * 0.32 }); k++; }
     this.mu.sting('win', 0.55); this.snd('win', () => { this.host.audio.tone('square', 392, 392, 0.1, 0.05, 0.1); this.host.audio.tone('square', 523, 523, 0.1, 0.05, 0.2); this.host.audio.tone('square', 784, 784, 0.25, 0.06, 0.3); });
     if (this.runSp) setTimeout(() => { if (this.result === 'win' && this.ui.over.classList.contains('on')) this.reward(svg('spare'), this.runSp > 1 ? `+${this.runSp} SPARE PLUNGERS!` : 'SPARE PLUNGER!', 'FROM THE BUG JAR'); }, 1700);
   }
@@ -5076,7 +5204,7 @@ export class RoadTrip {
     const u = this.icons[k]; return `<i class="ic pt" data-ic="${k}"${u ? ` style="background-image:url(${u})"` : ''}></i>`;
   }
   /** portraits that were not ready when a card was written get filled in once the model is in */
-  private paintIcons() { this.el.querySelectorAll<HTMLElement>('i.ic[data-ic]').forEach((e) => { const u = this.icons[e.dataset.ic!]; if (u && !e.style.backgroundImage) e.style.backgroundImage = `url(${u})`; }); }
+  private paintIcons() { document.querySelectorAll<HTMLElement>('i[data-ic]').forEach((e) => { const u = this.icons[e.dataset.ic!]; if (u && !e.style.backgroundImage) e.style.backgroundImage = `url(${u})`; }); }
   /** take a creature's portrait off its real 3D model (so the cards always show the bug you meet on the glass) */
   private shoot(key: string, o: THREE.Object3D, gold = false) {
     if (this.icons[key]) return;
@@ -5114,7 +5242,7 @@ export class RoadTrip {
   }
   /** the bottom of the stop card. First time at a stop: what is new here, as pictures. After that: the stars still to get */
   private hintHTML() {
-    if (this.save.beaten.includes(this.lv)) { const m = this.save.sg[this.lv] || 0; return `<div class="goals">${this.starGoals().map(([ic, t], i) => `<div class="${m >> i & 1 ? 'y' : ''}"><em>${m >> i & 1 ? '★' : '☆'}</em>${this.ic(ic)}<span>${t}</span></div>`).join('')}</div>`; }
+    if (this.save.beaten.includes(this.lv)) { const m = this.sgs[this.lv] || 0; return `<div class="goals">${this.starGoals().map(([ic, t], i) => `<div class="${m >> i & 1 ? 'y' : ''}"><em>${m >> i & 1 ? '★' : '☆'}</em>${this.ic(ic)}<span>${t}</span></div>`).join('')}</div>`; }
     if (BOOM) return `<div class="nu"><small>BOOM TEST</small><div class="boomh">EVERY BUG IS A TIME BOMB.<br>THE SHAKY ONES ARE ABOUT TO BLOW</div></div>`;
     return '';   // Luke 2026-12-13: no "new at this stop" tiles, they'll figure out what's new as they play (v.nu still feeds the guide)
   }
@@ -5145,7 +5273,7 @@ export class RoadTrip {
     this.toastT++; this.ui.toast.classList.remove('on');
     const s = this.save, met = (k: string) => (s.taught[k] || 0) > 0 || s.beaten.includes(MET[k]) || (k === 'sq' && s.tools.includes('SQUEEGEE'));
     const all = Object.keys(MET), seen = all.filter(met), sec = (t: string, ks: string[]) => ks.length ? `<h3>${t}</h3>${ks.map((k) => this.chip(k)).join('')}` : '';
-    this.ui.guide.innerHTML = `<div class="gc"><h2>HOW IT WORKS</h2>${sec('DAD', ['flick', 'tap', 'ring', 'splat', 'red', ...(this.save.taught.power ? ['power'] : [])])}${sec('ON THE ROAD', seen)}${all.length > seen.length ? `<p>+ ${all.length - seen.length} more to meet down the road</p>` : ''}${sec('THE TRIP', ['jar', 'bank', 'spare', 'star'])}<small>TAP TO CLOSE</small></div>`;
+    this.ui.guide.innerHTML = `<div class="gc"><h2>HOW IT WORKS</h2>${sec('DAD', ['flick', 'tap', 'grip', 'splat', 'red', ...(this.save.taught.power ? ['power'] : [])])}${sec('ON THE ROAD', seen)}${all.length > seen.length ? `<p>+ ${all.length - seen.length} more to meet down the road</p>` : ''}${sec('THE TRIP', ['sweep', 'away', 'jar', 'bank', 'spare', 'star'])}<small>TAP TO CLOSE</small></div>`;
     this.ui.guide.classList.add('on'); this.ui.guide.scrollTop = 0; this.paintIcons();
   }
 

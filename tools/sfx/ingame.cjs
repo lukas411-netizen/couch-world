@@ -32,10 +32,10 @@ const PORT = process.env.PORT || 5311, LV = +(process.env.LV || 0), SECS = +(pro
     } else await W(SECS * 1000);
     rec.stop(); await new Promise((r) => setTimeout(r, 300));
     const blob = new Blob(parts); const buf = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < buf.length; i++) s += String.fromCharCode(buf[i]);
-    return { ready: p.sx.ready, loaded: [...p.sx.takes.keys()].length, log, webm: btoa(s), phase: p.phase, result: p.result, got: p.got };
+    return { dropped: p.sx.dropped, ready: p.sx.ready, loaded: [...p.sx.takes.keys()].length, log, webm: btoa(s), phase: p.phase, result: p.result, got: p.got };
   }, { LV, SECS, FORCE: !!process.env.FORCE });
   fs.writeFileSync(`${OUT}/run.webm`, Buffer.from(st.webm, 'base64'));
-  console.log('ready', st.ready, 'loaded', st.loaded, 'phase', st.phase, st.result, 'got', st.got);
+  console.log('dropped', st.dropped, 'ready', st.ready, 'loaded', st.loaded, 'phase', st.phase, st.result, 'got', st.got);
   const c = {}; for (const [, n, r] of st.log) c[n + (r ? '' : '(FALLBACK)')] = (c[n + (r ? '' : '(FALLBACK)')] || 0) + 1; console.log(JSON.stringify(c));
   console.log(errors.slice(0, 6).join('\n') || 'no errors');
   await browser.close();
