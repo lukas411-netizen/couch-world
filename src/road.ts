@@ -2464,7 +2464,7 @@ export class RoadTrip {
     this.fx.pickup(k.x, k.y, 0x5fe8ff); this.fx.arcs(k.x, k.y, 1.2, 3); this.fx.step(0.02);
     this.ui.zpb.classList.add('on');
     this.pop(k.x, k.y + 1, 'ZAPPER!', 'g');
-    this.snd('sparkle', () => this.host.audio.magic()); this.snd('zap_crackle', undefined, { vol: 0.7 }); this.host.vibrate(40);
+    this.snd('zap_get', () => this.host.audio.magic()); this.snd('zap_crackle', undefined, { vol: 0.7 }); this.host.vibrate(40);   // the start cue: the power comes on, the button lights
     this.say(['This voids the warranty.', 'I am the power company now.', 'Nobody touch Dad.'][(this.zapGot - 1) % 3], 1.8);
   }
   private zapStep(dt: number, playing: boolean) {
@@ -2488,7 +2488,9 @@ export class RoadTrip {
     this.el.classList.remove('bam'); void this.el.offsetWidth; this.el.classList.add('bam');
     this.shake = 1.6; this.camPunch = 3.4; if (LEVELS[this.lv].dark) this.dk.flash = 3;
     this.shout('ZAP!', '#e8fbff', 'zp'); this.folk.react('gasp'); this.life.kick('tier', 1.3);
-    this.snd('zap_thunder', () => { this.host.audio.tone('sawtooth', 2400, 120, 0.4, 0.2); this.host.audio.tone('sine', 150, 26, 1.2, 1); }); this.host.vibrate(220);
+    // the press (Luke 2026-12-14: "front and center and loud"): a power surge (Luke's pick 2026-12-13): a whine, then KA-ZAP and a fat buzz through the whole shock, mid-range so a phone speaker
+    // plays it (the old thunder was mostly under 250 Hz, which an iPhone speaker can't make)
+    this.snd('zap_press', () => { this.host.audio.tone('square', 120, 110, 0.75, 0.5); this.host.audio.tone('sawtooth', 2400, 900, 0.75, 0.25); }); this.host.vibrate(220);
     this.zapBolts();
   }
   /** a bolt from the cup to every one of them, all at once (redrawn a few times a second so it flickers) */
@@ -2517,7 +2519,7 @@ export class RoadTrip {
       this.zapN++; this.blastHit(k, false, true); if (!boss && k.pop !== undefined) { this.leaveSplat(k.x, k.y, col); }   // they all go splat
     }
     this.fx.step(0.02); this.hitStop = 0.1;
-    this.snd('zap', undefined, { vol: 0.9, rate: 0.9 }); this.host.vibrate(120);
+    this.snd('zap', undefined, { rate: 0.9 }); this.snd('zap_crackle', undefined, { vol: 1 }); this.sx.play('zap_end', { at: 0.5 }); this.host.vibrate(120);   // they pop, then the power winds down: the end cue
     if (this.zapN >= 2) this.pop(0, this.ay + 1.5, `ZAP x${this.zapN}`, 'c');
     this.goalText(); this.hudDraw();
   }
