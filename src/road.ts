@@ -208,7 +208,8 @@ const STOP_SAY: [string, string, string][] = [
   ['MOM', 'Don’t tell Grandma.', 'She’s watching from the window.'],
 ];
 const SECRETS = false;   // the secret road sign: off until a detour stop exists (a pickup that leads nowhere only confuses)
-const MAXB = 8; const FLYT = 0.8;   // how long a bug takes to come out of the distance and hit the glass   // this many bugs on the glass and nobody can see the road
+const MAXB = 9;   // this many bugs on the glass and nobody can see the road (Luke 2026-12-13: 9, was 8); the warning shows the count from MAXB - 3
+const FLYT = 0.8;   // how long a bug takes to come out of the distance and hit the glass
 interface Boss { ci?: number; sp?: string; move?: 'track' | 'quake'; tip?: string; name: string; hp: number; sc: number; intro: [string, string, string]; slam: string[]; bye: string }
 interface Level { name: string; nu: string[]; to?: string; need: number; puff?: number; pop?: number; gate?: number; wiper: boolean; tox?: number; bee?: number; spider?: number; frog?: boolean; swerve?: boolean; hail?: boolean; open?: boolean; story?: boolean; crit?: number[]; gold?: boolean; dark?: boolean; boss?: Boss; sp: [number, number]; aim?: number; wg?: [number, number]; swg?: [number, number, number]; wipe2?: boolean; soft?: boolean; hint: string; who: string; q: string; a: string; done: [string, string, string]; tool?: string; secret?: string }
 /** the stops of the trip: each one is a level with a finish line, and each adds one new thing */
@@ -332,7 +333,7 @@ const HELP: Record<string, Help> = {
   sq: { ic: 'sq', t: 'SQUEEGEE', s: 'Grab it, then tap SWIPE. Wipes the glass' },
   hail: { ic: 'hail', t: 'RED DOTS', s: 'Ice lands there. Move' },
   dark: { ic: 'g0', t: 'LIGHTS OUT', s: 'Flick when a lamp lights the glass' },
-  blind: { ic: 'blind', t: 'TOO MANY BUGS', s: '8 on the glass and Mom can’t see' },
+  blind: { ic: 'blind', t: 'TOO MANY BUGS', s: `${MAXB} on the glass and Mom can’t see` },
   boss: { ic: 'red', t: 'THE BIG ONE', s: 'Stay out of the red ring, then plunge' },
   jar: { ic: 'jar', t: 'BUG JAR', s: '100 bugs = a spare plunger' },
   bank: { ic: 'jar', t: 'FINISH THE STOP', s: 'or the bugs spill' },
@@ -352,7 +353,7 @@ const WHY: Record<string, [string, string, string]> = {
   wiper: ['wiper', 'THE WIPER GOT YOU', 'Tap as it reaches you'],
   web: ['wiper', 'WEBBED, THEN WIPED', 'Blue ring = her web. Move before it lands'],
   hail: ['hail', 'THE HAIL GOT YOU', 'Stay off the red dots'],
-  blind: ['blind', 'TOO MANY BUGS', 'Mom can’t see past 8. Plunge faster'],
+  blind: ['blind', 'TOO MANY BUGS', `Mom can’t see past ${MAXB}. Plunge faster`],
   quill: ['c23', 'GUS GOT YOU', 'Plunge him before he puffs up, or get clear'],
   crack: ['c25', 'BERT CRACKED THE GLASS', 'Plunge the driller before his third go'],
   boom: ['c4', 'A BUG BLEW UP', 'Plunge the shaky ones first'],
@@ -1092,12 +1093,12 @@ const CSS6 = `
 @keyframes rdCld { from { transform:translateX(-6px) scale(var(--k,1)); } to { transform:translateX(6px) scale(var(--k,1)); } }
 #rd .map .pin { z-index:2; }
 #rd .wedge { position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .3s; }
-#rd .wedge.r { background:radial-gradient(85% 50% at 100% 100%, rgba(255,80,40,.7), rgba(255,150,60,.22) 45%, rgba(255,150,60,0) 70%); }
-#rd .wedge.l { background:radial-gradient(85% 50% at 0% 100%, rgba(255,80,40,.7), rgba(255,150,60,.22) 45%, rgba(255,150,60,0) 70%); }
+#rd .wedge.r { background:radial-gradient(125% 72% at 100% 100%, rgba(255,24,24,.92), rgba(255,40,30,.45) 40%, rgba(255,60,40,0) 72%); }
+#rd .wedge.l { background:radial-gradient(125% 72% at 0% 100%, rgba(255,24,24,.92), rgba(255,40,30,.45) 40%, rgba(255,60,40,0) 72%); }
 #rd .wedge.pre { animation:rdWpre .55s ease-in-out infinite alternate; }
 #rd .wedge.go { animation:rdWgo .14s ease-in-out infinite alternate; }
-@keyframes rdWpre { from { opacity:.05; } to { opacity:.6; } }
-@keyframes rdWgo { from { opacity:.45; } to { opacity:.9; } }
+@keyframes rdWpre { from { opacity:.15; } to { opacity:.85; } }   /* Luke 2026-12-13: bigger, redder, stronger (the clay street ate the old glow) */
+@keyframes rdWgo { from { opacity:.6; } to { opacity:1; } }
 #rd .pw.near { animation:rdPwNear .5s ease-in-out infinite; }
 @keyframes rdPwNear { 0%,100% { transform:rotate(0) scale(1); } 20% { transform:rotate(-9deg) scale(1.05); } 40% { transform:rotate(8deg) scale(1.05); } 60% { transform:rotate(-5deg); } 80% { transform:rotate(3deg); } }
 #rd .pw.rdy::after { content:''; position:absolute; inset:-6px; border-radius:50%; box-shadow:0 0 0 6px #ffd23c; animation:rdPwRing .8s ease-out 3 both; pointer-events:none; }
@@ -3223,7 +3224,7 @@ export class RoadTrip {
     if (this.joe > 0) { g.classList.remove('bad'); g.classList.add('near'); g.textContent = 'COFFEE!'; this.hudDraw(); return; }
     g.classList.toggle('bad', n >= MAXB - 3);
     const left = LEVELS[this.lv].need - this.got - (LEVELS[this.lv].boss?.hp ?? 0); g.classList.toggle('near', left <= 5 && left > 0 && n < MAXB - 3);
-    g.textContent = n >= MAXB - 3 ? 'TOO MANY BUGS!' : left <= 5 && left > 0 ? `${left} TO GO!` : '';
+    g.textContent = n >= MAXB - 3 ? `${n} / ${MAXB} BUGS!` : left <= 5 && left > 0 ? `${left} TO GO!` : '';
     this.ui.vig.classList.toggle('on', n >= MAXB - 3 && !this.result); this.ui.vig.classList.toggle('hi', n >= MAXB - 1); if (n >= MAXB - 3 && !this.result && this.phase !== 'ready') this.teach('blind', 0, this.gh - 2.9, false, true);
     this.hudDraw();
   }
