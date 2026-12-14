@@ -40,6 +40,8 @@ const GZ = 1.9;              // the glass (Dad hangs at z 0, the handle bridges 
 const VIEW_H = 14.5;           // Dad is about 1.9 tall: small on the screen
 const L = 1.75;              // cup to hips
 const GRIP = 1.2;            // how long the rubber holds
+/** Luke 2026-12-13: Dad doesn't fall off just for hanging there. The cup only lets go when a curve shakes it loose (or a bug, the wiper, a sting...). ?grip = the old 1.2 s cup */
+const HOLD = !/[?&]grip\b/.test(location.search);
 const G = 34;                // falling
 const JUMP_Z = 3.6;          // how far off the glass he goes in a jump
 const STEP = 1 / 120;
@@ -1902,7 +1904,7 @@ export class RoadTrip {
       case 'ready': this.swing(dt, 0.6); if (Math.abs(this.w) < 0.25 && Math.abs(this.th) < 0.1) this.w = 0.7; break;
       case 'hang': {
         this.swing(dt, 1); if (this.stuckT > 0) this.stuckT -= dt;
-        if (this.joe > 0) this.grip = Math.min(this.grip, this.gripMax * 0.2); else this.grip += dt * (this.easy() ? 0.35 : 1) * (SKA ? 0.4 : SKC ? 0.5 : SKB ? 0 : 1) * (this.wvRest() ? 0 : 1); const u = this.grip / this.gripMax;
+        if (this.joe > 0) this.grip = Math.min(this.grip, this.gripMax * 0.2); else if (!HOLD) this.grip += dt * (this.easy() ? 0.35 : 1) * (SKA ? 0.4 : SKC ? 0.5 : SKB ? 0 : 1) * (this.wvRest() ? 0 : 1); const u = this.grip / this.gripMax;
         if (this.webStick > 0) { this.grip = 0; this.next = null; }
         if (u > 0.5 && this.lv === 0 && this.t > 0.2 && !this.result && !this.pend && !this.things.some((k) => k.gold)) this.teach('grip', this.ax, this.ay);
         if (u > 0.45) { this.peelSq -= dt; if (this.peelSq <= 0) { this.snd('peel', () => this.host.audio.rubberSqueak(u), { rate: 0.85 + u * 0.4, vol: 0.6 + u * 0.6, pan: this.panX(this.ax) }); this.peelSq = THREE.MathUtils.lerp(0.3, 0.08, (u - 0.45) / 0.55); } }
