@@ -17,7 +17,7 @@ import { DadLife } from './dadlife';
 import { CarFolk } from './carfolk';
 import { RoadMusic, type Track } from './roadmusic';
 import { RoadSfx } from './roadsfx';
-import { goCss, GO_HTML, GO_PRESS_MS, goIcon, type GoIcon } from './gobtn';
+import { goCss, GO_HTML, GO_PRESS_MS, goIcon, goSkin, type GoIcon } from './gobtn';
 import { HOWTO_CSS, HOWTO_HTML, LESSON_HTML, HowTo, PHOTOS, TH, pol } from './howto';
 import { BELLIES } from './bellies';
 import { GooCover } from './boomgoo';
@@ -1520,7 +1520,7 @@ export class RoadTrip {
   }
   /** the big green GO (Luke 2026-12-13): on the ready card, the end card and the map. Never waits on the lines */
   private mapAt = 0;
-  private goShow(on: boolean, ic?: GoIcon) { this.ui.gobig?.classList.toggle('on', on); if (on && ic && this.ui.gobig) goIcon(this.ui.gobig, ic); this.el?.classList.toggle('go-up', on); }
+  private goShow(on: boolean, ic?: GoIcon, stop = this.lv) { this.ui.gobig?.classList.toggle('on', on); if (on && this.ui.gobig) { goSkin(this.ui.gobig, stop); if (ic) goIcon(this.ui.gobig, ic); } this.el?.classList.toggle('go-up', on); }
   private goPress() {
     if (!this.active) return;
     this.snd('click', () => this.host.audio.click()); this.host.vibrate(20);
@@ -3326,7 +3326,7 @@ export class RoadTrip {
       + (s.spare ? `<span class="sp">${svg('spare')}<b>×${s.spare}</b></span>` : '') + (s.tools.includes('SQUEEGEE') ? `<span class="tl">${this.ic('sq')}</span>` : '') + this.gbxHtml() + `<span class="mm${this.mu.level > 0 ? '' : ' no'}">♪</span><span class="q">?</span></div></div>`
       + `<div class="mb"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${deco}<path d="${d}" fill="none" stroke="#2a2118" stroke-opacity=".28" stroke-width="19" stroke-linecap="round" transform="translate(0,3)"/><path d="${d}" fill="none" stroke="#f6ecd2" stroke-width="16" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#4d4f5a" stroke-width="12" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#6b6e7a" stroke-width="12" stroke-linecap="round" stroke-dasharray="1 7" opacity=".35"/><path class="rd" d="${d}" fill="none" stroke="#ffd23c" stroke-width="2" stroke-dasharray="7 8"/>${LATER.length ? `<rect width="${W}" height="${veil + 22}" fill="url(#mpv)"/>` : ''}</svg>${pins}<div class="auto"><b></b></div></div>`;
     this.ui.map.innerHTML = h; this.ui.map.classList.add('on'); this.ui.quit.style.display = 'none'; this.paintIcons();
-    this.mapAt = at; this.goShow(true, s.beaten.includes(at) ? 'redo' : 'play');
+    this.mapAt = at; this.goShow(true, s.beaten.includes(at) ? 'redo' : 'play', at);
     // the car: parked at the stop you are on, or driving there from the one you just made
     const car = this.ui.map.querySelector('.auto') as HTMLElement, path = this.ui.map.querySelector('path.rd') as SVGPathElement, Lp = path.getTotalLength();
     const lenAt = (i: number) => { let best = 0, bd = 1e9; for (let l = 0; l <= Lp; l += 2) { const q = path.getPointAtLength(l), dd = (q.x - P[i][0]) ** 2 + (q.y - P[i][1]) ** 2; if (dd < bd) { bd = dd; best = l; } } return best; };
