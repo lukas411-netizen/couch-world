@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --host",
     "embed": "node scripts/embed-bob.mjs && node scripts/embed-cast.mjs && node scripts/embed-crop.mjs",
-    "build": "npm run embed && vite build",
+    "build": "npm run embed && vite build && node scripts/pack-glb.mjs",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
     "compress-bob": "gltf-transform meshopt art/bob_two_legs_original.glb public/bob.glb"

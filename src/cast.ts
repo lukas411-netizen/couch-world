@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { makeLimiter, makeShoulders } from './limits';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { unpackModel } from './unpack';
 import { TUNE, poseDadOn, poseDadOff, type PoseDid } from './tuning';
 import type { Pose } from './bob';
@@ -33,6 +34,7 @@ export const DAD_WOBBLE = 0.2;   // round 13 (Luke: "a bit too extreme"): was 1,
 export const FLAIL = { dur: 0.95, speed: 17, roll: 0.45 };
 const ONCE = ['crouch', 'jump', 'land', 'flip', 'cartwheel', 'wave'];
 const loader = new GLTFLoader();
+{ const d = new DRACOLoader(); d.setDecoderPath('draco/'); d.setDecoderConfig({ type: 'wasm' }); loader.setDRACOLoader(d); }   // the built windshield game ships Dad Draco-packed (scripts/pack-glb.mjs); the decoder only loads if a packed model comes in
 
 export class CastHero {
   root = new THREE.Group();
