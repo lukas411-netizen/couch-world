@@ -241,11 +241,11 @@ const LEVELS: Level[] = [
 /** the hailstorm: each wave is a few volleys of red dots, then the ice comes down on them */
 const HAILW = [{ n: 6, warn: 2.4, vol: 1 }, { n: 9, warn: 2.0, vol: 1 }, { n: 10, warn: 1.7, vol: 2 }, { n: 12, warn: 1.4, vol: 3 }];
 const HR = 0.8;
-/** ?hail2 (2026-12-14 test, held for Luke's pick): the swarms are the storm, with a light shower between them. Golden bugs are on.
+/** hail2 (Luke picked it 2026-12-14; ?hail1 = old storm): the swarms are the storm, with a light shower between them. Golden bugs are on.
  *  Bugs run to hide under Dad when the ice is coming: stay put, jump off LATE, and the hail ICES the lot for you (they count).
  *  Jump off early and they see you go. From swarm 2 a big ice rock lands, stays and slides down the glass: hop it, or flick onto it and SMASH it.
- *  Ice scrubs the goo it lands on, so the glass stays grippy. The old storm stays the default */
-const HAIL2 = /[?&]hail2\b/.test(location.search);
+ *  Ice scrubs the goo it lands on, so the glass stays grippy. Default since Luke's pick 2026-12-14 */
+const HAIL2 = !/[?&]hail1\b/.test(location.search);   // Luke 2026-12-14: the new storm is the game (?hail1 = the old one)
 const H2_LATE = 1.0, H2_ROCK = 0.95;   // leave his dot in the last H2_LATE s and they stay; rock size
 if (HAIL2) Object.assign(LEVELS[3], { need: 30, gold: true, hint: 'BUGS HIDE UNDER DAD FROM THE HAIL<br>WAIT FOR IT… JUMP OFF LATE' });
 const CRIT = ['grub', 'moth', 'fuzz', 'beetle', 'puff', 'spike', 'bean', 'tick', 'skeeter', 'firefly', 'stink', 'dot', 'fly3', 'aphid', 'honey', 'maggot', 'june', 'cricket', 'roach', 'batbug', 'angler', 'pillbug', 'molecricket', 'porc', 'thorn', 'jack', 'zap', 'storm', 'hopper', 'stalk', 'devil', 'peanut', 'herc', 'rosy', 'leaf', 'rainbow', 'hop', 'prionus', 'tenline', 'mantis', 'gobeetle', 'ghchrome', 'ghemerald', 'ghcopper', 'ghlava'];   // 28-34: the weird bugs (Luke 2026-12-13 picked 3,4,5,6,7,9,10 off sheet 66); 7-16: goo bugs (Luke 2026-12-12); 17-22: tunnel bugs
@@ -398,7 +398,7 @@ const SUPER: Ov = { ...HANG, Head: [DADBOB ? -0.45 : -0.95, 0, 0], Spine: [-0.16
 const STREAK_STAR = [8, 10, 10, 8, 8];   // the hailstorm makes you jump to bare glass now and then: 8 there   // star 2: a streak this long, once, anywhere in the run
 const FEVER_AT = 10, FEVER_T = 5;      // a streak of 10 lights the glass up for a few seconds: more bugs, double points
 const PTS = 10;                        // one bug, before the streak multiplies it
-const STARS2 = /[?&]stars2\b/.test(location.search);   // test (2026-12-14, held for Luke): star 2 = a clean sweep (nobody got away), star 3 = a points bar about twice as high. Every win was 3 stars before
+const STARS2 = !/[?&]stars1\b/.test(location.search);   // Luke 2026-12-14 picked (?stars1 = old): star 2 = a clean sweep (nobody got away), star 3 = a points bar about twice as high. Every win was 3 stars before
 const ptsStar = (need: number) => Math.round(need * PTS * (STARS2 ? 5.2 : 2.4) / 50) * 50;   // star 3: points (a run with good streaks gets there; a careful one does not)
 const tier = (c: number) => c >= 10 ? 4 : c >= 6 ? 3 : c >= 3 ? 2 : 1;
 const TIER_COL = ['#ffffff', '#ffffff', '#ffd23c', '#ff8a1f', '#ff4fb0'];
@@ -451,8 +451,8 @@ const jarSvg = (f: number) => jarArt(f);
 const MET: Record<string, number> = { gold: 0, puff: 0, coffee: 0, spr: 0, hot: 1, wiper: 1, bee: 1, swerve: 1, sq: 1, zap: 1, spider: 2, frog: 2, jack: 2, hail: 3, porc: 3, dark: 4, storm: 4 };
 /** ?spread (test, 2026-12-14, held for Luke): one or two new things a stop instead of 18 in the first two. Nothing is removed; Bert, the shiny hoppers,
  *  the rainbow Gold Rush and the soccer ball wait for stops 6-10. FIRST = the first stop (0-based) each thing can show up */
-const SPREAD = /[?&]spread\b/.test(location.search);
-const MAN_LATER = /[?&]manlater\b/.test(location.search);   // test (held for Luke): the Owner's Manual opens by itself on the second stop card, not before the very first flick (the hand-flick intro teaches the first stop)
+const SPREAD = !/[?&]nospread\b/.test(location.search);   // Luke 2026-12-14 picked it (?nospread = old order)
+const MAN_LATER = !/[?&]manfirst\b/.test(location.search);   // Luke 2026-12-14 picked (?manfirst = old): the Owner's Manual opens by itself on the second stop card, not before the very first flick (the hand-flick intro teaches the first stop)
 const FIRST = SPREAD ? { coffee: 2, zap: 3, sq: 4, shiny: 99, rainbow: 99, jack: 99, ball: 99 } : { coffee: 0, zap: ZAP_LV, sq: 0, shiny: 1, rainbow: 2, jack: JACK_LV, ball: 0 };
 if (SPREAD) {
   LEVELS[0].puff = undefined;
