@@ -1299,6 +1299,14 @@ ${BELLY_CSS}
 #rd.go-up .hint .goals > div { flex:1 1 0; min-width:0; flex-direction:column; text-align:center; font-size:11px; padding:6px 4px; }
 #rd.go-up .over.lose { top:calc(150px + env(safe-area-inset-top)); }
 #rd.go-up .map { padding-bottom:calc(214px + env(safe-area-inset-bottom)); }
+/* short phones (iPhone SE, small Androids, 2026-12-14 polish): a smaller bug button so the goal tiles don't sit on Dad and the map pins stay clear */
+@media (max-height:720px) {
+  #rd .gobig { width:clamp(112px,21vh,150px); height:clamp(112px,21vh,150px); margin-left:calc(clamp(112px,21vh,150px) / -2); bottom:calc(8px + env(safe-area-inset-bottom)); }
+  #rd.go-up .hint { bottom:calc(clamp(112px,21vh,150px) + 16px + env(safe-area-inset-bottom)); }
+  #rd.go-up .hint .goals > div { flex-direction:row; justify-content:center; padding:4px 5px; font-size:10px; gap:4px; }
+  #rd.go-up .hint .goals > div svg, #rd.go-up .hint .goals > div img, #rd.go-up .hint .goals > div i { width:22px !important; height:22px !important; flex:none; }
+  #rd.go-up .map { padding-bottom:calc(168px + env(safe-area-inset-bottom)); }
+}
 @media (max-height:740px) { #rd .over.lose { top:calc(150px + env(safe-area-inset-top)); padding-bottom:10px; } #rd .over.lose .rp { top:-118px; width:104px; margin-left:-52px; } #rd .over.lose .rp img { width:90px; height:90px; } #rd .over.lose .bigjar { display:none; } #rd .over.lose .ft { font-size:44px; } }
 /* THE LINES AS MOVIE SUBTITLES (Luke 2026-12-13 picked B over comic bubbles and a taped note): in a run, white words on a dark strip across the bottom,
    the name small and coloured above; on a card, a quote with big red quote marks and "— MOM" under it. Read at a glance, no boxes to look at */
