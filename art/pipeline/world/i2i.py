@@ -6,8 +6,9 @@ def call(url, body=None):
     return json.load(urllib.request.urlopen(r))
 name, ref, prompt = sys.argv[1], sys.argv[2], sys.argv[3]
 uri = 'data:image/png;base64,' + base64.b64encode(open(ref, 'rb').read()).decode()
-body = {'ai_model': 'nano-banana-pro', 'prompt': prompt, 'reference_image_urls': [uri]}
+body = {'ai_model': 'nano-banana-pro', 'prompt': prompt, 'reference_image_urls': [uri] + (['data:image/png;base64,' + base64.b64encode(open(os.environ['REF2'], 'rb').read()).decode()] if os.environ.get('REF2') else [])}
 if len(sys.argv) > 4: body['aspect_ratio'] = sys.argv[4]
+if os.environ.get('NOBG'): body['remove_background'] = True
 t = call('https://api.meshy.ai/openapi/v1/image-to-image', body)['result']
 while True:
     time.sleep(6); d = call('https://api.meshy.ai/openapi/v1/image-to-image/' + t)
