@@ -93,3 +93,18 @@ if (gMarb > 0.0) { vec3 mN2 = normalize(normal), mV = normalize(vViewPosition); 
   outgoingLight *= 1.0 - mbb * 0.5 * fr;   // a glass ball: darker round its edge, so it looks deep
   outgoingLight += vec3(1.0) * hs * 1.8 * mbb + mix(uMarble, vec3(1.0), 0.6) * pow(fr, 4.0) * 0.5 * mbb; }
 `;
+
+/** the marble on its own, for a ball laid over a belly (a toy bug without a found belly): col = the goo colour.
+ *  Animate with mat.userData.tick(dt) each frame */
+export function marbleMat(col: THREE.ColorRepresentation) {
+  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 });
+  const u = { uMarble: { value: new THREE.Color(col) }, uMarbleOn: { value: 1 }, uGT2: { value: Math.random() * 9 } };
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = 'varying vec3 vOP; varying float vBelly;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP = position; vBelly = 1.0;');
+    sh.fragmentShader = 'uniform float uGT2; varying vec3 vOP;\n' + MARBLE_F_DECL + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + MARBLE_COL).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + MARBLE_ROUGH).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + MARBLE_EM).replace('#include <opaque_fragment>', MARBLE_WET + '#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'marbleBall';
+  m.userData.tick = (dt: number) => { u.uGT2.value += dt; };
+  return m;
+}
