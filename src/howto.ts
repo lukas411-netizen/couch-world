@@ -89,7 +89,9 @@ export const HOWTO_CSS = `
 #rd .hto .bg { position:relative; aspect-ratio:1; border-radius:10px; background:#fff; box-shadow:0 2px 0 rgba(0,0,0,.15); display:flex; flex-direction:column; align-items:center; justify-content:flex-end; overflow:hidden; }
 #rd .hto .bg i { position:absolute; inset:4px 4px 14px; background-size:contain; background-repeat:no-repeat; background-position:center; }
 #rd .hto .bg span { position:relative; font:900 min(10px,2.6vw)/1 'Nunito',sans-serif; color:#2a241b; padding-bottom:3px; }
-#rd .hto .bg[data-bug] span { font:400 min(13px,3.3vw)/1 'Permanent Marker',cursive; color:#2f55b0; transform:rotate(-4deg); }   /* Dad's name for him, in pen */
+#rd .hto .bg[data-bug] span { font:400 min(10px,2.55vw)/.95 'Permanent Marker',cursive; letter-spacing:-.02em; color:#2f55b0; text-align:center; width:100%; padding:0 2px 3px; box-sizing:border-box; }   /* the plain bug name, in Dad's pen: up to two short lines (Luke 2026-12-14 picked plain names) */
+#rd .hto .bg[data-bug] i { bottom:20px; }
+#rd .hto .bg[data-bug] span.lg { font-size:min(8.6px,2.2vw); letter-spacing:-.03em; }   /* one long word (Jackhammer, Grasshopper) */
 #rd .hto .bg[data-bug] { cursor:pointer; transition:transform .12s; }
 #rd .hto .bg[data-bug]:active { transform:scale(.9); }
 #rd .hto .bg.no { background:#e6dcc2; }
