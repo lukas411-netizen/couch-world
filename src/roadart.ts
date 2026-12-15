@@ -23,11 +23,13 @@ type WSet = (typeof WSS)['clay'] | null;
 // one finish on every stop. ?gas=city brings back the old city blocks (kept for a future full-on city level: city() below)
 const CITY = QS.get('gas') === 'city';
 const STOP_FINISH: Record<number, Finish> = {};   // Luke 2026-12-14 4 PM: tried Main Street in toy, back to clay ("I'd like to try it clay")
-const finishOf = (w: number): Finish => (WQ === 'toy' || WQ === 'old' || WQ === 'clay' ? WSTYLE : STOP_FINISH[w] ?? WSTYLE);
+const finishOf = (w: number): Finish => (TT && w === 0) ? 'toy' : (WQ === 'toy' || WQ === 'old' || WQ === 'clay' ? WSTYLE : STOP_FINISH[w] ?? WSTYLE);
 // Luke 2026-12-14: thin the haze on the Driveway (clay) so the houses show their clay like the clouds do. ?haze=old = the old thick haze
 const THIN = QS.get('haze') !== 'old';
 // ?crisp (Luke 2026-12-15: "the backgrounds look a little low resolution"): keep the props' full paint (no melting to a few dots) and no blur behind the glass
-export const CRISP = QS.has('crisp');
+export const CRISP = QS.has('crisp') || QS.has('tt');
+// ?tt (Luke 2026-12-14 11:16 PM: "Chunky toy town looks awesome"): first test of the chunky toy-town Driveway, one new house + one new tree, the toy sky and street
+export const TT = QS.has('tt');
 // the stops whose street and sky have been repainted in the finish (public/plunge/world/street<w>-<finish>.jpg, sky<w>-<finish>.jpg, art/pipeline/world/restyle.py):
 // their grass colour, haze and light. The other stops only get the re-coloured paint
 const WS_ART: Record<string, Record<number, { grass: number; fog: number; veil: number; bgc: number; key: [number, number]; hemi: [number, number, number] }>> = {
@@ -82,12 +84,13 @@ interface Model { geo: THREE.BufferGeometry; mat: THREE.Material; d: THREE.Vecto
 const files = new Map<string, Promise<THREE.Mesh>>(), modelMats = new WeakSet<THREE.Material>();
 /** a model's one mesh, stood on the ground at the middle of its footprint, `size` tall (by 'h') or long (by 'w'). `lit` = how much it glows by itself (windows, lamps at dusk) */
 async function model(name: string, size: number, by: 'h' | 'w' = 'h', lit = 0, turn = 0): Promise<Model> {
-  let f = files.get(name);
-  if (!f) { f = gltfLoader().loadAsync(DIR + name + '.glb').then((g) => { const sc = g.scene; sc.updateMatrixWorld(true); shrinkTextures(sc, 512); let mesh: THREE.Mesh | null = null; sc.traverse((o) => { if (!mesh && (o as THREE.Mesh).isMesh) mesh = o as THREE.Mesh; }); return mesh! as THREE.Mesh; }); files.set(name, f); }
+  let f = files.get(name); const own = name.startsWith('tt_');   // the toy-town pieces keep their own clean paint, sharp
+  if (!f) { f = gltfLoader().loadAsync(DIR + name + '.glb').then((g) => { const sc = g.scene; sc.updateMatrixWorld(true); shrinkTextures(sc, own ? 1024 : 512); let mesh: THREE.Mesh | null = null; sc.traverse((o) => { if (!mesh && (o as THREE.Mesh).isMesh) mesh = o as THREE.Mesh; }); return mesh! as THREE.Mesh; }); files.set(name, f); }
   const m = await f, geo = m.geometry.clone(); geo.applyMatrix4(m.matrixWorld); if (turn) geo.rotateY(turn); geo.computeBoundingBox();
   const b = geo.boundingBox!, c = b.getCenter(new THREE.Vector3()), d = b.getSize(new THREE.Vector3()), s = size / (by === 'h' ? d.y : Math.max(d.x, d.z));
   geo.translate(-c.x, -b.min.y, -c.z); geo.scale(s, s, s);
   const mat = (m.material as THREE.MeshStandardMaterial).clone(); mat.metalness = 0; mat.roughness = 0.82;
+  if (own) { mat.roughness = 0.55; return { geo, mat, d: d.multiplyScalar(s) }; }
   modelMats.add(mat);   // its finish is put on by the stop that uses it (Lot.done), each stop can have its own
   if (lit) { mat.emissive = new THREE.Color(0xffffff); mat.emissiveMap = mat.map; mat.emissiveIntensity = lit; }
   return { geo, mat, d: d.multiplyScalar(s) };
@@ -224,26 +227,27 @@ async function driveway(lot: Lot) {
     model('houseA', 31, 'w'), model('houseB', 29, 'w'), model('houseC', 34, 'w'), model('tree', 20), model('minivan', 10, 'w', 0, CAR.minivan),
     model('mailbox', 3.4), model('bins', 3.1), model('fence', 4.4, 'w'), model('hydrant', 2.3), model('hoop', 8.5), model('bush', 2.9), model('stop', 9.5), model('hatch', 8.6, 'w', 0, CAR.hatch),
   ]);
-  const H = [houseA, houseB, houseC];
+  let H = [houseA, houseB, houseC], tree2 = tree;
+  if (TT) { const [h1, h2, h3, h6, t1] = await Promise.all([model('tt_h1', 21, 'w'), model('tt_h2', 18, 'w'), model('tt_h3', 15, 'h'), model('tt_h6', 19, 'h'), model('tt_t1', 13)]); H = [h1, h3, h2, h6, h1, h2, h6, h3]; tree2 = t1; }
   for (let k = 0; k < LOOP / TILE; k++) {
     const u0 = k * TILE;
     // the right side: driveways at 10 and 42. Houses are turned a little toward us, the way a storybook street is drawn
     [10, 42].forEach((a, j) => {
-      const h = H[(k * 2 + j) % 3];
+      const h = H[(k * 2 + j) % H.length];
       lot.put(h, u0 + a + 9, 14 + h.d.z * 0.62, -0.62);
       lot.put(bush, u0 + a + 2.4, 13.2, h01(k + j) * 6, 0.9 + h01(k * 3 + j) * 0.4); if ((k + j) % 2) lot.put(bush, u0 + a + 16, 13.4, h01(k + j + 9) * 6, 1 + h01(k * 5 + j) * 0.3);
-      lot.put(mail, u0 + a + 3.6, 7.5, R);
+      if (!TT || k === 1) lot.put(mail, u0 + a + 3.6, 7.5, R);
     });
     // the left side: driveways at 26 and 58
     [26, 58].forEach((a, j) => {
-      const h = H[(k * 2 + j + 1) % 3];
+      const h = H[(k * 2 + j + 3) % H.length];
       lot.put(h, u0 + a - 5, -20.5 - h.d.z * 0.58, 0.62);
       lot.put(bush, u0 + a + 3.4, -21.2, h01(k + j + 3) * 6, 0.9 + h01(k * 7 + j) * 0.4); if ((k + j) % 2) lot.put(bush, u0 + a - 15, -21.4, h01(k + j + 5) * 6, 1 + h01(k * 11 + j) * 0.3);
-      lot.put(mail, u0 + a - 3.6, -15.5, L);
+      if (!TT) lot.put(mail, u0 + a - 3.6, -15.5, L);
     });
     // young street trees on the grass strips, big old ones behind the houses
     const trees: [number, number, number][] = [[k % 2 ? 46 : 14, -15.8, 0.54], [33, 40, 1.5], [37, -49, 1.5]];     // one young tree a tile on the far strip (none on ours: they came by too big and too close)
-    trees.forEach(([a, x, big], j) => { const it = lot.put(tree, u0 + a, x, h01(k * 17 + j) * 6.283, big * (0.85 + h01(k * 13 + j * 7) * 0.3), big < 1 ? [9, 8, 2.2] : undefined); it.sway = h01(k * 3 + j) * 6.283; it.swayK = 0.45; });
+    trees.forEach(([a, x, big], j) => { const it = lot.put(tree2, u0 + a, x, h01(k * 17 + j) * 6.283, big * (0.85 + h01(k * 13 + j * 7) * 0.3), big < 1 ? [9, 8, 2.2] : undefined); it.sway = h01(k * 3 + j) * 6.283; it.swayK = 0.45; });
     if (k === 0) lot.put(bins, u0 + 6.2, 7.7, R + 0.2, 1, [4.4, 3, 0.9]); if (k === 3) lot.put(hydrant, u0 + 36.5, 7.4, k, 1, [2.2, 2.2, 0.5]);
     if (k === 0) park(lot, van, u0 + 44); if (k === 3) park(lot, hatch, u0 + 12);                     // two different cars on the whole street, in at the far kerb, facing us
     if (k % 3 === 2) lot.put(hoop, u0 + 13.4, 14, 0.5, 1, [3, 3, 0.9]);
