@@ -69,19 +69,17 @@ float mF(vec3 p) { return mN(p) * 0.55 + mN(p * 2.03 + 7.1) * 0.3 + mN(p * 4.1 +
 /** the marble itself: two layers of warped swirl, deep and bright goo with pale ribbons, turning slowly */
 export const MARBLE_COL = `
 if (uMarbleOn > 0.5 && vBelly > 0.01) {
-  vec3 mp = vOP * 2.6 + vec3(0.0, uGT2 * 0.05, uGT2 * 0.035);
+  vec3 mp = vOP * 1.3 + vec3(0.0, uGT2 * 0.04, uGT2 * 0.03);
   vec3 w = vec3(mF(mp + vec3(1.7, 9.2, 0.3)), mF(mp + vec3(8.3, 2.8, 5.1)), mF(mp + vec3(4.4, 6.6, 1.9)));
-  vec3 w2 = vec3(mF(mp * 1.7 + w * 3.0 + 2.1), mF(mp * 1.7 + w * 3.0 + 6.7), 0.0);
-  float sw = mF(mp + w * 2.6 + vec3(w2.xy, 0.0) * 1.4);
-  float band = 0.5 + 0.5 * sin(sw * 24.0 + mp.y * 2.0);
-  float band2 = 0.5 + 0.5 * sin(sw * 11.0 - mp.x * 1.3 + 1.7);
-  float rib = smoothstep(0.9, 0.985, band);                 // thin pale ribbons
-  float glow = smoothstep(0.55, 0.95, band2);              // wide bright goo streams
-  vec3 deep = uMarble * 0.14, mid = uMarble * 0.85, hot = mix(uMarble, vec3(1.0), 0.12) * 1.15, pale = mix(uMarble, vec3(1.0, 0.98, 0.95), 0.6);
-  vec3 mc = mix(deep, mid, smoothstep(0.1, 0.8, band2)); mc = mix(mc, hot, glow * 0.6); mc = mix(mc, pale, rib * 0.7);
+  float sw = mF(mp * 1.1 + w * 2.2);
+  float band = 0.5 + 0.5 * sin(sw * 12.0 + mp.y * 1.4);       // a few big lazy swirls, not crinkles
+  float rib = smoothstep(0.74, 0.9, band) * (1.0 - smoothstep(0.96, 1.0, band) * 0.4);   // thin pale ribbons
+  float stream = smoothstep(0.35, 0.75, band);              // the brighter goo streaming round
+  vec3 deep = uMarble * 0.18, mid = uMarble * 0.95, pale = mix(uMarble, vec3(1.0, 0.98, 0.95), 0.62) * 1.1;
+  vec3 mc = mix(deep, mid, stream * 0.85); mc = mix(mc, pale, rib * 0.9);
   float mb = smoothstep(0.0, 1.0, vBelly);
   diffuseColor.rgb = mix(diffuseColor.rgb, uMarbleOn > 1.5 ? vec3(1.0, 0.0, 0.0) : mc, mb);
-  gMarb = mb * (0.1 + 0.45 * glow + 0.4 * rib);
+  gMarb = mb * (0.08 + 0.35 * stream + 0.3 * rib);
 }
 `;
 export const MARBLE_ROUGH = 'roughnessFactor = mix(roughnessFactor, 0.12, gMarb > 0.0 ? smoothstep(0.0, 1.0, vBelly) : 0.0);\n';
@@ -93,3 +91,18 @@ if (gMarb > 0.0) { vec3 mN2 = normalize(normal), mV = normalize(vViewPosition); 
   outgoingLight *= 1.0 - mbb * 0.5 * fr;   // a glass ball: darker round its edge, so it looks deep
   outgoingLight += vec3(1.0) * hs * 1.8 * mbb + mix(uMarble, vec3(1.0), 0.6) * pow(fr, 4.0) * 0.5 * mbb; }
 `;
+
+/** the marble on its own, for a ball laid over a belly (a toy bug without a found belly): col = the goo colour.
+ *  Animate with mat.userData.tick(dt) each frame */
+export function marbleMat(col: THREE.ColorRepresentation) {
+  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 });
+  const u = { uMarble: { value: new THREE.Color(col) }, uMarbleOn: { value: 1 }, uGT2: { value: Math.random() * 9 } };
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = 'varying vec3 vOP; varying float vBelly;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP = position; vBelly = 1.0;');
+    sh.fragmentShader = 'uniform float uGT2; varying vec3 vOP;\n' + MARBLE_F_DECL + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + MARBLE_COL).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + MARBLE_ROUGH).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + MARBLE_EM).replace('#include <opaque_fragment>', MARBLE_WET + '#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'marbleBall';
+  m.userData.tick = (dt: number) => { u.uGT2.value += dt; };
+  return m;
+}
