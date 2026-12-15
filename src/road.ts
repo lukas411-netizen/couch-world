@@ -687,7 +687,7 @@ html.road #lvSheet { display:none; }
 #rd .hint.hide { opacity:0; animation:none; }
 @keyframes rdPulse { to { opacity:.45; } }
 #rd .over { position:absolute; left:50%; top:20%; width:min(82vw,330px); transform:translate(-50%,0) rotate(-2deg) scale(0); background:#fbf8f0; border-radius:12px; padding:14px 16px 14px; text-align:center; box-shadow:0 10px 0 rgba(0,0,0,.25), 0 14px 40px rgba(0,0,0,.4); transition:transform .3s cubic-bezier(.2,1.4,.4,1); pointer-events:none; }
-#rd .over.on { transform:translate(-50%,0) rotate(-2deg) scale(1); }
+#rd .over.on { transform:translate(-50%,0) rotate(-2deg) scale(var(--fit,1)); transform-origin:50% 0; }
 #rd .over .k { font:400 12px/1 var(--type); color:#c8352f; letter-spacing:.22em; }
 #rd .over .n { font:400 72px/1 var(--slab); color:#231a1a; margin:6px 0 0; }
 #rd .over .b { font:400 15px/1 var(--type); color:#7a6a5a; letter-spacing:.12em; margin-top:4px; }
@@ -3625,7 +3625,8 @@ export class RoadTrip {
     if (this.result === 'win') return;
     this.life.kick('win'); this.folk.react('cheer'); this.result = 'win'; if (!this.save.beaten.includes(this.lv)) this.save.beaten.push(this.lv); this.bank(); this.daily();
     { const c = this.save.clean ??= []; this.sy.wasClean = c.includes(this.lv); if (!this.escN && !c.includes(this.lv)) c.push(this.lv); const e = this.save.escB ??= []; e[this.lv] = Math.min(e[this.lv] ?? 99, this.escN); }
-    this.joe = 0; this.slow = 1.25; this.snapAt = 0.1; this.snap = ''; this.camPunch = 2.6; this.hitStop = 0;
+    this.joe = 0; this.slow = 1.25; this.snap = '';   // no holiday snap on the win card any more (Luke 2026-12-15: it pushed the card under GO)
+    this.camPunch = 2.6; this.hitStop = 0;
     { let m = this.sgs[this.lv] || 0; this.sy.had = m; this.starList().forEach((q, i) => { if (q[0]) m |= 1 << i; }); this.sgs[this.lv] = m; const n = (m & 1) + (m >> 1 & 1) + (m >> 2 & 1); this.sy.stars = n; this.save.stars[this.lv] = n; this.save.chains[this.lv] = Math.max(this.save.chains[this.lv] || 0, this.sy.best); this.arrive(); }
     store(this.save);
     for (const k of this.things) if (k.kind !== 'wide' && k.pop === undefined) k.pop = 0;
@@ -4583,8 +4584,7 @@ export class RoadTrip {
     const b = o.querySelector('.b') as HTMLElement; b.classList.remove('new');
     if (win) {
       const m = this.sgs[this.lv] || 0, had = this.sy.had, l = this.starList(), g = this.starGoals();
-      b.innerHTML = (this.snap ? `<div class="snap"><img src="${this.snap}" alt=""><small>${v.name.replace('THE ', '')}. ${['NICE.', 'WE WERE THERE.', 'NO FILTER.', 'DAD’S IN THIS ONE.'][this.lv % 4]}</small></div>` : '')
-        + `<div class="stars">${[0, 1, 2].map((i) => `<b class="${m >> i & 1 ? 'y' : ''}${(m & ~had) >> i & 1 ? ' nu' : ''}">★</b>`).join('')}</div>`
+      b.innerHTML = `<div class="stars">${[0, 1, 2].map((i) => `<b class="${m >> i & 1 ? 'y' : ''}${(m & ~had) >> i & 1 ? ' nu' : ''}">★</b>`).join('')}</div>`
         + `<div class="why">${g.map(([ic, t], i) => `<div class="${m >> i & 1 ? 'y' : ''}"><em>${m >> i & 1 ? '★' : '☆'}</em>${this.ic(ic)}<span>${t}${m >> i & 1 ? '' : ' <i>' + l[i][1] + '</i>'}</span></div>`).join('')}</div>`
         + this.sweepHTML() + this.dailyHTML()
         + this.bellyRow() + this.jarHTML(this.save.bugs, this.run + this.sy.dly);
@@ -4605,7 +4605,7 @@ export class RoadTrip {
       setTimeout(() => { if (this.result === 'lose' && this.phase === 'over') { this.shake = 0.5; this.snd('slam', () => this.host.audio.thonk()); this.host.vibrate(60); } }, 120);   // the title lands
     }
     this.goShow(true, win ? 'next' : 'redo');
-    o.classList.toggle('pic', win && !!this.snap); o.classList.toggle('win', win); o.classList.add('on'); if (win) this.celebrate(); this.ui.goal.classList.remove('on'); this.ui.stop.classList.remove('on'); this.ui.chain.classList.remove('on'); this.ui.pts.classList.remove('on'); this.ui.hud.classList.remove('on'); this.ui.warn.classList.remove('on');
+    o.classList.remove('pic'); o.classList.toggle('win', win); o.classList.add('on'); this.ui.say.classList.remove('on'); this.fitOver(); setTimeout(() => this.fitOver(), 450); if (win) this.celebrate(); this.ui.goal.classList.remove('on'); this.ui.stop.classList.remove('on'); this.ui.chain.classList.remove('on'); this.ui.pts.classList.remove('on'); this.ui.hud.classList.remove('on'); this.ui.warn.classList.remove('on');
     this.go('over');
   }
 
@@ -5217,12 +5217,27 @@ export class RoadTrip {
     if (this.chain === 0) { this.colN = 0; this.colC = -1; if (was >= 4 && !this.result) { const c = this.ui.chain; c.classList.remove('brk'); void c.offsetWidth; c.classList.add('brk'); this.snd('chain_break', () => this.host.audio.tone('sawtooth', 330, 110, 0.3, 0.06)); } }
     this.chainDraw();
   }
-  private say(text: string, secs: number) { if (!text) return; const s = this.ui.say; s.textContent = text; s.classList.add('on'); this.placeSay(); const my = ++this.sayT; setTimeout(() => { if (this.sayT === my) s.classList.remove('on'); }, secs * 1000); }
+  private say(text: string, secs: number) { if (!text || this.ui.over.classList.contains('on')) return; /* never over the end card (2026-12-15) */ const s = this.ui.say; s.textContent = text; s.classList.add('on'); this.placeSay(); const my = ++this.sayT; setTimeout(() => { if (this.sayT === my) s.classList.remove('on'); }, secs * 1000); }
   private placeSay() {
     const s = this.ui.say; if (!s.classList.contains('on')) return;
     const v = new THREE.Vector3(); (this.dad?.nodes.Head ?? this.hold).getWorldPosition(v); v.y += 0.5; const p = this.scr(v);
     const r = this.host.renderer.domElement.getBoundingClientRect(), w = s.offsetWidth || 160;
-    s.style.left = THREE.MathUtils.clamp(p.x + 50, r.left + w / 2 + 8, r.right - w / 2 - 8) + 'px'; s.style.top = Math.max(r.top + 110, p.y) + 'px';
+    const h = s.offsetHeight || 40; let x = THREE.MathUtils.clamp(p.x + 50, r.left + w / 2 + 8, r.right - w / 2 - 8); const y = Math.max(r.top + 110 + h, p.y);   // y is the bottom of the line: the whole line stays under the HUD
+    // the power buttons on the right (punch, ZAP, SWIPE) sit on top of the glass: the line moves left of them instead of under them (Luke 2026-12-15)
+    for (const b of [this.ui.pw, this.ui.zpb, this.ui.sqb]) {
+      if (!b || getComputedStyle(b).opacity === '0' || b.offsetWidth === 0) continue;
+      const q = b.getBoundingClientRect(); if (y > q.top - 6 && y - h < q.bottom + 6 && x + w / 2 > q.left - 8) x = Math.max(r.left + w / 2 + 8, q.left - 10 - w / 2);
+    }
+    s.style.left = x + 'px'; s.style.top = y + 'px';
+  }
+  /** the end card always sits clear of the big bug button (Luke 2026-12-15: GO covered the card's bottom lines). The win card rises
+   *  as far as the top buttons let it, then the card (win or lose) shrinks a little if it still doesn't fit */
+  private fitOver() {
+    const o = this.ui.over, g = this.ui.gobig; o.style.removeProperty('top'); o.style.setProperty('--fit', '1');
+    if (!o.classList.contains('on') || !g?.classList.contains('on') || !o.offsetHeight) return;
+    const goTop = g.offsetTop - 10, h = o.offsetHeight; let top = o.offsetTop;
+    if (o.classList.contains('win')) { const mus = this.ui.mus as HTMLElement | undefined, minTop = Math.max(this.ui.quit.offsetTop + this.ui.quit.offsetHeight, mus && mus.offsetWidth ? mus.offsetTop + mus.offsetHeight : 0) + 14; top = Math.max(minTop, Math.min(top, goTop - h)); o.style.top = top + 'px'; }
+    if (top + h > goTop) o.style.setProperty('--fit', Math.max(0.7, (goTop - top) / h).toFixed(3));
   }
 
   // ---------------------------------------------------------------- clarity: pictures, first-time tags, the guide
