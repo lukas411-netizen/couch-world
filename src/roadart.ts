@@ -35,7 +35,7 @@ const WS_ART: Record<string, Record<number, { grass: number; fog: number; veil: 
     1: CITY ? { grass: 0xb09271, fog: 0xe0996a, veil: 0xffcfa8, bgc: 0x614997, key: [0xffa868, 1.6], hemi: [0xc4aee6, 0x9a6e5a, 0.95] }      // the city at sunset (sky1city-clay.jpg, street1city-clay.jpg)
       : { grass: 0xb4cc98, fog: 0xc6dce2, veil: 0xeef4f2, bgc: 0x8cc4e2, key: [0xfff2e0, 1.8], hemi: [0xe8f2ff, 0xb0b496, 1.2] },     // Main Street, late morning (Luke: "We just left the house ... It can't be night already"): sky1-clay.jpg Meshy i2i from sky0-clay, street1-clay.jpg by mainstreet.py clay
     2: { grass: 0xd6ae5c, fog: 0xc0dcea, veil: 0xe6f2f8, bgc: 0x2e8cc7, key: [0xfff4e0, 1.9], hemi: [0xdcecff, 0xb8a468, 1.1] },      // noon
-    3: { grass: 0x3e4e3a, fog: 0x7f968a, veil: 0x9fb3a6, bgc: 0x566572, key: [0xc0d4cc, 1.0], hemi: [0xa4bcbc, 0x35443a, 1.05] } },   // the storm
+    3: { grass: 0x5c8652, fog: 0x7a92a0, veil: 0xa6bcc6, bgc: 0x4e6076, key: [0xdce6ff, 1.4], hemi: [0xbccfe0, 0x44583f, 1.25] } },   // the storm in clay (Luke 2026-12-14 "Yes clay pass"): moss and slate, lighter, so the clay pines read through the rain
   toy: { 0: { grass: 0x68ce60, fog: 0xa8dcf4, veil: 0xe4f4ff, bgc: 0x61b8eb, key: [0xffffff, 2.6], hemi: [0xd8ecff, 0x8ac27a, 1.1] },
     1: { grass: 0xd8a070, fog: 0xf2b486, veil: 0xffd4ac, bgc: 0x5a3c9a, key: [0xffc890, 2.3], hemi: [0xdcc4f4, 0xb07a5a, 1.05] },     // Main Street at sunset (Luke 2026-12-14: toy here): sky1-toy.jpg (Meshy i2i from sky1-clay + sky0-toy), street1-toy.jpg by art/pipeline/world/mainstreet.py
     2: { grass: 0xf0c040, fog: 0xa8dcf4, veil: 0xe4f4ff, bgc: 0x1f7fd8, key: [0xffffff, 2.6], hemi: [0xd8ecff, 0xc8b060, 1.1] },
@@ -69,7 +69,7 @@ export interface Street {
 }
 export const NOSE = 1376 / 368;
 // the thinner haze (THIN): fog starts and ends further off, less of the wash, a lighter blur. Only the stops listed
-const HAZE: Record<number, { fog: [number, number]; veil: number; soft: [number, number] }> = { 0: { fog: [95, 420], veil: 0.35, soft: [1.6, 0.95] }, 1: { fog: [90, 420], veil: 0.35, soft: [1.6, 0.95] }, 2: { fog: [110, 470], veil: 0.35, soft: [1.6, 0.95] } };   // how wide the nose art is for its height
+const HAZE: Record<number, { fog: [number, number]; veil: number; soft: [number, number] }> = { 0: { fog: [95, 420], veil: 0.35, soft: [1.6, 0.95] }, 1: { fog: [90, 420], veil: 0.35, soft: [1.6, 0.95] }, 2: { fog: [110, 470], veil: 0.35, soft: [1.6, 0.95] }, 3: { fog: [70, 330], veil: 0.45, soft: [1.6, 0.95] } };   // the storm keeps a little more weather than the sunny stops   // how wide the nose art is for its height
 
 async function tex(file: string, aniso: number) {
   const t = await new THREE.TextureLoader().loadAsync(DIR + file); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; return t;
