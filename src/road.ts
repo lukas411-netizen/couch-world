@@ -5354,25 +5354,6 @@ export class RoadTrip {
   }
 
   /** test hooks */
-  /** ?tt look test (Luke 2026-12-14): stand the chunky toy Dad and toy bug in for the real ones, still, for a screenshot */
-  ttBelly: THREE.Material | null = null;
-  async ttSwap() {
-    const load = (n: string) => new Promise<THREE.Object3D>((ok) => gltfLoader().load(`plunge/world/${n}.glb`, (g) => { shrinkTextures(g.scene, 1024); g.scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m) { m.metalness = 0; m.roughness = 0.5; } }); ok(g.scene); }));
-    const swap = (who: THREE.Object3D, toy: THREE.Object3D, turn = 0) => {
-      who.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(who), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
-      const t = toy.clone(); t.rotation.y = turn; t.updateMatrixWorld(true); const tb = new THREE.Box3().setFromObject(t), ts = tb.getSize(new THREE.Vector3()), tc = tb.getCenter(new THREE.Vector3());
-      const k = s.y / ts.y; t.scale.setScalar(k); t.position.set(c.x - tc.x * k, c.y - tc.y * k, c.z - tc.z * k);
-      who.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.visible = false; }); this.scene.add(t);
-    };
-    const [dad, bug] = await Promise.all([load('tt_dad'), load('tt_bug')]);
-    { // the swirly goo belly: a see-through ball of the game's own goo over the toy's belly
-      bug.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(bug), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
-      const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), this.ttBelly = bellyMat(0x46e02a)); ball.scale.set(s.x * 0.25, s.y * 0.22, s.z * 0.25); ball.position.set(c.x, b.min.y + s.y * 0.33, c.z + s.z * 0.1); ball.renderOrder = 5; bug.add(ball);
-    }
-    this.hold.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.visible = false; }); this.cup.visible = false;   // the real Dad and his plunger
-    if (this.dad) swap(this.dad.root, dad);
-    for (const k of this.things) if (k.kind === 'small' && k.m && k.pop === undefined) swap(k.m, bug);
-  }
   debug() { return { pts: this.pts, fev: +this.fev.toFixed(2), chain: this.chain, lv: this.lv, lives: this.lives, result: this.result, map: this.onMap, save: this.save, got: this.got, bugs: this.bugs(), phase: this.phase, x: +this.x.toFixed(2), y: +this.y.toFixed(2), score: this.score, time: +this.time.toFixed(1), things: this.things.length, gw: +this.gw.toFixed(2), gh: +this.gh.toFixed(2) }; }
   /** tap a spot given on the glass (x -1..1, y -1..1 of the screen) */
   /** flick by this much, measured on the glass (0,0 = a tap) */
