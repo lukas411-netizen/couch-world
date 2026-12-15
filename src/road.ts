@@ -7,7 +7,7 @@
 // Same play as phone.ts (the phone-screen test), new setting.
 import { gltfLoader } from './gltf';
 import { shrinkTextures } from './gltex';
-import { loadStreet, loadNose, Street, TILE, NOSE, glassArt } from './roadart';
+import { loadStreet, loadNose, Street, TILE, NOSE, glassArt, CRISP } from './roadart';
 import * as THREE from 'three';
 import type { CastHero } from './cast';
 import type { Audio } from './audio';
@@ -1950,7 +1950,7 @@ export class RoadTrip {
   render() {
     const r = this.host.renderer, s = this.soft; r.autoClear = true;
     if (s && s.on) {   // the world, small and soft; then the car's hood over it, sharp
-      const b = r.getDrawingBufferSize(V2), w = Math.max(2, Math.ceil(b.x / 2)), h = Math.max(2, Math.ceil(b.y / 2));
+      const b = r.getDrawingBufferSize(V2), dv = CRISP ? 1 : 2, w = Math.max(2, Math.ceil(b.x / dv)), h = Math.max(2, Math.ceil(b.y / dv));
       if (s.rt.width !== w || s.rt.height !== h) { s.rt.setSize(w, h); ((s.quad.material as THREE.ShaderMaterial).uniforms.px.value as THREE.Vector2).set(1 / w, 1 / h); }
       r.setRenderTarget(s.rt); r.render(this.bg, this.cam); r.setRenderTarget(null); r.render(s.scene, s.cam);
       r.autoClear = false; r.clearDepth(); r.render(s.mid, this.cam);
@@ -3818,7 +3818,7 @@ export class RoadTrip {
     { const gm = this.ground.material as THREE.MeshStandardMaterial; gm.map = art ? art.groundT : null; gm.color.set(art ? 0xffffff : W.gnd); gm.needsUpdate = true; } this.roadM.color.set(W.road);
     this.bg.background = art ? (this.skyC ??= new THREE.Color()).set(art.bgc) : this.skies[w] || (this.skies[w] = skyTex(w));
     const f = this.scene.fog as THREE.Fog, fg = art ? art.fog : W.fog; f.color.set(fg[0]); f.near = fg[1]; f.far = fg[2];
-    if (this.soft) { const u = (this.soft.quad.material as THREE.ShaderMaterial).uniforms; this.soft.on = !!art && !/[?&]sharp\b/.test(location.search); if (art) { (u.haze.value as THREE.Color).set(art.veil[0]).convertLinearToSRGB(); u.amt.value = art.veil[1]; u.blur.value = art.soft?.[0] ?? SOFT[0]; u.sat.value = art.soft?.[1] ?? SOFT[1]; } }
+    if (this.soft) { const u = (this.soft.quad.material as THREE.ShaderMaterial).uniforms; this.soft.on = !!art && !/[?&]sharp\b/.test(location.search); if (art) { (u.haze.value as THREE.Color).set(art.veil[0]).convertLinearToSRGB(); u.amt.value = art.veil[1]; u.blur.value = CRISP ? 0 : art.soft?.[0] ?? SOFT[0]; u.sat.value = art.soft?.[1] ?? SOFT[1]; } }
     this.hemi.color.set(BUG_LIGHT.hemi[0]); this.hemi.groundColor.set(BUG_LIGHT.hemi[1]); this.hemi.intensity = BUG_LIGHT.hemi[2]; this.keyL.color.set(BUG_LIGHT.key[0]); this.keyL.intensity = BUG_LIGHT.key[1];   // the bugs (and Dad) get the same bright white light on every stop so they pop (Luke 2026-12-13); the world behind keeps its own
     this.bgHemi.color.set(W.hemi[0]); this.bgHemi.groundColor.set(W.hemi[1]); this.bgHemi.intensity = W.hemi[2]; this.bgKey.color.set(W.key[0]); this.bgKey.intensity = W.key[1]; this.bgKey.position.set(-4, 8, 10);
     if (art) { this.bgKey.position.set(art.key[2], art.key[3], art.key[4]); this.bgKey.color.set(art.key[0]); this.bgKey.intensity = art.key[1]; this.bgHemi.color.set(art.hemi[0]); this.bgHemi.groundColor.set(art.hemi[1]); this.bgHemi.intensity = art.hemi[2]; }   // morning sun from the left, the way the painted shadows fall
