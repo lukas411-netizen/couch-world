@@ -26,22 +26,52 @@ export function goldEyes(root: THREE.Object3D) {
   });
 }
 const sphG = new THREE.SphereGeometry(1, 36, 24);
-const upG = new THREE.SphereGeometry(1, 36, 14, 0, Math.PI * 2, 0, Math.PI / 2);   // top half: the upper lid
-const loG = new THREE.SphereGeometry(1, 36, 10, 0, Math.PI * 2, Math.PI * 0.62, Math.PI * 0.38);   // a small cap: the lower lid
+// THE LIDS (2026-12-15 close-up pass, Luke: "their eyelids look bad"): real thick lids with a soft rolled edge, not paper-thin
+// half shells. Each is a lathe: the outside of a sphere from th0 round to the edge at th1, a little round bead at the edge,
+// then back along the inside, so from any angle the edge reads as a fleshy lid and never as a hairline arc
+function lidGeo(th0: number, th1: number, n: number) {
+  const pts: THREE.Vector2[] = [], b = 0.075, dir = Math.sign(th1 - th0), at = (th: number, r: number) => new THREE.Vector2(Math.max(0, Math.sin(th) * r), Math.cos(th) * r);
+  for (let i = 0; i <= n; i++) pts.push(at(th0 + (th1 - th0) * i / n, 1));
+  const c = at(th1, 1 - b);   // the bead: half a circle round the edge, from the outside to the inside
+  const tx = Math.cos(th1) * dir, ty = -Math.sin(th1) * dir;   // along the lid, past the edge
+  for (let i = 1; i < 10; i++) { const a = Math.PI * i / 10, nx = Math.sin(th1), ny = Math.cos(th1); pts.push(new THREE.Vector2(c.x + (nx * Math.cos(a) + tx * Math.sin(a)) * b, c.y + (ny * Math.cos(a) + ty * Math.sin(a)) * b)); }
+  for (let i = n; i >= 0; i--) pts.push(at(th0 + (th1 - th0) * i / n, 1 - 2 * b));
+  if (dir > 0) pts.reverse();   // outside faces out
+  const g = new THREE.LatheGeometry(pts, 48); g.computeVertexNormals(); return g;
+}
+const upG = lidGeo(0, Math.PI / 2, 16);   // top half: the upper lid
+const loG = lidGeo(Math.PI, Math.PI * 0.64, 8);   // a small cap: the lower lid
+// the pupil and the iris are thin caps lying ON the white (2026-12-15): the old squashed balls cut through it and left a
+// dotted ring round every pupil up close
+function capG(ang: number, rgb?: [THREE.Color, THREE.Color]) {
+  const g = new THREE.SphereGeometry(1, 48, 10, 0, Math.PI * 2, 0, ang); g.rotateX(Math.PI / 2);
+  if (rgb) {   // the iris: a darker ring at its edge, brighter toward the middle
+    const pos = g.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) { const t = Math.acos(Math.min(1, pos.getZ(i))) / ang; c.copy(rgb[1]).lerp(rgb[0], THREE.MathUtils.smoothstep(t, 0.45, 0.95)); col.set([c.r, c.g, c.b], i * 3); }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  }
+  return g;
+}
+const pupilGs = new Map<number, THREE.BufferGeometry>();
+/** the pupil cap for a size (0.5 = half the eye's width): cached in small steps, so it always lies exactly on the white */
+const pupilG = (sz: number) => { const q = Math.round(THREE.MathUtils.clamp(sz, 0.06, 0.92) * 40) / 40; let g = pupilGs.get(q); if (!g) { g = capG(Math.asin(q)); pupilGs.set(q, g); } return g; };
 
 /** the skin colour the painted eye sits in: read off the sculpt's own texture just round the landmark */
 function skinNear(mesh: THREE.Mesh, at: THREE.Vector3, r: number) {
   const mat = mesh.material as THREE.MeshStandardMaterial, img = mat.map?.image as CanvasImageSource & { width: number; height: number } | undefined;
   const g = mesh.geometry, pos = g.attributes.position, uv = g.attributes.uv; if (!img || !uv) return new THREE.Color(0x6a7a3a);
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256; const cx = cv.getContext('2d', { willReadFrequently: true })!; cx.drawImage(img, 0, 0, 256, 256);
-  const px = cx.getImageData(0, 0, 256, 256).data, acc = [0, 0, 0], v = new THREE.Vector3(); let n = 0;
+  const px = cx.getImageData(0, 0, 256, 256).data, rs: number[] = [], gs: number[] = [], bs: number[] = [], v = new THREE.Vector3(); let n = 0;
   for (let i = 0; i < pos.count; i += 3) {
-    v.fromBufferAttribute(pos, i); const d = v.distanceTo(at); if (d < r * 1.6 || d > r * 3.2 || v.z < at.z - r * 1.5) continue;   // a ring round the eye: the face, not the eye paint
+    v.fromBufferAttribute(pos, i); const d = v.distanceTo(at); if (d < r * 1.6 || d > r * 4 || v.z < at.z - r * 1.5) continue;   // a ring round the eye: the face, not the eye paint
     const x = Math.min(255, Math.max(0, Math.floor(uv.getX(i) * 256))), y = Math.min(255, Math.max(0, Math.floor((mat.map!.flipY ? 1 - uv.getY(i) : uv.getY(i)) * 256))), o = (y * 256 + x) * 4;
-    acc[0] += px[o]; acc[1] += px[o + 1]; acc[2] += px[o + 2]; n++;
+    const rr = px[o], gg = px[o + 1], bb = px[o + 2], mx = Math.max(rr, gg, bb), mn = Math.min(rr, gg, bb);
+    if (mx < 40 || (mn > 200) || mx - mn < 18) continue;   // eye paint, teeth, shadow: not skin
+    rs.push(rr); gs.push(gg); bs.push(bb); n++;
   }
-  if (!n) return new THREE.Color(0x6a7a3a);
-  return new THREE.Color().setRGB(acc[0] / n / 255, acc[1] / n / 255, acc[2] / n / 255, THREE.SRGBColorSpace);
+  if (n < 5) return new THREE.Color(0x6a7a3a);
+  const med = (a: number[]) => a.sort((x, y) => x - y)[a.length >> 1];   // the median: one dark crease can't pull the lid brown
+  return new THREE.Color().setRGB(med(rs) / 255, med(gs) / 255, med(bs) / 255, THREE.SRGBColorSpace);
 }
 
 /** each bug's own eyes (Luke 2026-12-13: "eyes can't all be the same and behave the same way") */
@@ -112,15 +142,15 @@ function eye(R: number, skin: THREE.Color, side: number, kd: Kind) {
   const e = new THREE.Group(); e.name = 'eye'; e.userData.side = side; e.userData.R = R;
   const w = new THREE.Mesh(sphG, kd.sclera ? scleraM.clone() : scleraM); if (kd.sclera) { (w.material as THREE.MeshPhysicalMaterial).color.set(kd.sclera); (w.material as THREE.MeshPhysicalMaterial).emissive.set(kd.sclera).multiplyScalar(0.18); } w.scale.setScalar(R); e.add(w);
   const look = new THREE.Group(); look.name = 'look'; e.add(look);
-  if (kd.iris) { const ir = new THREE.Mesh(sphG, new THREE.MeshPhysicalMaterial({ color: kd.iris, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05, emissive: new THREE.Color(kd.iris).multiplyScalar(0.25 * (kd.glow ?? 1)), polygonOffset: true, polygonOffsetFactor: -0.25, polygonOffsetUnits: -0.25 })); ir.name = 'iris'; ir.position.z = R * 0.7; ir.scale.set(R * (kd.irisR ?? 0.6), R * (kd.irisR ?? 0.6), R * 0.3); look.add(ir); }
-  const p = new THREE.Mesh(sphG, pupilM); p.name = 'pupil'; p.position.z = R * 0.72; p.scale.set(R * 0.5, R * 0.5, R * 0.3); look.add(p);
+  if (kd.iris) { const ic = new THREE.Color(kd.iris), ir = new THREE.Mesh(capG(Math.asin(Math.min(0.9, kd.irisR ?? 0.6)), [ic.clone().multiplyScalar(0.45), ic.clone().lerp(new THREE.Color(0xffffff), 0.18)]), new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05, emissive: ic.clone().multiplyScalar(0.25 * (kd.glow ?? 1)) })); ir.name = 'iris'; ir.scale.setScalar(R * 1.004); look.add(ir); }
+  const p = new THREE.Mesh(pupilG(0.5), pupilM); p.name = 'pupil'; p.scale.setScalar(R * 1.008); look.add(p);
   const g1 = new THREE.Mesh(sphG, glintM); g1.position.set(-R * 0.36, R * 0.42, R * 0.86); g1.scale.setScalar(R * 0.15); e.add(g1);
   const g2 = new THREE.Mesh(sphG, glintM); g2.position.set(R * 0.3, -R * 0.2, R * 0.93); g2.scale.setScalar(R * 0.07); e.add(g2);
   const hsl = { h: 0, s: 0, l: 0 }; skin.getHSL(hsl); const lc = new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * 1.25), hsl.l * 0.85);   // a touch richer than the paint: lids catch less light
-  const lidM = new THREE.MeshPhysicalMaterial({ color: lc, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.3, emissive: lc.clone().multiplyScalar(0.28) });
+  const lidM = new THREE.MeshPhysicalMaterial({ color: lc, side: THREE.DoubleSide, roughness: 0.45, clearcoat: 0.5, clearcoatRoughness: 0.25, emissive: lc.clone().multiplyScalar(0.18) });
   const tilt = new THREE.Group(); tilt.name = 'tilt'; e.add(tilt);   // the angle of the lid: slants in for a glare
-  const up = new THREE.Mesh(upG, lidM); up.name = 'up'; up.scale.setScalar(R * 1.13); tilt.add(up);
-  const lo = new THREE.Mesh(loG, lidM); lo.name = 'lo'; lo.scale.setScalar(R * 1.11); e.add(lo);
+  const up = new THREE.Mesh(upG, lidM); up.name = 'up'; up.scale.setScalar(R * 1.1); tilt.add(up);
+  const lo = new THREE.Mesh(loG, lidM); lo.name = 'lo'; lo.scale.setScalar(R * 1.09); e.add(lo);
   return e;
 }
 
@@ -208,9 +238,10 @@ export function poseEyes(body: THREE.Object3D, s: EyeState) {
     let lx = s.look[i].x, ly = s.look[i].y;
     if (s.dizzy > 0) { const a = s.t * 13 * (side || 1); lx = Math.cos(a) * 0.55 * s.dizzy; ly = Math.sin(a) * 0.55 * s.dizzy; }   // round and round, the two going opposite ways
     look.rotation.set(-THREE.MathUtils.clamp(ly, -0.8, 0.8), THREE.MathUtils.clamp(lx, -0.8, 0.8), 0);
-    const p = look.getObjectByName('pupil')!; p.scale.set(R * 0.5 * s.pupil, R * 0.5 * s.pupil, R * 0.3);
-    // upper lid: rotation.x -1.25 = tucked up out of the way, 0 = halfway down (smug), +1.5 = shut
-    up.rotation.x = -1.25 + s.lid[i] * 2.75; tilt.rotation.z = side * 0.42 * s.glare;
+    const p = look.getObjectByName('pupil') as THREE.Mesh; p.geometry = pupilG(0.5 * s.pupil);   // the cap grows across the white, always lying on it
+    // upper lid: rotation.x -1.25 = tucked up out of the way, 0 = halfway down (smug), +1.5 = shut. Tucked right up it is
+    // hidden, so a wide-open eye has no thin lid edge sitting over it
+    up.rotation.x = -1.25 + s.lid[i] * 2.75; up.visible = s.lid[i] > 0.13 || s.glare > 0.2; tilt.rotation.z = side * 0.42 * s.glare;
     lo.rotation.x = 0.25 - s.lo * 0.8;
   });
 }

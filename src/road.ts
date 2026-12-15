@@ -49,6 +49,7 @@ const STEP = 1 / 120;
 const GY = -7.2;             // the road, far enough down that its near edge hides behind the dashboard
 const CUP = 0.68;            // the cup's size
 const BOB_DROP = +(new URLSearchParams(location.search).get('bobdrop') || 0.16);
+const HD_Q = new URLSearchParams(location.search).get('hd'), HD_SKIN = HD_Q !== '0', HD_DIR = HD_Q === 'simple' ? 'bobsimple' : 'bobhd';   // ?hd=simple: the flatter, less-detail test skins   // ?hd=0: the manual close-up uses the small in-game skin (before 2026-12-15)
 const SWAY_A = 0.3, SWAY_W = 2.3, STORY_BUG_X = 2.0;   // the start card: how far Dad sways on the plunger and how fast; the Driveway's first bug sits clear of him on the right
 const FIST_NEAR = 0.56, FIST_FAR = 0.85;   // how far apart his fists may be and still both hold the stick
 const SAG_TILT = +(new URLSearchParams(location.search).get('sagt') || 1.0), SAG_BEND = +(new URLSearchParams(location.search).get('sagb') || 0.6);   // plunger b: how far the lip tips back and the bell bends
@@ -2318,8 +2319,15 @@ export class RoadTrip {
     k.m.traverse((o) => { const me = o as THREE.Mesh; if (me !== k.m && me.isMesh) { me.geometry.dispose(); (me.material as THREE.Material).dispose(); } });   // its shadows on the glass: no glass here
     k.m.remove(k.body); const hit = k.body.getObjectByName('hit'); if (hit && (k.eyes || c.calm.userData.bob)) k.body.remove(hit);   // real eyes keep their own face
     const mats: THREE.Material[] = []; k.body.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh && !me.userData.eye) for (const m of Array.isArray(me.material) ? me.material : [me.material]) if (!mats.includes(m) && m !== this.goldM) mats.push(m); });
+    // up close he gets his sharp skin (2026-12-15, Luke: "the color is a bit blotchy"): a cleaned-up 1536 picture made from
+    // Meshy's full-size one, only fetched when the card opens (the glass keeps the small one)
+    if (HD_SKIN && c.calm.userData.bob) {
+      const key = CRIT[ci], swap = (t: THREE.Texture) => { for (const m of mats) { const sm = m as THREE.MeshStandardMaterial; if (sm.map) { t.flipY = sm.map.flipY; t.colorSpace = sm.map.colorSpace; t.wrapS = sm.map.wrapS; t.wrapT = sm.map.wrapT; t.anisotropy = 4; sm.map = t; } } };
+      const got = this.hdSkin.get(key); if (got) swap(got); else new THREE.TextureLoader().load(`plunge/${HD_DIR}/${key}.webp`, (t) => { this.hdSkin.set(key, t); swap(t); }, undefined, () => { /* no sharp one: the small one stays */ });
+    }
     const id = k.id ?? ID0; return { body: k.body, face: k.face, eyes: k.eyes, glow: id.glow, beat: id.beat, col: k.col!, mats };
   }
+  private hdSkin = new Map<string, THREE.Texture>();
   /** the first time Dad meets a kind he names it, out loud (Luke 2026-12-13, names option C): one line, never two close together.
    *  Kept apart from save.seen so a kind seen before names had a name still gets its line the next time one lands */
   private nameT = 0;
