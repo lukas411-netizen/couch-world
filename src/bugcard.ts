@@ -3,7 +3,7 @@
 // Tap a found bug on the BUGS page: its card comes up over the manual with the REAL 3D bug (the same model, eyes and goo skin
 // as on the glass) on a little stand. Swipe the bug = it spins (with a bit of throw). Tap the bug = POKE: he squashes, goes
 // dizzy, says something. His eyes follow your finger. The GLOW switch turns the lights down and his goo belly lights up and
-// beats like a heart; off, the lights come up and the belly goes dark. Dad's marker notes say who he is.
+// beats like a heart; off, the lights come up and the belly goes dark. Dad's marker notes say who he is. The name is the plain bug name (bugnames.ts).
 // Swipes on the card never reach the manual (its own layer, stops every touch), so page swipes and bug spins don't fight.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -16,24 +16,24 @@ export const NOTES: Record<string, [string, string]> = {
   moth: ['THE DREAMER', 'Drifts off toward any light. Lost her to the dome light twice.'],
   fuzz: ['THE GRUMP', 'Hasn’t smiled since 1987. Neither have I. We get each other.'],
   beetle: ['GOOFBALL', 'One eye bigger than the other. Goes cross-eyed for the kids. Works every time.'],
-  puff: ['HOLDS HER BREATH', 'Squish her in a crowd and everybody goes. Pam brings friends.'],
+  puff: ['HOLDS HER BREATH', 'Squish her in a crowd and everybody goes. She brings friends.'],
   spike: ['LITTLE PUNK', 'Squish his buddy and he comes for you. Loyal. Loud. Pointy.'],
-  bean: ['HALF ASLEEP', 'Nods off in the middle of a sentence. I respect Walt.'],
-  tick: ['NERVOUS WRECK', 'Can’t sit still. Can’t look at one thing. Easy on the coffee, Gord.'],
-  skeeter: ['ALWAYS HUNGRY', 'Says he only wants a little. It’s never a little, Dwayne.'],
+  bean: ['HALF ASLEEP', 'Nods off in the middle of a sentence. I respect that.'],
+  tick: ['NERVOUS WRECK', 'Can’t sit still. Can’t look at one thing. Easy on the coffee, pal.'],
+  skeeter: ['ALWAYS HUNGRY', 'Says he only wants a little. It’s never a little.'],
   firefly: ['TOO COOL', 'Glows. Knows it. Won’t shut up about it.'],
   stink: ['THE STINK-EYE', 'Gives everybody the stink-eye. Also just stinks. Two for one.'],
   dot: ['SWEETHEART', 'Big blue eyes. Seven spots. The kids want to keep her. No.'],
   fly3: ['EYES EVERYWHERE', 'Each eye looks a different way. Sees everything. Learns nothing.'],
   aphid: ['THE WORRIER', 'Worries about everything. Right now it’s you.'],
   honey: ['FULL OF HONEY', 'Sweetest bug on the road. Won’t share. Not even a little.'],
-  maggot: ['DOPEY', 'Kyle has no legs. Kyle has no plan. Kyle is doing great.'],
-  june: ['SUNNY', 'Shows up in June. And July. It’s December, June.'],
+  maggot: ['DOPEY', 'No legs. No plan. Doing great.'],
+  june: ['SUNNY', 'Shows up in June. And July. It’s December.'],
   cricket: ['THE COWBOY', 'Squints like he’s seen things. He’s seen a cooler. Once.'],
   roach: ['SLEAZY', 'Lazy eye. Rolls the other one at me. Will outlive us all.'],
   batbug: ['NIGHT OWL', 'Red eyes. Doesn’t do mornings. Honestly, same.'],
   angler: ['CREEPY', 'Has her own little lamp. Wants you to come closer. Don’t.'],
-  pillbug: ['SHY GUY', 'Won’t look at you. Rolls up in a ball when life gets hard. Teach me, Phil.'],
+  pillbug: ['SHY GUY', 'Won’t look at you. Rolls up in a ball when life gets hard. Teach me.'],
   molecricket: ['GRUMPY MINER', 'Digs. Doesn’t know why. Just digs. Like me in the garage.'],
   porc: ['FIERCE', 'Plunge him before he fires. Quills don’t come out of flannel.'],
   thorn: ['SMUG', 'Looks like a thorn. Acts like a thorn. Thinks he’s cool. He’s a thorn.'],
@@ -46,7 +46,7 @@ export const NOTES: Record<string, [string, string]> = {
   peanut: ['DEADPAN', 'Head like a peanut. Allergic to himself. Doesn’t want to talk about it.'],
   herc: ['THE BIG LUG', 'Strongest bug on the road. Still can’t open a pickle jar.'],
   rosy: ['SWEETIE', 'Pink and fluffy. Bats her eyes at me. It’s working.'],
-  leaf: ['LAID BACK', 'Looks like a leaf. Thinks we can’t see him. We see you, Cliff.'],
+  leaf: ['LAID BACK', 'Looks like a leaf. Thinks we can’t see him. We see you.'],
 };
 /** what they say when you poke them */
 const OW = ['Hey!', 'Rude.', 'Do you mind?', 'Again?!', 'Ow.', 'Ticklish!', 'That’s my belly.', 'Easy, pal.', 'I bruise.', 'Hee hee!'];
@@ -101,7 +101,7 @@ export interface CardHost {
   /** the 3D bug for kind ci (null if its model isn't in yet) */
   bug(ci: number): CardBug | null;
   /** the kind's key, name, how many squished, where Dad met him */
-  info(ci: number): { key: string; name: string; epic: string; sq: number; met?: string };
+  info(ci: number): { key: string; name: string; sq: number; met?: string };
   poke(ci: number): void; click(): void; glow(on: boolean): void;
   toneMapping: THREE.ToneMapping;
 }
@@ -162,7 +162,7 @@ export class BugCard {
     (this.el.querySelector('[data-d="-1"]') as HTMLElement).classList.toggle('off', i === 0); (this.el.querySelector('[data-d="1"]') as HTMLElement).classList.toggle('off', i === n - 1);
     if (ci === this.ci && this.b) return; this.ci = ci; this.drop();
     const inf = this.h.info(ci), nt = NOTES[inf.key] ?? ['', ''];
-    (this.el.querySelector('h3') as HTMLElement).textContent = (inf.epic || inf.name).toUpperCase(); (this.el.querySelector('.pen') as HTMLElement).textContent = inf.epic ? `(${inf.name}.)` : ''; (this.el.querySelector('.tg') as HTMLElement).textContent = nt[0];
+    (this.el.querySelector('h3') as HTMLElement).textContent = inf.name.toUpperCase(); (this.el.querySelector('.pen') as HTMLElement).textContent = ''; (this.el.querySelector('.tg') as HTMLElement).textContent = nt[0];
     (this.el.querySelector('.nt') as HTMLElement).textContent = nt[1];
     (this.el.querySelector('.sq') as HTMLElement).innerHTML = inf.sq > 0 ? `SQUISHED<b>${inf.sq}</b>` : inf.met ? `MET AT<b style="font-size:16px">${inf.met}</b>` : '';
     const b = this.h.bug(ci); this.b = b;
