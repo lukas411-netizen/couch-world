@@ -78,6 +78,7 @@ function skinNear(mesh: THREE.Mesh, at: THREE.Vector3, r: number) {
 interface Kind {
   size: number; mis?: number; iris?: number; irisR?: number; glow?: number; pupil: number; sclera?: number;
   lid0: number; lo0: number; glare0?: number; blink: [number, number]; flutter?: boolean;
+  carve?: number;   // also drop sculpt bits lying over the top front of the eye out to this many eye radii (Stan's antenna tips)
   jiggle?: number; dart?: number; indep?: boolean; cross?: boolean; lazy?: boolean; doze?: boolean; drift?: boolean; follow: number; roll?: number;
   near: 'wide' | 'glare' | 'smug' | 'nervous' | 'snap';
   daze?: 'swirl' | 'shut' | 'flutter' | 'cross' | 'droop' | 'wobble';   // how it takes the hit on the glass (swirl, the two going round opposite ways, is for a few only)
@@ -86,7 +87,7 @@ const KIND: Record<string, Kind> = {
   grub:   { size: 1.05, pupil: 1.1, lid0: 0.06, lo0: 0, blink: [2, 5], jiggle: 1, follow: 1, near: 'wide', daze: 'swirl' },                                                // Doug: happy goof, googly
   moth:   { size: 1, iris: 0x9b5cff, irisR: 0.62, pupil: 0.55, lid0: 0.4, lo0: 0.1, blink: [3, 6], drift: true, follow: 0.4, near: 'smug', daze: 'droop' },                   // Linda: dreamy, drifts off to the light
   fuzz:   { size: 0.92, iris: 0xd8761e, irisR: 0.55, pupil: 0.5, lid0: 0.46, lo0: 0.32, glare0: 0.6, blink: [4, 8], follow: 1, near: 'glare', daze: 'shut' },                // Gary: the grump
-  beetle: { size: 1.1, mis: 1.3, pupil: 0.95, lid0: 0.08, lo0: 0, blink: [2, 4], jiggle: 0.8, cross: true, follow: 0.8, near: 'wide', daze: 'swirl' },                      // Stan: goofy, one eye bigger, goes cross-eyed
+  beetle: { size: 1.1, mis: 1.3, carve: 2.4, pupil: 0.95, lid0: 0.08, lo0: 0, blink: [2, 4], jiggle: 0.8, cross: true, follow: 0.8, near: 'wide', daze: 'swirl' },                      // Stan: goofy, one eye bigger, goes cross-eyed
   bean:   { size: 0.95, iris: 0xc08a2a, irisR: 0.55, pupil: 0.6, lid0: 0.62, lo0: 0.25, blink: [5, 9], doze: true, follow: 0.35, near: 'snap', daze: 'droop' },                // Walt: half asleep, nods off
   tick:   { size: 0.9, pupil: 0.38, lid0: 0, lo0: 0, blink: [0.8, 2], dart: 2.4, follow: 0.5, near: 'nervous', daze: 'flutter' },                                              // Gord: nervous wreck, darting
   stink:  { size: 1, iris: 0xa8c020, irisR: 0.6, pupil: 0.65, lid0: 0.4, lo0: 0.36, glare0: 0.55, blink: [3, 6], follow: 1, roll: 7, near: 'glare', daze: 'shut' },       // Earl: the stink-eye
@@ -173,6 +174,21 @@ export function addEyes(top: THREE.Object3D, lm: { eyes: number[][] }, key = '')
     holder.add(g);
   });
   holder.traverse((m) => { m.userData.eye = true; }); top.add(holder);
+  carveEyes(mesh, toTop, holder, kd.carve ?? 0);
+}
+
+/** anything of the sculpt that sits inside a big eyeball (Stan's antennae, old painted eye bumps) poked through the white as
+ *  chunks (Luke 2026-12-15). Triangles wholly inside an eyeball are dropped from the sculpt, so whatever grows there now comes
+ *  out of the eye's surface instead of through it */
+function carveEyes(mesh: THREE.Mesh, toTop: THREE.Matrix4, holder: THREE.Object3D, wide: number) {
+  const g = mesh.geometry, pos = g.attributes.position; if (!pos) return;
+  const inv = toTop.clone().invert(), k = new THREE.Vector3().setFromMatrixScale(toTop).x;
+  const balls = holder.children.map((e) => { const R = (e.userData.R as number) / k; return { c: e.position.clone().applyMatrix4(inv), R, r2: (R * 0.985) ** 2, w2: (R * wide) ** 2 }; });
+  // wide: over the top front of the eye too (above its middle, in front of its back), where nothing of the face should be
+  const v = new THREE.Vector3(), inside = (i: number) => { v.fromBufferAttribute(pos, i); return balls.some((b) => { const d2 = v.distanceToSquared(b.c); return d2 < b.r2 || (d2 < b.w2 && v.y > b.c.y - b.R * 0.1 && v.z > b.c.z - b.R * 0.6); }); };
+  const idx = g.index; let cut = 0;
+  if (idx) { const a = idx.array; for (let t = 0; t + 2 < a.length; t += 3) if (inside(a[t]) && inside(a[t + 1]) && inside(a[t + 2])) { a[t + 1] = a[t]; a[t + 2] = a[t]; cut++; } if (cut) idx.needsUpdate = true; }
+  else { for (let t = 0; t + 2 < pos.count; t += 3) if (inside(t) && inside(t + 1) && inside(t + 2)) { v.fromBufferAttribute(pos, t); pos.setXYZ(t + 1, v.x, v.y, v.z); pos.setXYZ(t + 2, v.x, v.y, v.z); cut++; } if (cut) pos.needsUpdate = true; }
 }
 
 /** what one bug's eyes are doing right now */
