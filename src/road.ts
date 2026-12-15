@@ -6,7 +6,6 @@
 // glass). Hit while stuck on = wiped down the windshield. The cup only holds a moment. One number: things dodged.
 // Same play as phone.ts (the phone-screen test), new setting.
 import { gltfLoader } from './gltf';
-import { marbleMat } from './marble';
 import { shrinkTextures } from './gltex';
 import { loadStreet, loadNose, Street, TILE, NOSE, glassArt, CRISP } from './roadart';
 import * as THREE from 'three';
@@ -5368,7 +5367,7 @@ export class RoadTrip {
     const [dad, bug] = await Promise.all([load('tt_dad'), load('tt_bug')]);
     { // the swirly goo belly: a see-through ball of the game's own goo over the toy's belly
       bug.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(bug), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
-      const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), this.ttBelly = marbleMat(0x1f9a12)); ball.scale.set(s.x * 0.25, s.y * 0.22, s.z * 0.25); ball.position.set(c.x, b.min.y + s.y * 0.33, c.z + s.z * 0.1); ball.renderOrder = 5; bug.add(ball);
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), this.ttBelly = bellyMat(0x46e02a)); ball.scale.set(s.x * 0.25, s.y * 0.22, s.z * 0.25); ball.position.set(c.x, b.min.y + s.y * 0.33, c.z + s.z * 0.1); ball.renderOrder = 5; bug.add(ball);
     }
     this.hold.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.visible = false; }); this.cup.visible = false;   // the real Dad and his plunger
     if (this.dad) swap(this.dad.root, dad);
