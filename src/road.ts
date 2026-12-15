@@ -353,7 +353,7 @@ const HELP: Record<string, Help> = {
   spider: { ic: 'spider', t: 'SPIDER', s: 'Sticky web. Land right on her' },
   frog: { ic: 'frog', t: 'FROG', s: 'Stay out of his row' },
   sq: { ic: 'sq', t: 'SQUEEGEE', s: 'Grab it, then tap SWIPE. Wipes the glass' },
-  hail: { ic: 'hail', t: 'RED DOTS', s: 'Ice lands there. Move' },
+  hail: { ic: 'hail', t: 'RED DOTS', s: HAIL2 ? 'Bugs hide under Dad. Jump off late' : 'Ice lands there. Move' },
   dark: { ic: 'g0', t: 'LIGHTS OUT', s: 'Flick when a lamp lights the glass' },
   blind: { ic: 'blind', t: 'TOO MANY BUGS', s: `${MAXB} on the glass and Mom can’t see` },
   boss: { ic: 'red', t: 'THE BIG ONE', s: 'Stay out of the red ring, then plunge' },
