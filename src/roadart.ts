@@ -26,6 +26,8 @@ const STOP_FINISH: Record<number, Finish> = {};   // Luke 2026-12-14 4 PM: tried
 const finishOf = (w: number): Finish => (WQ === 'toy' || WQ === 'old' || WQ === 'clay' ? WSTYLE : STOP_FINISH[w] ?? WSTYLE);
 // Luke 2026-12-14: thin the haze on the Driveway (clay) so the houses show their clay like the clouds do. ?haze=old = the old thick haze
 const THIN = QS.get('haze') !== 'old';
+// ?crisp (Luke 2026-12-15: "the backgrounds look a little low resolution"): keep the props' full paint (no melting to a few dots) and no blur behind the glass
+export const CRISP = QS.has('crisp');
 // the stops whose street and sky have been repainted in the finish (public/plunge/world/street<w>-<finish>.jpg, sky<w>-<finish>.jpg, art/pipeline/world/restyle.py):
 // their grass colour, haze and light. The other stops only get the re-coloured paint
 const WS_ART: Record<string, Record<number, { grass: number; fog: number; veil: number; bgc: number; key: [number, number]; hemi: [number, number, number] }>> = {
@@ -44,7 +46,7 @@ const melted = new WeakSet<THREE.Texture>();
 /** re-colour a material's paint: less or more colour, brighter or darker, lifted toward white (pastel) */
 function finish(mat: THREE.Material, WS: WSet, px: number, k = 1) {
   if (!WS) return; const m = mat as THREE.MeshStandardMaterial;
-  if (m.map && !melted.has(m.map)) {   // its paint drawn tiny: the planks, bricks and leaves melt into soft patches of colour
+  if (m.map && !melted.has(m.map) && !CRISP) {   // its paint drawn tiny: the planks, bricks and leaves melt into soft patches of colour
     const t = m.map, im = t.image as { width: number; height: number }, k = Math.min(1, px / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
     const g = c.getContext('2d'); if (g) { try { g.drawImage(t.image as CanvasImageSource, 0, 0, c.width, c.height); t.image = c; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true; melted.add(t); } catch { /* keep the paint as it is */ } }
   }
