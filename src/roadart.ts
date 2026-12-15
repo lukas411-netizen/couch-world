@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { gltfLoader } from './gltf';
 import { shrinkTextures } from './gltex';
+import { codeHouse, codeTree, houseMat } from './tthouse';
 
 const DIR = 'plunge/world/';
 export const TILE = 64;     // the street art repeats every 64 along the road
@@ -80,7 +81,7 @@ async function tex(file: string, aniso: number) {
 export async function loadNose(sub = '') {
   const [dashT, hoodT, dogT] = await Promise.all([tex(sub + 'dash.webp', 1), tex(sub + 'hood.webp', 1), tex(sub + 'doghead.webp', 1)]); for (const t of [dashT, hoodT, dogT]) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return { dashT, hoodT, dogT };
 }
-interface Model { geo: THREE.BufferGeometry; mat: THREE.Material; d: THREE.Vector3 }
+interface Model { geo: THREE.BufferGeometry; mat: THREE.Material; d: THREE.Vector3; cast?: boolean }   // cast = throws a real shadow (toy town)
 const files = new Map<string, Promise<THREE.Mesh>>(), modelMats = new WeakSet<THREE.Material>();
 /** a model's one mesh, stood on the ground at the middle of its footprint, `size` tall (by 'h') or long (by 'w'). `lit` = how much it glows by itself (windows, lamps at dusk) */
 async function model(name: string, size: number, by: 'h' | 'w' = 'h', lit = 0, turn = 0): Promise<Model> {
@@ -90,7 +91,7 @@ async function model(name: string, size: number, by: 'h' | 'w' = 'h', lit = 0, t
   const b = geo.boundingBox!, c = b.getCenter(new THREE.Vector3()), d = b.getSize(new THREE.Vector3()), s = size / (by === 'h' ? d.y : Math.max(d.x, d.z));
   geo.translate(-c.x, -b.min.y, -c.z); geo.scale(s, s, s);
   const mat = (m.material as THREE.MeshStandardMaterial).clone(); mat.metalness = 0; mat.roughness = 0.82;
-  if (own) { mat.roughness = 0.55; return { geo, mat, d: d.multiplyScalar(s) }; }
+  if (own) { mat.roughness = 0.55; return { geo, mat, d: d.multiplyScalar(s), cast: true }; }
   modelMats.add(mat);   // its finish is put on by the stop that uses it (Lot.done), each stop can have its own
   if (lit) { mat.emissive = new THREE.Color(0xffffff); mat.emissiveMap = mat.map; mat.emissiveIntensity = lit; }
   return { geo, mat, d: d.multiplyScalar(s) };
@@ -145,7 +146,7 @@ class Lot {
   done() {
     for (const [src, list] of this.puts) {
       if (modelMats.has(src.mat) && this.ws) finish(src.mat, this.ws, this.ws.px);
-      const mesh = new THREE.InstancedMesh(src.geo, src.mat, list.length); if (list.some((it) => it.c !== undefined)) { const c = new THREE.Color(); list.forEach((it, i) => mesh.setColorAt(i, c.set(it.c ?? 0xffffff))); } mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false; if (src === this.blob) mesh.renderOrder = 1; if ((src.mat as THREE.MeshBasicMaterial).blending === THREE.AdditiveBlending) mesh.renderOrder = 2; this.group.add(mesh); this.kinds.push({ mesh, list }); }
+      const mesh = new THREE.InstancedMesh(src.geo, src.mat, list.length); if (src.cast) { mesh.castShadow = true; mesh.receiveShadow = true; } if (list.some((it) => it.c !== undefined)) { const c = new THREE.Color(); list.forEach((it, i) => mesh.setColorAt(i, c.set(it.c ?? 0xffffff))); } mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false; if (src === this.blob) mesh.renderOrder = 1; if ((src.mat as THREE.MeshBasicMaterial).blending === THREE.AdditiveBlending) mesh.renderOrder = 2; this.group.add(mesh); this.kinds.push({ mesh, list }); }
     for (const e of this.extras) this.group.add(e.o);
   }
   step(odo: number, t: number) {
@@ -199,13 +200,13 @@ const dotTex = () => canvas(32, 32, (g) => { const r = g.createRadialGradient(16
 export async function loadStreet(renderer: THREE.WebGLRenderer, GY: number, w: number): Promise<Street> {
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const fin = finishOf(w), WS = WSS[fin], own = WS ? WS_ART[fin][w] : undefined, sfx = own ? '-' + fin : '';
-  const [streetT, groundT, skyT] = await Promise.all([tex(TT && !w ? 'street0-tt.jpg' : `street${w === 1 && CITY ? '1city' : w}${sfx}.jpg`, aniso), own ? flatTex(own.grass) : tex(w ? `ground${w}.jpg` : 'grass0.jpg', aniso), tex(`sky${w === 1 && CITY ? '1city' : w}${sfx}.jpg`, 1)]);
+  const [streetT, groundT, skyT] = await Promise.all([tex(TT && !w ? 'street0-tt.jpg' : `street${w === 1 && CITY ? '1city' : w}${sfx}.jpg`, aniso), own ? flatTex(own.grass) : tex(w ? `ground${w}.jpg` : 'grass0.jpg', aniso), tex(TT && !w ? 'sky0-tt.jpg' : `sky${w === 1 && CITY ? '1city' : w}${sfx}.jpg`, 1)]);
   skyT.wrapS = skyT.wrapT = THREE.ClampToEdgeWrapping;
   const lot = new Lot(GY, WS), group = lot.group;
   // the street itself: 64 wide (x from -38 to 26), the same art over and over down the road. Shadows of what always stands
   // in the same place are in the paint
   streetT.repeat.set(1, 700 / TILE);
-  const street = new THREE.Mesh(new THREE.PlaneGeometry(64, 700), new THREE.MeshStandardMaterial({ map: streetT, roughness: own ? (fin === 'toy' ? 0.3 : 1) : 0.92 })); if (WS && !own) finish(street.material, WS, WS.street); street.rotation.x = -Math.PI / 2; street.position.set(-6, GY + 0.03, -352); group.add(street);
+  const street = new THREE.Mesh(new THREE.PlaneGeometry(64, 700), new THREE.MeshStandardMaterial({ map: streetT, roughness: own ? (fin === 'toy' ? 0.3 : 1) : 0.92 })); if (WS && !own) finish(street.material, WS, WS.street); street.rotation.x = -Math.PI / 2; street.position.set(-6, GY + 0.03, -352); street.receiveShadow = TT && !w; group.add(street);
   const arrive = await [TT ? toyStreet : driveway, CITY ? city : mainStreet, farm, storm][w](lot);
   lot.done(); lot.step(0, 0);
   // the sky: one painting, far away, never fogged. road.ts sizes it to the screen
@@ -222,7 +223,7 @@ export async function loadStreet(renderer: THREE.WebGLRenderer, GY: number, w: n
   if (own) { look.fog = [own.fog, look.fog[1], look.fog[2]]; look.veil = [own.veil, look.veil[1]]; look.bgc = own.bgc; look.key = [own.key[0], own.key[1], look.key[2], look.key[3], look.key[4]]; look.hemi = own.hemi; }
   const haze = THIN && fin ? HAZE[w] : undefined;
   if (haze) { look.fog = [look.fog[0], haze.fog[0], haze.fog[1]]; look.veil = [look.veil[0], look.veil[1] * haze.veil]; (look as Street).soft = haze.soft; }
-  if (TT && !w) { look.fog = [0xf4dcc4, 140, 560]; look.veil = [0xfbe6d2, 0.08]; look.key = [0xffd9a8, 2.4, -14, 5, 3]; look.hemi = [0xdfe8ff, 0xc4b08a, 1.15]; (look as Street).soft = [0, 1]; }   // the mock-up's light: warm low sun from the left, a pale warm distance, hardly any haze
+  if (TT && !w) { look.fog = [0xf4dcc4, 140, 560]; look.veil = [0xfbe6d2, 0.08]; look.key = [0xffe2b4, 2.5, -14, 11, -9]; look.hemi = [0xdfe8ff, 0xc4b08a, 1.15]; (look as Street).soft = [0, 1]; }   // the mock-up's light: warm low sun from the left, a pale warm distance, hardly any haze
   const maps = new Set<THREE.Texture>([streetT, groundT, skyT]); for (const src of lot.puts.keys()) { const mp = (src.mat as THREE.MeshStandardMaterial).map; if (mp) maps.add(mp); }
   return { group, step: (odo, t) => lot.step(odo, t), streetT, groundT, sky, ...look, soft: (look as Street).soft, arrival: arrive, flash: (k) => { skyM.color.setScalar(1 + k * 1.6); }, sleep: () => { for (const t of maps) t.dispose(); } };
 }
@@ -239,25 +240,31 @@ async function toyStreet(lot: Lot) {
     T('rv', 11, 'w'), T('flamingo', 2.6), T('shed', 5.5), T('swing', 5), T('tramp', 6, 'w'), T('boat', 9, 'w'), T('lemon', 4.2), T('sign', 36), model('minivan', 10, 'w', 0, CAR.minivan), model('hatch', 8.6, 'w', 0, CAR.hatch)]);
   const [h1, h2, h3, h4, h5, h6, t1, t2, t3, t4, rv, flam, shed, swing, tramp, boat, lemon, sign, van, hatch] = got;
   const ok = <T,>(l: (T | null)[]) => l.filter((m): m is T => !!m);
-  const HS = ok([h1, h2, h3, h4, h5, h6]), TR = ok([t1, t3, t4, t1, t2, t3]), YD: (Model | null)[] = [...ok([flam, shed, swing, tramp, lemon, boat, rv]), null, null];
+  // Luke 2026-12-15: houses built in code to match the mock-up (solid walls, belly band, chunky trim, a few big shingles); ?ttmeshy = the Meshy ones
+  const coded = (seed: number, size: number): Model => { const geo = codeHouse(seed); geo.computeBoundingBox(); const d = geo.boundingBox!.getSize(new THREE.Vector3()), s = size / Math.max(d.x, d.z); geo.scale(s, s, s); return { geo, mat: houseMat(), d: d.multiplyScalar(s), cast: true }; };
+  const tree = (seed: number, sw: boolean): Model => { const geo = codeTree(seed, sw); geo.computeBoundingBox(); const d = geo.boundingBox!.getSize(new THREE.Vector3()), s = 1.25; geo.scale(s, s, s); return { geo, mat: houseMat(), d: d.multiplyScalar(s), cast: true }; };
+  const HS = QS.has('ttmeshy') ? ok([h1, h2, h3, h4, h5, h6]) : [1, 2, 3, 4, 5, 6, 7, 8].map((k) => coded(k * 3 + 1, 19 + h01(k * 7) * 5)), TR = QS.has('ttmeshy') ? ok([t1, t3, t4, t1, t2, t3]) : [1, 2, 3, 4, 5, 6, 7, 8].map((k) => tree(k * 5 + 2, k === 3 || k === 7)),
+    YD: (Model | null)[] = [...ok([flam, shed, flam, swing, tramp, flam, lemon, boat, rv]), null];   // flamingos come up often (Luke: "a flamingo on the lawn")
   // the houses: big and close, turned a little toward us like a storybook street. Right side x > 0, left side x < 0
   const house = (side: 1 | -1) => (m: Model): [number, number, number] => [side > 0 ? 13 + m.d.z * 0.55 : -19.5 - m.d.z * 0.55, side > 0 ? -0.55 : 0.55, 1];
-  const shadowR = (m: Model): [number, number, number] => [m.d.x * 0.9, m.d.z * 0.7, 3];        // the sun is low on the left: shadows fall to the right
-  const shadowL = (m: Model): [number, number, number] => [m.d.x * 1.5, m.d.z * 0.6, 7];
   for (let k = 0; k < LOOP / TILE; k++) {
     const u0 = k * TILE;
-    [10, 42].forEach((a) => lot.slot(HS, u0 + a + 9, house(1), shadowR));
-    [26, 58].forEach((a) => lot.slot(HS, u0 + a - 5, house(-1), shadowL));
+    [10, 42].forEach((a) => lot.slot(HS, u0 + a + 9, house(1)));
+    [26, 58].forEach((a) => lot.slot(HS, u0 + a - 5, house(-1)));
     // the yards between: a flamingo, a shed, a swing set... or just lawn
-    lot.slot(YD, u0 + 26, (m) => [11.5 + m.d.z * 0.5, -0.4 + h01(k) * 0.3, 1], (m) => [m.d.x * 1.2, m.d.z * 0.8, 1.5]);
-    lot.slot(YD, u0 + 42, (m) => [-17.5 - m.d.z * 0.5, 0.4 - h01(k + 5) * 0.3, 1], (m) => [m.d.x * 1.4, m.d.z * 0.8, 3]);
+    lot.slot(YD, u0 + 26, (m) => [11.5 + m.d.z * 0.5, -0.4 + h01(k) * 0.3, 1]);
+    lot.slot(YD, u0 + 42, (m) => [-17.5 - m.d.z * 0.5, 0.4 - h01(k + 5) * 0.3, 1]);
     // trees: on the far grass strip, and big ones behind the houses, every colour; long shadows across the road from the left
-    lot.slot(TR, u0 + (k % 2 ? 46 : 14), () => [-15.8, h01(k * 17) * 6.283, 0.8 + h01(k * 13) * 0.25], (m) => [m.d.x * 3.2, m.d.z * 0.9, 9]);
-    lot.slot(TR, u0 + 33, () => [36, h01(k * 19) * 6.283, 1.4], (m) => [m.d.x * 1.2, m.d.z, 2]);
-    lot.slot(TR, u0 + 37, () => [-45, h01(k * 23) * 6.283, 1.4], (m) => [m.d.x * 1.8, m.d.z, 6]);
-    lot.slot(TR, u0 + 2, () => [-22, h01(k * 29) * 6.283, 1.1], (m) => [m.d.x * 2.4, m.d.z, 8]);
+    lot.slot(TR, u0 + (k % 2 ? 46 : 14), () => [-15.8, h01(k * 17) * 6.283, 0.8 + h01(k * 13) * 0.25]);
+    lot.slot(TR, u0 + 33, () => [36, h01(k * 19) * 6.283, 1.4]);
+    lot.slot(TR, u0 + 37, () => [-45, h01(k * 23) * 6.283, 1.4]);
+    lot.slot(TR, u0 + 2, () => [-22, h01(k * 29) * 6.283, 1.1]);
   }
-  park(lot, van, 44); park(lot, hatch, 204);
+  void van; void hatch;   // Luke 2026-12-15: no cars on the street, keep it clean
+  // raised curbs along both sides of the road, cream, with the left one's shadow lying on the asphalt (the sun is up on the left)
+  { const kerb = new THREE.MeshStandardMaterial({ color: 0xeee2c8, roughness: 0.9 }), sh = new THREE.MeshBasicMaterial({ color: 0x1c2438, transparent: true, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    for (const x of [-14.25, 6.0]) { const k = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 700), kerb); k.castShadow = k.receiveShadow = true; k.position.set(x, lot.GY + 0.22, -330); lot.group.add(k); }
+    const s1 = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 700).rotateX(-Math.PI / 2), sh); s1.position.set(-14.25 + 0.9, lot.GY + 0.05, -330); lot.group.add(s1); }
   // the landmark: one big retro sign far down the road, always there (it doesn't come round, it is where we're headed)
   if (sign) { const m = new THREE.Mesh(sign.geo, sign.mat); m.position.set(12, lot.GY, -400); m.rotation.y = -0.2; lot.group.add(m); }
   return () => { const g = new THREE.Group(); if (shed) { const m = new THREE.Mesh(shed.geo, shed.mat); g.add(m); } g.position.set(8.0, lot.GY, -36); return g; };

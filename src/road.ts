@@ -7,7 +7,8 @@
 // Same play as phone.ts (the phone-screen test), new setting.
 import { gltfLoader } from './gltf';
 import { shrinkTextures } from './gltex';
-import { loadStreet, loadNose, Street, TILE, NOSE, glassArt, CRISP } from './roadart';
+import { loadStreet, loadNose, Street, TILE, NOSE, glassArt, CRISP, TT } from './roadart';
+const BIRD = ((q) => [+(q.get('lift') ?? 10), THREE.MathUtils.degToRad(+(q.get('tilt') ?? 8))])(new URLSearchParams(location.search));   // toy town's world camera: how much higher, how far it looks down
 import * as THREE from 'three';
 import type { CastHero } from './cast';
 import type { Audio } from './audio';
@@ -1418,6 +1419,7 @@ export class RoadTrip {
   scene = new THREE.Scene();
   cam = new THREE.PerspectiveCamera(36, 1, 0.1, 560);
   private hold = new THREE.Group();
+  private bgCam = new THREE.PerspectiveCamera();
   private dad: CastHero | null = null;
   private cup = CUP2 ? makeCup2() : makeCup();
   private handle: THREE.Object3D;
@@ -1919,7 +1921,11 @@ export class RoadTrip {
     this.cam.position.set(sx, sy, dist - punch); this.cam.lookAt(sx, sy, 0); { const g = this.swG(); if (g) this.cam.rotateZ(g * 0.05); }
     const fit = (m: THREE.Mesh, z: number, k = 1.08) => { const hh = (dist - z) * Math.tan(vf / 2); m.scale.set(hh * a * 2 * k, hh * 2 * k, 1); };
     fit(this.glass, GZ, 1.0);
-    if (this.art) { const z = -430, hh = (dist - z) * Math.tan(vf / 2), hs = Math.max(hh * 1.16, hh * a * 2.3 / (1376 / 768)); this.art.sky.scale.setScalar(hs); this.art.sky.position.set(Math.sin(this.time * 0.013) * hs * 0.1, -hh * 0.055 + hs / 2, z); this.art.sky.rotation.z = this.world.rotation.z; }
+    // the world's own camera: in toy town (?tt, Luke 2026-12-15 "closer to that birds eye perspective while still being able to drive")
+    // it rides higher and looks down on the street; Dad, the bugs, the glass and the hood keep the flat camera
+    this.bgCam.copy(this.cam); const lift = TT && this.wld === 0 ? BIRD[0] : 0;
+    if (lift) { this.bgCam.position.y += lift; this.bgCam.rotateX(-BIRD[1]); this.bgCam.updateMatrixWorld(); }
+    if (this.art) { const z = -430, hh = (dist - z) * Math.tan(vf / 2), hs = Math.max(hh * 1.16, hh * a * 2.3 / (1376 / 768)); this.art.sky.scale.setScalar(hs); this.art.sky.position.set(Math.sin(this.time * 0.013) * hs * 0.1, lift - hh * (lift ? 0.11 : 0.055) + hs / 2, z); this.art.sky.rotation.z = this.world.rotation.z; }
     // the hood and dashboard along the bottom of the glass, and the wiper's pivot on it
     const dw = this.gw * 2 * 1.04;
     if (this.hood) {   // the painted nose: its bottom edge on the bottom of the screen (on a wide screen it sinks, so it never eats the view)
@@ -1952,9 +1958,9 @@ export class RoadTrip {
     if (s && s.on) {   // the world, small and soft; then the car's hood over it, sharp
       const b = r.getDrawingBufferSize(V2), dv = CRISP ? 1 : 2, w = Math.max(2, Math.ceil(b.x / dv)), h = Math.max(2, Math.ceil(b.y / dv));
       if (s.rt.width !== w || s.rt.height !== h) { s.rt.setSize(w, h); ((s.quad.material as THREE.ShaderMaterial).uniforms.px.value as THREE.Vector2).set(1 / w, 1 / h); }
-      r.setRenderTarget(s.rt); r.render(this.bg, this.cam); r.setRenderTarget(null); r.render(s.scene, s.cam);
+      r.setRenderTarget(s.rt); r.render(this.bg, this.bgCam); r.setRenderTarget(null); r.render(s.scene, s.cam);
       r.autoClear = false; r.clearDepth(); r.render(s.mid, this.cam);
-    } else { r.render(this.bg, this.cam); if (s) { r.autoClear = false; r.clearDepth(); r.render(s.mid, this.cam); } }
+    } else { r.render(this.bg, this.bgCam); if (s) { r.autoClear = false; r.clearDepth(); r.render(s.mid, this.cam); } }
     r.autoClear = false; r.clearDepth(); r.render(this.scene, this.cam); r.autoClear = true;   // then the glass and all that is on it
     if (this.snapNow) { this.snapNow = false; this.takeSnap(); }
     if (this.rpNow) { this.rpNow = false; const u = this.shot(this.x, this.y + 0.4, 0.5); if (u && this.rp) this.rp.imgs.push(u); }
@@ -3822,6 +3828,11 @@ export class RoadTrip {
     this.hemi.color.set(BUG_LIGHT.hemi[0]); this.hemi.groundColor.set(BUG_LIGHT.hemi[1]); this.hemi.intensity = BUG_LIGHT.hemi[2]; this.keyL.color.set(BUG_LIGHT.key[0]); this.keyL.intensity = BUG_LIGHT.key[1];   // the bugs (and Dad) get the same bright white light on every stop so they pop (Luke 2026-12-13); the world behind keeps its own
     this.bgHemi.color.set(W.hemi[0]); this.bgHemi.groundColor.set(W.hemi[1]); this.bgHemi.intensity = W.hemi[2]; this.bgKey.color.set(W.key[0]); this.bgKey.intensity = W.key[1]; this.bgKey.position.set(-4, 8, 10);
     if (art) { this.bgKey.position.set(art.key[2], art.key[3], art.key[4]); this.bgKey.color.set(art.key[0]); this.bgKey.intensity = art.key[1]; this.bgHemi.color.set(art.hemi[0]); this.bgHemi.groundColor.set(art.hemi[1]); this.bgHemi.intensity = art.hemi[2]; }   // morning sun from the left, the way the painted shadows fall
+    { // toy town: real sun shadows from the houses, trees and curbs onto the street (Luke 2026-12-15: "the shadows really make it pop")
+      const on = TT && w === 0 && !!art, r = this.host.renderer, k = this.bgKey; r.shadowMap.enabled = on; r.shadowMap.type = THREE.PCFSoftShadowMap; k.castShadow = on;
+      if (on) { const d = k.position.clone().normalize(); k.target.position.set(0, GY, -70); k.position.copy(k.target.position).addScaledVector(d, 160); k.shadow.mapSize.set(2048, 2048); k.shadow.bias = -0.0006; k.shadow.normalBias = 0.04; k.shadow.radius = 3;
+        const c = k.shadow.camera; c.left = -120; c.right = 120; c.top = 120; c.bottom = -120; c.near = 10; c.far = 360; c.updateProjectionMatrix(); k.target.updateMatrixWorld(); }
+    }
     { const c = [0xffffff, /[?&]gas=city\b/.test(location.search) ? 0xffc7a2 : 0xffffff, 0xffffff, 0x8794a6][w]; (this.dash.material as THREE.MeshBasicMaterial).color.set(c); if (this.hood) (this.hood.material as THREE.MeshBasicMaterial).color.set(c); if (this.dog) (this.dog.material as THREE.MeshBasicMaterial).color.set(c); }   // the car's nose takes the light of the place
     { const k = RIMS[w]; RIM.c.value.set(k[0]).multiplyScalar(k[1]); RIM.d.value.set(k[2], 0.75, -0.15).normalize(); }
     if (!this.hillT[w]) { this.hillT[w] = hillsTex(w); this.hillT[w].repeat.set(3, 1); } this.hillsM.map = this.hillT[w]; this.hillsM.needsUpdate = true;

@@ -29,5 +29,15 @@ out = np.where(asphalt2[..., None], lum * np.array([1.0, 0.98, 1.02]) * 0.95 + n
 side = ~asphalt2 & ~grass
 out = np.where(side[..., None], out * np.array([1.0, 0.97, 0.88]), out)
 out = np.where(grass[..., None], out * np.array([1.05, 0.95, 0.75]) + np.array([12, 8, 0]), out)
-Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).save(pub + 'street0-tt.jpg', quality=90)
+# a little asphalt grain on the road (the mock-up's road has it): fine speckle, a few lighter chips
+rng = np.random.default_rng(7); n = rng.normal(0, 7, a.shape[:2]); chips = rng.random(a.shape[:2]) > 0.992
+g = np.asarray(Image.fromarray(np.clip(n * 8 + 128, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.7))).astype(np.float32) - 128
+out = np.where(asphalt2[..., None], out + (g / 8)[..., None] + chips[..., None] * 18, out)
+Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).save(pub + 'street0-tt.jpg', quality=92)
+# the sky: the toy sky with its clouds gone soft and undefined (Luke: "the clouds arent defined in the mock up which i like better")
+sk = Image.open(pub + 'sky0-toy.jpg').convert('RGB'); w, h = sk.size
+soft = sk.resize((w // 6, h // 6), Image.LANCZOS).filter(ImageFilter.GaussianBlur(3)).resize((w, h), Image.BICUBIC)
+sa = np.asarray(soft).astype(np.float32); y = np.linspace(0, 1, h)[:, None, None]
+sa = sa * (1 - 0.35 * y ** 2) + np.array([250, 236, 215]) * 0.35 * y ** 2   # paler and warmer toward the horizon
+Image.fromarray(np.clip(sa, 0, 255).astype(np.uint8)).save(pub + 'sky0-tt.jpg', quality=90)
 print('ok')
