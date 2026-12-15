@@ -68,7 +68,7 @@ const WIPE2_ALL = /[?&]wipe2\b/.test(location.search), WIPE2_GAP = 0.4;
 // ?skill=a BULLSEYE (flick strength, hit dead centre), ?skill=b CLIMB THE GLASS (bug to bug, up), ?skill=c WAVES (clear the glass before the wipe).
 // Each one strips the extras (puffers, hotheads, colour blast, fever, coffee, power, curve, red rings, creatures, hail) and gets the big green GO.
 const SKM = ((/[?&]skill=([abc])/.exec(location.search) || [])[1] || '') as '' | 'a' | 'b' | 'c';
-const OLDSPLAT = /[?&]oldsplat\b/.test(location.search), SPL_HOLD = 0.3, SPL_SAFE = 3.5, SPL_LIFE = 5.5;   // splats: full for a blink, then fade out over ~5 s, slippery for the first 3.5 s (Luke 2026-12-15; ?oldsplat = 14 s like before)
+const OLDSPLAT = /[?&]oldsplat\b/.test(location.search), SPL_HOLD = 0.2, SPL_SAFE = 1.2, SPL_LIFE = 2;   // splats: full for a blink, then gone in 2 s, slippery for the first 1.2 s (Luke 2026-12-15: 5.5 s still too slow, clean the screen up; ?oldsplat = 14 s like before)
 const SKA = SKM === 'a', SKB = SKM === 'b', SKC = SKM === 'c';
 // ?boom (Luke 2026-12-13): every bug is a time bomb. Leave one too long and it blows, goo over the whole windshield, start the stop again. ?boom=8 sets every fuse to 8 s
 // ?porc (Luke 2026-12-13): Gus the porcupine bug turns up on every stop but the driveway. 5 s after he lands he fires his quills all round him: a quill that hits Dad knocks him off. For a wilderness stop later
