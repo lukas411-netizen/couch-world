@@ -70,6 +70,7 @@ void main() {
 }`;
 
 /** one particle. Flags: stick = lands on the glass after `land` s and runs down like a drip; spin; stretch = longer the faster it goes */
+const OLD_DROPS = typeof location !== 'undefined' && /[?&]oldsplat\b/.test(location.search);
 interface P { on: boolean; x: number; y: number; z: number; vx: number; vy: number; g: number; drag: number; age: number; life: number; s0: number; s1: number; ar: number; rot: number; vr: number; st: number; r: number; gC: number; b: number; a0: number; fadeIn: number; cell: number; add: boolean; land: number; stuck: boolean; rr: number; gg: number; bb: number; r2: number; g2: number; b2: number; flip: number }
 
 export class Fx {
@@ -242,7 +243,7 @@ export class Fx {
     const n = Math.min(7, Math.floor(dt * 200 + Math.random()));
     const nx = -by * dir, ny = bx * dir;   // the way the blade is moving
     for (let i = 0; i < n; i++) {
-      const t = 0.3 + Math.random() * 0.7, x = px + bx * len * t, y = py + by * len * t, v = 3 + Math.random() * 7 * t, r = 0.11 + Math.random() * 0.12, stick = Math.random() < 0.5;
+      const t = 0.3 + Math.random() * 0.7, x = px + bx * len * t, y = py + by * len * t, v = 3 + Math.random() * 7 * t, r = 0.11 + Math.random() * 0.12, stick = OLD_DROPS && Math.random() < 0.5;   // Luke 2026-12-15: the wiper leaves no beads stuck on the glass (?oldsplat = old)
       this.spawn({ x, y, vx: nx * v + bx * (Math.random() - 0.3) * 3, vy: ny * v + by * (Math.random() - 0.3) * 3 + 1, g: 12, drag: 2, cell: C.DROP, col: 0x8fc4ea, col2: 0x7fb4dc, a0: 0.85, life: stick ? 9 : 0.5, land: stick ? 0.08 + Math.random() * 0.15 : -1, s0: r, st: 0.05 });
     }
     if (Math.random() < dt * 40) { const t = 0.4 + Math.random() * 0.6; this.spawn({ x: px + bx * len * t, y: py + by * len * t, vx: nx * 2, vy: ny * 2, drag: 2, cell: C.MIST, col: 0xeef7ff, life: 0.55, s0: 0.8, s1: 1.8, a0: 0.45 }); }
@@ -250,8 +251,8 @@ export class Fx {
   /** washer fluid (Luke 2026-12-14): two jets squirt up the glass from the hood just before a wipe, then the drops stick and run */
   washer(xs: number[], y: number) {
     for (const x0 of xs) for (let i = 0; i < 34; i++) {
-      const a = Math.PI / 2 + (x0 > 0 ? 0.08 : -0.08) + (Math.random() - 0.5) * 0.3, v = 8 + Math.random() * 11, stick = Math.random() < 0.6, r = 0.1 + Math.random() * 0.14;
-      this.spawn({ x: x0 + (Math.random() - 0.5) * 0.2, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 9, drag: 1.4, cell: C.DROP, col: 0x7fd8ff, col2: 0x5bb8f0, a0: 0.95, life: stick ? 3.5 : 0.7, land: stick ? 0.25 + Math.random() * 0.45 : -1, s0: r, st: 0.06, age: Math.random() * 0.08 });
+      const a = Math.PI / 2 + (x0 > 0 ? 0.08 : -0.08) + (Math.random() - 0.5) * 0.3, v = 8 + Math.random() * 11, stick = Math.random() < (OLD_DROPS ? 0.6 : 0.25), r = 0.1 + Math.random() * 0.14;
+      this.spawn({ x: x0 + (Math.random() - 0.5) * 0.2, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 9, drag: 1.4, cell: C.DROP, col: 0x7fd8ff, col2: 0x5bb8f0, a0: 0.95, life: stick ? (OLD_DROPS ? 3.5 : 1.4) : 0.7, land: stick ? 0.25 + Math.random() * 0.45 : -1, s0: r, st: 0.06, age: Math.random() * 0.08 });
     }
     for (const x0 of xs) for (let i = 0; i < 4; i++) this.spawn({ x: x0, y: y + 1 + i * 1.2, vx: (x0 > 0 ? -1 : 1) * 0.6, vy: 2.5, drag: 2, cell: C.MIST, col: 0xe8f8ff, life: 0.7, s0: 0.8, s1: 2.2, a0: 0.5, age: i * 0.04 });
   }
