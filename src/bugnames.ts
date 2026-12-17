@@ -48,5 +48,6 @@ export const NAMES: Record<string, BugName> = {
   ghemerald: { name: 'Emerald Hopper', meet: 'That’s an emerald. Probably.' },
   ghcopper: { name: 'Copper Hopper', meet: 'Copper. That’s worth something.' },
   ghlava: { name: 'Lava Hopper', meet: 'He’s on fire. He seems fine with it.' },
+  doug: { name: 'Goo Belly Fly', meet: 'Goo belly fly. He did not see the glass.' },
   gobeetle: { name: 'Jelly Beetle', meet: 'Jelly beetle. He’s ready to go.' },
 };
