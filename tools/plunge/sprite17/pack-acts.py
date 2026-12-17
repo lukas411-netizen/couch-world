@@ -21,6 +21,14 @@ PLAN = {
     'spin': ('spin-360', 1, 73, 2), 'scoot': ('scoot-loop', 1, 73, 2), 'scared': ('scared', 1, 73, 2),
     'plunged': ('plunged', 31, 31, 1), 'wiped': ('wiped', 1, 73, 2), 'laugh': ('laugh', 1, 73, 2), 'away': ('fly-away', 1, 73, 2),
 }
+if os.environ.get('SET') == 'wacky':   # Luke's wacky-face redo (2026-12-17): no glass hit / stuck / peel (the game does the hit itself); land and take-off join flying and sitting
+    PLAN = {
+        'flutter': ('flutter-loop', 1, 72, 1), 'brace': ('brace', 11, 42, 1), 'sit': ('sitting-loop', 1, 106, 2), 'dizzy': ('dizzy-loop', 1, 106, 2),
+        'tongue': ('fidget-a-tongue', 1, 73, 2), 'wink': ('fidget-b-wink', 1, 56, 2), 'cheeks': ('fidget-c-cheeks', 1, 73, 2),
+        'spin': ('spin-360', 1, 73, 2), 'scoot': ('scoot-loop', 1, 72, 2), 'scared': ('scared', 1, 73, 2),
+        'plunged': ('plunged', 21, 21, 1), 'wiped': ('wiped', 1, 73, 2), 'laugh': ('laugh', 1, 73, 2), 'away': ('fly-away', 1, 73, 2),
+        'land': ('land', 13, 30, 1), 'takeoff': ('take-off', 5, 24, 1),
+    }
 def clean(k):
     """the bug only: the white impact puff and any stray specks are not joined to him"""
     lab, n = ndi.label(k[..., 3] > 24)

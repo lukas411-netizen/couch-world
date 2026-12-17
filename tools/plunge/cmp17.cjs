@@ -19,6 +19,6 @@ const fs = require('fs'); const OUT = process.env.OUT || '/tmp/cmp17'; fs.mkdirS
   let at = 0; const to = async (ms, name) => { await page.clock.runFor(ms - at); at = ms; await safe(); await shot(name); };
   const F = fly * 1000;
   await to(F * 0.3, 'a-far'); await to(F * 0.55, 'b-closer'); await to(F - 160, 'c-braced'); await to(F + 50, 'd-thunk'); await to(F + 260, 'e-splat');
-  await to(F + 700, 'f-stuck'); await to(F + 1150, 'g-peel'); await to(F + 1500, 'g2-fade'); await to(F + 1750, 'h-peel2'); await to(F + 3600, 'i-sit');
+  await to(F + 420, 'f-squash'); await to(F + 1200, 'g-stars'); await to(F + 2400, 'g2-stars2'); await to(F + 4200, 'h-sit'); for (let i = 0; i < 8; i++) await to(F + 6000 + i * 900, 'i-later' + i);
   console.log(errors.slice(0, 8).join('\n') || 'no errors'); await browser.close();
 })();

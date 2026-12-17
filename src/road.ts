@@ -311,11 +311,13 @@ const SPRS: Record<string, SprKind> = {
   // ?bug=doug2 (2026-12-17): the green bug again, Luke's magenta-background set made to the game's needs (no ground, locked camera, every clip
   // starts and ends on the same flying pose). acts = name: [first cell, how many, step]; step 2 = every other frame kept (plays at 12 fps, in-between blended).
   // Two sheets (doug2-0.webp, doug2-1.webp, 18 x 18 x 224 px), made by tools/plunge/sprite17/pack-acts.py
-  doug2: { cols: 18, rows: 18, sheets: 2, w: 2.83, fps: 12, fly: [0, 37], land: [78, 10], idle: [198, 54], panic: [482, 37], brace: [37, 21], squash: 519,
-    acts: { flutter: [0, 37, 2], brace: [37, 21, 2], pre: [58, 20, 1], hit: [78, 10, 1], stuck: [88, 37, 2], peel: [125, 73, 1], sit: [198, 54, 2], dizzy: [252, 54, 2], tongue: [306, 37, 2], wink: [343, 28, 2], cheeks: [371, 37, 2], spin: [408, 37, 2], scoot: [445, 37, 2], scared: [482, 37, 2], plunged: [519, 1, 1], wiped: [520, 37, 2], laugh: [557, 37, 2], away: [594, 37, 2], splat: [631, 1, 1] } },
+  doug2: { cols: 18, rows: 18, sheets: 2, w: 3.3, fps: 12, fly: [0, 72], land: [534, 18], idle: [104, 53], panic: [385, 37], brace: [72, 32], squash: 422,   // Luke's WACKY-face redo (2026-12-17, 16 clips): no glass-hit clip, the game does the hit; land + take-off join flying and sitting
+    acts: { flutter: [0, 72, 1], brace: [72, 32, 1], sit: [104, 53, 2], dizzy: [157, 53, 2], tongue: [210, 37, 2], wink: [247, 28, 2], cheeks: [275, 37, 2], spin: [312, 37, 2], scoot: [349, 36, 2], scared: [385, 37, 2], plunged: [422, 1, 1], wiped: [423, 37, 2], laugh: [460, 37, 2], away: [497, 37, 2], land: [534, 18, 1], takeoff: [552, 20, 1] } },
 };
 const SPRITE = new Set(Object.keys(SPRS)), XF = 0.13;
-const SPR_JOIN = new Set(['flutter>brace', 'brace>pre']);   // clips Luke made to follow on from each other: no crossfade wanted
+const SPR_JOIN = new Set(['flutter>brace', 'brace>hit']);
+const SPRFX = !new URLSearchParams(location.search).has('nofx');   // the sprite bugs' own particle effects (goo splash on the hit, stars round the head, dust on the hood): ?nofx = off, to compare
+let STAR_G: THREE.ShapeGeometry | undefined;   // clips Luke made to follow on from each other: no crossfade wanted
 /** SPRITE DEPTH (Luke 2026-12-17: the sprites "look too much like 2d, like a cutout"; "more seamless, smooth and 3d"). All in the card's own
  *  shader, from the drawing's own outline: a light side and a dark side that swing round as he leans and turns, edges that roll away darker
  *  so he reads as round, a glass glare sliding over him, soft and hazy while he is far off, and (shadow = true) a soft shadow of him on the
@@ -1489,7 +1491,7 @@ type Phase = 'ready' | 'hang' | 'jump' | 'fall' | 'wiped' | 'over' | 'out';
 /** Gail on her silk: drop in, hang, aim (the ring locks on), shoot, a few times, then back up the line */
 interface Storm { ph: 'drop' | 'hang' | 'aim' | 'up'; t: number; y1: number; shots: number; tx: number; ty: number; ring?: THREE.Mesh; life: number }
 interface Shot { m: THREE.Mesh; strand: THREE.Mesh; x0: number; y0: number; x1: number; y1: number; t: number; mark: boolean }
-interface Thing { hoodD?: { ph: 'fall' | 'sit' | 'up'; t: number; y0: number; v: number }; stain?: boolean; kb?: number; kbf?: { x0: number; y0: number; x1: number; y1: number }; pips?: THREE.Mesh; dr?: { m: THREE.Mesh; u: Record<string, { value: number }>; h0: number; H: number; d: number }[]; esc?: number; gone?: number; m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; sl?: number; slv?: number; id?: BugId; beatP?: number; press?: number; evT?: number; evS?: number; seal?: THREE.Mesh; trailT?: number; belly?: THREE.Mesh; boils?: THREE.Mesh[]; ioff?: number[]; fp?: number[]; col?: number; aim?: boolean; thud?: boolean; nw?: number; cring?: THREE.Mesh; bt?: number; bt0?: number; bglow?: THREE.Mesh; qf?: number; gait?: 'crawl' | 'hop' | 'flee' | 'jack' | 'zoom'; hd?: number; zb?: { n: number; h: number; d: number; x0: number; y0: number; x1: number; y1: number; dj?: number; out?: boolean; ck: number; dg?: number }; gT?: number; gPh?: number; hop?: { x0: number; y0: number; x1: number; y1: number; t: number; spin: boolean; zoom?: boolean }; spT?: number; spin?: number; mvo?: number[]; mvy?: number; mvx?: number; jk?: { ph: 'walk' | 'rear' | 'drill'; t: number; tick: number }; jhp?: number; daze?: number; eyes?: EyeState; eblT?: number; erollT?: number; glr?: number; ss?: Storm; shiny?: number; rb?: boolean; spr?: { sd?: number; act?: string; a0?: number; fg?: number; bl?: [number, number]; st8?: string; want?: string; mv?: { c: SprClip; to: string; t: number }; lt?: number; key: string; f: number; ev: string; evS: number; evT: number; spT?: number; clip: string; xf: number; fx: number; lean: number; st: number; px: number; py: number; dz?: boolean } }
+interface Thing { hoodD?: { ph: 'fall' | 'sit' | 'up'; t: number; y0: number; v: number }; stain?: boolean; kb?: number; kbf?: { x0: number; y0: number; x1: number; y1: number }; pips?: THREE.Mesh; dr?: { m: THREE.Mesh; u: Record<string, { value: number }>; h0: number; H: number; d: number }[]; esc?: number; gone?: number; m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; sl?: number; slv?: number; id?: BugId; beatP?: number; press?: number; evT?: number; evS?: number; seal?: THREE.Mesh; trailT?: number; belly?: THREE.Mesh; boils?: THREE.Mesh[]; ioff?: number[]; fp?: number[]; col?: number; aim?: boolean; thud?: boolean; nw?: number; cring?: THREE.Mesh; bt?: number; bt0?: number; bglow?: THREE.Mesh; qf?: number; gait?: 'crawl' | 'hop' | 'flee' | 'jack' | 'zoom'; hd?: number; zb?: { n: number; h: number; d: number; x0: number; y0: number; x1: number; y1: number; dj?: number; out?: boolean; ck: number; dg?: number }; gT?: number; gPh?: number; hop?: { x0: number; y0: number; x1: number; y1: number; t: number; spin: boolean; zoom?: boolean }; spT?: number; spin?: number; mvo?: number[]; mvy?: number; mvx?: number; jk?: { ph: 'walk' | 'rear' | 'drill'; t: number; tick: number }; jhp?: number; daze?: number; eyes?: EyeState; eblT?: number; erollT?: number; glr?: number; ss?: Storm; shiny?: number; rb?: boolean; spr?: { dzg?: number; nx?: string; dzT?: number; sd?: number; act?: string; a0?: number; fg?: number; bl?: [number, number]; st8?: string; want?: string; mv?: { c: SprClip; to: string; t: number }; lt?: number; key: string; f: number; ev: string; evS: number; evT: number; spT?: number; clip: string; xf: number; fx: number; lean: number; st: number; px: number; py: number; dz?: boolean } }
 interface Mark { m: THREE.Mesh; t: number; life: number; kind: 'ring' | 'fog' | 'wave' | 'smear' | 'crack' | 'pow' | 'slime' | 'drip'; s?: number }
 
 export class RoadTrip {
@@ -2252,7 +2254,7 @@ export class RoadTrip {
   }
   private hoodStep(k: Thing, dt: number) {
     const h = k.hoodD!, hy = -this.gh + this.dashH + HOOD_Y; h.t += dt; if (this.phase !== 'ready') { k.y += k.v * dt; h.y0 -= k.v * dt; }   // off the glass he does not slide with it; his spot on it does
-    if (h.ph === 'fall') { h.v += 26 * dt; k.y -= h.v * dt; if (k.y <= hy) { k.y = hy; h.ph = 'sit'; h.t = 0; this.stars(k.x, k.y + 0.5); this.shake = Math.max(this.shake, 0.06); this.sx.play('bug_tap', { pan: this.panX(k.x), vol: 0.6, rate: 0.7 }); k.jv = (k.jv || 0) + 6; } }
+    if (h.ph === 'fall') { h.v += 26 * dt; k.y -= h.v * dt; if (k.y <= hy) { k.y = hy; h.ph = 'sit'; h.t = 0; if (SPRFX) this.fx.puff(k.x, k.y - 0.75); else this.stars(k.x, k.y + 0.5); this.shake = Math.max(this.shake, 0.06); this.sx.play('bug_tap', { pan: this.panX(k.x), vol: 0.6, rate: 0.7 }); k.jv = (k.jv || 0) + 6; } }
     else if (h.ph === 'sit') { k.y = hy; if (h.t > 2.8) { h.ph = 'up'; h.t = 0; } }
     else { const u = Math.min(1, h.t / 0.9), e = u * u * (3 - 2 * u), top = Math.max(h.y0, hy + 1.2); k.y = hy + (top - hy) * e; if (u >= 1) k.hoodD = undefined; }
   }
@@ -2519,6 +2521,12 @@ export class RoadTrip {
         const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: nm === 'card' ? tx : tx.clone(), transparent: true, alphaTest: 0.03, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
         m.name = nm; m.renderOrder = nm === 'shade' ? 3 : nm === 'card' ? 4 : 5; if (nm === 'shade') { m.position.z = -0.004; (m.material as THREE.MeshBasicMaterial).opacity = 0.4; } else if (nm !== 'card') { m.visible = false; m.position.z = nm === 'card2' ? 0.003 : 0.0015; } top.add(m); sprFrame(m, K.idle[0], K);
       }
+      if (K.acts) {   // his dizzy stars
+        if (!STAR_G) { const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 + Math.PI / 2, r = i % 2 ? 0.075 : 0.17; if (i) sh.lineTo(Math.cos(a) * r, Math.sin(a) * r); else sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); } STAR_G = new THREE.ShapeGeometry(sh); }
+        const dz = new THREE.Group(); dz.name = 'dzs'; dz.visible = false;
+        for (let i = 0; i < 3; i++) { const st = new THREE.Mesh(STAR_G, new THREE.MeshBasicMaterial({ color: [0xffe14a, 0xfff3a8, 0xffc83a][i], transparent: true, depthWrite: false, toneMapped: false })); dz.add(st); }
+        top.add(dz);
+      }
       slot.calm = top; Object.assign(top.userData, { raw: true, sprite: true, key: file, boils: [] });
       const ci = CRIT.indexOf(file); this.shoot('c' + ci, top); this.paintIcons();
     });
@@ -2676,7 +2684,7 @@ export class RoadTrip {
       const dx = this.x - k.x; if (Math.abs(dx) > 0.4) s.evT = dx > 0 ? 1 : -1;   // he faces Dad
     }
     // a clip change crossfades: the frame we were on fades out over the new one
-    if (clip !== s.clip) { if (s.clip && s.f >= 0 && !K.graph && !(K.acts && SPR_JOIN.has(s.clip + '>' + clip))) { sprFrame(card2, s.f, K); card2.visible = true; s.xf = XF; } s.clip = clip; }   // the graph bug's own in-between clips do the joining
+    if (clip !== s.clip) { if (s.clip && s.f >= 0 && !K.graph && !(K.acts && (SPR_JOIN.has(s.clip + '>' + clip) || clip === 'land' || clip === 'takeoff' || s.clip === 'takeoff' || (s.clip === 'land' && clip === 'sit')))) { sprFrame(card2, s.f, K); card2.visible = true; s.xf = XF; } s.clip = clip; }   // the graph bug's own in-between clips do the joining
     const card3 = calm.getObjectByName('card3') as THREE.Mesh | undefined;
     if (card3) { const bl = clip !== 'mv' ? s.bl : undefined; card3.visible = !!bl && bl[1] > 0.04; if (bl && card3.visible) { sprFrame(card3, bl[0], K); (card3.material as THREE.MeshBasicMaterial).opacity = bl[1]; } s.bl = undefined; }
     if (s.xf > 0) { s.xf -= dt; const o = Math.max(0, s.xf / XF); (card2.material as THREE.MeshBasicMaterial).opacity = o * o; if (s.xf <= 0) card2.visible = false; }
@@ -2689,6 +2697,12 @@ export class RoadTrip {
     s.lean += (THREE.MathUtils.clamp(-vx * 0.045, -0.35, 0.35) - s.lean) * e; s.st += (1 + 0.14 * sp - s.st) * e;
     const shade = calm.getObjectByName('shade') as THREE.Mesh | undefined;
     for (const c of [card, card2, calm.getObjectByName('card3'), shade]) if (c) { c.scale.set(s.fx / Math.sqrt(s.st), s.st, 1); }
+    if (K.acts && clip === 'hit') { const q = Math.exp(-t * 7) * Math.cos(t * 24); for (const c of [card, shade]) if (c) { c.scale.x *= 1.1 + 0.34 * q; c.scale.y *= 0.92 - 0.3 * q; } }   // flat against the glass, and the wobble back
+    const dzs = calm.getObjectByName('dzs');
+    if (dzs) {   // seeing stars: three of them going round his head, in front then behind
+      const on = SPRFX && !flying && k.pop === undefined && k.gone === undefined && (T < (s.dzT ?? 0) || clip === 'dizzy' || k.hoodD?.ph === 'sit'), g = (s.dzg = (s.dzg ?? 0) + ((on ? 1 : 0) - (s.dzg ?? 0)) * Math.min(1, dt * 6));
+      dzs.visible = g > 0.03; if (dzs.visible) dzs.children.forEach((m, i) => { const a = T * 4.6 + i * 2.094, z = Math.sin(a); m.position.set(Math.cos(a) * K.w * 0.2, K.w * 0.27 + z * -0.07, z > 0 ? 0.01 : -0.006); m.scale.setScalar(g * (0.85 + 0.3 * z)); m.rotation.z = T * 3 + i; m.renderOrder = z > 0 ? 6 : 3; });
+    }
     if (SPR3D) {
       const th = b.rotation.z * 0.5 + s.lean + b.rotation.y * 0.6, cs = Math.cos(th), sn = Math.sin(th), lx = (-0.55 * cs + 0.8 * sn) * (s.fx < 0 ? -1 : 1), ly = 0.55 * sn + 0.8 * cs;   // the light stays put in the world, so it swings round him as he leans and turns
       const far = flying && k.fly ? Math.max(0, 1 - k.born / k.fly) : 0, kc = this.bgKey.color, mx = Math.max(kc.r, kc.g, kc.b, 1e-3), gl = 0.9 + 0.75 * Math.sin(T * 0.55 + k.x * 0.9);
@@ -2713,21 +2727,23 @@ export class RoadTrip {
     };
     const len = (n: string, rate = 1) => A[n][1] * A[n][2] / 24 / rate, go = (n: string) => { s.act = n; s.a0 = T; };
     if (k.gone !== undefined) return [cell('away', k.gone, false), 'away'];
-    if (flying) {   // flapping all the way in; braces, then curled tight for the last stretch, timed so the curl ends as he meets the glass
-      const fl = k.fly ?? 1, r = fl - k.born, PRE = Math.min(0.42, fl * 0.3), BR = Math.min(0.55, fl * 0.3);   /* a short flight still shows him flapping first */ s.act = undefined;
-      if (r < PRE) return [A.pre[0] + Math.min(A.pre[1] - 1, Math.floor((1 - r / PRE) * A.pre[1])), 'pre'];
-      if (r < PRE + BR) return [cell('brace', (1 - (r - PRE) / BR) * len('brace'), false), 'brace'];
+    if (flying) {   // flapping all the way in, then he sees the glass and braces: the curl finishes as he meets it
+      const fl = k.fly ?? 1, r = fl - k.born, BR = Math.min(0.8, fl * 0.5); s.act = undefined;
+      if (r < BR) return [cell('brace', (1 - r / BR) * len('brace'), false), 'brace'];
       return [cell('flutter', T, true), 'flutter'];
     }
-        if (t < 0.95) { s.act = 'stuck'; return [A.splat[0], 'splat']; }   // THUNK: flat on the glass, eyes out on stalks, arms out (Luke 2026-12-17: his squashed pose picture; not the puffed-cheeks clip, and not the peel where the hands come off)
-    if (s.act === 'stuck' || s.act === undefined) go('peel');
-    if (s.act === 'peel') { const x = Math.floor((T - (s.a0 ?? T)) * 24), B0 = 40, c = A.peel; if (B0 + x < c[1]) return [c[0] + B0 + x, 'peelb']; go('sit'); return [cell('sit', 0, true), 'sit']; }   // comes off the glass flapping (the end of his peel clip), then settles
-    if (k.hoodD) { s.act = 'sit'; s.a0 = T; s.st8 = undefined; return k.hoodD.ph === 'fall' ? [A.scared[0] + 16, 'scared'] : k.hoodD.ph === 'sit' ? [cell('sit', k.hoodD.t, true), 'sit'] : [cell('flutter', T, true), 'flutter']; }   // fainted off the glass onto the hood
-    const e = T - (s.a0 ?? T), wiped = (k.flat ?? 0) > 0, daze = !!k.off || (k.daze ?? 0) > 0;
-    if (wiped && s.act !== 'wiped') { go('wiped'); return [cell('wiped', 0, false), 'wiped']; }   // the wiper bowls him over
-    if (s.act === 'sit') {   // on the glass, calm. Things that get him up:
-      if (daze) go('dizzy'); else if (cupD < 1.5) go('scared'); else if (k.mood === 'laugh') go('laugh');
-      else if (T > (s.fg ?? (s.fg = T + 4 + Math.random() * 5))) { go(['tongue', 'wink', 'cheeks', 'spin', 'scoot', 'flutter'][Math.floor(Math.random() * 6)]); s.fg = undefined; }
+    if (t < 0.5) {   // THUNK: no clip for this (fal could not draw it): his braced pose, squashed flat and sprung back by the card itself, and his goo splashes
+      if (s.act !== 'hitd') { s.act = 'hitd'; s.dzT = T + 3; if (SPRFX) this.fx.gooSplash(k.x, k.y - 0.2, k.col ?? GOO[CRIT.indexOf(s.key)] ?? GOO[0]); }
+      return [A.brace[0] + A.brace[1] - 1, 'hit'];
+    }
+    if (s.act === 'hitd' || s.act === undefined) go('sit');
+    if (k.hoodD) { s.act = k.hoodD.ph === 'up' ? 'land' : 'sit'; s.a0 = T; s.st8 = undefined; s.nx = undefined; if (k.hoodD.ph === 'sit') s.dzT = T + 0.3; return k.hoodD.ph === 'fall' ? [A.scared[0] + 16, 'scared'] : k.hoodD.ph === 'sit' ? [cell('sit', k.hoodD.t, true), 'sit'] : [cell('flutter', T, true), 'flutter']; }   // fainted off the glass onto the hood
+    const e = T - (s.a0 ?? T), wiped = (k.flat ?? 0) > 0, daze = !!k.off || (k.daze ?? 0) > 0, RT = 1.5;   // RT: his land and take-off play a bit quicker than he drew them
+    if (wiped && s.act !== 'wiped') { go('wiped'); s.nx = undefined; return [cell('wiped', 0, false), 'wiped']; }   // the wiper bowls him over
+    if (s.act === 'sit') {   // on the glass, calm. Things that get him up (a fright is at once; anything else he takes off for properly)
+      if (daze) go('dizzy'); else if (cupD < 1.5) go('scared');
+      else if (k.mood === 'laugh') { go('takeoff'); s.nx = 'laugh'; }
+      else if (T > (s.fg ?? (s.fg = T + 4 + Math.random() * 5))) { go('takeoff'); s.nx = ['tongue', 'wink', 'cheeks', 'spin', 'scoot'][Math.floor(Math.random() * 5)]; s.fg = undefined; }
       else return [cell('sit', e, true), 'sit'];
       return [cell(s.act, 0, false), s.act];
     }
@@ -2737,11 +2753,12 @@ export class RoadTrip {
       if (cupD < 1.8 && !s.st8) { const h = (x - IN) % (2 * HOLD), q = h < HOLD ? h : 2 * HOLD - h; return [c[0] + IN + Math.min(HOLD - 1, Math.floor(q)), 'scared']; }
       if (!s.st8) { s.st8 = 'out'; s.a0 = T - (IN + HOLD) / 12; return [c[0] + IN + HOLD, 'scared']; }
       if (x < c[1]) return [c[0] + Math.floor(x), 'scared'];
-      s.st8 = undefined; go('sit'); return [cell('sit', 0, true), 'sit'];
+      s.st8 = undefined; go('land'); return [cell('land', 0, false, RT), 'land'];
     }
     if (s.act === 'dizzy' && daze) return [cell('dizzy', e, true), 'dizzy'];
-    const n = s.act!; if (e < len(n)) return [cell(n, e, false), n];
-    go('sit'); return [cell('sit', 0, true), 'sit'];
+    const n = s.act!, rt = n === 'land' || n === 'takeoff' ? RT : 1; if (e < len(n, rt)) return [cell(n, e, false, rt), n];
+    if (n === 'land') { go('sit'); return [cell('sit', 0, true), 'sit']; }
+    const nx = s.nx ?? 'land'; s.nx = undefined; go(nx); return [cell(nx, 0, false, nx === 'land' ? RT : 1), nx];   // every other clip ends on his flying pose: on to what he took off for, or back down
   }
   /** a sprite bug with a move graph (the honey beetle): it is always IN a state (a loop, or a held pose) or MOVING between two
    *  along one of Luke's in-between clips, so nothing ever jumps. What it wants comes from the game; it gets there through FLY */
