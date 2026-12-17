@@ -2,7 +2,7 @@
 const { open } = require('../couch-round/lib.cjs');
 const fs = require('fs'); const OUT = process.env.OUT || '/tmp/cmp17'; fs.mkdirSync(OUT, { recursive: true });
 (async () => {
-  const { browser, page, errors } = await open('?sharp', { page: '/plunger.html', ready: '__phone', w: 390, h: 844, clock: true, dpr: +(process.env.DPR || 1), seed: 5 });
+  const { browser, page, errors } = await open('?sharp' + (process.env.Q || ''), { page: '/plunger.html', ready: '__phone', w: 390, h: 844, clock: true, dpr: +(process.env.DPR || 1), seed: 5 });
   await page.clock.runFor(2500); await page.waitForTimeout(4000);
   const P = (f, a) => page.evaluate(f, a);
   const shot = async (name) => { await P(() => document.getAnimations().forEach((a) => { try { a.pause(); } catch (e) {} })); await page.screenshot({ path: `${OUT}/${name}.png` }); console.log('shot', name); };

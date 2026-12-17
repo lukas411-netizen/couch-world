@@ -316,6 +316,32 @@ const SPRS: Record<string, SprKind> = {
 };
 const SPRITE = new Set(Object.keys(SPRS)), XF = 0.13;
 const SPR_JOIN = new Set(['flutter>brace', 'brace>pre']);   // clips Luke made to follow on from each other: no crossfade wanted
+/** SPRITE DEPTH (Luke 2026-12-17: the sprites "look too much like 2d, like a cutout"; "more seamless, smooth and 3d"). All in the card's own
+ *  shader, from the drawing's own outline: a light side and a dark side that swing round as he leans and turns, edges that roll away darker
+ *  so he reads as round, a glass glare sliding over him, soft and hazy while he is far off, and (shadow = true) a soft shadow of him on the
+ *  glass that sits tight when he is pressed on it and drops away when he lifts off. ?flat2d = the plain cards, to compare */
+const SPR3D = !new URLSearchParams(location.search).has('flat2d');
+function spr3d(mm: THREE.MeshBasicMaterial, K: SprKind, shadow = false) {
+  const u = { uGrid: { value: new THREE.Vector2(K.cols, K.rows) }, uSoft: { value: 0 }, uSh: { value: 1 }, uL: { value: new THREE.Vector2(-0.55, 0.8) }, uGl: { value: 2 }, uFog: { value: new THREE.Color(1, 1, 1) }, uHaze: { value: 0 }, uShadow: { value: shadow ? 1 : 0 } };
+  mm.userData.u = u;
+  mm.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uGrid, uL; uniform float uSoft, uSh, uGl, uHaze, uShadow; uniform vec3 uFog;').replace('#include <map_fragment>', `
+      vec2 cg = vMapUv * uGrid, c0 = (floor(cg) + 0.04) / uGrid, c1 = (floor(cg) + 0.96) / uGrid, lc = fract(cg);
+      #define SA(o, l) texture2D(map, clamp(vMapUv + (o) / uGrid, c0, c1), l).a
+      vec4 sd = texture2D(map, vMapUv, uSoft);
+      if (uShadow > 0.5) { float w = smoothstep(0., 0.09, lc.x) * smoothstep(1., 0.91, lc.x) * smoothstep(0., 0.09, lc.y) * smoothstep(1., 0.91, lc.y); float sa = SA(vec2(0.), 5.) * 0.2 + (SA(vec2(-0.06, 0.), 5.) + SA(vec2(0.06, 0.), 5.) + SA(vec2(0., -0.06), 5.) + SA(vec2(0., 0.06), 5.) + SA(vec2(-0.045, -0.045), 5.) + SA(vec2(0.045, -0.045), 5.) + SA(vec2(-0.045, 0.045), 5.) + SA(vec2(0.045, 0.045), 5.)) * 0.1; sd = vec4(0.05, 0.08, 0.12, w * smoothstep(0.15, 0.95, sa)); }
+      else {
+        float aL = SA(vec2(-0.05, 0.), 3.), aR = SA(vec2(0.05, 0.), 3.), aD = SA(vec2(0., -0.05), 3.), aU = SA(vec2(0., 0.05), 3.), aC = SA(vec2(0.), 4.5);
+        float ndl = dot(vec2(aL - aR, aD - aU), uL), gl = smoothstep(0.16, 0., abs(lc.x + lc.y * 0.6 - uGl));
+        sd.rgb *= 1. + uSh * (clamp(ndl, -0.45, 0.45) * 0.55 - (1. - aC) * 0.2) * smoothstep(0.5, 0.95, sd.a);   /* the see-through wings stay clean */
+        sd.rgb += uSh * gl * 0.09;
+        sd.rgb = mix(sd.rgb, uFog, uHaze);
+      }
+      diffuseColor *= sd;`);
+  };
+  mm.customProgramCacheKey = () => 'spr3d';
+}
 const SPR_MAPS = new WeakMap<THREE.Object3D, THREE.Texture[]>();   // a bug whose drawings fill more than one sheet: this card's own copy of each sheet
 function sprFrame(m: THREE.Mesh, f: number, K: SprKind) { const mp = SPR_MAPS.get(m), per = K.cols * K.rows; if (mp) { (m.material as THREE.MeshBasicMaterial).map = mp[Math.min(mp.length - 1, Math.floor(f / per))]; f %= per; } const t = (m.material as THREE.MeshBasicMaterial).map!; t.offset.set((f % K.cols) / K.cols, 1 - (Math.floor(f / K.cols) + 1) / K.rows); }
 const ONLY = (new URLSearchParams(location.search).get('bug') || '').split(',').map((b) => CRIT.indexOf(b.trim())).filter((c) => c >= 0), ONLY_CI = ONLY[0] ?? -1;   // ?bug=dougsprite,honeysprite: a mix   // ?bug=doug: every ordinary bug is that kind (to try one out)
@@ -1462,7 +1488,7 @@ type Phase = 'ready' | 'hang' | 'jump' | 'fall' | 'wiped' | 'over' | 'out';
 /** Gail on her silk: drop in, hang, aim (the ring locks on), shoot, a few times, then back up the line */
 interface Storm { ph: 'drop' | 'hang' | 'aim' | 'up'; t: number; y1: number; shots: number; tx: number; ty: number; ring?: THREE.Mesh; life: number }
 interface Shot { m: THREE.Mesh; strand: THREE.Mesh; x0: number; y0: number; x1: number; y1: number; t: number; mark: boolean }
-interface Thing { stain?: boolean; kb?: number; kbf?: { x0: number; y0: number; x1: number; y1: number }; pips?: THREE.Mesh; dr?: { m: THREE.Mesh; u: Record<string, { value: number }>; h0: number; H: number; d: number }[]; esc?: number; gone?: number; m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; sl?: number; slv?: number; id?: BugId; beatP?: number; press?: number; evT?: number; evS?: number; seal?: THREE.Mesh; trailT?: number; belly?: THREE.Mesh; boils?: THREE.Mesh[]; ioff?: number[]; fp?: number[]; col?: number; aim?: boolean; thud?: boolean; nw?: number; cring?: THREE.Mesh; bt?: number; bt0?: number; bglow?: THREE.Mesh; qf?: number; gait?: 'crawl' | 'hop' | 'flee' | 'jack' | 'zoom'; hd?: number; zb?: { n: number; h: number; d: number; x0: number; y0: number; x1: number; y1: number; dj?: number; out?: boolean; ck: number; dg?: number }; gT?: number; gPh?: number; hop?: { x0: number; y0: number; x1: number; y1: number; t: number; spin: boolean; zoom?: boolean }; spT?: number; spin?: number; mvo?: number[]; mvy?: number; mvx?: number; jk?: { ph: 'walk' | 'rear' | 'drill'; t: number; tick: number }; jhp?: number; daze?: number; eyes?: EyeState; eblT?: number; erollT?: number; glr?: number; ss?: Storm; shiny?: number; rb?: boolean; spr?: { act?: string; a0?: number; fg?: number; bl?: [number, number]; st8?: string; want?: string; mv?: { c: SprClip; to: string; t: number }; lt?: number; key: string; f: number; ev: string; evS: number; evT: number; spT?: number; clip: string; xf: number; fx: number; lean: number; st: number; px: number; py: number; dz?: boolean } }
+interface Thing { stain?: boolean; kb?: number; kbf?: { x0: number; y0: number; x1: number; y1: number }; pips?: THREE.Mesh; dr?: { m: THREE.Mesh; u: Record<string, { value: number }>; h0: number; H: number; d: number }[]; esc?: number; gone?: number; m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; sl?: number; slv?: number; id?: BugId; beatP?: number; press?: number; evT?: number; evS?: number; seal?: THREE.Mesh; trailT?: number; belly?: THREE.Mesh; boils?: THREE.Mesh[]; ioff?: number[]; fp?: number[]; col?: number; aim?: boolean; thud?: boolean; nw?: number; cring?: THREE.Mesh; bt?: number; bt0?: number; bglow?: THREE.Mesh; qf?: number; gait?: 'crawl' | 'hop' | 'flee' | 'jack' | 'zoom'; hd?: number; zb?: { n: number; h: number; d: number; x0: number; y0: number; x1: number; y1: number; dj?: number; out?: boolean; ck: number; dg?: number }; gT?: number; gPh?: number; hop?: { x0: number; y0: number; x1: number; y1: number; t: number; spin: boolean; zoom?: boolean }; spT?: number; spin?: number; mvo?: number[]; mvy?: number; mvx?: number; jk?: { ph: 'walk' | 'rear' | 'drill'; t: number; tick: number }; jhp?: number; daze?: number; eyes?: EyeState; eblT?: number; erollT?: number; glr?: number; ss?: Storm; shiny?: number; rb?: boolean; spr?: { sd?: number; act?: string; a0?: number; fg?: number; bl?: [number, number]; st8?: string; want?: string; mv?: { c: SprClip; to: string; t: number }; lt?: number; key: string; f: number; ev: string; evS: number; evT: number; spT?: number; clip: string; xf: number; fx: number; lean: number; st: number; px: number; py: number; dz?: boolean } }
 interface Mark { m: THREE.Mesh; t: number; life: number; kind: 'ring' | 'fog' | 'wave' | 'smear' | 'crack' | 'pow' | 'slime' | 'drip'; s?: number }
 
 export class RoadTrip {
@@ -2074,7 +2100,7 @@ export class RoadTrip {
           k.pop += this.zip ? dt / ZIP_W : dt; const D = k.body ? 0.2 : 0.16, u = Math.min(1, k.pop / D); k.m.position.x = k.x;
           if (k.body && k.kind === 'small') {   // it swells up past bursting, shakes, and goes
             { const fm = k.body.getObjectByName('flat'); if (fm && !fm.visible) { fm.visible = true; const cm = k.body.getObjectByName('calm'), hm = k.body.getObjectByName('hit'); if (cm) cm.visible = false; if (hm) hm.visible = false; } }   // one of Luke's own: squashed under the cup
-            if (k.spr) { const cd = k.body.getObjectByName('card') as THREE.Mesh | undefined, K = SPRS[k.spr.key]; if (cd && k.spr.f !== K.squash) { k.spr.f = K.squash; sprFrame(cd, K.squash, K); const c3 = k.body.getObjectByName('card3'); if (c3) c3.visible = false; } }
+            if (k.spr) { const cd = k.body.getObjectByName('card') as THREE.Mesh | undefined, K = SPRS[k.spr.key]; if (cd && k.spr.f !== K.squash) { k.spr.f = K.squash; sprFrame(cd, K.squash, K); const c3 = k.body.getObjectByName('card3'); if (c3) c3.visible = false; const sd = k.body.getObjectByName('shade'); if (sd) sd.visible = false; } }
             const a = Math.min(1, u / 0.4), sw = u < 0.4 ? 1 + 0.5 * a * a : Math.max(0, 1.5 * (1 - (u - 0.4) / 0.6) ** 2);
             k.m.scale.set(sw * (1 + 0.08 * Math.sin(k.pop * 120)), sw * (1 - 0.08 * Math.sin(k.pop * 120)), sw); if (k.belly) { const bu = (k.belly.material as THREE.ShaderMaterial).uniforms; bu.uBeat.value = 1 + 3 * a; bu.uT.value += dt * 8; } if (k.face) { k.face.uBeat.value = 2.5 * a; k.face.uGlow.value = 2.5 * a; k.face.uBulge.value = 1.4; k.face.uJaw.value = 1.1; }
             if (k.seal) k.seal.scale.multiplyScalar(1 + dt * 6);
@@ -2473,9 +2499,9 @@ export class RoadTrip {
     return Promise.all(K.sheets ? Array.from({ length: K.sheets }, (_, i) => one(`plunge/raw/${file}-${i}.webp`)) : [one(`plunge/raw/${file}.webp`)]).then((txs) => {
       if (txs.some((x) => !x)) return; const all = txs as THREE.Texture[], tx = all[0]; (this.sprTx ??= {})[file] = all;
       const g = new THREE.PlaneGeometry(K.w, K.w), top = new THREE.Group();
-      for (const nm of K.graph || K.acts ? ['card', 'card3', 'card2'] : ['card', 'card2']) {   // card3 = the next frame blended in; card2 = the frame we just left, fading out on top: clip changes crossfade instead of popping
+      for (const nm of [...(SPR3D ? ['shade'] : []), ...(K.graph || K.acts ? ['card', 'card3', 'card2'] : ['card', 'card2'])]) {   // card3 = the next frame blended in; card2 = the frame we just left, fading out on top: clip changes crossfade instead of popping
         const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: nm === 'card' ? tx : tx.clone(), transparent: true, alphaTest: 0.03, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
-        m.name = nm; m.renderOrder = nm === 'card' ? 4 : 5; if (nm !== 'card') { m.visible = false; m.position.z = nm === 'card2' ? 0.003 : 0.0015; } top.add(m); sprFrame(m, K.idle[0], K);
+        m.name = nm; m.renderOrder = nm === 'shade' ? 3 : nm === 'card' ? 4 : 5; if (nm === 'shade') { m.position.z = -0.004; (m.material as THREE.MeshBasicMaterial).opacity = 0.4; } else if (nm !== 'card') { m.visible = false; m.position.z = nm === 'card2' ? 0.003 : 0.0015; } top.add(m); sprFrame(m, K.idle[0], K);
       }
       slot.calm = top; Object.assign(top.userData, { raw: true, sprite: true, key: file, boils: [] });
       const ci = CRIT.indexOf(file); this.shoot('c' + ci, top); this.paintIcons();
@@ -2497,7 +2523,7 @@ export class RoadTrip {
     if (!c || !c.calm) return false;
     (k.m.material as THREE.Material).visible = false; k.body = new THREE.Group(); k.sc = sc;
     const a = c.calm.clone(); a.name = 'calm'; k.body.add(a);
-    if (a.userData.sprite) { for (const nm of ['card', 'card2', 'card3']) { const cd = a.getObjectByName(nm) as THREE.Mesh | undefined; if (!cd) continue; const mm = (cd.material as THREE.MeshBasicMaterial).clone(); mm.map = mm.map!.clone(); cd.material = mm; { const sh = this.sprTx?.[a.userData.key as string]; if (sh && sh.length > 1) SPR_MAPS.set(cd, sh.map((x) => x.clone())); } (k.mats ??= []).push(mm as unknown as THREE.MeshStandardMaterial); } k.spr = { key: a.userData.key as string, f: -1, ev: '', evS: 0, evT: 1, clip: '', xf: 0, fx: 1, lean: 0, st: 1, px: NaN, py: NaN }; }
+    if (a.userData.sprite) { for (const nm of ['shade', 'card', 'card2', 'card3']) { const cd = a.getObjectByName(nm) as THREE.Mesh | undefined; if (!cd) continue; const mm = (cd.material as THREE.MeshBasicMaterial).clone(); mm.map = mm.map!.clone(); cd.material = mm; if (SPR3D) spr3d(mm, SPRS[a.userData.key as string], nm === 'shade'); { const sh = this.sprTx?.[a.userData.key as string]; if (sh && sh.length > 1) SPR_MAPS.set(cd, sh.map((x) => x.clone())); } (k.mats ??= []).push(mm as unknown as THREE.MeshStandardMaterial); } k.spr = { key: a.userData.key as string, f: -1, ev: '', evS: 0, evT: 1, clip: '', xf: 0, fx: 1, lean: 0, st: 1, px: NaN, py: NaN }; }
     { const bx = new THREE.Box3().setFromObject(a), v = bx.getSize(new THREE.Vector3()); k.fp = [Math.min(1, v.x / 2), Math.min(1, v.y / 2)]; }   // how much of the glass it covers
     const lm = c.calm.userData.face as FaceLm | undefined; const idv = ID[c.calm.userData.key as string] ?? ID0; k.id = idv; k.beatP = Math.random(); k.press = 0;
     if (lm && !gold) {   // this one's own copy of the skin, with eyes and a mouth that move
@@ -2645,7 +2671,17 @@ export class RoadTrip {
     const wp = k.m.position, vx = Number.isNaN(s.px) || dt <= 0 ? 0 : (wp.x - s.px) / dt, vy = Number.isNaN(s.py) || dt <= 0 ? 0 : (wp.y - s.py) / dt; s.px = wp.x; s.py = wp.y;
     const sp = Math.min(1, Math.hypot(vx, vy) / 14), e = Math.min(1, dt * 10);
     s.lean += (THREE.MathUtils.clamp(-vx * 0.045, -0.35, 0.35) - s.lean) * e; s.st += (1 + 0.14 * sp - s.st) * e;
-    for (const c of [card, card2, calm.getObjectByName('card3')]) if (c) { c.scale.set(s.fx / Math.sqrt(s.st), s.st, 1); }
+    const shade = calm.getObjectByName('shade') as THREE.Mesh | undefined;
+    for (const c of [card, card2, calm.getObjectByName('card3'), shade]) if (c) { c.scale.set(s.fx / Math.sqrt(s.st), s.st, 1); }
+    if (SPR3D) {
+      const th = b.rotation.z * 0.5 + s.lean + b.rotation.y * 0.6, cs = Math.cos(th), sn = Math.sin(th), lx = (-0.55 * cs + 0.8 * sn) * (s.fx < 0 ? -1 : 1), ly = 0.55 * sn + 0.8 * cs;   // the light stays put in the world, so it swings round him as he leans and turns
+      const far = flying && k.fly ? Math.max(0, 1 - k.born / k.fly) : 0, kc = this.bgKey.color, mx = Math.max(kc.r, kc.g, kc.b, 1e-3), gl = 0.9 + 0.75 * Math.sin(T * 0.55 + k.x * 0.9);
+      for (const c of [card, card2, calm.getObjectByName('card3') as THREE.Mesh | undefined]) if (c) { const m = c.material as THREE.MeshBasicMaterial, u = m.userData.u; if (!u) continue; u.uL.value.set(lx, ly); u.uGl.value = gl; u.uSoft.value = 2.4 * far; u.uHaze.value = 0.42 * far * Math.sqrt(far); u.uFog.value.copy(this.bgHemi.color); if (!k.gold) m.color.setRGB(1 + (kc.r / mx - 1) * 0.3, 1 + (kc.g / mx - 1) * 0.3, 1 + (kc.b / mx - 1) * 0.3); }
+      if (shade) {   // his shadow on the glass: none while he is still out there (the landing ring does that), tight when he is pressed on, further off when he hovers
+        const want = flying || k.gone !== undefined ? 0 : clip === 'splat' || clip === 'hit' || clip === 'land' || clip === 'squash' ? 0.035 : clip === 'sit' || clip === 'idle' ? 0.085 : 0.16; s.sd = (s.sd ?? want) + (want - (s.sd ?? want)) * Math.min(1, dt * 7);
+        shade.visible = want > 0; shade.position.set(s.sd * 0.75 * (s.fx < 0 ? -1 : 1) / Math.max(0.2, Math.abs(s.fx)) * Math.abs(s.fx), -s.sd, -0.004); if (shade.visible) { sprFrame(shade, f, K); (shade.material as THREE.MeshBasicMaterial).opacity = 0.3 - 0.8 * s.sd; }
+      }
+    }
     // the card stays square to you: undo the 3D turn the body got, keep a little of its lean, add the travel lean
     calm.quaternion.copy(b.quaternion).invert(); calm.rotateZ(b.rotation.z * 0.5 + s.lean);
   }
