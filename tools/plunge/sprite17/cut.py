@@ -39,7 +39,9 @@ def cut(a):
     core=nd.binary_dilation(nd.binary_opening(keep,iterations=10),iterations=16)   # head and body, no legs or antennae
     ky=np.flatnonzero(keep.any(1)); top=np.zeros_like(keep); top[:ky[0]+int((ky[-1]-ky[0])*0.48)]=True
     eye=wing&core&top&(sat<60); keep|=eye; wing&=~eye
-    alpha[wing]=np.maximum(c2a[wing]*1.6,0.42)
+    import os
+    if os.environ.get('NOWING'): alpha[wing]=c2a[wing]; alpha[(~keep)&(alpha<0.14)]=0   # no see-through wings on this one: light haze off the body goes
+    else: alpha[wing]=np.maximum(c2a[wing]*1.6,0.42)
     alpha[keep]=1.0
     # kill the floor shadow: anything off-body below the body's bottom
     ys=np.flatnonzero(keep.any(1))

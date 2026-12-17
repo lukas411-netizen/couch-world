@@ -253,7 +253,7 @@ const HR = 0.8;
 const HAIL2 = !/[?&]hail1\b/.test(location.search);   // Luke 2026-12-14: the new storm is the game (?hail1 = the old one)
 const H2_LATE = 1.0, H2_ROCK = 0.95;   // leave his dot in the last H2_LATE s and they stay; rock size
 if (HAIL2) Object.assign(LEVELS[3], { need: 30, gold: true, hint: 'BUGS HIDE UNDER DAD FROM THE HAIL<br>WAIT FOR IT… JUMP OFF LATE' });
-const CRIT = ['grub', 'moth', 'fuzz', 'beetle', 'puff', 'spike', 'bean', 'tick', 'skeeter', 'firefly', 'stink', 'dot', 'fly3', 'aphid', 'honey', 'maggot', 'june', 'cricket', 'roach', 'batbug', 'angler', 'pillbug', 'molecricket', 'porc', 'thorn', 'jack', 'zap', 'storm', 'hopper', 'stalk', 'devil', 'peanut', 'herc', 'rosy', 'leaf', 'rainbow', 'hop', 'prionus', 'tenline', 'mantis', 'gobeetle', 'ghchrome', 'ghemerald', 'ghcopper', 'ghlava', 'doug', 'dougsprite', 'honeysprite'];   // 45: Luke's own Rodin bugs start here (RAW below)   // 28-34: the weird bugs (Luke 2026-12-13 picked 3,4,5,6,7,9,10 off sheet 66); 7-16: goo bugs (Luke 2026-12-12); 17-22: tunnel bugs
+const CRIT = ['grub', 'moth', 'fuzz', 'beetle', 'puff', 'spike', 'bean', 'tick', 'skeeter', 'firefly', 'stink', 'dot', 'fly3', 'aphid', 'honey', 'maggot', 'june', 'cricket', 'roach', 'batbug', 'angler', 'pillbug', 'molecricket', 'porc', 'thorn', 'jack', 'zap', 'storm', 'hopper', 'stalk', 'devil', 'peanut', 'herc', 'rosy', 'leaf', 'rainbow', 'hop', 'prionus', 'tenline', 'mantis', 'gobeetle', 'ghchrome', 'ghemerald', 'ghcopper', 'ghlava', 'doug', 'dougsprite', 'honeysprite', 'battsprite', 'spidersprite'];   // 45: Luke's own Rodin bugs start here (RAW below)   // 28-34: the weird bugs (Luke 2026-12-13 picked 3,4,5,6,7,9,10 off sheet 66); 7-16: goo bugs (Luke 2026-12-12); 17-22: tunnel bugs
 /** who each kind is, and how it takes it when the one next to it gets plunged */
 type Mood = 'gasp' | 'mad' | 'laugh' | 'cower' | 'ooh' | 'slimed';
 const PERS = ['shy', 'flit', 'goof', 'tough', 'puffer', 'hot', 'goof', 'tough', 'flit', 'goof', 'tough', 'shy', 'flit', 'shy', 'goof', 'goof', 'tough', 'flit', 'tough', 'flit', 'goof', 'shy', 'tough', 'goof', 'goof', 'tough', 'flit', 'tough', 'shy', 'flit', 'tough', 'goof', 'tough', 'flit', 'shy', 'goof', 'flit', 'tough', 'shy', 'shy', 'goof', 'flit', 'flit', 'flit', 'flit'];
@@ -276,7 +276,7 @@ if (SKM) for (const v of LEVELS) {
  *  when the plunger gets it), <key>-hit.glb = dizzy (seeing stars after the hit). The game shows them UNTOUCHED: his skin, his
  *  shine, his eyes, his goo ball, his wings. No code eyes, no goo shader, no recolour. To add his next bug: drop the three
  *  files in, add the key to CRIT + RAW, a GOO colour, a name (bugnames.ts), a landing (bugfx.ts ID) and a stop's crit list. */
-const RAW = new Set(['doug', 'dougsprite', 'honeysprite']);
+const RAW = new Set(['doug', 'dougsprite', 'honeysprite', 'battsprite', 'spidersprite']);
 /** ?bug=dougsprite (2026-12-17, Luke: "lets do an experiment with the sprites", then "here's the sprite package. put it in game"):
  *  Doug as Luke's own animated 2D sprites, a flat card playing his frame sheets at 12.5 fps (80 ms a frame, like his GIFs):
  *  PRE-SQUISH on the way in (calm, sees the glass, screams, curls up), GLASS HIT once he lands (splat, squashed flat, peels off),
@@ -289,7 +289,7 @@ const RAW = new Set(['doug', 'dougsprite', 'honeysprite']);
  *  SMOOTH (Luke 2026-12-17 "i want everything looking super fluid"): a clip change crossfades (the old frame fades out over XF s),
  *  he turns round by squashing through thin instead of snapping, and he leans into where he is going and stretches with speed */
 type SprClip = [number, number];   // [first frame, how many]
-interface SprGraph { loops: Record<string, SprClip>; hold: Record<string, number>; moves: Record<string, SprClip> }
+interface SprGraph { loops: Record<string, SprClip>; hold: Record<string, number>; moves: Record<string, SprClip>; hub?: string; fidget?: string; rest?: string }   // hub = the pose every move goes through (fly); fidget = a loop that shares the hub pose (flutter); rest = how he sits on the glass (sit)
 interface SprKind { graph?: SprGraph; cols: number; rows: number; w: number; fps: number; fly: SprClip; land: SprClip; idle: SprClip; panic: SprClip; brace: SprClip; squash: number; dizzy?: SprClip; spin?: SprClip; tongue?: SprClip; recover?: SprClip; bye?: SprClip; off?: SprClip }
 const SPRS: Record<string, SprKind> = {
   // Doug, Luke's 24 fps set (2026-12-17): same ten clips and layout as the honey beetle
@@ -300,6 +300,14 @@ const SPRS: Record<string, SprKind> = {
   honeysprite: { cols: 16, rows: 17, w: 3.0, fps: 12, fly: [0, 53], land: [195, 12], idle: [89, 53], panic: [195, 12], brace: [206, 1], squash: 206,
     graph: { loops: { fly: [0, 53], flutter: [53, 36], sit: [89, 53], dizzy: [142, 53] }, hold: { brace: 206 },
       moves: { 'fly>brace': [195, 12], 'brace>fly': [207, 12], 'fly>dizzy': [219, 12], 'dizzy>fly': [231, 12], 'fly>sit': [243, 12], 'sit>fly': [255, 12] } } },
+  // the battery beetle, Luke's 24 fps set (2026-12-17): the same ten flying clips and layout
+  battsprite: { cols: 16, rows: 17, w: 3.0, fps: 12, fly: [0, 53], land: [191, 12], idle: [88, 51], panic: [191, 12], brace: [202, 1], squash: 202,
+    graph: { loops: { fly: [0, 53], flutter: [53, 35], sit: [88, 51], dizzy: [139, 52] }, hold: { brace: 202 },
+      moves: { 'fly>brace': [191, 12], 'brace>fly': [203, 12], 'fly>dizzy': [215, 12], 'dizzy>fly': [227, 12], 'fly>sit': [239, 12], 'sit>fly': [251, 12] } } },
+  // the storm spider, Luke's walking set (2026-12-17): he stands instead of flying, hunkers down on the glass, gets up to crackle
+  spidersprite: { cols: 16, rows: 17, w: 2.6, fps: 12, fly: [0, 51], land: [187, 12], idle: [0, 51], panic: [187, 12], brace: [198, 1], squash: 198,
+    graph: { hub: 'stand', fidget: 'crackle', rest: 'crouch', loops: { stand: [0, 51], crackle: [51, 34], crouch: [85, 51], dizzy: [136, 51] }, hold: { brace: 198 },
+      moves: { 'stand>brace': [187, 12], 'brace>stand': [199, 12], 'stand>dizzy': [211, 12], 'dizzy>stand': [223, 12], 'stand>crouch': [235, 12], 'crouch>stand': [247, 12] } } },
 };
 const SPRITE = new Set(Object.keys(SPRS)), XF = 0.13;
 function sprFrame(m: THREE.Mesh, f: number, K: SprKind) { const t = (m.material as THREE.MeshBasicMaterial).map!; t.offset.set((f % K.cols) / K.cols, 1 - (Math.floor(f / K.cols) + 1) / K.rows); }
@@ -320,7 +328,7 @@ for (int i = 0; i < 3; i++) { vec4 e = uE[i]; if (e.w > 0.0) { vec3 d = transfor
   float s = smoothstep(-uMR.y * 0.5, uMR.y * 0.5, d.y);
   transformed.y += w * uJaw * uMR.y * mix(-2.8, 0.8, s); transformed.x -= d.x * w * uJaw * 0.14; }
 `;
-const GOO = [0x78d62a, 0xa35cf0, 0xff8a1f, 0x18c9b4, 0xff6fc0, 0xe8362c, 0xdba41c, 0xff7a1a, 0xe8202c, 0xffd21f, 0x44e04a, 0xff5fb8, 0x22e0d0, 0xa8e030, 0xffa020, 0xb070ff, 0x3aa0ff, 0xd8a040, 0x30d040, 0x9a40ff, 0x20e0c0, 0x60d0ff, 0xff9a2a, 0x48d050, 0x5ad040, 0x3aa8ff, 0x5fe8ff, 0x58c8ff, 0x50e040, 0x40e868, 0x48e048, 0x78e030, 0x38d878, 0xff70c0, 0x60e040, 0xff5ad8, 0xffa020, 0xff8a1f, 0x22d8c8, 0x6ae040, 0x9ae830, 0x4aa8ff, 0x30e060, 0xff9a30, 0xff3a1a, 0x3ee04a, 0x3ee04a, 0xffa020];   // what each kind is full of
+const GOO = [0x78d62a, 0xa35cf0, 0xff8a1f, 0x18c9b4, 0xff6fc0, 0xe8362c, 0xdba41c, 0xff7a1a, 0xe8202c, 0xffd21f, 0x44e04a, 0xff5fb8, 0x22e0d0, 0xa8e030, 0xffa020, 0xb070ff, 0x3aa0ff, 0xd8a040, 0x30d040, 0x9a40ff, 0x20e0c0, 0x60d0ff, 0xff9a2a, 0x48d050, 0x5ad040, 0x3aa8ff, 0x5fe8ff, 0x58c8ff, 0x50e040, 0x40e868, 0x48e048, 0x78e030, 0x38d878, 0xff70c0, 0x60e040, 0xff5ad8, 0xffa020, 0xff8a1f, 0x22d8c8, 0x6ae040, 0x9ae830, 0x4aa8ff, 0x30e060, 0xff9a30, 0xff3a1a, 0x3ee04a, 0x3ee04a, 0xffa020, 0x5fe8ff, 0x9a7cff];   // what each kind is full of
 const SPGOO: Record<string, number> = { bee: 0xffd21f, spider: 0x9a4a7a, frog: 0x2f9a4a };
 const OUCH = ['Right in the flannel.', ''];   // the 3D creatures. 'fuzz' is Gary
 interface Hail { m: THREE.Mesh; ring: THREE.Mesh; st: THREE.Mesh; x: number; y: number; r: number; at: number; me?: boolean; rock?: boolean; seen?: boolean }
@@ -2635,24 +2643,26 @@ export class RoadTrip {
    *  along one of Luke's in-between clips, so nothing ever jumps. What it wants comes from the game; it gets there through FLY */
   private sprGraph(k: Thing, s: NonNullable<Thing['spr']>, K: SprKind, G: SprGraph, dt: number, flying: boolean, t: number): [number, string] {
     const j = this.jump, cupD = this.phase === 'jump' && !this.popJ ? Math.hypot(j.cx - k.x, j.cy - k.y) : 9, T = k.born;
-    s.st8 ??= 'fly';
+    const HUB = G.hub ?? 'fly', FID = G.fidget ?? 'flutter', REST = G.rest ?? 'sit';
+    s.st8 ??= HUB;
     // what he wants to be doing
-    let want = 'sit';
-    if (flying) { const left = (k.fly ?? 0) - k.born; want = left < 0.55 ? 'brace' : 'fly'; }   // braces just in time for the glass
-    else if (k.gone !== undefined) want = 'flutter';
-    else if (t < 0.35 || cupD < 1.6 || (k.flat ?? 0) > 0 || k.mood === 'gasp' || k.mood === 'cower') want = t < 0.35 ? 'brace' : cupD < 1.6 || (k.flat ?? 0) > 0 ? 'brace' : 'fly';   // smack, or the plunger's coming: arms over his face
+    let want = REST;
+    if (flying) { const left = (k.fly ?? 0) - k.born; want = left < 0.55 ? 'brace' : HUB; }   // braces just in time for the glass
+    else if (k.gone !== undefined) want = FID;
+    else if (t < 0.35 || cupD < 1.6 || (k.flat ?? 0) > 0) want = 'brace';               // smack, or the plunger's coming: arms over his face
+    else if (k.mood === 'gasp' || k.mood === 'cower') want = HUB;
     else if (t < 3.1) want = 'dizzy';                                                    // then he sees stars a while
-    else if (k.mood === 'laugh') want = 'flutter';
-    else { s.lt ??= T + 8 + Math.random() * 6; if (T > s.lt) { want = 'flutter'; if (T > s.lt + 3) s.lt = T + 8 + Math.random() * 6; } }   // a flutter about now and then, then back down
-    if (want === 'flutter' && s.st8 === 'fly') s.st8 = 'flutter';   // flutter and fly are the same pose at the seam
-    if (want === 'fly' && s.st8 === 'flutter') s.st8 = 'fly';
+    else if (k.mood === 'laugh') want = FID;
+    else { s.lt ??= T + 8 + Math.random() * 6; if (T > s.lt) { want = FID; if (T > s.lt + 3) s.lt = T + 8 + Math.random() * 6; } }   // a fidget now and then, then back to resting
+    if (want === FID && s.st8 === HUB) s.st8 = FID;   // the fidget loop and the hub are the same pose at the seam
+    if (want === HUB && s.st8 === FID) s.st8 = HUB;
     // moving between two states
     if (s.mv) { s.mv.t += dt; const i = Math.floor(s.mv.t * 24); if (i < s.mv.c[1]) return [s.mv.c[0] + i, 'mv']; s.st8 = s.mv.to; s.mv = undefined; s.evS = T; }
-    const cur = s.st8 === 'flutter' ? 'fly' : s.st8, to = want === 'flutter' ? 'fly' : want;
-    if (cur !== to) { const step = cur === 'fly' ? to : 'fly', c = G.moves[cur + '>' + step]; if (c) { s.mv = { c, to: step === 'fly' && want === 'flutter' ? 'flutter' : step, t: 0 }; return [c[0], 'mv']; } s.st8 = step; }
+    const cur = s.st8 === FID ? HUB : s.st8, to = want === FID ? HUB : want;
+    if (cur !== to) { const step = cur === HUB ? to : HUB, c = G.moves[cur + '>' + step]; if (c) { s.mv = { c, to: step === HUB && want === FID ? FID : step, t: 0 }; return [c[0], 'mv']; } s.st8 = step; }
     // in a state: hold it, or loop it (12 fps, the next frame blended in so it reads like 24)
     if (G.hold[s.st8] !== undefined) return [G.hold[s.st8], s.st8];
-    const L = G.loops[s.st8] ?? G.loops.fly, ph = (T - s.evS) * K.fps, n = Math.floor(ph) % L[1];
+    const L = G.loops[s.st8] ?? G.loops[HUB], ph = (T - s.evS) * K.fps, n = Math.floor(ph) % L[1];
     s.bl = [L[0] + ((n + 1) % L[1]), ph - Math.floor(ph)];
     return [L[0] + n, s.st8];
   }
