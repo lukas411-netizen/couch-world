@@ -292,7 +292,10 @@ type SprClip = [number, number];   // [first frame, how many]
 interface SprGraph { loops: Record<string, SprClip>; hold: Record<string, number>; moves: Record<string, SprClip> }
 interface SprKind { graph?: SprGraph; cols: number; rows: number; w: number; fps: number; fly: SprClip; land: SprClip; idle: SprClip; panic: SprClip; brace: SprClip; squash: number; dizzy?: SprClip; spin?: SprClip; tongue?: SprClip; recover?: SprClip; bye?: SprClip; off?: SprClip }
 const SPRS: Record<string, SprKind> = {
-  dougsprite: { cols: 14, rows: 15, w: 2.9, fps: 12.5, fly: [53, 37], land: [104, 40], idle: [0, 53], tongue: [11, 16], panic: [60, 19], brace: [79, 11], squash: 106, recover: [136, 8], spin: [144, 53] },
+  // Doug, Luke's 24 fps set (2026-12-17): same ten clips and layout as the honey beetle
+  dougsprite: { cols: 16, rows: 17, w: 2.7, fps: 12, fly: [0, 53], land: [195, 12], idle: [89, 53], panic: [195, 12], brace: [206, 1], squash: 206,
+    graph: { loops: { fly: [0, 53], flutter: [53, 36], sit: [89, 53], dizzy: [142, 53] }, hold: { brace: 206 },
+      moves: { 'fly>brace': [195, 12], 'brace>fly': [207, 12], 'fly>dizzy': [219, 12], 'dizzy>fly': [231, 12], 'fly>sit': [243, 12], 'sit>fly': [255, 12] } } },
   // honey beetle, Luke's 24 fps set (2026-12-17): loops at 12 fps with in-between blending, moves between them at 24 fps. Every move goes through FLY
   honeysprite: { cols: 16, rows: 17, w: 3.0, fps: 12, fly: [0, 53], land: [195, 12], idle: [89, 53], panic: [195, 12], brace: [206, 1], squash: 206,
     graph: { loops: { fly: [0, 53], flutter: [53, 36], sit: [89, 53], dizzy: [142, 53] }, hold: { brace: 206 },
@@ -300,7 +303,7 @@ const SPRS: Record<string, SprKind> = {
 };
 const SPRITE = new Set(Object.keys(SPRS)), XF = 0.13;
 function sprFrame(m: THREE.Mesh, f: number, K: SprKind) { const t = (m.material as THREE.MeshBasicMaterial).map!; t.offset.set((f % K.cols) / K.cols, 1 - (Math.floor(f / K.cols) + 1) / K.rows); }
-const ONLY_CI = CRIT.indexOf(new URLSearchParams(location.search).get('bug') || '');   // ?bug=doug: every ordinary bug is that kind (to try one out)
+const ONLY = (new URLSearchParams(location.search).get('bug') || '').split(',').map((b) => CRIT.indexOf(b.trim())).filter((c) => c >= 0), ONLY_CI = ONLY[0] ?? -1;   // ?bug=dougsprite,honeysprite: a mix   // ?bug=doug: every ordinary bug is that kind (to try one out)
 const WHO = CRIT.map((k) => NAMES[k]?.name ?? '');   // plain bug names, from the one name table (bugnames.ts)
 // where the eyes [x, y, z, size] and the mouth [x, y, z, half width, half height] are on each sculpt, so the faces can move
 interface FaceLm { eyes: number[][]; mouth: number[] }
@@ -2424,7 +2427,7 @@ export class RoadTrip {
     if (STORM || v.dark) out.add(STORM_CI);
     if (lv >= 1) out.add(SHINY[(lv - 1) % 4]);
     if (lv >= 2) out.add(RAINBOW_CI);
-    if (ONLY_CI >= 0) out.add(ONLY_CI);
+    for (const c of ONLY) out.add(c);
     if (v.bee) sp.add('bee'); if (v.spider) sp.add('spider'); if (v.frog) sp.add('frog');
     return [...[...out].filter((c) => c >= 0 && c < CRIT.length).map((c) => CRIT[c]), ...sp];
   }
@@ -3548,7 +3551,7 @@ export class RoadTrip {
       }
       if (!tox && !sp && o.slot) { k.col = o.col; this.giveBody(k, o.slot, o.sc ?? 1); }
       else if (!tox && !sp) {
-        const ros = LEVELS[this.lv].crit ?? [0, 1, 2, 3], c0 = o.ci ?? (ONLY_CI >= 0 ? ONLY_CI : this.rosPick(ros)), ci = this.crit[c0].calm ? c0 : 0; k.col = GOO[ci]; k.ci = ci;
+        const ros = LEVELS[this.lv].crit ?? [0, 1, 2, 3], c0 = o.ci ?? (ONLY.length ? ONLY[Math.floor(Math.random() * ONLY.length)] : this.rosPick(ros)), ci = this.crit[c0].calm ? c0 : 0; k.col = GOO[ci]; k.ci = ci;
         if (ci === PUFF && !o.gold && o.sc === undefined) this.makePuffer(k);
         if (ci === PORC_CI && !o.gold && o.sc === undefined) k.qf = PORC_T;
         if (this.mv() && !(this.lv === 0 && !MOVE && this.got < 3) && !o.gold && o.sc === undefined && ci !== PUFF && ci !== PORC_CI) { k.gait = ci === JACK_CI ? 'jack' : this.gaitPick(); k.hd = Math.random() * 6.283; k.gT = 0.6 + Math.random(); k.gPh = 0; k.spT = 3 + Math.random() * 5; if (k.gait === 'jack') { k.jk = { ph: 'walk', t: 0.2, tick: 0 }; k.jhp = JACK_HP; this.pipsDraw(k); } }
