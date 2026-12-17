@@ -2517,7 +2517,7 @@ export class RoadTrip {
     const settle = Math.max(0.6, id.hitT);
     const lx = t < settle ? 0 : THREE.MathUtils.clamp((this.x - k.x) * 0.16, -0.45, 0.45) + dizzy, ly = t < settle ? 0 : THREE.MathUtils.clamp(-(this.y + 1 - k.y) * 0.09, -0.26, 0.26), e = Math.min(1, dt * 5);
     b.rotation.y += (lx - b.rotation.y) * e; b.rotation.x += (ly - b.rotation.x) * e;
-    b.rotation.z = (k.jx || 0) * 0.6 + Math.sin(k.born * 1.7) * 0.05 + dizzy * 0.5 + (scared ? Math.sin(k.born * 70) * 0.22 : 0);
+    b.rotation.z = (k.jx || 0) * 0.6 + Math.sin(k.born * 1.7) * 0.05 + dizzy * 0.5 + (scared ? Math.sin(k.born * 70) * (raw ? 0.05 : 0.22) : 0);
     if (id.land === 'roll') b.rotation.z += 6.283 * (1 - Math.exp(-Math.max(0, t - LD.feet) * 4.5));   // lands rolling and spins round on the glass
     b.position.set((k.jx || 0) * 0.22, -Math.abs(k.jx || 0) * 0.05 + (scared ? 0.08 : 0), k.boss !== undefined ? -3.4 : 0.28);
     if (id.land === 'tap' && !flat) b.position.z += 0.32 * Math.abs(Math.sin(tt * Math.PI / 0.17)) * Math.exp(-tt * 6);   // tap-tap: two little bounces and it grips
@@ -2526,8 +2526,8 @@ export class RoadTrip {
     if (k.boss === undefined && !k.gold) {
       k.press = k.qf !== undefined ? 0.15 + 0.85 * (1 - k.qf / PORC_T) : BOOM && k.bt !== undefined ? 0.15 + 0.85 * (1 - k.bt / k.bt0!) : 0.5; const p = k.press, fr = scared ? 2.2 : 1;   // the same from the moment it lands (Luke: not a build-up)
       k.beatP = (k.beatP ?? 0) + dt * id.beat * (1 + 1.4 * p) * fr; const hb = heart(k.beatP) * (0.55 + 0.7 * p) * (scared ? 1.5 : 1);
-      { const sw = (0.09 + 0.16 * p) * hb, fat = 1 + 0.1 * p; b.scale.x *= fat * (1 + sw * 1.15); b.scale.y *= fat * (1 + sw * 0.8); b.scale.z *= fat * (1 + sw); }   // the whole body swells on every beat, fatter and harder the longer it sits
-      if (p > 0.4 && !k.off) { const q = (p - 0.4) / 0.6; b.position.x += Math.sin(k.born * 71) * 0.03 * q; b.position.y += Math.sin(k.born * 83) * 0.022 * q; b.rotation.z += Math.sin(k.born * 59) * 0.04 * q; }   // so full it shakes
+      { const sw = (0.09 + 0.16 * p) * hb * (raw ? 0.1 : 1), fat = raw ? 1 : 1 + 0.1 * p; b.scale.x *= fat * (1 + sw * 1.15); b.scale.y *= fat * (1 + sw * 0.8); b.scale.z *= fat * (1 + sw); }   // the whole body swells on every beat, fatter and harder the longer it sits
+      if (p > 0.4 && !k.off && !raw) { const q = (p - 0.4) / 0.6; b.position.x += Math.sin(k.born * 71) * 0.03 * q; b.position.y += Math.sin(k.born * 83) * 0.022 * q; b.rotation.z += Math.sin(k.born * 59) * 0.04 * q; }   // so full it shakes
       if (k.belly) { const u = (k.belly.material as THREE.ShaderMaterial).uniforms, r = k.belly.userData.r as number; u.uT.value += dt * (scared ? 2.5 : 1); u.uBeat.value = Math.min(1.5, hb); k.belly.scale.set(r * (1 + 0.12 * hb), r * 0.88 * (1 + 0.1 * hb), r * 0.75 * (1 + 0.15 * hb)); }
       if (k.boils) k.boils.forEach((m, i) => { const r = m.userData.r as number, q = heart(k.beatP! - i * 0.11) * (0.6 + 0.8 * p), w = 0.08 * Math.sin(k.born * (1.7 + i * 0.6) + i * 2); m.scale.set(r * (0.62 + 0.4 * p + 0.28 * q + w), r * (0.62 + 0.4 * p + 0.28 * q - w), r * (0.6 + 0.4 * p + 0.32 * q)); (m.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.2 + 0.3 * Math.max(p, q * 0.7); });
       if (k.face) { const tg = -(k.jx || 0) * 1.6 - this.swG() * 0.7 + b.rotation.z * 0.9; k.slv = ((k.slv ?? 0) + ((tg - (k.sl ?? 0)) * 70 - (k.slv ?? 0) * 3.5) * dt); k.sl = THREE.MathUtils.clamp((k.sl ?? 0) + k.slv * dt, -0.9, 0.9); k.face.uSlosh.value = k.sl; k.face.uGT2.value += dt * (scared ? 2.2 : 1); }   // the goo inside sloshes about
@@ -2656,7 +2656,7 @@ export class RoadTrip {
     const id = k.id ?? ID0; let jaw = -1, blink = -1, bulge = -1; const rx = b.rotation.x, ry = b.rotation.y;
     // its next little moment: a hiccup, a flex, a flutter...
     if (k.evT === undefined) k.evT = T + 1 + Math.random() * 2.5;
-    if (T >= k.evT) { k.evS = T; k.evT = T + ({ ooze: 3.5, flutter: 2.6, groove: 5, flex: 4.5, hold: 3.2, buzz: 1.8, hiccup: 2.2, hover: 3, creep: 3.2, throat: 2.8 }[id.idle]) * (0.7 + Math.random() * 0.7); if (id.idle === 'hiccup') { this.host.audio.tone('square', 520, 760, 0.05, 0.035); } }
+    if (T >= k.evT) { k.evS = T; k.evT = T + ({ ooze: 3.5, flutter: 2.6, groove: 5, flex: 4.5, hold: 3.2, buzz: 1.8, hiccup: 2.2, hover: 3, creep: 3.2, throat: 2.8, drift: 4 }[id.idle]) * (0.7 + Math.random() * 0.7); if (id.idle === 'hiccup') { this.host.audio.tone('square', 520, 760, 0.05, 0.035); } }
     const e = T - (k.evS ?? -9);
     const near = Math.hypot(this.ax - k.x, this.ay - k.y) < 2.6;
     switch (id.idle) {
@@ -2690,6 +2690,8 @@ export class RoadTrip {
         const nod = Math.min(1, Math.max(0, (e - 0.6) / 1.5)); blink = 0.25 + 0.65 * nod; b.rotation.x += 0.25 * nod; b.rotation.z += Math.sin(T * 0.8) * 0.05 * nod;
         if (e < 0.18) { const q = Math.sin(e / 0.18 * Math.PI); b.position.y += 0.18 * q * sc; b.scale.y *= 1 + 0.2 * q; b.scale.x *= 1 - 0.08 * q; bulge = 1.1; jaw = 0.6; blink = 0; }
         break; }
+      case 'drift': {   // Luke's own bugs (RAW): a slow, easy bob. No buzz, no twitch (Luke 2026-12-16: "why does he seem so shakey")
+        b.position.y += Math.sin(T * 2.1) * 0.035 * sc; b.rotation.z += Math.sin(T * 1.3) * 0.025; break; }
       case 'hover': {   // the bee: a constant fine buzz
         b.rotation.z += Math.sin(T * 70) * 0.035; b.position.y += Math.sin(T * 9) * 0.03; break; }
       case 'creep': {   // the spider: slow sway, then a sudden twitch
