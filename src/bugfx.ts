@@ -63,6 +63,7 @@ export const ID: Record<string, BugId> = {
   ghlava: { beat: 1.6, lump: 1, glow: 1.3, land: 'boing', idle: 'hiccup', hitT: 0, pitch: 1.3 },
   honeysprite: { beat: 1.1, lump: 0, glow: 0, land: 'face', idle: 'drift', hitT: 0.9, pitch: 0.9 },   // ?bug=honeysprite: Luke's honey beetle clips (road.ts SPRS)
   battsprite: { beat: 1.1, lump: 0, glow: 0, land: 'face', idle: 'drift', hitT: 0.9, pitch: 1.1 },   // ?bug=battsprite (road.ts SPRS)
+  doug2: { beat: 1.1, lump: 0, glow: 0, land: 'face', idle: 'drift', hitT: 0.9, pitch: 1 },   // ?bug=doug2 (road.ts SPRS)
   spidersprite: { beat: 1.1, lump: 0, glow: 0, land: 'face', idle: 'drift', hitT: 0.9, pitch: 0.8 },   // ?bug=spidersprite (road.ts SPRS)
   dougsprite: { beat: 1.1, lump: 0, glow: 0, land: 'face', idle: 'drift', hitT: 0.9, pitch: 1.0 },   // ?bug=dougsprite: Luke's 2D sprite sheets (road.ts SPRITE)
   doug: { beat: 1.1, lump: 0, glow: 0, land: 'face', idle: 'drift', hitT: 0.9, pitch: 1.0 },   // Luke's own flying goo-belly bug (road.ts RAW)
