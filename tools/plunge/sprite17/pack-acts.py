@@ -38,6 +38,13 @@ for name, (d, a, b, st) in PLAN.items():
         pm = k.astype(np.float32); pm[..., :3] *= pm[..., 3:] / 255          # shrink with the colour weighted by how solid it is: no dark or pink rims
         im = Image.fromarray(pm.astype(np.uint8), 'RGBa').convert('RGBA').resize((CELL, CELL), Image.LANCZOS)
         cells.append(im)
+# his still pose pictures (2048 px) go in as one-frame clips, sized and placed like the clips: name=path on the command line
+for arg in sys.argv[3:]:
+    name, path = arg.split('=', 1); k = clean(key(path)); ys, xs = np.nonzero(k[..., 3] > 128)
+    crop = Image.fromarray(k).crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)); h = int(CELL * 0.80); w = max(1, round(crop.width * h / crop.height))
+    if w > CELL - 4: w = CELL - 4; h = round(crop.height * w / crop.width)
+    cell = Image.new('RGBA', (CELL, CELL), (0, 0, 0, 0)); cell.alpha_composite(crop.resize((w, h), Image.LANCZOS), ((CELL - w) // 2, round(CELL * 0.53) - h // 2))
+    table[name] = [len(cells), 1, 1]; cells.append(cell)
 per = COLS * ROWS
 for s in range((len(cells) + per - 1) // per):
     sh = Image.new('RGBA', (COLS * CELL, ROWS * CELL), (0, 0, 0, 0))

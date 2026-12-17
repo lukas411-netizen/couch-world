@@ -19,9 +19,6 @@ const fs = require('fs'); const OUT = process.env.OUT || '/tmp/cmp17'; fs.mkdirS
   let at = 0; const to = async (ms, name) => { await page.clock.runFor(ms - at); at = ms; await safe(); await shot(name); };
   const F = fly * 1000;
   await to(F * 0.3, 'a-far'); await to(F * 0.55, 'b-closer'); await to(F - 160, 'c-braced'); await to(F + 50, 'd-thunk'); await to(F + 260, 'e-splat');
-  await to(F + 1500, 'f-stuck'); await to(F + 3400, 'g-peel'); await to(F + 4300, 'h-peel2'); await to(F + 7000, 'i-sit'); await to(F + 13000, 'j-later'); await to(F + 15500, 'k-later2');
-  await P((c) => { const p = window.__phone.p; const k = p.things.find((k) => k.ci === c); p.jumpTo(k.x + 1.1, k.y - 0.3); }, ci[1]); await to(F + 16300, 'l-scared');
-  await P((c) => { const p = window.__phone.p; const k = p.things.find((k) => k.kind === 'small' && k.pop === undefined && k.ci === c); p.jumpTo(k.x, k.y); }, ci[1]);
-  await to(F + 16300 + 180, 'm-plunged'); await to(F + 16300 + 250, 'n-plunged2');
+  await to(F + 700, 'f-stuck'); await to(F + 1150, 'g-peel'); await to(F + 1500, 'g2-fade'); await to(F + 1750, 'h-peel2'); await to(F + 3600, 'i-sit');
   console.log(errors.slice(0, 8).join('\n') || 'no errors'); await browser.close();
 })();

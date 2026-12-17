@@ -312,10 +312,10 @@ const SPRS: Record<string, SprKind> = {
   // starts and ends on the same flying pose). acts = name: [first cell, how many, step]; step 2 = every other frame kept (plays at 12 fps, in-between blended).
   // Two sheets (doug2-0.webp, doug2-1.webp, 18 x 18 x 224 px), made by tools/plunge/sprite17/pack-acts.py
   doug2: { cols: 18, rows: 18, sheets: 2, w: 2.83, fps: 12, fly: [0, 37], land: [78, 10], idle: [198, 54], panic: [482, 37], brace: [37, 21], squash: 519,
-    acts: { flutter: [0, 37, 2], brace: [37, 21, 2], pre: [58, 20, 1], hit: [78, 10, 1], stuck: [88, 37, 2], peel: [125, 73, 1], sit: [198, 54, 2], dizzy: [252, 54, 2], tongue: [306, 37, 2], wink: [343, 28, 2], cheeks: [371, 37, 2], spin: [408, 37, 2], scoot: [445, 37, 2], scared: [482, 37, 2], plunged: [519, 1, 1], wiped: [520, 37, 2], laugh: [557, 37, 2], away: [594, 37, 2] } },
+    acts: { flutter: [0, 37, 2], brace: [37, 21, 2], pre: [58, 20, 1], hit: [78, 10, 1], stuck: [88, 37, 2], peel: [125, 73, 1], sit: [198, 54, 2], dizzy: [252, 54, 2], tongue: [306, 37, 2], wink: [343, 28, 2], cheeks: [371, 37, 2], spin: [408, 37, 2], scoot: [445, 37, 2], scared: [482, 37, 2], plunged: [519, 1, 1], wiped: [520, 37, 2], laugh: [557, 37, 2], away: [594, 37, 2], splat: [631, 1, 1] } },
 };
 const SPRITE = new Set(Object.keys(SPRS)), XF = 0.13;
-const SPR_JOIN = new Set(['flutter>brace', 'brace>pre', 'pre>hit', 'hit>stuck', 'stuck>peel']);   // clips Luke made to follow on from each other: no crossfade wanted
+const SPR_JOIN = new Set(['flutter>brace', 'brace>pre']);   // clips Luke made to follow on from each other: no crossfade wanted
 const SPR_MAPS = new WeakMap<THREE.Object3D, THREE.Texture[]>();   // a bug whose drawings fill more than one sheet: this card's own copy of each sheet
 function sprFrame(m: THREE.Mesh, f: number, K: SprKind) { const mp = SPR_MAPS.get(m), per = K.cols * K.rows; if (mp) { (m.material as THREE.MeshBasicMaterial).map = mp[Math.min(mp.length - 1, Math.floor(f / per))]; f %= per; } const t = (m.material as THREE.MeshBasicMaterial).map!; t.offset.set((f % K.cols) / K.cols, 1 - (Math.floor(f / K.cols) + 1) / K.rows); }
 const ONLY = (new URLSearchParams(location.search).get('bug') || '').split(',').map((b) => CRIT.indexOf(b.trim())).filter((c) => c >= 0), ONLY_CI = ONLY[0] ?? -1;   // ?bug=dougsprite,honeysprite: a mix   // ?bug=doug: every ordinary bug is that kind (to try one out)
@@ -2667,9 +2667,9 @@ export class RoadTrip {
       if (r < PRE + BR) return [cell('brace', (1 - (r - PRE) / BR) * len('brace'), false), 'brace'];
       return [cell('flutter', T, true), 'flutter'];
     }
-    const HIT = len('hit'), STK = len('stuck', 1.5);
-    if (t < HIT) { s.act = 'stuck'; return [cell('hit', t, false), 'hit']; }                      // THUNK: the splat, once
-    if (s.act === 'stuck' || s.act === undefined) { if (t < HIT + STK) return [cell('stuck', t - HIT, false, 1.5), 'stuck']; go('peel'); }   // flat on the glass, sliding a little
+        if (t < 0.95) { s.act = 'stuck'; return [A.splat[0], 'splat']; }   // THUNK: flat on the glass, eyes out on stalks, arms out (Luke 2026-12-17: his squashed pose picture; not the puffed-cheeks clip, and not the peel where the hands come off)
+    if (s.act === 'stuck' || s.act === undefined) go('peel');
+    if (s.act === 'peel') { const x = Math.floor((T - (s.a0 ?? T)) * 24), B0 = 40, c = A.peel; if (B0 + x < c[1]) return [c[0] + B0 + x, 'peelb']; go('sit'); return [cell('sit', 0, true), 'sit']; }   // comes off the glass flapping (the end of his peel clip), then settles
     const e = T - (s.a0 ?? T), wiped = (k.flat ?? 0) > 0, daze = !!k.off || (k.daze ?? 0) > 0;
     if (wiped && s.act !== 'wiped') { go('wiped'); return [cell('wiped', 0, false), 'wiped']; }   // the wiper bowls him over
     if (s.act === 'sit') {   // on the glass, calm. Things that get him up:
