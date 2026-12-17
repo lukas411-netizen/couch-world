@@ -289,10 +289,14 @@ const RAW = new Set(['doug', 'dougsprite', 'honeysprite']);
  *  SMOOTH (Luke 2026-12-17 "i want everything looking super fluid"): a clip change crossfades (the old frame fades out over XF s),
  *  he turns round by squashing through thin instead of snapping, and he leans into where he is going and stretches with speed */
 type SprClip = [number, number];   // [first frame, how many]
-interface SprKind { cols: number; rows: number; w: number; fps: number; fly: SprClip; land: SprClip; idle: SprClip; panic: SprClip; brace: SprClip; squash: number; dizzy?: SprClip; spin?: SprClip; tongue?: SprClip; recover?: SprClip; bye?: SprClip; off?: SprClip }
+interface SprGraph { loops: Record<string, SprClip>; hold: Record<string, number>; moves: Record<string, SprClip> }
+interface SprKind { graph?: SprGraph; cols: number; rows: number; w: number; fps: number; fly: SprClip; land: SprClip; idle: SprClip; panic: SprClip; brace: SprClip; squash: number; dizzy?: SprClip; spin?: SprClip; tongue?: SprClip; recover?: SprClip; bye?: SprClip; off?: SprClip }
 const SPRS: Record<string, SprKind> = {
   dougsprite: { cols: 14, rows: 15, w: 2.9, fps: 12.5, fly: [53, 37], land: [104, 40], idle: [0, 53], tongue: [11, 16], panic: [60, 19], brace: [79, 11], squash: 106, recover: [136, 8], spin: [144, 53] },
-  honeysprite: { cols: 13, rows: 13, w: 3.3, fps: 12, fly: [90, 37], land: [136, 28], dizzy: [53, 37], idle: [0, 26], panic: [101, 15], brace: [116, 11], squash: 140, recover: [53, 6], bye: [26, 16], off: [42, 11] },
+  // honey beetle, Luke's 24 fps set (2026-12-17): loops at 12 fps with in-between blending, moves between them at 24 fps. Every move goes through FLY
+  honeysprite: { cols: 16, rows: 17, w: 3.0, fps: 12, fly: [0, 53], land: [195, 12], idle: [89, 53], panic: [195, 12], brace: [206, 1], squash: 206,
+    graph: { loops: { fly: [0, 53], flutter: [53, 36], sit: [89, 53], dizzy: [142, 53] }, hold: { brace: 206 },
+      moves: { 'fly>brace': [195, 12], 'brace>fly': [207, 12], 'fly>dizzy': [219, 12], 'dizzy>fly': [231, 12], 'fly>sit': [243, 12], 'sit>fly': [255, 12] } } },
 };
 const SPRITE = new Set(Object.keys(SPRS)), XF = 0.13;
 function sprFrame(m: THREE.Mesh, f: number, K: SprKind) { const t = (m.material as THREE.MeshBasicMaterial).map!; t.offset.set((f % K.cols) / K.cols, 1 - (Math.floor(f / K.cols) + 1) / K.rows); }
@@ -1440,7 +1444,7 @@ type Phase = 'ready' | 'hang' | 'jump' | 'fall' | 'wiped' | 'over' | 'out';
 /** Gail on her silk: drop in, hang, aim (the ring locks on), shoot, a few times, then back up the line */
 interface Storm { ph: 'drop' | 'hang' | 'aim' | 'up'; t: number; y1: number; shots: number; tx: number; ty: number; ring?: THREE.Mesh; life: number }
 interface Shot { m: THREE.Mesh; strand: THREE.Mesh; x0: number; y0: number; x1: number; y1: number; t: number; mark: boolean }
-interface Thing { stain?: boolean; kb?: number; kbf?: { x0: number; y0: number; x1: number; y1: number }; pips?: THREE.Mesh; dr?: { m: THREE.Mesh; u: Record<string, { value: number }>; h0: number; H: number; d: number }[]; esc?: number; gone?: number; m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; sl?: number; slv?: number; id?: BugId; beatP?: number; press?: number; evT?: number; evS?: number; seal?: THREE.Mesh; trailT?: number; belly?: THREE.Mesh; boils?: THREE.Mesh[]; ioff?: number[]; fp?: number[]; col?: number; aim?: boolean; thud?: boolean; nw?: number; cring?: THREE.Mesh; bt?: number; bt0?: number; bglow?: THREE.Mesh; qf?: number; gait?: 'crawl' | 'hop' | 'flee' | 'jack' | 'zoom'; hd?: number; zb?: { n: number; h: number; d: number; x0: number; y0: number; x1: number; y1: number; dj?: number; out?: boolean; ck: number; dg?: number }; gT?: number; gPh?: number; hop?: { x0: number; y0: number; x1: number; y1: number; t: number; spin: boolean; zoom?: boolean }; spT?: number; spin?: number; mvo?: number[]; mvy?: number; mvx?: number; jk?: { ph: 'walk' | 'rear' | 'drill'; t: number; tick: number }; jhp?: number; daze?: number; eyes?: EyeState; eblT?: number; erollT?: number; glr?: number; ss?: Storm; shiny?: number; rb?: boolean; spr?: { key: string; f: number; ev: string; evS: number; evT: number; spT?: number; clip: string; xf: number; fx: number; lean: number; st: number; px: number; py: number; dz?: boolean } }
+interface Thing { stain?: boolean; kb?: number; kbf?: { x0: number; y0: number; x1: number; y1: number }; pips?: THREE.Mesh; dr?: { m: THREE.Mesh; u: Record<string, { value: number }>; h0: number; H: number; d: number }[]; esc?: number; gone?: number; m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; sl?: number; slv?: number; id?: BugId; beatP?: number; press?: number; evT?: number; evS?: number; seal?: THREE.Mesh; trailT?: number; belly?: THREE.Mesh; boils?: THREE.Mesh[]; ioff?: number[]; fp?: number[]; col?: number; aim?: boolean; thud?: boolean; nw?: number; cring?: THREE.Mesh; bt?: number; bt0?: number; bglow?: THREE.Mesh; qf?: number; gait?: 'crawl' | 'hop' | 'flee' | 'jack' | 'zoom'; hd?: number; zb?: { n: number; h: number; d: number; x0: number; y0: number; x1: number; y1: number; dj?: number; out?: boolean; ck: number; dg?: number }; gT?: number; gPh?: number; hop?: { x0: number; y0: number; x1: number; y1: number; t: number; spin: boolean; zoom?: boolean }; spT?: number; spin?: number; mvo?: number[]; mvy?: number; mvx?: number; jk?: { ph: 'walk' | 'rear' | 'drill'; t: number; tick: number }; jhp?: number; daze?: number; eyes?: EyeState; eblT?: number; erollT?: number; glr?: number; ss?: Storm; shiny?: number; rb?: boolean; spr?: { bl?: [number, number]; st8?: string; want?: string; mv?: { c: SprClip; to: string; t: number }; lt?: number; key: string; f: number; ev: string; evS: number; evT: number; spT?: number; clip: string; xf: number; fx: number; lean: number; st: number; px: number; py: number; dz?: boolean } }
 interface Mark { m: THREE.Mesh; t: number; life: number; kind: 'ring' | 'fog' | 'wave' | 'smear' | 'crack' | 'pow' | 'slime' | 'drip'; s?: number }
 
 export class RoadTrip {
@@ -2052,7 +2056,7 @@ export class RoadTrip {
           k.pop += this.zip ? dt / ZIP_W : dt; const D = k.body ? 0.2 : 0.16, u = Math.min(1, k.pop / D); k.m.position.x = k.x;
           if (k.body && k.kind === 'small') {   // it swells up past bursting, shakes, and goes
             { const fm = k.body.getObjectByName('flat'); if (fm && !fm.visible) { fm.visible = true; const cm = k.body.getObjectByName('calm'), hm = k.body.getObjectByName('hit'); if (cm) cm.visible = false; if (hm) hm.visible = false; } }   // one of Luke's own: squashed under the cup
-            if (k.spr) { const cd = k.body.getObjectByName('card') as THREE.Mesh | undefined, K = SPRS[k.spr.key]; if (cd && k.spr.f !== K.squash) { k.spr.f = K.squash; sprFrame(cd, K.squash, K); } }
+            if (k.spr) { const cd = k.body.getObjectByName('card') as THREE.Mesh | undefined, K = SPRS[k.spr.key]; if (cd && k.spr.f !== K.squash) { k.spr.f = K.squash; sprFrame(cd, K.squash, K); const c3 = k.body.getObjectByName('card3'); if (c3) c3.visible = false; } }
             const a = Math.min(1, u / 0.4), sw = u < 0.4 ? 1 + 0.5 * a * a : Math.max(0, 1.5 * (1 - (u - 0.4) / 0.6) ** 2);
             k.m.scale.set(sw * (1 + 0.08 * Math.sin(k.pop * 120)), sw * (1 - 0.08 * Math.sin(k.pop * 120)), sw); if (k.belly) { const bu = (k.belly.material as THREE.ShaderMaterial).uniforms; bu.uBeat.value = 1 + 3 * a; bu.uT.value += dt * 8; } if (k.face) { k.face.uBeat.value = 2.5 * a; k.face.uGlow.value = 2.5 * a; k.face.uBulge.value = 1.4; k.face.uJaw.value = 1.1; }
             if (k.seal) k.seal.scale.multiplyScalar(1 + dt * 6);
@@ -2450,9 +2454,9 @@ export class RoadTrip {
     return new Promise<void>((done) => new THREE.TextureLoader().load(`plunge/raw/${file}.webp`, (tx) => {
       tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; tx.repeat.set(1 / K.cols, 1 / K.rows);
       const g = new THREE.PlaneGeometry(K.w, K.w), top = new THREE.Group();
-      for (const nm of ['card', 'card2']) {   // card2 = the frame we just left, fading out on top: clip changes crossfade instead of popping
+      for (const nm of K.graph ? ['card', 'card3', 'card2'] : ['card', 'card2']) {   // card3 = the next frame blended in; card2 = the frame we just left, fading out on top: clip changes crossfade instead of popping
         const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: nm === 'card' ? tx : tx.clone(), transparent: true, alphaTest: 0.03, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
-        m.name = nm; m.renderOrder = nm === 'card' ? 4 : 5; if (nm === 'card2') { m.visible = false; m.position.z = 0.003; } top.add(m); sprFrame(m, K.idle[0], K);
+        m.name = nm; m.renderOrder = nm === 'card' ? 4 : 5; if (nm !== 'card') { m.visible = false; m.position.z = nm === 'card2' ? 0.003 : 0.0015; } top.add(m); sprFrame(m, K.idle[0], K);
       }
       slot.calm = top; Object.assign(top.userData, { raw: true, sprite: true, key: file, boils: [] });
       const ci = CRIT.indexOf(file); this.shoot('c' + ci, top); this.paintIcons(); done();
@@ -2473,7 +2477,7 @@ export class RoadTrip {
     if (!c || !c.calm) return false;
     (k.m.material as THREE.Material).visible = false; k.body = new THREE.Group(); k.sc = sc;
     const a = c.calm.clone(); a.name = 'calm'; k.body.add(a);
-    if (a.userData.sprite) { for (const nm of ['card', 'card2']) { const cd = a.getObjectByName(nm) as THREE.Mesh, mm = (cd.material as THREE.MeshBasicMaterial).clone(); mm.map = mm.map!.clone(); cd.material = mm; (k.mats ??= []).push(mm as unknown as THREE.MeshStandardMaterial); } k.spr = { key: a.userData.key as string, f: -1, ev: '', evS: 0, evT: 1, clip: '', xf: 0, fx: 1, lean: 0, st: 1, px: NaN, py: NaN }; }
+    if (a.userData.sprite) { for (const nm of ['card', 'card2', 'card3']) { const cd = a.getObjectByName(nm) as THREE.Mesh | undefined; if (!cd) continue; const mm = (cd.material as THREE.MeshBasicMaterial).clone(); mm.map = mm.map!.clone(); cd.material = mm; (k.mats ??= []).push(mm as unknown as THREE.MeshStandardMaterial); } k.spr = { key: a.userData.key as string, f: -1, ev: '', evS: 0, evT: 1, clip: '', xf: 0, fx: 1, lean: 0, st: 1, px: NaN, py: NaN }; }
     { const bx = new THREE.Box3().setFromObject(a), v = bx.getSize(new THREE.Vector3()); k.fp = [Math.min(1, v.x / 2), Math.min(1, v.y / 2)]; }   // how much of the glass it covers
     const lm = c.calm.userData.face as FaceLm | undefined; const idv = ID[c.calm.userData.key as string] ?? ID0; k.id = idv; k.beatP = Math.random(); k.press = 0;
     if (lm && !gold) {   // this one's own copy of the skin, with eyes and a mouth that move
@@ -2586,6 +2590,7 @@ export class RoadTrip {
     const s = k.spr!, K = SPRS[s.key], card = calm.getObjectByName('card') as THREE.Mesh, card2 = calm.getObjectByName('card2') as THREE.Mesh, T = k.born;
     const fr = (r: SprClip, at: number) => r[0] + (Math.floor(at * K.fps) % r[1]), once = (r: SprClip, at: number) => r[0] + Math.min(r[1] - 1, Math.floor(at * K.fps));
     let f: number, clip: string;
+    if (K.graph) { [f, clip] = this.sprGraph(k, s, K, K.graph, dt, flying, t); } else
     if (k.gone !== undefined && K.bye && K.off) {   // got away: waves bye, then off he goes
       const g = k.gone, wv = K.bye[1] / K.fps; if (g < wv) { f = once(K.bye, g); clip = 'bye'; } else { f = once(K.off, g - wv); clip = 'off'; }
     } else if (flying) { f = K.fly[0] + Math.min(K.fly[1] - 1, Math.floor((k.fly ? k.born / k.fly : 0) * K.fly[1])); clip = 'fly'; }   // his fly-in, stretched to the flight
@@ -2608,7 +2613,9 @@ export class RoadTrip {
       const dx = this.x - k.x; if (Math.abs(dx) > 0.4) s.evT = dx > 0 ? 1 : -1;   // he faces Dad
     }
     // a clip change crossfades: the frame we were on fades out over the new one
-    if (clip !== s.clip) { if (s.clip && s.f >= 0) { sprFrame(card2, s.f, K); card2.visible = true; s.xf = XF; } s.clip = clip; }
+    if (clip !== s.clip) { if (s.clip && s.f >= 0 && !K.graph) { sprFrame(card2, s.f, K); card2.visible = true; s.xf = XF; } s.clip = clip; }   // the graph bug's own in-between clips do the joining
+    const card3 = calm.getObjectByName('card3') as THREE.Mesh | undefined;
+    if (card3) { const bl = clip !== 'mv' ? s.bl : undefined; card3.visible = !!bl && bl[1] > 0.04; if (bl && card3.visible) { sprFrame(card3, bl[0], K); (card3.material as THREE.MeshBasicMaterial).opacity = bl[1]; } s.bl = undefined; }
     if (s.xf > 0) { s.xf -= dt; const o = Math.max(0, s.xf / XF); (card2.material as THREE.MeshBasicMaterial).opacity = o * o; if (s.xf <= 0) card2.visible = false; }
     if (f !== s.f) { s.f = f; sprFrame(card, f, K); }
     // turning round squashes through thin and out the other side, rather than snapping
@@ -2617,9 +2624,34 @@ export class RoadTrip {
     const wp = k.m.position, vx = Number.isNaN(s.px) || dt <= 0 ? 0 : (wp.x - s.px) / dt, vy = Number.isNaN(s.py) || dt <= 0 ? 0 : (wp.y - s.py) / dt; s.px = wp.x; s.py = wp.y;
     const sp = Math.min(1, Math.hypot(vx, vy) / 14), e = Math.min(1, dt * 10);
     s.lean += (THREE.MathUtils.clamp(-vx * 0.045, -0.35, 0.35) - s.lean) * e; s.st += (1 + 0.14 * sp - s.st) * e;
-    for (const c of [card, card2]) { c.scale.set(s.fx / Math.sqrt(s.st), s.st, 1); }
+    for (const c of [card, card2, calm.getObjectByName('card3')]) if (c) { c.scale.set(s.fx / Math.sqrt(s.st), s.st, 1); }
     // the card stays square to you: undo the 3D turn the body got, keep a little of its lean, add the travel lean
     calm.quaternion.copy(b.quaternion).invert(); calm.rotateZ(b.rotation.z * 0.5 + s.lean);
+  }
+  /** a sprite bug with a move graph (the honey beetle): it is always IN a state (a loop, or a held pose) or MOVING between two
+   *  along one of Luke's in-between clips, so nothing ever jumps. What it wants comes from the game; it gets there through FLY */
+  private sprGraph(k: Thing, s: NonNullable<Thing['spr']>, K: SprKind, G: SprGraph, dt: number, flying: boolean, t: number): [number, string] {
+    const j = this.jump, cupD = this.phase === 'jump' && !this.popJ ? Math.hypot(j.cx - k.x, j.cy - k.y) : 9, T = k.born;
+    s.st8 ??= 'fly';
+    // what he wants to be doing
+    let want = 'sit';
+    if (flying) { const left = (k.fly ?? 0) - k.born; want = left < 0.55 ? 'brace' : 'fly'; }   // braces just in time for the glass
+    else if (k.gone !== undefined) want = 'flutter';
+    else if (t < 0.35 || cupD < 1.6 || (k.flat ?? 0) > 0 || k.mood === 'gasp' || k.mood === 'cower') want = t < 0.35 ? 'brace' : cupD < 1.6 || (k.flat ?? 0) > 0 ? 'brace' : 'fly';   // smack, or the plunger's coming: arms over his face
+    else if (t < 3.1) want = 'dizzy';                                                    // then he sees stars a while
+    else if (k.mood === 'laugh') want = 'flutter';
+    else { s.lt ??= T + 8 + Math.random() * 6; if (T > s.lt) { want = 'flutter'; if (T > s.lt + 3) s.lt = T + 8 + Math.random() * 6; } }   // a flutter about now and then, then back down
+    if (want === 'flutter' && s.st8 === 'fly') s.st8 = 'flutter';   // flutter and fly are the same pose at the seam
+    if (want === 'fly' && s.st8 === 'flutter') s.st8 = 'fly';
+    // moving between two states
+    if (s.mv) { s.mv.t += dt; const i = Math.floor(s.mv.t * 24); if (i < s.mv.c[1]) return [s.mv.c[0] + i, 'mv']; s.st8 = s.mv.to; s.mv = undefined; s.evS = T; }
+    const cur = s.st8 === 'flutter' ? 'fly' : s.st8, to = want === 'flutter' ? 'fly' : want;
+    if (cur !== to) { const step = cur === 'fly' ? to : 'fly', c = G.moves[cur + '>' + step]; if (c) { s.mv = { c, to: step === 'fly' && want === 'flutter' ? 'flutter' : step, t: 0 }; return [c[0], 'mv']; } s.st8 = step; }
+    // in a state: hold it, or loop it (12 fps, the next frame blended in so it reads like 24)
+    if (G.hold[s.st8] !== undefined) return [G.hold[s.st8], s.st8];
+    const L = G.loops[s.st8] ?? G.loops.fly, ph = (T - s.evS) * K.fps, n = Math.floor(ph) % L[1];
+    s.bl = [L[0] + ((n + 1) % L[1]), ph - Math.floor(ph)];
+    return [L[0] + n, s.st8];
   }
   /** where it touches the glass: a tight soft print right under it, and the slick of its own goo it is stuck in. A trail when it moves */
   private sealStep(k: Thing, b: THREE.Object3D, sc: number, dt: number, t: number) {
