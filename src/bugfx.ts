@@ -80,7 +80,7 @@ export function heart(p: number) {
 }
 
 /** goes into the bug skins next to the face code: cysts that swell in turn, the whole body throbbing with each beat */
-export const GOO_UNI = 'uniform vec4 uCy[3]; uniform float uBeat; uniform float uLump; uniform float uGR; uniform float uGT; uniform float uLegT; uniform vec3 uLegY; varying float vGoo; varying vec3 vOP;\n';
+export const GOO_UNI = 'uniform vec4 uCy[3]; uniform float uBeat; uniform float uLump; uniform float uGR; uniform float uGT; uniform float uLegT; uniform vec3 uLegY; uniform vec2 uSacZ; uniform float uSlosh; varying float vGoo; varying vec3 vOP;\n';
 export const GOO_V = `
 { vec3 gp = transformed / uGR * 3.2;
   float gl = sin(gp.x * 1.7 + uGT * 2.3 + uCy[0].w) * sin(gp.y * 1.9 - uGT * 1.7) * sin(gp.z * 1.5 + uGT * 1.3 + uCy[1].w);
@@ -91,6 +91,12 @@ export const GOO_V = `
 { float lw = smoothstep(uLegY.x, uLegY.y, -position.y) * smoothstep(uLegY.z, uLegY.z * 0.8, abs(position.x));
   transformed.x += sin(uLegT * 11.0 + position.x * 13.0 + position.z * 7.0) * 0.035 * lw * uGR;
   transformed.y += max(0.0, cos(uLegT * 11.0 + position.x * 13.0 + position.z * 7.0)) * 0.03 * lw * uGR; }
+// the sac breathes and wobbles like a full water balloon (Luke 2026-12-18 "a bloated, fluid-filled sack"): the back of the sculpt behind
+// uSacZ swells slowly and leans after every jolt on the slosh spring. Off unless NEWBUG gives sacZ
+{ float sw = 1.0 - smoothstep(uSacZ.x, uSacZ.y, position.z);
+  transformed += objectNormal * uGR * sw * (0.008 + 0.01 * sin(uGT * 1.3));
+  transformed.x += uSlosh * sw * sw * 0.06 * uGR * (0.6 + position.y);
+  transformed.y -= abs(uSlosh) * sw * sw * 0.025 * uGR; }
 `;
 export const GOO_FU = 'uniform vec3 uGoo; uniform float uGlow; uniform float uWet; uniform float uGT2; uniform float uSlosh; uniform float uLevel; uniform float uCrack; uniform float uSac; uniform float uSacS; uniform vec3 uSacC; varying float vGoo; varying vec3 vOP;\n' + `
 vec3 gH3(vec3 p) { p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6))); return fract(sin(p) * 43758.5453); }
@@ -111,13 +117,21 @@ float gCr = uCrack > 0.0 ? gCrack(vOP) * uCrack : 0.0;
 // the sculpt paints it a pale cream; that paint is found by colour (pale and a little warm, not the white of the eyes) and turned gummy
 // uSacS picks a look to try (Luke 2026-12-18, his photo of the grape and gummy sacs, plus one for fun): 0 cream accent, 1 grape (soft, satin,
 // glowing deep inside), 2 gummy like Gord (glassy, sharp wet shine, little bubbles in it), 3 lava lamp (warm blobs drifting about inside)
-float gSac = 0.0, gLava = 0.0, gFleck = 0.0;
+float gSac = 0.0, gLava = 0.0, gFleck = 0.0, gInner = 0.0;
 if (uSac > 0.0) { vec3 sc = diffuseColor.rgb; float smx = max(sc.r, max(sc.g, sc.b)), sst = (smx - min(sc.r, min(sc.g, sc.b))) / max(smx, 0.001);
   gSac = uSac * (uSacS > 0.5 ? smoothstep(0.5, 0.36, sst) * smoothstep(0.25, 0.4, smx) * (1.0 - smoothstep(0.3, 0.5, vOP.z) * smoothstep(0.08, 0.03, sst)) : smoothstep(0.03, 0.08, sst) * smoothstep(0.42, 0.3, sst) * smoothstep(0.38, 0.55, smx));   // the looks take in all the pale paint (not the eye whites up front)
   vec3 sb = uSacC * (0.62 + 0.38 * smx);
   if (uSacS > 2.5) { float ln = sin(vOP.x * 5.5 + uGT2 * 0.45) * sin(vOP.y * 4.5 - uGT2 * 0.6 + sin(vOP.z * 3.0 + uGT2 * 0.3) * 1.2) * sin(vOP.z * 5.0 + uGT2 * 0.35 + vOP.x * 1.3);
     gLava = smoothstep(0.04, 0.3, ln); sb = mix(uSacC * 0.7, vec3(1.0, 0.74, 0.16), gLava); }
-  else if (uSacS > 1.5) { vec3 q = vOP * 9.0, ip = floor(q), rr = gH3(ip); gFleck = step(0.6, rr.x) * smoothstep(0.15, 0.05, length(fract(q) - (0.25 + 0.5 * rr))); sb = uSacC * (0.54 + 0.22 * smx); }
+  else if (uSacS > 1.5) { vec3 q = vOP * 9.0, ip = floor(q), rr = gH3(ip); gFleck = step(0.6, rr.x) * smoothstep(0.15, 0.05, length(fract(q) - (0.25 + 0.5 * rr))); sb = uSacC * (0.54 + 0.22 * smx);
+    // fluid inside, seen through the skin: soft cloudy shapes sampled deeper in along the view, so they slide against the surface as he turns
+    vec3 vd = normalize(vViewPosition), iq = vOP - vd * 0.32;
+    float cl = sin(iq.x * 3.6 + 1.3 + uGT2 * 0.15) * sin(iq.y * 3.1 - 0.4) * sin(iq.z * 3.3 + 2.0 - uGT2 * 0.1), c2 = sin(iq.x * 8.0 + 0.7) * sin(iq.y * 7.0 + 1.1) * sin(iq.z * 6.5);
+    gInner = smoothstep(-0.05, 0.45, cl) * 0.7 + smoothstep(0.25, 0.7, c2) * 0.3;
+    sb *= 1.0 - gInner * 0.4;
+    // fine veins in the stretched skin
+    float vn = abs(sin(vOP.x * 11.0 + sin(vOP.y * 6.0 + vOP.z * 3.0) * 2.2) * sin(vOP.z * 9.0 + sin(vOP.x * 5.0) * 1.7));
+    sb = mix(sb, uSacC * vec3(0.75, 0.42, 0.3), (1.0 - smoothstep(0.0, 0.07, vn)) * 0.5); }
   else if (uSacS > 0.5) sb = uSacC * (0.72 + 0.28 * smx);
   diffuseColor.rgb = mix(diffuseColor.rgb, sb, gSac); }
 { float gl = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)); diffuseColor.rgb = max(mix(vec3(gl), diffuseColor.rgb, 1.35), 0.0);   // richer colour so it pops off the soft world
@@ -128,9 +142,13 @@ export const GOO_EM = `
   totalEmissiveRadiance += uGoo * (0.02 + 0.32 * gF * (0.5 + vGoo) + gWet * (0.38 + 0.3 * vGoo)) * uGlow;   // lit from inside: thin edges glow, the goo glows, flaring on the beat
   totalEmissiveRadiance += (uGoo * 1.25 + vec3(0.12)) * gLine * 0.8 * uGlow;                                  // the shiny surface of the goo inside
   totalEmissiveRadiance += uGoo * 1.8 * gCr * (0.8 + 1.0 * vGoo); diffuseColor.rgb *= 1.0 - gCr * 0.5;
-  float sE = uSacS > 2.5 ? 0.3 + 0.8 * gF * gF + 0.9 * gLava : uSacS > 1.5 ? 0.17 + 2.3 * gF * gF : uSacS > 0.5 ? 0.28 + 0.9 * pow(gF, 1.2) : 0.3 + 1.1 * gF * gF;
+  float sE = uSacS > 2.5 ? 0.3 + 0.8 * gF * gF + 0.9 * gLava : uSacS > 1.5 ? 0.1 + 2.4 * gF * gF : uSacS > 0.5 ? 0.28 + 0.9 * pow(gF, 1.2) : 0.3 + 1.1 * gF * gF;
   totalEmissiveRadiance += mix(uSacC, vec3(1.0, 0.7, 0.12), gLava) * gSac * (sE + 0.3 * vGoo) + vec3(1.0, 0.92, 0.75) * gSac * gFleck * 0.8;
-  if (uSacS > 1.5 && uSacS < 2.5) diffuseColor.rgb *= 1.0 - gSac * 0.35 * (1.0 - gF); }   // gummy: deeper in the middle, bright at the thin edges   // the sac: lit from inside, its thin edges glowing like a gummy held up to the light                         // light leaking out of the cracks
+  if (uSacS > 1.5 && uSacS < 2.5) {   // gummy: thick and deep in the middle; thin, pale and lit through at the edges; light coming through
+    vec3 nn = normalize(normal);
+    diffuseColor.rgb *= 1.0 - gSac * (0.4 * (1.0 - gF) + 0.08);                                             // less surface shading: it reads as a skin over something, not a solid shell
+    totalEmissiveRadiance += gSac * (mix(uSacC * 0.6, vec3(1.0, 0.62, 0.16), gF) * (0.1 + 0.08 * (1.0 - gInner)) // a soft glow from inside, a little less where the cloudy fluid is
+      + vec3(1.0, 0.55, 0.1) * pow(gF, 1.2) * smoothstep(0.2, -0.7, nn.y) * 1.1); } }                       // the sun through the skin along the bottom edge, like a balloon of juice held up to the light   // gummy: deeper in the middle, bright at the thin edges   // the sac: lit from inside, its thin edges glowing like a gummy held up to the light                         // light leaking out of the cracks
 `;
 /** wet: small sharp highlights, so they look slick without going shiny-plastic all over */
 export const GOO_WET = `
@@ -139,7 +157,7 @@ export const GOO_WET = `
   outgoingLight += vec3(1.0, 0.98, 0.94) * gS * uWet;
   { float sh = max(dot(gN, gH), 0.0), s2 = max(dot(gN, normalize(vec3(0.6, -0.2, 0.8) + gV)), 0.0);
     float sS = uSacS > 2.5 ? pow(sh, 90.0) * 2.0 + pow(sh, 10.0) * 0.1 + pow(s2, 40.0) * 0.3
-             : uSacS > 1.5 ? pow(sh, 140.0) * 4.0 + pow(sh, 30.0) * 1.0 + pow(s2, 50.0) * 1.2 + pow(max(dot(gN, normalize(vec3(0.7, 0.6, 0.5) + gV)), 0.0), 120.0) * 2.0
+             : uSacS > 1.5 ? pow(sh, 140.0) * 4.0 + pow(sh, 30.0) * 0.45 + pow(s2, 50.0) * 1.2 + pow(max(dot(gN, normalize(vec3(0.7, 0.6, 0.5) + gV)), 0.0), 120.0) * 2.0
              : uSacS > 0.5 ? pow(sh, 14.0) * 0.28 + pow(sh, 40.0) * 0.3 + pow(s2, 12.0) * 0.08
              : pow(sh, 48.0) * 1.5 + pow(sh, 8.0) * 0.12 + pow(s2, 20.0) * 0.18;
     outgoingLight += vec3(1.0, 0.97, 0.9) * gSac * sS; }   // gummy: a broad wet shine on the sac
