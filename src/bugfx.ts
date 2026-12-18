@@ -63,6 +63,7 @@ export const ID: Record<string, BugId> = {
   ghlava: { beat: 1.6, lump: 1, glow: 1.3, land: 'boing', idle: 'hiccup', hitT: 0, pitch: 1.3 },
   honeysprite: { beat: 1.1, lump: 0, glow: 0, land: 'face', idle: 'drift', hitT: 0.9, pitch: 0.9 },   // ?bug=honeysprite: Luke's honey beetle clips (road.ts SPRS)
   battsprite: { beat: 1.1, lump: 0, glow: 0, land: 'face', idle: 'drift', hitT: 0.9, pitch: 1.1 },   // ?bug=battsprite (road.ts SPRS)
+  tick2: { beat: 1.0, lump: 0, glow: 0.6, land: 'boing', idle: 'hold', hitT: 0, pitch: 0.8 },   // the new-rules tick (road.ts NEWBUG)
   doug2: { beat: 1.1, lump: 0, glow: 0, land: 'face', idle: 'drift', hitT: 0.9, pitch: 1 },   // ?bug=doug2 (road.ts SPRS)
   spidersprite: { beat: 1.1, lump: 0, glow: 0, land: 'face', idle: 'drift', hitT: 0.9, pitch: 0.8 },   // ?bug=spidersprite (road.ts SPRS)
   dougsprite: { beat: 1.1, lump: 0, glow: 0, land: 'face', idle: 'drift', hitT: 0.9, pitch: 1.0 },   // ?bug=dougsprite: Luke's 2D sprite sheets (road.ts SPRITE)
@@ -79,14 +80,19 @@ export function heart(p: number) {
 }
 
 /** goes into the bug skins next to the face code: cysts that swell in turn, the whole body throbbing with each beat */
-export const GOO_UNI = 'uniform vec4 uCy[3]; uniform float uBeat; uniform float uLump; uniform float uGR; uniform float uGT; varying float vGoo; varying vec3 vOP;\n';
+export const GOO_UNI = 'uniform vec4 uCy[3]; uniform float uBeat; uniform float uLump; uniform float uGR; uniform float uGT; uniform float uLegT; uniform vec3 uLegY; varying float vGoo; varying vec3 vOP;\n';
 export const GOO_V = `
 { vec3 gp = transformed / uGR * 3.2;
   float gl = sin(gp.x * 1.7 + uGT * 2.3 + uCy[0].w) * sin(gp.y * 1.9 - uGT * 1.7) * sin(gp.z * 1.5 + uGT * 1.3 + uCy[1].w);
   gl = gl * 0.5 + 0.5; gl = gl * gl;
   transformed += objectNormal * uGR * (uBeat * 0.03 + gl * 0.02 * uLump); vGoo = clamp(uBeat * 0.6, 0.0, 1.3); vOP = transformed / uGR; }
+// legs that move (Luke 2026-12-18: "the legs/arms and wings dont move at all"): the bit of the sculpt below uLegY.x..y (mesh units,
+// down) and within uLegY.z of the middle paddles a little. Off for every bug without a NEWBUG entry (uLegY far away)
+{ float lw = smoothstep(uLegY.x, uLegY.y, -position.y) * smoothstep(uLegY.z, uLegY.z * 0.8, abs(position.x));
+  transformed.x += sin(uLegT * 11.0 + position.x * 13.0 + position.z * 7.0) * 0.035 * lw * uGR;
+  transformed.y += max(0.0, cos(uLegT * 11.0 + position.x * 13.0 + position.z * 7.0)) * 0.03 * lw * uGR; }
 `;
-export const GOO_FU = 'uniform vec3 uGoo; uniform float uGlow; uniform float uWet; uniform float uGT2; uniform float uSlosh; uniform float uLevel; uniform float uCrack; varying float vGoo; varying vec3 vOP;\n' + `
+export const GOO_FU = 'uniform vec3 uGoo; uniform float uGlow; uniform float uWet; uniform float uGT2; uniform float uSlosh; uniform float uLevel; uniform float uCrack; uniform float uSac; uniform vec3 uSacC; varying float vGoo; varying vec3 vOP;\n' + `
 vec3 gH3(vec3 p) { p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6))); return fract(sin(p) * 43758.5453); }
 // thin cracks: the edges between cells, broken up so it is a few runs of cracks, not a net
 float gCrack(vec3 p) {
@@ -101,6 +107,12 @@ float gCrack(vec3 p) {
 export const GOO_COL = `
 float gWet = 0.0, gLine = 0.0;   // the goo level slosh inside is gone (Luke 2026-12-12: "not hitting")
 float gCr = uCrack > 0.0 ? gCrack(vOP) * uCrack : 0.0;
+// THE SAC (new bug rules, Luke 2026-12-18: no goo ball, a bloated abdomen that reads apart from the body, gummy, an accent colour):
+// the sculpt paints it a pale cream; that paint is found by colour (pale and a little warm, not the white of the eyes) and turned gummy
+float gSac = 0.0;
+if (uSac > 0.0) { vec3 sc = diffuseColor.rgb; float smx = max(sc.r, max(sc.g, sc.b)), sst = (smx - min(sc.r, min(sc.g, sc.b))) / max(smx, 0.001);
+  gSac = uSac * smoothstep(0.03, 0.08, sst) * smoothstep(0.42, 0.3, sst) * smoothstep(0.38, 0.55, smx);
+  diffuseColor.rgb = mix(diffuseColor.rgb, uSacC * (0.62 + 0.38 * smx), gSac); }
 { float gl = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)); diffuseColor.rgb = max(mix(vec3(gl), diffuseColor.rgb, 1.35), 0.0);   // richer colour so it pops off the soft world
   diffuseColor.rgb *= 0.86 + 0.2 * smoothstep(-0.9, 0.7, vOP.y); }                                                                   // a touch darker underneath: rounder, more solid
 `;
@@ -108,13 +120,15 @@ export const GOO_EM = `
 { float gF = pow(max(0.0, 1.0 - abs(normalize(normal).z)), 1.8);
   totalEmissiveRadiance += uGoo * (0.02 + 0.32 * gF * (0.5 + vGoo) + gWet * (0.38 + 0.3 * vGoo)) * uGlow;   // lit from inside: thin edges glow, the goo glows, flaring on the beat
   totalEmissiveRadiance += (uGoo * 1.25 + vec3(0.12)) * gLine * 0.8 * uGlow;                                  // the shiny surface of the goo inside
-  totalEmissiveRadiance += uGoo * 1.8 * gCr * (0.8 + 1.0 * vGoo); diffuseColor.rgb *= 1.0 - gCr * 0.5; }                         // light leaking out of the cracks
+  totalEmissiveRadiance += uGoo * 1.8 * gCr * (0.8 + 1.0 * vGoo); diffuseColor.rgb *= 1.0 - gCr * 0.5;
+  totalEmissiveRadiance += uSacC * gSac * (0.3 + 1.1 * gF * gF + 0.3 * vGoo); }   // the sac: lit from inside, its thin edges glowing like a gummy held up to the light                         // light leaking out of the cracks
 `;
 /** wet: small sharp highlights, so they look slick without going shiny-plastic all over */
 export const GOO_WET = `
 { vec3 gN = normalize(normal); vec3 gV = normalize(vViewPosition); vec3 gH = normalize(normalize(vec3(-0.45, 0.75, 0.55)) + gV);
   float gS = pow(max(dot(gN, gH), 0.0), 64.0) * (0.3 + 0.7 * vGoo) + pow(max(dot(gN, normalize(vec3(0.6, -0.2, 0.8) + gV)), 0.0), 90.0) * 0.25;
   outgoingLight += vec3(1.0, 0.98, 0.94) * gS * uWet;
+  outgoingLight += vec3(1.0, 0.97, 0.9) * gSac * (pow(max(dot(gN, gH), 0.0), 48.0) * 1.5 + pow(max(dot(gN, gH), 0.0), 8.0) * 0.12 + pow(max(dot(gN, normalize(vec3(0.6, -0.2, 0.8) + gV)), 0.0), 20.0) * 0.18);   // gummy: a broad wet shine on the sac
   // shimmer: tiny glints that twinkle on and off all over the skin, and a sheen of light sliding across it now and then
   vec3 gc = floor(vOP * 8.0); float gr = fract(sin(dot(gc, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
   float tw = max(0.0, sin(uGT2 * (2.0 + gr * 5.0) + gr * 40.0)); vec3 gfp = fract(vOP * 8.0) - 0.5;
