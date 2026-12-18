@@ -156,6 +156,19 @@ export class Fx {
       this.spawn({ x: x + Math.cos(a) * 0.3, y: y + Math.sin(a) * 0.3, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 1, g: 7, drag: 4, life: 0.32 + Math.random() * 0.3, s0: r, s1: r * 0.5, st: 0.03, cell: C.DROP, col: i % 5 === 4 ? lite : col, a0: 0.9 });
     }
   }
+  /** a sprite bug smacks the glass (Luke 2026-12-17): his goo jumps out round him in a quick splash, a wet ring, no pop */
+  gooSplash(x: number, y: number, col: number) {
+    const L = this.lite(col, 0.4);
+    this.spawn({ x, y, cell: C.RING, col: L, life: 0.34, s0: 0.9, s1: 3.6, a0: 0.7 });
+    this.spawn({ x, y, cell: C.GLOW, add: true, col, life: 0.3, s0: 1.4, s1: 2.6, a0: 0.3 });
+    this.spray(x, y, col, L, 0.6);
+    for (let i = 0; i < 4; i++) { const a = Math.random() * 6.283, v = 1 + Math.random() * 1.5; this.spawn({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 2.5, cell: C.MIST, col: L, life: 0.5, s0: 0.7, s1: 1.9, a0: 0.35, fadeIn: 0.05 }); }
+  }
+  /** he lands on the hood: a low puff of dust rolling out to both sides */
+  puff(x: number, y: number) {
+    for (let i = 0; i < 9; i++) { const d = i % 2 ? 1 : -1, v = 1.2 + Math.random() * 2.4; this.spawn({ x: x + d * 0.2, y: y - 0.05 + Math.random() * 0.15, vx: d * v, vy: 0.3 + Math.random() * 0.9, drag: 3, cell: C.MIST, col: 0xfff4e0, life: 0.55 + Math.random() * 0.35, s0: 0.45, s1: 1.5 + Math.random() * 0.7, a0: 0.5, fadeIn: 0.04 }); }
+    this.spawn({ x, y, cell: C.RING, col: 0xffffff, life: 0.25, s0: 0.4, s1: 1.8, a0: 0.4 });
+  }
   /** something hits the glass: a soft thump of dust and a few drops */
   thump(x: number, y: number, col: number, big = 1) {
     this.spawn({ x, y, cell: C.RING, col: 0xffffff, life: 0.3, s0: 0.5 * big, s1: 2.4 * big, a0: 0.55 });
