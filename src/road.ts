@@ -348,7 +348,15 @@ function spr3d(mm: THREE.MeshBasicMaterial, K: SprKind, shadow = false) {
 const SPR_MAPS = new WeakMap<THREE.Object3D, THREE.Texture[]>();   // a bug whose drawings fill more than one sheet: this card's own copy of each sheet
 function sprFrame(m: THREE.Mesh, f: number, K: SprKind) { const mp = SPR_MAPS.get(m), per = K.cols * K.rows; if (mp) { (m.material as THREE.MeshBasicMaterial).map = mp[Math.min(mp.length - 1, Math.floor(f / per))]; f %= per; } const t = (m.material as THREE.MeshBasicMaterial).map!; t.offset.set((f % K.cols) / K.cols, 1 - (Math.floor(f / K.cols) + 1) / K.rows); }
 const ONLY = (new URLSearchParams(location.search).get('bug') || '').split(',').map((b) => CRIT.indexOf(b.trim())).filter((c) => c >= 0), ONLY_CI = ONLY[0] ?? -1;   // ?bug=dougsprite,honeysprite: a mix   // ?bug=doug: every ordinary bug is that kind (to try one out)
-const WHO = CRIT.map((k) => NAMES[k]?.name ?? '');   // plain bug names, from the one name table (bugnames.ts)
+const WHO = CRIT.map((k) => NAMES[k]?.name ?? '');
+/** RATE THE BUGS (Luke 2026-12-18: "test each one on the phone, 1 at a time it hits the glass and goes through all its
+ *  animations, then i rate it from 1-10 and send it back"). plunger.html?rate: the Driveway with nothing else on, one 3D bug at a
+ *  time flies in, hits the glass, shows its looks (ooh, gasp at a near miss, laugh, cower, mad, slimed), then Dad plunges it and
+ *  it comes back again till it gets a score. Scores stay on the phone (cw.rate.v1); the last card copies them all for Claude.
+ *  ?rate=grub,moth: only those. Sprites are left out (Luke 2026-12-17: bugs stay 3D) */
+const RATE = RATE_ON(), RATE_KEY = 'cw.rate.v1';
+const RATE_LIST = ((q) => q ? q.split(',').map((b) => b.trim()).filter((b) => CRIT.includes(b)) : CRIT.filter((k) => !/sprite|doug2/.test(k)))(new URLSearchParams(location.search).get('rate'));
+const RATE_BEATS: [number, string][] = [[2.2, 'ooh'], [4, 'near'], [6.4, 'laugh'], [8.4, 'cower'], [10.2, 'mad'], [12, 'slimed'], [14, 'plunge']];   // plain bug names, from the one name table (bugnames.ts)
 // where the eyes [x, y, z, size] and the mouth [x, y, z, half width, half height] are on each sculpt, so the faces can move
 interface FaceLm { eyes: number[][]; mouth: number[] }
 const FACE: Record<string, FaceLm> = {"grub": {"eyes": [[-0.118, 0.563, 0.564, 0.093], [0.115, 0.563, 0.564, 0.093]], "mouth": [-0.001, 0.38, 0.524, 0.166, 0.05]}, "moth": {"eyes": [[-0.243, 0.347, 0.402, 0.093], [0.235, 0.347, 0.403, 0.093], [-0.004, 0.47, 0.419, 0.06]], "mouth": [-0.004, 0.138, 0.442, 0.199, 0.033]}, "fuzz": {"eyes": [[-0.127, 0.565, 0.543, 0.083], [0.116, 0.565, 0.545, 0.083]], "mouth": [0, 0.382, 0.504, 0.15, 0.05]}, "beetle": {"eyes": [[-0.152, 0.746, 0.44, 0.073], [0.147, 0.746, 0.441, 0.073]], "mouth": [-0.003, 0.447, 0.549, 0.15, 0.04]}, "bee3": {"eyes": [[-0.248, 0.282, 0.454, 0.091], [0.229, 0.282, 0.462, 0.091]], "mouth": [-0.011, 0.141, 0.522, 0.114, 0.03]}, "spider3": {"eyes": [[-0.148, 0.016, 0.785, 0.079], [0.066, 0.049, 0.785, 0.079]], "mouth": [-0.099, -0.166, 0.846, 0.148, 0.04]}, "puff": {"eyes": [[-0.009, 0.675, 0.352, 0.15]], "mouth": [-0.003, 0.399, 0.312, 0.133, 0.04]}, "spike": {"eyes": [[-0.121, 0.564, 0.611, 0.083], [0.112, 0.564, 0.611, 0.083]], "mouth": [-0.004, 0.381, 0.571, 0.15, 0.05]}, "bean": {"eyes": [[-0.229, 0.679, 0.692, 0.083], [0.223, 0.679, 0.692, 0.083]], "mouth": [-0.003, 0.479, 0.737, 0.116, 0.04]}, "frog3": {"eyes": [[-0.183, 0.458, 0.221, 0.084], [0.189, 0.458, 0.22, 0.084]], "mouth": [-0.008, 0.329, 0.381, 0.266, 0.038]}, "tick": {"eyes": [[-0.066, -0.137, 0.888, 0.056], [0.075, -0.137, 0.893, 0.056]], "mouth": [-0.002, -0.265, 0.902, 0.102, 0.026]}, "skeeter": {"eyes": [[-0.125, 0.191, 0.877, 0.11], [0.163, 0.191, 0.819, 0.11]], "mouth": [0.04, 0.032, 0.906, 0.096, 0.027]}, "firefly": {"eyes": [[-0.142, 0.318, 0.878, 0.093], [0.279, 0.311, 0.874, 0.093]], "mouth": [-0.017, 0.196, 0.945, 0.14, 0.031]}, "stink": {"eyes": [[-0.151, 0.547, 0.505, 0.083], [0.148, 0.547, 0.505, 0.083]], "mouth": [-0.018, 0.397, 0.591, 0.133, 0.04]}, "dot": {"eyes": [[-0.184, 0.563, 0.742, 0.15], [0.165, 0.563, 0.738, 0.15]], "mouth": [-0.002, 0.38, 0.703, 0.073, 0.033]}, "fly3": {"eyes": [[-0.202, 0.595, 0.684, 0.199], [0.197, 0.595, 0.685, 0.199]], "mouth": [-0.003, 0.263, 0.581, 0.116, 0.05]}, "aphid": {"eyes": [[-0.184, 0.513, 0.386, 0.1], [0.165, 0.513, 0.39, 0.1]], "mouth": [-0.018, 0.314, 0.507, 0.083, 0.027]}, "honey": {"eyes": [[-0.155, -0.002, 0.795, 0.09], [0.144, -0.002, 0.797, 0.09]], "mouth": [-0.002, -0.115, 0.833, 0.079, 0.018]}, "maggot": {"eyes": [[-0.161, 0.513, 0.725, 0.074], [0.146, 0.525, 0.723, 0.074]], "mouth": [-0.001, 0.378, 0.693, 0.098, 0.044]}, "june": {"eyes": [[-0.219, 0.647, 0.668, 0.116], [0.213, 0.647, 0.669, 0.116]], "mouth": [-0.003, 0.448, 0.704, 0.15, 0.05]}, "cricket": {"eyes": [[-0.108, 0.254, 0.648, 0.083], [0.115, 0.254, 0.645, 0.083]], "mouth": [-0.002, 0.101, 0.654, 0.066, 0.027]}, "roach": {"eyes": [[-0.126, 0.518, 0.514, 0.073], [0.132, 0.518, 0.509, 0.073]], "mouth": [0, 0.369, 0.515, 0.133, 0.033]}, "batbug": {"eyes": [[-0.106, 0.25, 0.606, 0.066], [0.101, 0.25, 0.61, 0.066]], "mouth": [0.001, 0.127, 0.629, 0.083, 0.027]}, "angler": {"eyes": [[-0.156, 0.285, 0.312, 0.034], [0.139, 0.285, 0.314, 0.034]], "mouth": [-0.001, -0.095, 0.273, 0.197, 0.113]}, "pillbug": {"eyes": [[-0.237, -0.321, 0.889, 0.082], [0.243, -0.321, 0.888, 0.082]], "mouth": [-0.003, -0.449, 0.921, 0.07, 0.019]}, "molecricket": {"eyes": [[-0.169, 0.589, 0.474, 0.06], [0.163, 0.589, 0.475, 0.06]], "mouth": [-0.003, 0.446, 0.501, 0.1, 0.033]}, "porc": {"eyes": [[-0.117, 0.173, 0.626, 0.046], [0.108, 0.173, 0.626, 0.046]], "mouth": [-0.007, 0.046, 0.644, 0.077, 0.026]}, "thorn": {"eyes": [[-0.186, 0.17, 0.649, 0.076], [0.178, 0.17, 0.651, 0.076]], "mouth": [-0.004, 0.036, 0.707, 0.136, 0.027]}, "jack": {"eyes": [[-0.128, 0.271, 0.372, 0.05], [0.123, 0.28, 0.374, 0.05]], "mouth": [0.0, 0.16, 0.42, 0.09, 0.025]}, "zap": {"eyes": [[-0.2, 0.465, 0.83, 0.08], [0.176, 0.474, 0.837, 0.08]], "mouth": [-0.007, 0.32, 0.861, 0.14, 0.035]}};
@@ -552,7 +560,8 @@ const svg = (k: string) => `<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/20
 
 // plunger.html?new plays as a first-time player on a clean slate of its own (the real save is not touched)
 const FRESH = /[?&]new\b/.test(location.search);
-const SAVE = FRESH ? 'cw.road.new' : 'cw.road.v1';
+const SAVE = RATE_ON() ? 'cw.road.rate' : FRESH ? 'cw.road.new' : 'cw.road.v1';   // ?rate keeps its own save, so rating bugs never touches the real game's
+function RATE_ON() { return /[?&]rate\b/.test(location.search); }
 if (FRESH) try { localStorage.removeItem(SAVE); } catch { /* blocked */ }
 interface PSave { dd?: string; dn?: number; sg2?: number[]; clean?: number[]; escB?: number[]; best: number; plays: number; bugs: number; spare: number; spSeen?: number; beaten: number[]; tools: string[]; secrets: string[]; stars: number[]; chains: number[]; seen: number[]; chat: number; at: number; taught: Record<string, number>; sg: number[]; belly?: Record<string, number>; bellyNew?: boolean; named?: number[]; named2?: number[]; sq?: Record<number, number>; met?: Record<number, number> }
 function load(): PSave { let s: PSave = { best: 0, plays: 0, bugs: 0, spare: 0, beaten: [], tools: [], secrets: [], stars: [], chains: [], seen: [], chat: 0, at: 0, taught: {}, sg: [] }; try { s = { ...s, ...JSON.parse(localStorage.getItem(SAVE) || '{}') }; } catch { /* blocked */ }
@@ -1687,7 +1696,7 @@ export class RoadTrip {
     if (!this.wideT.length) { for (let i = 0; i < WIDE; i++) this.wideT.push(wideTex(i)); for (let i = 0; i < SMALL; i++) this.smallT.push(pic(BUGS[i])); for (const n of ['bee', 'spider', 'frog']) this.spT[n] = pic(n); this.toxV = [0, 1, 2].map((i) => pic('goo' + i)); this.toxT = this.toxV[0]; this.dripPic = pic('drip'); this.webT = webTex(); }
     this.measure();
     this.lv = Math.min(LEVELS.length - 1, this.save.beaten.length ? Math.max(...this.save.beaten) + 1 : 0);
-    if (STORM) { this.lv = 4; this.reset(); } else if (!this.save.plays && !this.save.beaten.length) { this.lv = 0; this.reset(); } else { this.reset(); this.showMap(); }
+    if (RATE) { this.save.taught.flick = 1; this.save.taught.howto = 1; this.lv = 0; this.reset(); this.rateBar(); setTimeout(() => { if (this.phase === 'ready') { this.begin(); this.act({ pop: true, x: 0, y: 0 }); } }, 700); } else if (STORM) { this.lv = 4; this.reset(); } else if (!this.save.plays && !this.save.beaten.length) { this.lv = 0; this.reset(); } else { this.reset(); this.showMap(); }
   }
   private finish() {
     if (!this.active) return;
@@ -1730,7 +1739,7 @@ export class RoadTrip {
       // the bugs already on the glass when a stop starts. If the stop's models are still coming (a stop picked straight off the
       // map on a slow phone), they go on as soon as the models are in, so none starts as a stand-in
       const lv = this.lv, tok = ++this.firstTok, first = () => { if (LEVELS[lv].hail) { for (let i = 0; i < 2; i++) this.addBug(true); } else if (LEVELS[lv].story) this.addBug(true, false, undefined, { at: { x: STORY_BUG_X, y: -0.3 } }); else for (let i = 0; i < 3; i++) this.addBug(true); };
-      if (this.stopIn[lv]) first(); else void this.loadStop(lv).then(() => { if (tok === this.firstTok && this.lv === lv && !this.result && !this.onMap) first(); });
+      if (RATE) { /* one bug at a time, rateStep brings it */ } else if (this.stopIn[lv]) first(); else void this.loadStop(lv).then(() => { if (tok === this.firstTok && this.lv === lv && !this.result && !this.onMap) first(); });
     }
     this.goalText();
     this.lesson = false; this.ui.lsn.classList.remove('on', 'nope');
@@ -3969,6 +3978,7 @@ export class RoadTrip {
   /** he fell off or got wiped: that is one plunger gone. Any left and he climbs back on */
   private failLine: [string, string, string] | null = null; private failTm = 0;
   private lose() {
+    if (RATE) { this.x = 0; this.y = -0.5 - L; this.ax = 0; this.ay = -0.5; this.th = 0; this.w = 0; this.vx = 0; this.vy = 0; this.grip = 0; this.target = HANG; this.poseK = 10; this.swing(0); this.go('hang'); return; }   // rating bugs: he just pops back on the glass
     if (this.result === 'win') { this.end(); return; }
     if (this.result === 'lose') return;   // already going: the beat before the card
     this.lives--; this.sy.lost = true;
@@ -4037,10 +4047,77 @@ export class RoadTrip {
     return d.done ? `<span class="dy">DAY ${d.n}<small>DONE ✓</small></span>` : `<span class="dy">${d.n > 1 ? `DAY ${d.n}` : 'DAILY'}<small>+${dayGift(d.n)} TODAY</small></span>`;
   }
   startLevel(i: number) { this.paused = false; this.ui.pz?.classList.remove('on'); this.el?.classList.remove('pzon'); this.lv = Math.max(0, Math.min(LEVELS.length - 1, i)); this.reset(); }
+  private rt = { i: 0, k: undefined as Thing | undefined, t: 0, beat: 0, busy: false, gone: 0, sc: {} as Record<string, number>, el: undefined as HTMLElement | undefined, sum: false };
+  private rateLoad() { try { const o = JSON.parse(localStorage.getItem(RATE_KEY) || '{}'); this.rt.sc = o.sc ?? {}; this.rt.i = Math.min(RATE_LIST.length, o.i ?? 0); } catch { /* blocked */ } }
+  private rateSave() { try { localStorage.setItem(RATE_KEY, JSON.stringify({ i: this.rt.i, sc: this.rt.sc })); } catch { /* blocked */ } }
+  /** the bar along the bottom: which bug, 1-10, back / again */
+  private rateBar() {
+    const r = this.rt;
+    if (!r.el) {
+      this.rateLoad();
+      const st = document.createElement('style'); st.textContent = `
+.rtb{position:fixed;left:0;right:0;bottom:0;z-index:60;padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:rgba(255,248,232,.96);border-top:3px solid #2a2340;font:700 15px system-ui,sans-serif;color:#2a2340;touch-action:none}
+.rtb .h{display:flex;align-items:baseline;gap:8px;margin:0 2px 8px}.rtb .h b{font-size:20px}.rtb .h i{font-style:normal;opacity:.55;font-size:13px}.rtb .h span{margin-left:auto;opacity:.7}
+.rtb .n{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}.rtb button{font:800 18px system-ui,sans-serif;min-height:46px;border-radius:10px;border:2px solid #2a2340;background:#fff;color:#2a2340;padding:0}
+.rtb .n button.on{background:#ffd23c}.rtb .x{display:flex;gap:6px;margin-top:6px}.rtb .x button{flex:1;font-size:15px;min-height:40px}
+.rtb.sum{top:0;overflow:auto}.rtb.sum ol{margin:6px 0 10px;padding-left:6px;list-style:none;font-weight:600;line-height:1.5}.rtb.sum textarea{width:100%;height:90px;font:12px monospace}.rtb .go{background:#3fbf5a;color:#fff;font-size:18px}`;
+      document.head.appendChild(st);
+      r.el = document.createElement('div'); r.el.className = 'rtb'; this.el.appendChild(r.el);
+      for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'touchstart', 'touchend', 'mousedown']) r.el.addEventListener(ev, (e) => e.stopPropagation());
+      r.el.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('button'); if (!b) return; this.host.audio.unlock(); this.rateTap(b.dataset.a ?? ''); });
+    }
+    const el = r.el;
+    if (r.i >= RATE_LIST.length) {
+      el.classList.add('sum');
+      const rows = RATE_LIST.map((k) => [k, r.sc[k] ?? 0] as [string, number]).sort((a, b) => b[1] - a[1]);
+      const txt = 'BUG RATINGS (1-10)\n' + rows.map(([k, v]) => `${v || '-'}  ${NAMES[k]?.name ?? k} (${k})`).join('\n');
+      el.innerHTML = `<div class="h"><b>All rated!</b><span>${RATE_LIST.length} bugs</span></div><button class="go" data-a="copy" style="width:100%">Copy my scores for Claude</button><div style="margin:6px 2px;font-weight:600;opacity:.7">Then paste them in the chat with Claude.</div><ol>${rows.map(([k, v]) => `<li>${v || '-'} &nbsp; ${NAMES[k]?.name ?? k}</li>`).join('')}</ol><textarea readonly>${txt}</textarea><div class="x"><button data-a="back">Back one</button><button data-a="restart">Start over</button></div>`;
+      return;
+    }
+    el.classList.remove('sum');
+    const key = RATE_LIST[r.i], now = r.sc[key] ?? 0;
+    el.innerHTML = `<div class="h"><b>${NAMES[key]?.name ?? key}</b><i>${key}</i><span>${r.i + 1} of ${RATE_LIST.length}</span></div><div class="n">${Array.from({ length: 10 }, (_, j) => `<button data-a="${j + 1}" class="${now === j + 1 ? 'on' : ''}">${j + 1}</button>`).join('')}</div><div class="x"><button data-a="back">◀ Back</button><button data-a="again">↻ Again</button><button data-a="skip">Skip ▶</button><button data-a="list">Scores</button></div>`;
+  }
+  private rateTap(a: string) {
+    const r = this.rt;
+    if (a === 'copy') { const ta = r.el?.querySelector('textarea') as HTMLTextAreaElement | null; const t = ta?.value ?? ''; void navigator.clipboard?.writeText(t).catch(() => { ta?.select(); document.execCommand('copy'); }); const b = r.el?.querySelector('.go'); if (b) b.textContent = 'Copied! Paste it to Claude'; return; }
+    if (a === 'list') { r.i = RATE_LIST.length; this.rateClear(); this.rateSave(); this.rateBar(); return; }
+    if (a === 'restart') { r.i = 0; this.rateClear(); this.rateSave(); this.rateBar(); return; }
+    if (a === 'again') { this.rateClear(); return; }
+    if (a === 'back') { r.i = Math.max(0, r.i - 1); this.rateClear(); this.rateSave(); this.rateBar(); return; }
+    if (a === 'skip') { r.i++; this.rateClear(); this.rateSave(); this.rateBar(); return; }
+    const n = +a; if (!(n >= 1 && n <= 10)) return;
+    r.sc[RATE_LIST[r.i]] = n; this.host.vibrate(15); this.snd('click', () => this.host.audio.click());
+    r.i++; this.rateClear(); this.rateSave(); setTimeout(() => this.rateBar(), 120);
+    if (r.el) for (const b of Array.from(r.el.querySelectorAll('.n button'))) b.classList.toggle('on', (b as HTMLElement).dataset.a === a);
+  }
+  /** the bug on the glass goes (the next one, or the same one again, comes in) */
+  private rateClear() { const k = this.rt.k; this.rt.k = undefined; this.rt.gone = 0; if (k && this.things.includes(k) && k.pop === undefined) k.pop = 0; for (const t of this.things) if (t.kind === 'tox') t.pop = 0; }
+  private rateStep(dt: number) {
+    const r = this.rt; this.got = 0;
+    if (r.busy || r.i >= RATE_LIST.length) return;
+    if (!r.k) {
+      r.gone += dt; if (r.gone < 0.9) return;
+      r.busy = true; const key = RATE_LIST[r.i];
+      void this.loadKind(key).then(() => { r.busy = false; if (r.k || RATE_LIST[r.i] !== key) return; r.k = this.addBug(false, false, undefined, { ci: CRIT.indexOf(key), sc: 1, at: { x: 0, y: 1.6 } }); r.t = 0; r.beat = 0; r.gone = 0; }, () => { r.busy = false; });
+      return;
+    }
+    const k = r.k;
+    if (!this.things.includes(k)) { r.k = undefined; r.gone = -0.6; return; }   // plunged (by Dad or by Luke): it comes back for another look
+    if (k.pop !== undefined || (k.fly && k.born < k.fly)) return;
+    r.t += dt;
+    while (r.beat < RATE_BEATS.length && r.t >= RATE_BEATS[r.beat][0]) {
+      const b = RATE_BEATS[r.beat++][1];
+      if (b === 'near') { if (this.phase === 'hang') this.jumpTo(k.x + (k.x > 0 ? -1.6 : 1.6), k.y - 0.2); }
+      else if (b === 'plunge') { if (this.phase === 'hang') this.jumpTo(k.x, k.y); }
+      else { this.feel(k, b as Mood, 1.6, this.x, this.y); if (b === 'laugh') this.emote(k, 'HA!'); if (b === 'mad') this.emote(k, '#@!'); }
+    }
+  }
   private spawnStep(dt: number) {
     if (this.stopT > 0) { this.stopT -= dt; if (this.stopT <= 0) this.ui.stop.classList.remove('on'); }
     if (this.pend) { const q = this.pend; if (!this.things.includes(q.k) || (q.key === 'red' && q.k.born > (q.k.fly || 0) - 0.3)) this.pend = null; else if (this.teach(q.key, q.k.x, q.k.y + (q.key === 'red' ? 0.5 : 0))) this.pend = null; }
     if (SKB || SKC) return;
+    if (RATE) { this.rateStep(dt); return; }
     if (!this.stopIn[this.lv] && this.time < 6) return;   // the stop's bugs are still coming down the wire: hold the first ones (6 s at most) so none come on as a stand-in
     if (LEVELS[this.lv].story) { this.storySpawn(dt); return; }
     const v = LEVELS[this.lv], cap = v.need - (v.boss?.hp ?? 0), d = Math.min(1, this.got / cap);
