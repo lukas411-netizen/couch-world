@@ -355,7 +355,11 @@ const WHO = CRIT.map((k) => NAMES[k]?.name ?? '');
  *  it comes back again till it gets a score. Scores stay on the phone (cw.rate.v1); the last card copies them all for Claude.
  *  ?rate=grub,moth: only those. Sprites are left out (Luke 2026-12-17: bugs stay 3D) */
 const RATE = RATE_ON(), RATE_KEY = 'cw.rate.v1';
-const RATE_LIST = ((q) => q ? q.split(',').map((b) => b.trim()).filter((b) => CRIT.includes(b)) : CRIT.filter((k) => !/sprite|doug2/.test(k)))(new URLSearchParams(location.search).get('rate'));
+const RATE_LIST = ((q) => q ? q.split(',').map((b) => b.trim()).filter((b) => CRIT.includes(b.split(':')[0])) : CRIT.filter((k) => !/sprite|doug2/.test(k)))(new URLSearchParams(location.search).get('rate'));
+const RATE_BG = 0x7d8b9c;   // the plain backdrop behind the glass in the bug test view
+// sac looks to try on a new-rules bug (Luke 2026-12-18 "try something like the ones in this photo and add a third for fun"): ?rate=tick2:1,tick2:2,tick2:3
+const SAC_LOOKS: Record<number, { c: number; name: string }> = { 1: { c: 0xff7a1e, name: 'grape' }, 2: { c: 0xff8412, name: 'gummy' }, 3: { c: 0xff5a1a, name: 'lava lamp' } };
+let SAC_NOW = 0;   // the sac look the next bug is made with (set by the test view only)
 const RATE_BEATS: [number, string][] = [[2.2, 'ooh'], [4, 'near'], [6.4, 'laugh'], [8.4, 'cower'], [10.2, 'mad'], [12, 'slimed'], [14, 'plunge']];   // plain bug names, from the one name table (bugnames.ts)
 // where the eyes [x, y, z, size] and the mouth [x, y, z, half width, half height] are on each sculpt, so the faces can move
 interface FaceLm { eyes: number[][]; mouth: number[] }
@@ -2048,7 +2052,8 @@ export class RoadTrip {
   }
   render() {
     const r = this.host.renderer, s = this.soft; r.autoClear = true;
-    if (s && s.on) {   // the world, small and soft; then the car's hood over it, sharp
+    if (RATE && !/[?&]world\b/.test(location.search)) { r.setClearColor(RATE_BG, 1); r.clear(); }   // bug test view: a plain backdrop so the bugs are easy to see (Luke 2026-12-18); ?world = the street
+    else if (s && s.on) {   // the world, small and soft; then the car's hood over it, sharp
       const b = r.getDrawingBufferSize(V2), dv = CRISP ? 1 : 2, w = Math.max(2, Math.ceil(b.x / dv)), h = Math.max(2, Math.ceil(b.y / dv));
       if (s.rt.width !== w || s.rt.height !== h) { s.rt.setSize(w, h); ((s.quad.material as THREE.ShaderMaterial).uniforms.px.value as THREE.Vector2).set(1 / w, 1 / h); }
       r.setRenderTarget(s.rt); r.render(this.bg, this.bgCam); r.setRenderTarget(null); r.render(s.scene, s.cam);
@@ -2566,7 +2571,7 @@ export class RoadTrip {
     const lm = c.calm.userData.face as FaceLm | undefined; const idv = ID[c.calm.userData.key as string] ?? ID0; k.id = idv; k.beatP = Math.random(); k.press = 0;
     if (lm && !gold) {   // this one's own copy of the skin, with eyes and a mouth that move
       const eyed = !!c.calm.userData.eyes; if (eyed) k.eyes = newEyes(c.calm.userData.key as string);
-      const u = { uE: { value: [0, 1, 2].map((i) => new THREE.Vector4(...(eyed ? [0, 0, 0, 0] : lm.eyes[i] || [0, 0, 0, 0]) as [number, number, number, number])) }, uM: { value: new THREE.Vector3(lm.mouth[0], lm.mouth[1], lm.mouth[2]) }, uMR: { value: new THREE.Vector2(lm.mouth[3], lm.mouth[4]) }, uBlink: { value: new THREE.Vector3() }, uBulge: { value: 0 }, uJaw: { value: 0 }, uCy: { value: cysts(Math.floor(Math.random() * 1e5)) }, uBeat: { value: 0 }, uLump: { value: idv.lump }, uLegT: { value: Math.random() * 9 }, uLegY: { value: new THREE.Vector3(...(NEWBUG[c.calm.userData.key as string]?.legs ?? [99, 100, 9])) }, uSac: { value: NEWBUG[c.calm.userData.key as string]?.sac !== undefined ? 1 : 0 }, uSacC: { value: new THREE.Color(NEWBUG[c.calm.userData.key as string]?.sac ?? 0xffffff) }, uGR: { value: 1 }, uGT: { value: Math.random() * 9 }, uGoo: { value: new THREE.Color(k.col ?? GOO[0]) }, uGlow: { value: idv.glow }, uWet: { value: 1 }, uGT2: { value: Math.random() * 9 }, uSlosh: { value: 0 }, uLevel: { value: PAINTED.has(c.calm.userData.key) ? -0.12 : -0.02 }, uCrack: { value: PAINTED.has(c.calm.userData.key) ? 0 : 1 }, uMarble: { value: (c.calm.userData.marble as THREE.Color | null | undefined)?.clone() ?? new THREE.Color(0) }, uMarbleOn: { value: c.calm.userData.marble ? (MARBLE === 'mask' ? 2 : 1) : 0 } };
+      const u = { uE: { value: [0, 1, 2].map((i) => new THREE.Vector4(...(eyed ? [0, 0, 0, 0] : lm.eyes[i] || [0, 0, 0, 0]) as [number, number, number, number])) }, uM: { value: new THREE.Vector3(lm.mouth[0], lm.mouth[1], lm.mouth[2]) }, uMR: { value: new THREE.Vector2(lm.mouth[3], lm.mouth[4]) }, uBlink: { value: new THREE.Vector3() }, uBulge: { value: 0 }, uJaw: { value: 0 }, uCy: { value: cysts(Math.floor(Math.random() * 1e5)) }, uBeat: { value: 0 }, uLump: { value: idv.lump }, uLegT: { value: Math.random() * 9 }, uLegY: { value: new THREE.Vector3(...(NEWBUG[c.calm.userData.key as string]?.legs ?? [99, 100, 9])) }, uSac: { value: NEWBUG[c.calm.userData.key as string]?.sac !== undefined ? 1 : 0 }, uSacS: { value: SAC_NOW }, uSacC: { value: new THREE.Color(SAC_LOOKS[SAC_NOW]?.c ?? NEWBUG[c.calm.userData.key as string]?.sac ?? 0xffffff) }, uGR: { value: 1 }, uGT: { value: Math.random() * 9 }, uGoo: { value: new THREE.Color(k.col ?? GOO[0]) }, uGlow: { value: idv.glow }, uWet: { value: 1 }, uGT2: { value: Math.random() * 9 }, uSlosh: { value: 0 }, uLevel: { value: PAINTED.has(c.calm.userData.key) ? -0.12 : -0.02 }, uCrack: { value: PAINTED.has(c.calm.userData.key) ? 0 : 1 }, uMarble: { value: (c.calm.userData.marble as THREE.Color | null | undefined)?.clone() ?? new THREE.Color(0) }, uMarbleOn: { value: c.calm.userData.marble ? (MARBLE === 'mask' ? 2 : 1) : 0 } };
       a.traverse((m) => { const me = m as THREE.Mesh; if (!me.isMesh || me.userData.eye) return; const mm = (me.material as THREE.Material).clone(); me.geometry.computeBoundingSphere(); const gr = me.geometry.boundingSphere?.radius || 1; mm.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, u, { uGR: { value: gr } }); const mb = !!MARBLE; sh.vertexShader = 'uniform vec4 uE[3]; uniform vec3 uM; uniform vec2 uMR; uniform vec3 uBlink; uniform float uBulge; uniform float uJaw;\n' + GOO_UNI + (mb ? MARBLE_V_DECL : '') + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + FACE_GLSL + GOO_V + (mb ? MARBLE_V : '')); sh.fragmentShader = GOO_FU + (mb ? MARBLE_F_DECL : '') + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + GOO_COL + (mb ? MARBLE_COL : '')).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (mb ? MARBLE_ROUGH : '')).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + GOO_EM + (mb ? MARBLE_EM : '')).replace('#include <opaque_fragment>', GOO_WET + (mb ? MARBLE_WET : '') + '#include <opaque_fragment>'); rimLit(sh); }; mm.customProgramCacheKey = () => 'face-goo'; me.material = mm; (k.mats ??= []).push(mm as THREE.MeshStandardMaterial); });
       k.face = u; k.blT = 0.6 + Math.random() * 2.5; k.talkT = 2 + Math.random() * 4;
     } if (c.hit) { const h = c.hit.clone(); h.name = 'hit'; h.visible = false; k.body.add(h); }
@@ -2957,6 +2962,7 @@ export class RoadTrip {
       case 'throat': {   // the frog: throat going, a slow blink
         const q = Math.max(0, Math.sin(T * 7.5)); b.scale.x *= 1 + 0.05 * q; jaw = 0.1 + 0.12 * q; if (e < 0.35) blink = Math.sin(e / 0.35 * Math.PI); break; }
     }
+    if (RATE && this.rt.k === k && RATE_LIST[this.rt.i]?.includes(':')) b.rotation.y += 0.7 + 0.3 * Math.sin(T * 0.7);   // trying sac looks: he turns side on, slowly, so the sac shows
     k.ioff = [b.rotation.x - rx, b.rotation.y - ry];
     return [jaw, blink, bulge];
   }
@@ -4053,6 +4059,7 @@ export class RoadTrip {
   }
   startLevel(i: number) { this.paused = false; this.ui.pz?.classList.remove('on'); this.el?.classList.remove('pzon'); this.lv = Math.max(0, Math.min(LEVELS.length - 1, i)); this.reset(); }
   private rt = { i: 0, k: undefined as Thing | undefined, t: 0, beat: 0, busy: false, gone: 0, sc: {} as Record<string, number>, el: undefined as HTMLElement | undefined, sum: false };
+  private rateName(k: string) { const [b, n] = k.split(':'); return (NAMES[b]?.name ?? b) + (SAC_LOOKS[+n] ? `, ${SAC_LOOKS[+n].name} sac` : ''); }
   private rateLoad() { try { const o = JSON.parse(localStorage.getItem(RATE_KEY) || '{}'); this.rt.sc = o.sc ?? {}; this.rt.i = Math.min(RATE_LIST.length, o.i ?? 0); } catch { /* blocked */ } }
   private rateSave() { try { localStorage.setItem(RATE_KEY, JSON.stringify({ i: this.rt.i, sc: this.rt.sc })); } catch { /* blocked */ } }
   /** the bar along the bottom: which bug, 1-10, back / again */
@@ -4076,12 +4083,12 @@ export class RoadTrip {
       el.classList.add('sum');
       const rows = RATE_LIST.map((k) => [k, r.sc[k] ?? 0] as [string, number]).sort((a, b) => b[1] - a[1]);
       const txt = 'BUG RATINGS (1-10)\n' + rows.map(([k, v]) => `${v || '-'}  ${NAMES[k]?.name ?? k} (${k})`).join('\n');
-      el.innerHTML = `<div class="h"><b>All rated!</b><span>${RATE_LIST.length} bugs</span></div><button class="go" data-a="copy" style="width:100%">Copy my scores for Claude</button><div style="margin:6px 2px;font-weight:600;opacity:.7">Then paste them in the chat with Claude.</div><ol>${rows.map(([k, v]) => `<li>${v || '-'} &nbsp; ${NAMES[k]?.name ?? k}</li>`).join('')}</ol><textarea readonly>${txt}</textarea><div class="x"><button data-a="back">Back one</button><button data-a="restart">Start over</button></div>`;
+      el.innerHTML = `<div class="h"><b>All rated!</b><span>${RATE_LIST.length} bugs</span></div><button class="go" data-a="copy" style="width:100%">Copy my scores for Claude</button><div style="margin:6px 2px;font-weight:600;opacity:.7">Then paste them in the chat with Claude.</div><ol>${rows.map(([k, v]) => `<li>${v || '-'} &nbsp; ${this.rateName(k)}</li>`).join('')}</ol><textarea readonly>${txt}</textarea><div class="x"><button data-a="back">Back one</button><button data-a="restart">Start over</button></div>`;
       return;
     }
     el.classList.remove('sum');
     const key = RATE_LIST[r.i], now = r.sc[key] ?? 0;
-    el.innerHTML = `<div class="h"><b>${NAMES[key]?.name ?? key}</b><i>${key}</i><span>${r.i + 1} of ${RATE_LIST.length}</span></div><div class="n">${Array.from({ length: 10 }, (_, j) => `<button data-a="${j + 1}" class="${now === j + 1 ? 'on' : ''}">${j + 1}</button>`).join('')}</div><div class="x"><button data-a="back">◀ Back</button><button data-a="again">↻ Again</button><button data-a="skip">Skip ▶</button><button data-a="list">Scores</button></div>`;
+    el.innerHTML = `<div class="h"><b>${this.rateName(key)}</b><i>${key}</i><span>${r.i + 1} of ${RATE_LIST.length}</span></div><div class="n">${Array.from({ length: 10 }, (_, j) => `<button data-a="${j + 1}" class="${now === j + 1 ? 'on' : ''}">${j + 1}</button>`).join('')}</div><div class="x"><button data-a="back">◀ Back</button><button data-a="again">↻ Again</button><button data-a="skip">Skip ▶</button><button data-a="list">Scores</button></div>`;
   }
   private rateTap(a: string) {
     const r = this.rt;
@@ -4103,8 +4110,8 @@ export class RoadTrip {
     if (r.busy || r.i >= RATE_LIST.length) return;
     if (!r.k) {
       r.gone += dt; if (r.gone < 0.9) return;
-      r.busy = true; const key = RATE_LIST[r.i];
-      void this.loadKind(key).then(() => { r.busy = false; if (r.k || RATE_LIST[r.i] !== key) return; r.k = this.addBug(false, false, undefined, { ci: CRIT.indexOf(key), sc: 1, at: { x: 0, y: 1.6 } }); r.t = 0; r.beat = 0; r.gone = 0; }, () => { r.busy = false; });
+      r.busy = true; const key = RATE_LIST[r.i], base = key.split(':')[0];
+      void this.loadKind(base).then(() => { r.busy = false; if (r.k || RATE_LIST[r.i] !== key) return; SAC_NOW = +key.split(':')[1] || 0; r.k = this.addBug(false, false, undefined, { ci: CRIT.indexOf(base), sc: 1, at: { x: 0, y: 1.6 } }); SAC_NOW = 0; r.t = 0; r.beat = 0; r.gone = 0; }, () => { r.busy = false; });
       return;
     }
     const k = r.k;
