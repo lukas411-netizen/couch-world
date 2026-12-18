@@ -358,7 +358,7 @@ const RATE = RATE_ON(), RATE_KEY = 'cw.rate.v1';
 const RATE_LIST = ((q) => q ? q.split(',').map((b) => b.trim()).filter((b) => CRIT.includes(b.split(':')[0])) : CRIT.filter((k) => !/sprite|doug2/.test(k)))(new URLSearchParams(location.search).get('rate'));
 const RATE_BG = 0x7d8b9c;   // the plain backdrop behind the glass in the bug test view
 // sac looks to try on a new-rules bug (Luke 2026-12-18 "try something like the ones in this photo and add a third for fun"): ?rate=tick2:1,tick2:2,tick2:3
-const SAC_LOOKS: Record<number, { c: number; name: string }> = { 1: { c: 0xff7a1e, name: 'grape' }, 2: { c: 0xf07a10, name: 'gummy' }, 3: { c: 0xff5a1a, name: 'lava lamp' } };
+const SAC_LOOKS: Record<number, { c: number; name: string }> = { 1: { c: 0xff7a1e, name: 'grape' }, 2: { c: 0xf07a10, name: 'gummy' }, 3: { c: 0xff5a1a, name: 'lava lamp' }, 4: { c: 0xf2741a, name: 'old Gord' } };
 let SAC_NOW = 0;   // the sac look the next bug is made with (set by the test view only)
 const RATE_BEATS: [number, string][] = [[2.2, 'ooh'], [4, 'near'], [6.4, 'laugh'], [8.4, 'cower'], [10.2, 'mad'], [12, 'slimed'], [14, 'plunge']];   // plain bug names, from the one name table (bugnames.ts)
 // where the eyes [x, y, z, size] and the mouth [x, y, z, half width, half height] are on each sculpt, so the faces can move

@@ -121,7 +121,12 @@ float gSac = 0.0, gLava = 0.0, gFleck = 0.0, gInner = 0.0;
 if (uSac > 0.0) { vec3 sc = diffuseColor.rgb; float smx = max(sc.r, max(sc.g, sc.b)), sst = (smx - min(sc.r, min(sc.g, sc.b))) / max(smx, 0.001);
   gSac = uSac * (uSacS > 0.5 ? smoothstep(0.5, 0.36, sst) * smoothstep(0.25, 0.4, smx) * (1.0 - smoothstep(0.3, 0.5, vOP.z) * smoothstep(0.08, 0.03, sst)) : smoothstep(0.03, 0.08, sst) * smoothstep(0.42, 0.3, sst) * smoothstep(0.38, 0.55, smx));   // the looks take in all the pale paint (not the eye whites up front)
   vec3 sb = uSacC * (0.62 + 0.38 * smx);
-  if (uSacS > 2.5) { float ln = sin(vOP.x * 5.5 + uGT2 * 0.45) * sin(vOP.y * 4.5 - uGT2 * 0.6 + sin(vOP.z * 3.0 + uGT2 * 0.3) * 1.2) * sin(vOP.z * 5.0 + uGT2 * 0.35 + vOP.x * 1.3);
+  if (uSacS > 3.5) {   // 4 = Gord's old belly (Luke 2026-12-18 11:43 AM PT "can we try and mimic that original"): amber, lit from inside in warm yellow
+    // patches, with the glowing crack lines running over it, very wet. No drips
+    float mt = sin(vOP.x * 3.3 + 0.7) * sin(vOP.y * 2.9 + 1.9) * sin(vOP.z * 3.1 + 0.3) + 0.35 * sin(vOP.x * 7.0 + vOP.z * 5.0) * sin(vOP.y * 6.0 + 2.0);
+    gLava = smoothstep(-0.1, 0.45, mt); gFleck = gCrack(vOP * 0.9) * smoothstep(0.0, 0.4, sin(vOP.x * 2.1 - 0.6) * sin(vOP.y * 1.8 + 0.9) * 0.5 + 0.5);
+    sb = mix(uSacC * 0.85, vec3(1.0, 0.62, 0.08), gLava * 0.8); sb = mix(sb, vec3(1.0, 0.82, 0.35), gFleck); }
+  else if (uSacS > 2.5) { float ln = sin(vOP.x * 5.5 + uGT2 * 0.45) * sin(vOP.y * 4.5 - uGT2 * 0.6 + sin(vOP.z * 3.0 + uGT2 * 0.3) * 1.2) * sin(vOP.z * 5.0 + uGT2 * 0.35 + vOP.x * 1.3);
     gLava = smoothstep(0.04, 0.3, ln); sb = mix(uSacC * 0.7, vec3(1.0, 0.74, 0.16), gLava); }
   else if (uSacS > 1.5) { vec3 q = vOP * 9.0, ip = floor(q), rr = gH3(ip); gFleck = step(0.6, rr.x) * smoothstep(0.15, 0.05, length(fract(q) - (0.25 + 0.5 * rr))); sb = uSacC * (0.54 + 0.22 * smx);
     // fluid inside, seen through the skin: soft cloudy shapes sampled deeper in along the view, so they slide against the surface as he turns
@@ -142,8 +147,8 @@ export const GOO_EM = `
   totalEmissiveRadiance += uGoo * (0.02 + 0.32 * gF * (0.5 + vGoo) + gWet * (0.38 + 0.3 * vGoo)) * uGlow;   // lit from inside: thin edges glow, the goo glows, flaring on the beat
   totalEmissiveRadiance += (uGoo * 1.25 + vec3(0.12)) * gLine * 0.8 * uGlow;                                  // the shiny surface of the goo inside
   totalEmissiveRadiance += uGoo * 1.8 * gCr * (0.8 + 1.0 * vGoo); diffuseColor.rgb *= 1.0 - gCr * 0.5;
-  float sE = uSacS > 2.5 ? 0.3 + 0.8 * gF * gF + 0.9 * gLava : uSacS > 1.5 ? 0.1 + 2.4 * gF * gF : uSacS > 0.5 ? 0.28 + 0.9 * pow(gF, 1.2) : 0.3 + 1.1 * gF * gF;
-  totalEmissiveRadiance += mix(uSacC, vec3(1.0, 0.7, 0.12), gLava) * gSac * (sE + 0.3 * vGoo) + vec3(1.0, 0.92, 0.75) * gSac * gFleck * 0.8;
+  float sE = uSacS > 3.5 ? 0.12 + 0.3 * gLava + 1.3 * gF * gF : uSacS > 2.5 ? 0.3 + 0.8 * gF * gF + 0.9 * gLava : uSacS > 1.5 ? 0.1 + 2.4 * gF * gF : uSacS > 0.5 ? 0.28 + 0.9 * pow(gF, 1.2) : 0.3 + 1.1 * gF * gF;
+  totalEmissiveRadiance += mix(uSacC, vec3(1.0, 0.7, 0.12), gLava) * gSac * (sE + 0.3 * vGoo) + (uSacS > 3.5 ? vec3(1.0, 0.7, 0.2) * 1.4 : vec3(1.0, 0.92, 0.75) * 0.8) * gSac * gFleck;
   if (uSacS > 1.5 && uSacS < 2.5) {   // gummy: thick and deep in the middle; thin, pale and lit through at the edges; light coming through
     vec3 nn = normalize(normal);
     diffuseColor.rgb *= 1.0 - gSac * (0.4 * (1.0 - gF) + 0.08);                                             // less surface shading: it reads as a skin over something, not a solid shell
@@ -156,7 +161,8 @@ export const GOO_WET = `
   float gS = pow(max(dot(gN, gH), 0.0), 64.0) * (0.3 + 0.7 * vGoo) + pow(max(dot(gN, normalize(vec3(0.6, -0.2, 0.8) + gV)), 0.0), 90.0) * 0.25;
   outgoingLight += vec3(1.0, 0.98, 0.94) * gS * uWet;
   { float sh = max(dot(gN, gH), 0.0), s2 = max(dot(gN, normalize(vec3(0.6, -0.2, 0.8) + gV)), 0.0);
-    float sS = uSacS > 2.5 ? pow(sh, 90.0) * 2.0 + pow(sh, 10.0) * 0.1 + pow(s2, 40.0) * 0.3
+    float sS = uSacS > 3.5 ? pow(sh, 120.0) * 3.5 + pow(sh, 30.0) * 0.25 + pow(s2, 50.0) * 1.0 + pow(max(dot(gN, normalize(vec3(0.7, 0.6, 0.5) + gV)), 0.0), 100.0) * 1.5
+             : uSacS > 2.5 ? pow(sh, 90.0) * 2.0 + pow(sh, 10.0) * 0.1 + pow(s2, 40.0) * 0.3
              : uSacS > 1.5 ? pow(sh, 140.0) * 4.0 + pow(sh, 30.0) * 0.45 + pow(s2, 50.0) * 1.2 + pow(max(dot(gN, normalize(vec3(0.7, 0.6, 0.5) + gV)), 0.0), 120.0) * 2.0
              : uSacS > 0.5 ? pow(sh, 14.0) * 0.28 + pow(sh, 40.0) * 0.3 + pow(s2, 12.0) * 0.08
              : pow(sh, 48.0) * 1.5 + pow(sh, 8.0) * 0.12 + pow(s2, 20.0) * 0.18;
