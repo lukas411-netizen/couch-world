@@ -127,7 +127,12 @@ float gSac = 0.0, gLava = 0.0, gFleck = 0.0, gInner = 0.0;
 if (uSac > 0.0) { vec3 sc = diffuseColor.rgb; float smx = max(sc.r, max(sc.g, sc.b)), sst = (smx - min(sc.r, min(sc.g, sc.b))) / max(smx, 0.001);
   gSac = uSac * (uSacS > 0.5 ? smoothstep(0.5, 0.36, sst) * smoothstep(0.25, 0.4, smx) * smoothstep(0.9, 0.98, sc.r / max(sc.g, 0.001)) * (1.0 - smoothstep(0.3, 0.5, vOP.z) * smoothstep(0.08, 0.03, sst)) * (uSacS > 4.5 ? 1.0 - smoothstep(0.42, 0.56, vOP.z) : 1.0) : smoothstep(0.03, 0.08, sst) * smoothstep(0.42, 0.3, sst) * smoothstep(0.38, 0.55, smx));   // the looks take in all the pale paint (not the eye whites up front)
   vec3 sb = uSacC * (0.62 + 0.38 * smx);
-  if (uSacS > 4.5) {   // 5-9 CLEAR SAC (Luke 2026-12-20 "clear or transparent with a goo inside that looks like a gel with bubbles. No sloshing, it's a full sac"):
+  if (uSacS > 12.5) {   // 13-15 LIKE THE PICTURE (Luke 2026-12-21 on the stalk-eye fly: "the images ... look a little nicer, especially the goo belly"):
+    // a glossy gummy lit from inside, its colour rich in the middle and glowing at the thin edges, the sculpt's own segment grooves kept
+    vec3 vn5 = normalize(vNormal); float e5 = 1.0 - abs(vn5.z);
+    sb = uSacC * (0.5 + 0.4 * smx);
+    diffuseColor.a = mix(diffuseColor.a, mix(1.0, 0.7, smoothstep(0.5, 0.95, e5)), gSac); }
+  else if (uSacS > 4.5) {   // 5-9 CLEAR SAC (Luke 2026-12-20 "clear or transparent with a goo inside that looks like a gel with bubbles. No sloshing, it's a full sac"):
     // a clear skin you can see the street through at the thin edges, the gel thick in the middle, bubbles hanging at different depths in it
     // that slide past each other as he turns. 5 honey, 6 clear jelly, 7 lime slime, 8 strawberry jelly, 9 blue gel
     vec3 vd = normalize(vViewPosition), vn = normalize(vNormal); float ed = pow(1.0 - abs(vn.z), 1.3);
@@ -167,9 +172,9 @@ export const GOO_EM = `
   totalEmissiveRadiance += uGoo * (0.02 + 0.32 * gF * (0.5 + vGoo) + gWet * (0.38 + 0.3 * vGoo)) * uGlow;   // lit from inside: thin edges glow, the goo glows, flaring on the beat
   totalEmissiveRadiance += (uGoo * 1.25 + vec3(0.12)) * gLine * 0.8 * uGlow;                                  // the shiny surface of the goo inside
   totalEmissiveRadiance += uGoo * 1.8 * gCr * (0.8 + 1.0 * vGoo); diffuseColor.rgb *= 1.0 - gCr * 0.5;
-  float sE = uSacS > 4.5 ? 0.18 + 0.25 * gInner : uSacS > 3.5 ? 0.04 + 0.15 * gLava + 0.8 * gF * gF : uSacS > 2.5 ? 0.3 + 0.8 * gF * gF + 0.9 * gLava : uSacS > 1.5 ? 0.1 + 2.4 * gF * gF : uSacS > 0.5 ? 0.28 + 0.9 * pow(gF, 1.2) : 0.3 + 1.1 * gF * gF;
+  float sE = uSacS > 12.5 ? 0.22 + 1.5 * pow(gF, 1.5) : uSacS > 4.5 ? 0.18 + 0.25 * gInner : uSacS > 3.5 ? 0.04 + 0.15 * gLava + 0.8 * gF * gF : uSacS > 2.5 ? 0.3 + 0.8 * gF * gF + 0.9 * gLava : uSacS > 1.5 ? 0.1 + 2.4 * gF * gF : uSacS > 0.5 ? 0.28 + 0.9 * pow(gF, 1.2) : 0.3 + 1.1 * gF * gF;
   totalEmissiveRadiance += mix(uSacC, vec3(1.0, 0.7, 0.12), gLava) * gSac * (sE + 0.3 * vGoo) + (uSacS > 4.5 ? vec3(1.0) * 0.9 : uSacS > 3.5 ? vec3(0.5, 0.12, 0.0) * 0.4 : vec3(1.0, 0.92, 0.75) * 0.8) * gSac * gFleck;
-  if (uSacS > 4.5) { totalEmissiveRadiance += gSac * vec3(0.85, 0.92, 1.0) * pow(gF, 2.5) * 0.35; diffuseColor.rgb *= 1.0 - gSac * 0.35; }   // clear sac: a cool glassy rim, less matte surface light
+  if (uSacS > 4.5 && uSacS < 12.5) { totalEmissiveRadiance += gSac * vec3(0.85, 0.92, 1.0) * pow(gF, 2.5) * 0.35; diffuseColor.rgb *= 1.0 - gSac * 0.35; }   // clear sac: a cool glassy rim, less matte surface light
   if (uSacS > 1.5 && uSacS < 2.5) {   // gummy: thick and deep in the middle; thin, pale and lit through at the edges; light coming through
     vec3 nn = normalize(normal);
     diffuseColor.rgb *= 1.0 - gSac * (0.4 * (1.0 - gF) + 0.08);                                             // less surface shading: it reads as a skin over something, not a solid shell
@@ -182,7 +187,8 @@ export const GOO_WET = `
   float gS = pow(max(dot(gN, gH), 0.0), 64.0) * (0.3 + 0.7 * vGoo) + pow(max(dot(gN, normalize(vec3(0.6, -0.2, 0.8) + gV)), 0.0), 90.0) * 0.25;
   outgoingLight += vec3(1.0, 0.98, 0.94) * gS * uWet;
   { float sh = max(dot(gN, gH), 0.0), s2 = max(dot(gN, normalize(vec3(0.6, -0.2, 0.8) + gV)), 0.0);
-    float sS = uSacS > 4.5 ? pow(sh, 220.0) * 5.0 + pow(sh, 60.0) * 0.6 + pow(s2, 90.0) * 2.0 + pow(max(dot(gN, normalize(vec3(0.7, 0.6, 0.5) + gV)), 0.0), 160.0) * 2.5
+    float sS = uSacS > 12.5 ? pow(sh, 18.0) * 0.45 + pow(sh, 80.0) * 1.6 + pow(s2, 30.0) * 0.7 + pow(max(dot(gN, normalize(vec3(0.7, 0.6, 0.5) + gV)), 0.0), 60.0) * 0.8
+             : uSacS > 4.5 ? pow(sh, 220.0) * 5.0 + pow(sh, 60.0) * 0.6 + pow(s2, 90.0) * 2.0 + pow(max(dot(gN, normalize(vec3(0.7, 0.6, 0.5) + gV)), 0.0), 160.0) * 2.5
              : uSacS > 3.5 ? pow(sh, 120.0) * 3.5 + pow(sh, 30.0) * 0.25 + pow(s2, 50.0) * 1.0 + pow(max(dot(gN, normalize(vec3(0.7, 0.6, 0.5) + gV)), 0.0), 100.0) * 1.5
              : uSacS > 2.5 ? pow(sh, 90.0) * 2.0 + pow(sh, 10.0) * 0.1 + pow(s2, 40.0) * 0.3
              : uSacS > 1.5 ? pow(sh, 140.0) * 4.0 + pow(sh, 30.0) * 0.45 + pow(s2, 50.0) * 1.2 + pow(max(dot(gN, normalize(vec3(0.7, 0.6, 0.5) + gV)), 0.0), 120.0) * 2.0
