@@ -48,6 +48,7 @@ export const ID: Record<string, BugId> = {
   hopper: { beat: 1.5, lump: 1, glow: 1, land: 'boing', idle: 'hiccup', hitT: 0, pitch: 1.3 },
   stalk: { beat: 1.8, lump: 1, glow: 1, land: 'tap', idle: 'buzz', hitT: 0, pitch: 1.5 },
   stalk2: { beat: 1.8, lump: 0, glow: 0.6, land: 'tap', idle: 'buzz', hitT: 0, pitch: 1.5 },   // the new-rules stalk-eye fly (road.ts NEWBUG)
+  stalk3: { beat: 1.8, lump: 0, glow: 0.6, land: 'tap', idle: 'buzz', hitT: 0, pitch: 1.5 },   // the new-rules stalk-eye fly (road.ts NEWBUG)
   devil: { beat: 1.1, lump: 1, glow: 1.1, land: 'stab', idle: 'flex', hitT: 0, pitch: 0.9 },
   peanut: { beat: 0.9, lump: 1, glow: 1, land: 'thunk', idle: 'hold', hitT: 0, pitch: 0.8 },
   herc: { beat: 0.7, lump: 1, glow: 1, land: 'thunk', idle: 'flex', hitT: 0, pitch: 0.55 },
@@ -124,12 +125,15 @@ float gCr = uCrack > 0.0 ? gCrack(vOP) * uCrack : 0.0;
 // the sculpt paints it a pale cream; that paint is found by colour (pale and a little warm, not the white of the eyes) and turned gummy
 // uSacS picks a look to try (Luke 2026-12-18, his photo of the grape and gummy sacs, plus one for fun): 0 cream accent, 1 grape (soft, satin,
 // glowing deep inside), 2 gummy like Gord (glassy, sharp wet shine, little bubbles in it), 3 lava lamp (warm blobs drifting about inside)
-float gSac = 0.0, gLava = 0.0, gFleck = 0.0, gInner = 0.0;
+float gSac = 0.0, gLava = 0.0, gFleck = 0.0, gInner = 0.0, gFill = 1.0, gMen = 0.0;
 if (uSac > 0.0) { vec3 sc = diffuseColor.rgb; float smx = max(sc.r, max(sc.g, sc.b)), sst = (smx - min(sc.r, min(sc.g, sc.b))) / max(smx, 0.001);
   gSac = uSac * (uSacS > 0.5 ? smoothstep(0.5, 0.36, sst) * smoothstep(0.25, 0.4, smx) * smoothstep(0.9, 0.98, sc.r / max(sc.g, 0.001)) * (1.0 - smoothstep(0.3, 0.5, vOP.z) * smoothstep(0.08, 0.03, sst)) * (uSacS > 4.5 ? 1.0 - smoothstep(0.42, 0.56, vOP.z) : 1.0) : smoothstep(0.03, 0.08, sst) * smoothstep(0.42, 0.3, sst) * smoothstep(0.38, 0.55, smx));   // the looks take in all the pale paint (not the eye whites up front)
   vec3 sb = uSacC * (0.62 + 0.38 * smx);
   if (uSacS > 16.5) {   // 17 THE FIRST PICTURE (Luke 2026-12-21: "we need to capture that first picture"): a pale mint sac that is its own soft light, on a deeper matte green body
-    gInner = smx; sb = vec3(0.13, 0.24, 0.09); diffuseColor.rgb *= mix(vec3(0.6, 0.7, 0.58), vec3(1.0), gSac); }
+    gInner = smx; sb = vec3(0.13, 0.24, 0.09); diffuseColor.rgb *= mix(vec3(0.6, 0.7, 0.58), vec3(1.0), gSac);
+    if (uSacS > 17.5) {   // 18 (Luke 2026-12-21: "the first pic sac isnt quite full of fluid"): a clear skin, the glowing fluid standing most of the way up it
+      float fy = vOP.y + 0.2 + 0.012 * sin(vOP.z * 9.0 + vOP.x * 7.0); gFill = smoothstep(0.03, -0.03, fy); gMen = smoothstep(0.035, 0.0, abs(fy));
+      diffuseColor.a = mix(diffuseColor.a, mix(0.62, 1.0, gFill), gSac); } }
   else if (uSacS > 15.5) {   // 16 TWO LAYERS: uCore 1 = the solid glowing green core (only its sac is drawn); uCore 0 = the clear skin around it
     vec3 vn7 = normalize(vNormal); float e7 = 1.0 - abs(vn7.z); gInner = smx;
     if (uCore > 0.5) { if (gSac < 0.45) discard; sb = vec3(0.2, 0.45, 0.07) * (0.7 + 0.4 * smx); }
@@ -185,7 +189,7 @@ export const GOO_EM = `
   if (uSacS > 16.5) {   // the first picture: pale mint all over, the grooves between its segments a shade darker, the bottom edge brightest, nearly white
     vec3 n8 = normalize(normal); float cv = (dFdx(n8.x) + dFdy(n8.y)) / max(length(fwidth(vViewPosition)), 0.00001);
     float gr8 = smoothstep(0.5, -7.0, cv), lo8 = smoothstep(0.6, -0.8, n8.y);
-    totalEmissiveRadiance += gSac * (vec3(0.19, 0.42, 0.15) * (0.66 + 0.4 * lo8) * (1.0 - 0.5 * gr8) * (0.75 + 0.3 * gInner) + vec3(0.5, 0.95, 0.4) * pow(gF, 1.2) * (0.15 + 1.5 * lo8 * lo8)); }
+    totalEmissiveRadiance += gSac * (vec3(0.25, 0.6, 0.18) * (0.7 + 0.45 * lo8) * (1.0 - 0.5 * gr8) * (0.75 + 0.3 * gInner) * mix(0.42, 1.0, gFill) + vec3(0.42, 0.95, 0.3) * pow(gF, 1.2) * (0.15 + 0.9 * lo8 * lo8) * mix(0.35, 1.0, gFill) + vec3(0.45, 0.8, 0.35) * gMen * 0.25); }
   else if (uSacS > 15.5) {   // two layers: the core glows; the skin only catches the core's light at its thin edges
     if (uCore > 0.5) totalEmissiveRadiance += gSac * vec3(0.3, 0.95, 0.08) * (0.6 + 0.75 * pow(gF, 1.2)) * (0.6 + 0.5 * gInner);
     else totalEmissiveRadiance += gSac * vec3(0.45, 1.0, 0.3) * pow(gF, 1.6) * 0.45; }

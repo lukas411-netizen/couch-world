@@ -7,7 +7,7 @@ const Q = new URLSearchParams(location.search);
 /** which bugs get the new eyes: ?eyes = the four test bugs, ?eyes=all = every bug that has a face */
 export const EYES: Set<string> | 'all' | null = !Q.has('eyes') ? null : Q.get('eyes') === 'all' ? 'all' : new Set((Q.get('eyes') || 'grub,tick,stink,roach').split(','));
 /** ?bob: the bobblehead-finish remakes (clean glazed vinyl body, goo belly kept, big eyes) stand in for these bugs (Luke 2026-12-13) */
-export const BOB = new Set(Q.has('oldbugs') ? [] : (Q.get('bob') || 'grub,moth,fuzz,beetle,puff,spike,bean,tick,skeeter,firefly,stink,dot,fly3,aphid,honey,maggot,june,cricket,roach,batbug,angler,pillbug,molecricket,porc,thorn,jack,zap,storm,bee3,spider3,frog3,hopper,stalk,devil,peanut,herc,rosy,leaf,rainbow,hop,prionus,tenline,mantis,gobeetle,ghchrome,ghemerald,ghcopper,ghlava,tick2,stalk2').split(','));   // the normal look since Luke 2026-12-13 12:31 PM; ?oldbugs = the old sculpts
+export const BOB = new Set(Q.has('oldbugs') ? [] : (Q.get('bob') || 'grub,moth,fuzz,beetle,puff,spike,bean,tick,skeeter,firefly,stink,dot,fly3,aphid,honey,maggot,june,cricket,roach,batbug,angler,pillbug,molecricket,porc,thorn,jack,zap,storm,bee3,spider3,frog3,hopper,stalk,devil,peanut,herc,rosy,leaf,rainbow,hop,prionus,tenline,mantis,gobeetle,ghchrome,ghemerald,ghcopper,ghlava,tick2,stalk2,stalk3').split(','));   // the normal look since Luke 2026-12-13 12:31 PM; ?oldbugs = the old sculpts
 export const hasEyes = (key: string) => BOB.has(key) || (!!EYES && (EYES === 'all' || EYES.has(key)));   // the bobblehead bugs always get the big eyes (Luke: "they look so alive")
 
 const scleraM = new THREE.MeshPhysicalMaterial({ color: 0xfffdf4, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05, emissive: 0x2a2822 });
@@ -121,6 +121,7 @@ const KIND: Record<string, Kind> = {
   // the weird bugs (Luke 2026-12-13)
   hopper: { size: 1, iris: 0x8a5a2a, irisR: 0.5, pupil: 0.45, lid0: 0.05, lo0: 0.2, blink: [1, 2.5], dart: 1.6, follow: 0.7, near: 'nervous', daze: 'flutter' },      // Norm the treehopper: worried, that thing on his head
   stalk2: { sculpt: true, size: 1, iris: 0x4a86d0, irisR: 0.5, pupil: 0.7, lid0: 0, lo0: 0, blink: [2, 4], indep: true, follow: 1, near: 'wide', daze: 'wobble' },   // the new-rules stalk-eye fly (2026-12-21), the B picture's blue eyes
+  stalk3: { sculpt: true, size: 1, iris: 0x4a86d0, irisR: 0.5, pupil: 0.7, lid0: 0, lo0: 0, blink: [2, 4], indep: true, follow: 1, near: 'wide', daze: 'wobble' },   // the new-rules stalk-eye fly (2026-12-21), the B picture's blue eyes
   stalk:  { size: 1.15, pupil: 0.8, lid0: 0.1, lo0: 0, blink: [2, 4], jiggle: 1.2, indep: true, follow: 1, near: 'wide', daze: 'wobble' },                            // Lyle the stalk-eyed fly: eyes on poles, each its own way
   devil:  { size: 0.95, iris: 0xff7a20, irisR: 0.55, pupil: 0.5, lid0: 0.42, lo0: 0.25, glare0: 0.5, blink: [4, 8], follow: 1, roll: 6, near: 'smug', daze: 'cross' },   // Rocco the horned devil: up to something
   peanut: { size: 0.95, iris: 0x7a8a40, irisR: 0.5, pupil: 0.55, lid0: 0.55, lo0: 0.3, blink: [5, 9], doze: true, follow: 0.4, near: 'snap', daze: 'droop' },          // Wade the peanut-head: deadpan
