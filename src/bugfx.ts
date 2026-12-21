@@ -87,7 +87,7 @@ export const GOO_V = `
 { vec3 gp = transformed / uGR * 3.2;
   float gl = sin(gp.x * 1.7 + uGT * 2.3 + uCy[0].w) * sin(gp.y * 1.9 - uGT * 1.7) * sin(gp.z * 1.5 + uGT * 1.3 + uCy[1].w);
   gl = gl * 0.5 + 0.5; gl = gl * gl;
-  transformed += objectNormal * uGR * (uBeat * 0.03 + gl * 0.02 * uLump); vGoo = clamp(uBeat * 0.6, 0.0, 1.3); vOP = transformed / uGR; }
+  transformed += objectNormal * uGR * (uBeat * 0.03 + gl * 0.02 * uLump) * (uSacZ.x > -90.0 ? 0.0 : 1.0);   /* the new-rules bugs keep their sculpted shape: the heartbeat swell fattened their thin legs and stalks (Luke 2026-12-21 'too chunky'); only their sac breathes */ vGoo = clamp(uBeat * 0.6, 0.0, 1.3); vOP = transformed / uGR; }
 // legs that move (Luke 2026-12-18: "the legs/arms and wings dont move at all"): the bit of the sculpt below uLegY.x..y (mesh units,
 // down) and within uLegY.z of the middle paddles a little. Off for every bug without a NEWBUG entry (uLegY far away)
 { float lw = smoothstep(uLegY.x, uLegY.y, -position.y) * smoothstep(uLegY.z, uLegY.z * 0.8, abs(position.x));
@@ -132,7 +132,7 @@ if (uSac > 0.0) { vec3 sc = diffuseColor.rgb; float smx = max(sc.r, max(sc.g, sc
   if (uSacS > 16.5) {   // 17 THE FIRST PICTURE (Luke 2026-12-21: "we need to capture that first picture"): a pale mint sac that is its own soft light, on a deeper matte green body
     gInner = smx; sb = vec3(0.13, 0.24, 0.09); diffuseColor.rgb *= mix(vec3(0.6, 0.7, 0.58), vec3(1.0), gSac);
     if (uSacS > 17.5) {   // 18 (Luke 2026-12-21: "the first pic sac isnt quite full of fluid"): a clear skin, the glowing fluid standing most of the way up it
-      float fy = vOP.y + 0.2 + 0.012 * sin(vOP.z * 9.0 + vOP.x * 7.0); gFill = smoothstep(0.03, -0.03, fy); gMen = smoothstep(0.035, 0.0, abs(fy));
+      float fy = vOP.y + 0.09 + 0.012 * sin(vOP.z * 9.0 + vOP.x * 7.0); gFill = smoothstep(0.03, -0.03, fy); gMen = smoothstep(0.035, 0.0, abs(fy));
       diffuseColor.a = mix(diffuseColor.a, mix(0.62, 1.0, gFill), gSac); } }
   else if (uSacS > 15.5) {   // 16 TWO LAYERS: uCore 1 = the solid glowing green core (only its sac is drawn); uCore 0 = the clear skin around it
     vec3 vn7 = normalize(vNormal); float e7 = 1.0 - abs(vn7.z); gInner = smx;
@@ -189,7 +189,7 @@ export const GOO_EM = `
   if (uSacS > 16.5) {   // the first picture: pale mint all over, the grooves between its segments a shade darker, the bottom edge brightest, nearly white
     vec3 n8 = normalize(normal); float cv = (dFdx(n8.x) + dFdy(n8.y)) / max(length(fwidth(vViewPosition)), 0.00001);
     float gr8 = smoothstep(0.5, -7.0, cv), lo8 = smoothstep(0.6, -0.8, n8.y);
-    totalEmissiveRadiance += gSac * (vec3(0.25, 0.6, 0.18) * (0.7 + 0.45 * lo8) * (1.0 - 0.5 * gr8) * (0.75 + 0.3 * gInner) * mix(0.42, 1.0, gFill) + vec3(0.42, 0.95, 0.3) * pow(gF, 1.2) * (0.15 + 0.9 * lo8 * lo8) * mix(0.35, 1.0, gFill) + vec3(0.45, 0.8, 0.35) * gMen * 0.25); }
+    totalEmissiveRadiance += gSac * (vec3(0.3, 0.66, 0.24) * (0.75 + 0.5 * lo8) * (1.0 - 0.5 * gr8) * (0.75 + 0.3 * gInner) * mix(0.42, 1.0, gFill) + vec3(0.42, 0.95, 0.3) * pow(gF, 1.2) * (0.15 + 0.9 * lo8 * lo8) * mix(0.35, 1.0, gFill) + vec3(0.45, 0.8, 0.35) * gMen * 0.25); }
   else if (uSacS > 15.5) {   // two layers: the core glows; the skin only catches the core's light at its thin edges
     if (uCore > 0.5) totalEmissiveRadiance += gSac * vec3(0.3, 0.95, 0.08) * (0.6 + 0.75 * pow(gF, 1.2)) * (0.6 + 0.5 * gInner);
     else totalEmissiveRadiance += gSac * vec3(0.45, 1.0, 0.3) * pow(gF, 1.6) * 0.45; }
