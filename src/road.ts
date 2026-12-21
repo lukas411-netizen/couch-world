@@ -105,13 +105,13 @@ const WV_BUILD = 2.0, WV_CALM = 1.6, WV_MOP = 6, WV_GRACE = 3.5;   // the buzz b
 // The golden bug, the puffers, Gus, Bert, the creatures and the bosses have their own rules and never count
 const ESC_T = [18, 14, 13, 10, 9, 9, 8, 8, 7, 7], ESC_WARN = 2.2;
 const WV_LINE: [string, string][] = [
-  ['KIDS', 'Is it over?'], ['DAD', 'That’s the last of them. I’m almost sure.'], ['MOM', 'Nobody say anything. You’ll jinx it.'],
-  ['KIDS', 'Dad, you missed one. On your face.'], ['MOM', 'Honey, you’ve got something on your… everything.'], ['DAD', 'I’ve made my peace with the bugs.'],
-  ['KIDS', 'Can we do that again?'], ['MOM', 'I packed sandwiches. Just saying.'], ['DAD', 'Nobody open a window.'], ['KIDS', 'It’s quiet. Too quiet.'],
-  ['KIDS', 'If anyone asks, we’re adopted.'], ['KIDS', 'This is going in my therapy notes.'],
-  ['MOM', 'Everyone stay in the car.'], ['DAD', 'I can hear more.'], ['KIDS', 'Can we stop for fries?'],
+  ['KIDS', 'Is it over?'], ['DAD', 'That’s all of them.'], ['MOM', 'Don’t jinx it.'],
+  ['KIDS', 'One’s on your face.'], ['MOM', 'Honey. Your face.'], ['DAD', 'I’ve made peace.'],
+  ['KIDS', 'Again!'], ['MOM', 'I packed sandwiches.'], ['DAD', 'Nobody open a window.'], ['KIDS', 'It’s quiet. Too quiet.'],
+  ['KIDS', 'We’re adopted.'], ['KIDS', 'Telling my therapist.'],
+  ['MOM', 'Stay in the car.'], ['DAD', 'I can hear more.'], ['KIDS', 'Can we get fries?'],
 ];
-const WV_SAY = ['Here they come.', 'Oh good. More.', 'That’s a lot of bugs.'];   // Dad, under his breath, as the next one comes
+const WV_SAY = ['Here they come.', 'Oh good. More.', 'That’s a lot.'];   // Dad, under his breath, as the next one comes
 const A_PERF = 0.3, A_GOOD = 0.66, A_HIT = 1.05;   // bullseye: within this of the middle = PERFECT, GOOD, and the edge (he slips off)
 const C_WAVES = [4, 5, 5, 6, 7];   // waves: bugs in each wave
 const ZIP_W = 0.08, ZIP_GO = 0.17, ZIP_HOLD = 0.32;   // coffee run: the world at 8% speed, 0.17 s across, 0.32 s on each plunge (real seconds)
@@ -142,11 +142,11 @@ const CHAT: [string, string, string][] = [
   ['', '', 'I am the view.'],
   ['MOM', 'The neighbours are filming.', ''],
   ['', '', 'Slide my coffee under the wiper.'],
-  ['KIDS', 'If anyone asks, we’re adopted.', ''],
+  ['KIDS', 'We’re adopted.', ''],
   ['', '', 'Tell them I’m outside.'],
   ['MOM', 'We should have flown.', ''],
   ['', '', 'I am flying.'],
-  ['KIDS', 'This is going in my therapy notes.', ''],
+  ['KIDS', 'Telling my therapist.', ''],
   ['KIDS', 'Dad’s on the car again.', ''],
   ['', '', 'Best seat in the car.'],
   ['MOM', 'He wanted to do this.', ''],
@@ -173,7 +173,7 @@ const AFTER: Record<string, [string, string, string][]> = {
   bug: [['KIDS', 'A bug sat on Dad.', ''], ['', '', 'I’ve seen things. Mostly bugs.'], ['MOM', 'Something big just hit the glass.', ''], ['', '', 'It’s his windshield now.'], ['KIDS', 'Dad’s under that one.', '']],
   bee: [['', '', 'Right in the flannel.'], ['MOM', 'Are you allergic to bees?', ''], ['', '', 'We’re about to find out.'], ['KIDS', 'The bee got Dad.', '']],
   frog: [['', '', 'It licked me.'], ['KIDS', 'Can we keep the frog?', ''], ['', '', 'He kept me.'], ['MOM', 'Wash your face before Grandma’s.', '']],
-  hot: [['', '', 'He took that personally.'], ['MOM', 'What did you say to him?', ''], ['', '', 'I plunged his friend.']],
+  hot: [['', '', 'Took it personally.'], ['MOM', 'What did you say to him?', ''], ['', '', 'I plunged his friend.']],
   puff: [['', '', 'I’m covered in something.'], ['MOM', 'Is this covered by insurance?', ''], ['KIDS', 'Something popped.', ''], ['', '', 'Mostly me.']],
   spr: [['', '', 'I showered already.'], ['MOM', 'You’re soaking wet.', ''], ['', '', 'It’s raining. Just on me.']],
   ball: [['', '', 'Good foot on that kid.'], ['KIDS', 'Can we keep the ball?', ''], ['', '', 'Nobody tell him he scored.']],
@@ -184,10 +184,10 @@ const AFTER: Record<string, [string, string, string][]> = {
   blind: [['MOM', 'I can’t see the road.', ''], ['', '', 'Neither can I. I’m facing you.'], ['MOM', 'Is it bug season?', ''], ['KIDS', 'Mom’s driving by feel.', '']],
   boss: [['KIDS', 'Dad. Big one.', ''], ['', '', 'I noticed.'], ['', '', 'I’m gone. He’s fine.'], ['MOM', 'Was that a bird?', '']],
   swerve: [['MOM', 'Sorry! Deer.', ''], ['', '', 'Deer’s fine.'], ['', '', 'I saw it. Up close.'], ['MOM', 'Squirrel!', '']],
-  pop: [['KIDS', 'Okay, that was cool.', ''], ['', '', 'Group rate.'], ['MOM', 'What was that bang?', ''], ['', '', 'Teamwork.']],
-  gold: [['', '', 'That one’s going in the glovebox.'], ['KIDS', 'Dad got a gold one!', ''], ['MOM', 'Is that real gold?', ''], ['', '', 'Real enough.']],
-  coffee: [['MOM', 'Was that my coffee?', ''], ['', '', 'I’m vibrating. It’s different.'], ['KIDS', 'Dad’s shaking.', ''], ['', '', 'I could rotate the tires.']],
-  zap: [['', '', 'My fillings are humming.'], ['MOM', 'Did the lights just flicker?', ''], ['KIDS', 'Dad’s hair is standing up.', ''], ['', '', 'I am the power company now.']],
+  pop: [['KIDS', 'Okay. Cool.', ''], ['', '', 'Group rate.'], ['MOM', 'What was that bang?', ''], ['', '', 'Teamwork.']],
+  gold: [['', '', 'Going in the glovebox.'], ['KIDS', 'Dad got a gold one!', ''], ['MOM', 'Is that real gold?', ''], ['', '', 'Real enough.']],
+  coffee: [['MOM', 'Was that my coffee?', ''], ['', '', 'I’m vibrating.'], ['KIDS', 'Dad’s shaking.', ''], ['', '', 'I could rotate the tires.']],
+  zap: [['', '', 'My fillings are humming.'], ['MOM', 'Did the lights just flicker?', ''], ['KIDS', 'Dad’s hair is standing up.', ''], ['', '', 'I’m the power company.']],
   swipe: [['MOM', 'Now do the inside.', ''], ['', '', 'I could do this for a living.'], ['KIDS', 'I can see!', ''], ['', '', 'Streak free.']],
   street: [['', '', 'We’re at the end of our street.']],
 };
@@ -197,22 +197,22 @@ export const FAIL_TITLE: Record<string, string> = { ball: 'HEADER!', crack: 'CRA
 /** short talk in the middle of a run, only at a calm moment right after something happens, one a while at most (see beat()) */
 const QUIP: Record<string, [string, string, string][]> = {
   // in the run: one voice, [who, line, ''] (Dad too, as DAD), never an answer back
-  dodge: [['MOM', 'Did I get you?', ''], ['MOM', 'Sorry. Wipers.', ''], ['KIDS', 'Mom almost got Dad.', ''], ['DAD', 'I know where the wipers are.', '']],
+  dodge: [['MOM', 'Did I get you?', ''], ['MOM', 'Sorry. Wipers.', ''], ['KIDS', 'Almost got Dad!', ''], ['DAD', 'Wipers. I know.', '']],
   swerve: [['MOM', 'Squirrel!', ''], ['KIDS', 'Wheee.', ''], ['MOM', 'Sorry! Pothole.', ''], ['DAD', 'Not wheee.', '']],
   bee: [['KIDS', 'The bee missed!', ''], ['MOM', 'Was that a bee?', ''], ['DAD', 'She’ll be back.', '']],
   pop: [['KIDS', 'Whoa.', ''], ['MOM', 'What was that?', ''], ['KIDS', 'Do it again.', ''], ['DAD', 'Don’t tell your mother.', '']],
   coffee: [['MOM', 'Was that my coffee?', ''], ['MOM', 'That was decaf.', ''], ['KIDS', 'Dad’s going fast.', '']],
-  power: [['KIDS', 'Dad did a move.', ''], ['MOM', 'Did you hurt yourself?', ''], ['DAD', 'I’ve always had the move.', '']],
-  half: [['MOM', 'How’s it going out there?', ''], ['KIDS', 'Dad, wave!', ''], ['MOM', 'Do you need anything?', ''], ['KIDS', 'I have to pee.', ''], ['KIDS', 'Are you having fun?', ''], ['DAD', 'Windy.', '']],
+  power: [['KIDS', 'Dad did a move.', ''], ['MOM', 'Are you hurt?', ''], ['DAD', 'Still got it.', '']],
+  half: [['MOM', 'How’s it going?', ''], ['KIDS', 'Dad, wave!', ''], ['MOM', 'Need anything?', ''], ['KIDS', 'I have to pee.', ''], ['KIDS', 'Having fun?', ''], ['DAD', 'Windy.', '']],
   gold: [['KIDS', 'Dad! A gold one!', ''], ['DAD', 'Everybody stay calm.', '']],
-  chain: [['KIDS', 'Okay, that was cool.', ''], ['MOM', 'Are you showing off?', ''], ['KIDS', 'Dad’s in the zone.', '']],
+  chain: [['KIDS', 'Okay. Cool.', ''], ['MOM', 'Showing off?', ''], ['KIDS', 'Dad’s in the zone.', '']],
   swell: [['KIDS', 'That one’s swelling.', ''], ['DAD', 'Let it.', '']],
-  back: [['KIDS', 'He’s back.', ''], ['MOM', 'Oh. You’re still out there.', ''], ['DAD', 'Still out here.', '']],
+  back: [['KIDS', 'He’s back.', ''], ['MOM', 'Oh. Still out there?', ''], ['DAD', 'Still out here.', '']],
   hailw: [['MOM', 'Should I pull over?', ''], ['DAD', 'Now you ask.', '']],
-  tunnel: [['MOM', 'Can you see okay out there?', ''], ['KIDS', 'Hold your breath!', ''], ['MOM', 'Headlights. Where are the headlights.', '']],
-  black: [['MOM', 'Is everyone still here?', ''], ['KIDS', 'Dad? Blink if you’re there.', ''], ['MOM', 'Nobody touch anything.', '']],
+  tunnel: [['MOM', 'Can you see?', ''], ['KIDS', 'Hold your breath!', ''], ['MOM', 'Headlights. Where?', '']],
+  black: [['MOM', 'Everyone here?', ''], ['KIDS', 'Dad? Blink.', ''], ['MOM', 'Nobody touch anything.', '']],
   hailv: [['KIDS', 'Dad, is it over?', ''], ['DAD', 'It’s never over.', '']],
-  spr: [['DAD', 'That’s not on a timer. That’s personal.', '']],
+  spr: [['DAD', 'That’s personal.', '']],
 };
 const turn: Record<string, number> = {};
 /** the next of a list in turn: the first time it is the first one (the line Luke kept), then round */
@@ -1861,12 +1861,12 @@ export class RoadTrip {
       if (!bug.boss && !this.jackStomp(bug)) bug.pop = 0; this.chain++; this.score++;
       if (bug.pop === 0 && !bug.boss) { const bk = this.bellyKey(bug); if (bk) this.bellyGet(bk, bug); }   // a special one: you keep his goo belly
       if (bug.kind === 'small' && !bug.boss) { if (!bossOn) this.got++; this.addBugCoin(bug.x, bug.y, bug.gold ? 5 : 1); this.pwAdd(); }
-      if (bug.gold) { this.sy.gold++; if (!bossOn) this.got++; this.starCheck(); this.snd('gold', () => this.host.audio.magic()); this.fx.pickup(bug.x, bug.y, 0xffd23c); this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); if (!this.el.querySelector('.gbm')) this.say(['Shiny.', 'That one’s going in the glovebox.', ''][Math.min(2, this.sy.gold - 1)], 1.6); }
+      if (bug.gold) { this.sy.gold++; if (!bossOn) this.got++; this.starCheck(); this.snd('gold', () => this.host.audio.magic()); this.fx.pickup(bug.x, bug.y, 0xffd23c); this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); if (!this.el.querySelector('.gbm')) this.say(['Shiny.', 'Going in the glovebox.', ''][Math.min(2, this.sy.gold - 1)], 1.6); }
       if (bug.shiny !== undefined || bug.rb) this.shinyGet(bug);
       if (bs && !bossOn) this.got = Math.min(this.got, LEVELS[this.lv].need - bs.hp);
       if (bug.kind === 'small') { if (bug.gold || bug.boss) this.pop(bug.x, bug.y + 0.5, bug.gold ? 'GOLD!' : 'OOF!', 'g'); this.combo(bug, !bug.gold && !bug.boss); }
       if (bug.kind === 'tox') { this.snd('squeegee', () => this.host.audio.rubberSqueak(1)); }
-      if (bug.sp) { this.got += 2; if (bug.sp === 'frog') this.say('Frog legs. That’s supper.', 1.5); }
+      if (bug.sp) { this.got += 2; if (bug.sp === 'frog') this.say('Frog legs.', 1.5); }
       this.gripMax = GRIP; this.hitStop = bug.gold ? 0.16 : 0.05; this.camPunch = 1.5; this.shake = 0.1 + Math.min(0.14, this.chain * 0.02);
       const c = Math.min(this.chain, 10);
       { const bp = this.panX(bug.x); if (bug.kind === 'small' && !bug.boss) { if (!this.sx.plunge((bug.id ?? ID0).pitch, c, bp, !!bug.gold || bug.swell !== undefined)) { this.host.audio.plungeOn(0.7); this.host.audio.squish(1 + c * 0.05); } } else if (!bug.boss) { this.snd('land_glass', () => this.host.audio.plungeOn(0.7), { pan: bp }); this.sx.play('hop', { at: 0.12, vol: 0.6, rate: 1.3 }); } else this.snd('land_glass', () => this.host.audio.plungeOn(0.7), { pan: bp }); }
@@ -2443,7 +2443,7 @@ export class RoadTrip {
     const dizzy = !flying && t > dz0 && t < dz1 ? 1 - Math.max(0, (t - dz1 + 0.6) / 0.6) : 0;
     const glr = driveEyes(k.body!, k.eyes!, { dt, flying, dizzy, cup, near: Math.hypot(dx, dy) < 2.8, dx, dy, dv: k.jv || 0 });
     if (glr) k.glr = (k.glr ?? 0) + dt;
-    if ((k.glr ?? 0) > 2.6 && !this.bugLine && this.phase !== 'jump') { this.bugLine = true; this.say('This one’s really bugging me.', 2); }
+    if ((k.glr ?? 0) > 2.6 && !this.bugLine && this.phase !== 'jump') { this.bugLine = true; this.say('This one’s bugging me.', 2); }
   }
   /** soft-body life for a 3D creature: tumbles in, squashes on the glass, jiggles, breathes, watches Dad, leans in a swerve */
   private bodyStep(k: Thing, dt: number, flying: boolean) {
@@ -2578,7 +2578,7 @@ export class RoadTrip {
   private anger(k: Thing, x: number, y: number) {
     if (k.mad) return; k.mad = true; k.fuse = 1.6; k.mood = 'mad'; k.moodT = 99; k.lx = x; k.ly = y; if (!this.teach('hot', k.x, k.y)) this.emote(k, '#@!');
     this.snd('fuse', () => { this.host.audio.tone('sawtooth', 110, 190, 0.4, 0.13); this.host.audio.tone('square', 70, 60, 0.3, 0.08); }, { pan: this.panX(k.x) }); this.sx.play('chain_break', { rate: 1.6, vol: 0.8 });
-    if (!this.sy.hotSaid) { this.sy.hotSaid = true; this.say('He took that personally.', 1.8); }
+    if (!this.sy.hotSaid) { this.sy.hotSaid = true; this.say('Took it personally.', 1.8); }
   }
   /** Dad came off the glass: funniest thing they have ever seen */
   private laugh() {
@@ -2731,7 +2731,7 @@ export class RoadTrip {
     this.ui.zpb.classList.add('on');
     this.pop(k.x, k.y + 1, 'ZAPPER!', 'g');
     this.snd('zap_get', () => this.host.audio.magic()); this.snd('zap_crackle', undefined, { vol: 0.7 }); this.host.vibrate(40);   // the start cue: the power comes on, the button lights
-    this.say(['This voids the warranty.', 'I am the power company now.', 'Nobody touch Dad.'][(this.zapGot - 1) % 3], 1.8);
+    this.say(['This voids the warranty.', 'I’m the power company.', 'Nobody touch Dad.'][(this.zapGot - 1) % 3], 1.8);
   }
   private zapStep(dt: number, playing: boolean) {
     if (playing) this.zapSpawn();
@@ -2812,7 +2812,7 @@ export class RoadTrip {
     const sk = new THREE.Group(), th = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.silkMat()), gl = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.zapHaloT, color: 0x9fe4ff, transparent: true, opacity: 0.35, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
     th.scale.x = 0.055; gl.scale.x = 0.5; th.renderOrder = 4; gl.renderOrder = 3; sk.add(gl, th); this.layer.add(sk); this.silk = sk;
     this.snd('zap_hop', () => this.host.audio.tone('sine', 1400, 260, 0.55, 0.1), { pan: this.panX(x), rate: 0.6, vol: 0.9 });
-    this.say(['There’s always a spider.', 'Oh good. A tunnel spider.', 'Nobody move.'][this.stormN++ % 3], 1.5);
+    this.say(['There’s always a spider.', 'Oh good. Spider.', 'Nobody move.'][this.stormN++ % 3], 1.5);
   }
   private silkDraw(k: Thing | null, x: number, yb: number, a = 1) {
     const sk = this.silk; if (!sk) return; const top = this.gh + 2, len = Math.max(0.01, top - yb);
@@ -2876,7 +2876,7 @@ export class RoadTrip {
       const k = this.storm; this.storm = null; this.fx.star(k.x, k.y, GOO[STORM_CI], 1.2); for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283 + Math.random() * 0.5, d = 3 + Math.random() * 2; this.fx.bolt(k.x, k.y, k.x + Math.cos(a) * d, k.y + Math.sin(a) * d, 0x6fe6ff, 0.8, 7, 1); }
       if (this.silk) { this.silkFall = { g: this.silk, a: 1 }; this.silk = null; }
       { const add = PTS * 5 * this.mult(); this.gain(add); this.pop(k.x, k.y + 1.4, 'STORM SPIDER! +' + add, 'g'); this.pwAdd(); this.shake = Math.max(this.shake, 0.5); this.host.vibrate(60); }
-      this.say(['That one went right up my arm.', 'Static cling.', 'Bye, spider.'][Math.floor(Math.random() * 3)], 1.4);
+      this.say(['Up my arm.', 'Static cling.', 'Bye, spider.'][Math.floor(Math.random() * 3)], 1.4);
     }
     if (this.silkFall) { const f = this.silkFall; f.a -= dt * 1.8; f.g.position.y -= dt * 7; for (const c of f.g.children) ((c as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity *= Math.max(0, f.a) ** 0.2; if (f.a <= 0) { this.layer.remove(f.g); this.silkFall = null; } }
     const run = this.phase !== 'ready' && !this.result;
@@ -2940,7 +2940,7 @@ export class RoadTrip {
     this.shake = 0.45; this.hitStop = Math.max(this.hitStop, 0.06); this.host.vibrate(60);
     this.pop(this.ax, this.ay + 1.2, 'WEBBED!', 'e r'); this.fx.arcs(this.ax, this.ay - 0.6, 1.4, 4, 0xd8f6ff);
     this.snd('spider_web', () => this.host.audio.rubberSqueak(0.5), { vol: 1.4 });
-    this.say(['Well. I live here now.', 'I’m in a web. In a tunnel. On a windshield.', 'That’s a lot of commitment for a spider.'][(this.stormN + 1) % 3], 1.6);
+    this.say(['I live here now.', 'Webbed. Great.', 'Spider’s committed.'][(this.stormN + 1) % 3], 1.6);
   }
   /** a tap while he is webbed: he kicks, the web stretches and boings back, and holds */
   private webTug() {
@@ -3590,7 +3590,7 @@ export class RoadTrip {
     this.shout('WIRED!', '#fff3d6', 'cf'); this.jitT = 1.5; this.shake = Math.max(this.shake, 0.7); this.camPunch = 3; this.hitStop = 0.15;
     this.el.classList.remove('bam'); void this.el.offsetWidth; this.el.classList.add('bam'); this.fx.confetti(this.ax, this.ay, 14, 9); this.fx.twinkles(this.ax, this.ay, 10, 0xffb62a);
     this.host.audio.tone('square', 90, 70, 0.6, 0.06); this.sx.play('sparkle', { vol: 0.8, rate: 1.3 }); this.host.vibrate(160);
-    if (!this.beat('coffee')) this.say(['I can hear colours.', 'I’m vibrating. It’s different.', 'Who wants to rotate the tires?'][Math.floor(Math.random() * 3)], 1.6);
+    if (!this.beat('coffee')) this.say(['I can hear colours.', 'I’m vibrating.', 'Let’s rotate tires.'][Math.floor(Math.random() * 3)], 1.6);
   }
   /** the squeegee (Luke 2026-12-14): picking it up is a small pickup and a SWIPE button in the power slot, his till he taps it.
    *  The first one ever also unlocks the tool for good (splats hold under the cup after that) */
@@ -3600,7 +3600,7 @@ export class RoadTrip {
     this.fx.pickup(this.ax, this.ay, 0x5aa8ff); this.fx.twinkles(this.ax, this.ay, 8, 0xbfe2ff); this.hitStop = 0.08; this.camPunch = 1.4; this.host.vibrate(40);
     this.snd('tool', () => this.host.audio.magic());
     if (first) this.banner('NEW TOOL · SQUEEGEE', 'TAP SWIPE', 2.2); else this.pop(this.ax, this.ay + 1, 'SQUEEGEE!', 'g');
-    this.say(['Every dad needs a squeegee.', 'Now we’re detailing.', 'Professional grade.'][this.sqN++ % 3], 1.6);
+    this.say(['Squeegee time.', 'Now we’re detailing.', 'Professional grade.'][this.sqN++ % 3], 1.6);
   }
   private sqHave = false; private sqN = 0; private sqKill = 0;
   /** the SWIPE button: the world stops, a blade the width of the glass comes down top to bottom, every splat squeaks off
@@ -3629,7 +3629,7 @@ export class RoadTrip {
     if (Math.floor(this.sqSwipe * 14) !== Math.floor((this.sqSwipe - dt) * 14)) this.addMark('smear', (Math.random() - 0.5) * this.gw * 1.6, y + 0.2);
     if (u >= 1) { this.sqSwipe = -1; m.visible = false; this.snd('squeegee', () => this.host.audio.tone('triangle', 660, 990, 0.2, 0.12));
       if (this.sqKill >= 1) { this.pop(0, this.ay + 1.5, `SWIPED x${this.sqKill}`, 'c'); this.shake = Math.max(this.shake, 0.5); }
-      this.say(this.sqKill >= 4 ? ['Streak free.', 'That’s a clean windshield.'][this.sqN % 2] : this.sqKill ? 'Squeaky.' : 'I like a clean windshield.', 1.4); this.goalText(); this.hudDraw(); }
+      this.say(this.sqKill >= 4 ? ['Streak free.', 'Clean windshield.'][this.sqN % 2] : this.sqKill ? 'Squeaky.' : 'Nice and clean.', 1.4); this.goalText(); this.hudDraw(); }
   }
   private pickSecret() {
     const name = LEVELS[this.lv].secret!; if (!this.save.secrets.includes(name)) this.save.secrets.push(name); store(this.save);
@@ -4227,7 +4227,7 @@ export class RoadTrip {
     this.pop(bug.x, bug.y + 1.4, (bug.rb ? 'GOLD RUSH! +' : (SHINY_NAME[bug.shiny!] ?? 'SHINY') + '! +') + add, 'g');
     this.fx.pickup(bug.x, bug.y, bug.rb ? 0xffd23c : GOO[bug.ci ?? 0]); this.snd('gold', () => this.host.audio.magic());
     this.shake = Math.max(this.shake, 0.5); this.host.vibrate(60); this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on');
-    if (!bug.rb) { this.say(['Shiny.', 'That one’s going on the mantel.', 'Don’t tell your mother.'][Math.floor(Math.random() * 3)], 2); return; }
+    if (!bug.rb) { this.say(['Shiny.', 'Going on the mantel.', 'Don’t tell your mother.'][Math.floor(Math.random() * 3)], 2); return; }
     this.say('Gold rush.', 2);
     for (const o of [...this.things]) {
       if (o === bug || o.kind !== 'small' || !this.live(o) || o.gold || o.sp || o.boss !== undefined || o.shiny !== undefined || o.gait === 'jack' || o.qf !== undefined || o.zb || o.ss) continue;
@@ -4481,7 +4481,7 @@ export class RoadTrip {
     this.snd('hail_warn', () => { for (let i = 0; i < 3; i++) this.host.audio.tone('square', 660, 660, 0.07, 0.1, i * 0.16); });
     if (big && !fin && !h.wave && !HAIL2) { h.wave = 1; this.banner('IT’S GETTING WORSE', 'GOLF BALL SIZE', 1.6); this.beat('hailw'); }
     if (HAIL2 && !fin && h.told < 2) { h.told++; this.banner('BUGS HIDE UNDER DAD', 'JUMP OFF LATE!', 1.7); }
-    if (rock && !h.cv) { h.cv = 1; this.say('That’s not hail. That’s a lawn ornament.', 1.8); }
+    if (rock && !h.cv) { h.cv = 1; this.say('Lawn ornament.', 1.8); }
   }
   /** hail comes in volleys the whole level, while he works the bugs. It squashes bugs too */
   private hailStep(dt: number, playing: boolean) {
@@ -4561,7 +4561,7 @@ export class RoadTrip {
     if (n >= 2) {
       this.banner('ICE COMBO', `x${n}`, 1.2); this.addBugCoin(undefined, undefined, n - 1); this.hitStop = Math.max(this.hitStop, 0.08); this.host.vibrate(40);
       this.snd('combo', () => [784, 988, 1319].forEach((f, i) => this.host.audio.tone('triangle', f, f, 0.12, 0.16, i * 0.06)), { vol: 0.8 });
-      if (n >= 3) this.say(['I’m not saying I planned that.', 'Me and the sky. We’re a team now.', 'Nobody touch anything. I’m on a roll.', 'I didn’t do that. I’m taking credit.'][Math.floor(Math.random() * 4)], 1.8);
+      if (n >= 3) this.say(['I planned that.', 'Me and the sky.', 'I’m on a roll.', 'Taking credit.'][Math.floor(Math.random() * 4)], 1.8);
     }
     h.gap = this.wv.on && this.wv.st !== 'swarm' ? 3.6 : 1.1;   // the swarms are the storm; between them a shower now and then
   }
@@ -4582,7 +4582,7 @@ export class RoadTrip {
         this.snd('hail_big', () => this.host.audio.clunk(), { rate: 0.7 }); this.sx.play('slam', { vol: 0.8 }); for (let j = 0; j < 6; j++) { const a = j / 6 * 6.283; this.stars(r.x + Math.cos(a) * 1.4, r.y + Math.sin(a) * 1.4); }
         if (!this.result) this.pop(r.x, r.y + 1.6, 'SMASH!', 'g');
         let n = 0; for (const k of this.things) if (this.h2Ok(k) && Math.hypot(k.x - r.x, k.y - r.y) < 2.9) { this.iceKill(k, true); n++; } if (n > 1 && !this.result) this.pop(r.x, r.y + 0.4, `ICED x${n}`, 'g');
-        this.say(['Somebody’s paying for that.', 'Ice. Handled.', 'I’ve still got it. Whatever it is.'][Math.floor(Math.random() * 3)], 1.5); h.ice = 0; continue;
+        this.say(['Somebody’s paying.', 'Ice. Handled.', 'Still got it.'][Math.floor(Math.random() * 3)], 1.5); h.ice = 0; continue;
       }
       for (const k of this.things) if (this.h2Ok(k) && Math.hypot(k.x - r.x, k.y - r.y) < r.r + 0.25) this.iceKill(k);
       for (const k of this.things) if (k.kind === 'tox' && k.pop === undefined && Math.hypot(k.x - r.x, k.y - r.y) < r.r + 0.3) k.pop = 0;
