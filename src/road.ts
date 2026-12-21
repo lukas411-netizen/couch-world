@@ -380,7 +380,7 @@ function sacAttr(me: THREE.Mesh, map: THREE.Texture | null, gr: number, candy: b
   for (let i = 0; i < P.count; i++) {
     const x = Math.min(cv.width - 1, Math.max(0, Math.floor(U.getX(i) * cv.width))), y = Math.min(cv.height - 1, Math.max(0, Math.floor((map.flipY ? 1 - U.getY(i) : U.getY(i)) * cv.height))), o = (y * cv.width + x) * 4;
     const r = lin(px[o]), gg = lin(px[o + 1]), b = lin(px[o + 2]), mx = Math.max(r, gg, b), st = (mx - Math.min(r, gg, b)) / Math.max(mx, 0.001), vx = P.getX(i) / gr, vy = P.getY(i) / gr, vz = P.getZ(i) / gr;
-    out[i] = candy ? Math.max(ss(0.58, 0.5, st) * ss(0.1, 0.2, mx) * ss(0.46, 0.4, Math.abs(vx)) * (1 - ss(0.3, 0.5, vz) * ss(-0.06, 0.02, vy)), ss(-0.24, -0.3, vy) * ss(0.34, 0.28, Math.abs(vx)) * ss(0.42, 0.34, vz))   /* and the underside of the belly whatever its paint: Rodin left it brown, and it faces us as he flies in */
+    out[i] = candy ? Math.max(ss(0.58, 0.5, st) * ss(0.1, 0.2, mx) * ss(0.4, 0.34, Math.abs(vx)) * (1 - ss(0.3, 0.5, vz) * ss(-0.12, -0.04, vy)) * ss(0.2, 0.12, vy), ss(-0.24, -0.3, vy) * ss(0.34, 0.28, Math.abs(vx)) * ss(0.42, 0.34, vz))   /* and the underside of the belly whatever its paint: Rodin left it brown, and it faces us as he flies in */
       : Math.max(ss(0.5, 0.36, st) * ss(0.1, 0.2, mx) * ss(0.9, 0.98, r / Math.max(gg, 0.001)) * (1 - ss(0.3, 0.5, vz) * ss(0.08, 0.03, st)) * (1 - ss(0.42, 0.56, vz)), Math.max(ss(-0.1, -0.16, vz) * ss(0, -0.05, vy) * ss(0.3, 0.24, Math.abs(vx)), ss(0.06, -0.02, vz) * ss(-0.05, -0.11, vy) * ss(0.26, 0.2, Math.abs(vx)))); }   // the stalk-eye fly: and the underside of his sac, behind the legs
   g.setAttribute('aSac', new THREE.BufferAttribute(out, 1));
 }
