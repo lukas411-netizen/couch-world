@@ -107,7 +107,7 @@ export const GOO_V = `
   transformed.y -= abs(uSlosh) * sw * sw * 0.025 * uGR;
   transformed -= objectNormal * uGR * sw * uCore * 0.075; }   // the glowing core of a two-layer sac sits a little inside the skin
 `;
-export const GOO_FU = 'uniform vec3 uGoo; uniform float uGlow; uniform float uWet; uniform float uGT2; uniform float uSlosh; uniform float uLevel; uniform float uCrack; uniform float uGR; uniform vec3 uBodyT; uniform vec3 uWingC; uniform vec4 uEW[2]; uniform float uSac; uniform float uSacS; uniform vec3 uSacC; uniform float uCore; varying float vGoo; varying vec3 vOP; varying float vWing; varying float vSacA;\n' + `
+export const GOO_FU = 'uniform vec3 uGoo; uniform float uGlow; uniform float uWet; uniform float uGT2; uniform float uSlosh; uniform float uLevel; uniform float uCrack; uniform float uGR; uniform float uCases; uniform vec3 uBodyT; uniform vec3 uWingC; uniform vec4 uEW[2]; uniform float uSac; uniform float uSacS; uniform vec3 uSacC; uniform float uCore; varying float vGoo; varying vec3 vOP; varying float vWing; varying float vSacA;\n' + `
 vec3 gH3(vec3 p) { p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6))); return fract(sin(p) * 43758.5453); }
 // thin cracks: the edges between cells, broken up so it is a few runs of cracks, not a net
 float gCrackW(vec3 p, float w) {   // the same cracks, drawn w times wider (Gord's belly look)
@@ -144,6 +144,8 @@ if (uSac > 0.0) { vec3 sc = diffuseColor.rgb; float smx = max(sc.r, max(sc.g, sc
     { float wv = smoothstep(0.9, 0.98, abs(sin(abs(vOP.x) * 14.0 + vOP.z * 4.0)));   // wings: one even green a shade lighter than the body, fine veins, none of the sculpt's blotches
       diffuseColor.rgb = mix(diffuseColor.rgb, (uSacS > 20.5 ? uWingC : vec3(0.14, 0.27, 0.12)) * (1.0 - 0.07 * wv), vWing * (1.0 - gSac)); }
     if (uSacS > 18.5) sb = vec3(0.22, 0.0, 0.01);   // 19, 20: cherry candy
+    if (uCases > 0.5) { float cm = (1.0 - gSac) * smoothstep(0.52, 0.42, vOP.y) * smoothstep(-0.6, -0.48, vOP.y) * max(smoothstep(0.3, 0.42, abs(vOP.x)), smoothstep(-0.15, -0.3, vOP.z)), cl = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));   // the go beetle's wing cases: green at the top running to blue (Luke 2026-12-21, his picture)
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.03, 0.4, 0.2), vec3(0.03, 0.17, 0.6), smoothstep(0.35, -0.35, vOP.y)) * (0.45 + 1.1 * cl) / uBodyT, cm); }
     if (uSacS > 20.5) sb = uSacC * 0.3;   // 21: the same glowing candy sac in the bug's own colour
     diffuseColor.rgb *= mix(uSacS > 20.5 ? uBodyT : uSacS > 18.5 ? vec3(0.82, 0.62, 0.45) : vec3(0.6, 0.7, 0.58), vec3(1.0), gSac);
     if (uSacS > 17.5 && uSacS < 18.5) {   // 18 (Luke 2026-12-21: "the first pic sac isnt quite full of fluid"): a clear skin, the glowing fluid standing most of the way up it
