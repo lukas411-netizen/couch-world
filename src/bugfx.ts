@@ -131,6 +131,7 @@ if (uSac > 0.0) { vec3 sc = diffuseColor.rgb; float smx = max(sc.r, max(sc.g, sc
     // a glossy gummy lit from inside, its colour rich in the middle and glowing at the thin edges, the sculpt's own segment grooves kept
     vec3 vn5 = normalize(vNormal); float e5 = 1.0 - abs(vn5.z);
     sb = uSacC * (0.5 + 0.4 * smx);
+    if (uSacS < 13.5) { sb = vec3(0.09, 0.2, 0.04); gInner = smx; }   // green: barely lit from outside, nearly all its light comes from inside (below)   // green: a deeper green skin; the light coming through does the rest
     diffuseColor.a = mix(diffuseColor.a, mix(1.0, 0.7, smoothstep(0.5, 0.95, e5)), gSac); }
   else if (uSacS > 4.5) {   // 5-9 CLEAR SAC (Luke 2026-12-20 "clear or transparent with a goo inside that looks like a gel with bubbles. No sloshing, it's a full sac"):
     // a clear skin you can see the street through at the thin edges, the gel thick in the middle, bubbles hanging at different depths in it
@@ -174,6 +175,12 @@ export const GOO_EM = `
   totalEmissiveRadiance += uGoo * 1.8 * gCr * (0.8 + 1.0 * vGoo); diffuseColor.rgb *= 1.0 - gCr * 0.5;
   float sE = uSacS > 12.5 ? 0.22 + 1.5 * pow(gF, 1.5) : uSacS > 4.5 ? 0.18 + 0.25 * gInner : uSacS > 3.5 ? 0.04 + 0.15 * gLava + 0.8 * gF * gF : uSacS > 2.5 ? 0.3 + 0.8 * gF * gF + 0.9 * gLava : uSacS > 1.5 ? 0.1 + 2.4 * gF * gF : uSacS > 0.5 ? 0.28 + 0.9 * pow(gF, 1.2) : 0.3 + 1.1 * gF * gF;
   totalEmissiveRadiance += mix(uSacC, vec3(1.0, 0.7, 0.12), gLava) * gSac * (sE + 0.3 * vGoo) + (uSacS > 4.5 ? vec3(1.0) * 0.9 : uSacS > 3.5 ? vec3(0.5, 0.12, 0.0) * 0.4 : vec3(1.0, 0.92, 0.75) * 0.8) * gSac * gFleck;
+  if (uSacS > 12.5 && uSacS < 13.5) {   // the green gummy (Luke 2026-12-21: "like theres light shining through it a little bit"): light from behind comes through the
+    // thin skin, the whole sac glows softly from inside, brightest low down and at the back, like his first picture
+    vec3 n6 = normalize(normal), L6 = normalize(vec3(0.5, 0.7, -0.6));
+    float tr = pow(max(0.0, dot(-n6, L6) * 0.6 + 0.4), 2.0) * (0.4 + 0.6 * pow(gF, 0.8));
+    float lo6 = smoothstep(0.5, -0.7, n6.y);   // brightest low down, where the light pools in the goo
+    totalEmissiveRadiance += gSac * vec3(0.4, 0.92, 0.16) * (0.3 + tr * 0.2 + lo6 * 0.3 + pow(gF, 1.2) * 0.4) * (0.55 + 0.6 * gInner); }   // gInner here = the sculpt's shading, so the segment grooves stay darker
   if (uSacS > 4.5 && uSacS < 12.5) { totalEmissiveRadiance += gSac * vec3(0.85, 0.92, 1.0) * pow(gF, 2.5) * 0.35; diffuseColor.rgb *= 1.0 - gSac * 0.35; }   // clear sac: a cool glassy rim, less matte surface light
   if (uSacS > 1.5 && uSacS < 2.5) {   // gummy: thick and deep in the middle; thin, pale and lit through at the edges; light coming through
     vec3 nn = normalize(normal);
@@ -187,7 +194,8 @@ export const GOO_WET = `
   float gS = pow(max(dot(gN, gH), 0.0), 64.0) * (0.3 + 0.7 * vGoo) + pow(max(dot(gN, normalize(vec3(0.6, -0.2, 0.8) + gV)), 0.0), 90.0) * 0.25;
   outgoingLight += vec3(1.0, 0.98, 0.94) * gS * uWet;
   { float sh = max(dot(gN, gH), 0.0), s2 = max(dot(gN, normalize(vec3(0.6, -0.2, 0.8) + gV)), 0.0);
-    float sS = uSacS > 12.5 ? pow(sh, 18.0) * 0.45 + pow(sh, 80.0) * 1.6 + pow(s2, 30.0) * 0.7 + pow(max(dot(gN, normalize(vec3(0.7, 0.6, 0.5) + gV)), 0.0), 60.0) * 0.8
+    float sS = uSacS > 12.5 && uSacS < 13.5 ? pow(sh, 90.0) * 1.4 + pow(s2, 40.0) * 0.4
+             : uSacS > 12.5 ? pow(sh, 18.0) * 0.45 + pow(sh, 80.0) * 1.6 + pow(s2, 30.0) * 0.7 + pow(max(dot(gN, normalize(vec3(0.7, 0.6, 0.5) + gV)), 0.0), 60.0) * 0.8
              : uSacS > 4.5 ? pow(sh, 220.0) * 5.0 + pow(sh, 60.0) * 0.6 + pow(s2, 90.0) * 2.0 + pow(max(dot(gN, normalize(vec3(0.7, 0.6, 0.5) + gV)), 0.0), 160.0) * 2.5
              : uSacS > 3.5 ? pow(sh, 120.0) * 3.5 + pow(sh, 30.0) * 0.25 + pow(s2, 50.0) * 1.0 + pow(max(dot(gN, normalize(vec3(0.7, 0.6, 0.5) + gV)), 0.0), 100.0) * 1.5
              : uSacS > 2.5 ? pow(sh, 90.0) * 2.0 + pow(sh, 10.0) * 0.1 + pow(s2, 40.0) * 0.3
