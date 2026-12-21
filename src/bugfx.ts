@@ -5,7 +5,7 @@ import * as THREE from 'three';
 /** how each kind lands on the glass */
 export type Land = 'splat' | 'tap' | 'face' | 'thunk' | 'boing' | 'stab' | 'roll';
 /** what each kind does when nothing is going on */
-export type Idle = 'ooze' | 'flutter' | 'groove' | 'flex' | 'hold' | 'buzz' | 'hiccup' | 'hover' | 'creep' | 'throat';
+export type Idle = 'ooze' | 'flutter' | 'groove' | 'flex' | 'hold' | 'buzz' | 'hiccup' | 'hover' | 'creep' | 'throat' | 'drift';
 export interface BugId {
   beat: number;   // heartbeats a second when it lands (it speeds up the longer it sits there)
   lump: number;   // how much its cysts swell
@@ -47,6 +47,9 @@ export const ID: Record<string, BugId> = {
   molecricket: { beat: 0.8, lump: 1, glow: 1.2, land: 'thunk', idle: 'flex', hitT: 0, pitch: 0.7 },
   hopper: { beat: 1.5, lump: 1, glow: 1, land: 'boing', idle: 'hiccup', hitT: 0, pitch: 1.3 },
   stalk: { beat: 1.8, lump: 1, glow: 1, land: 'tap', idle: 'buzz', hitT: 0, pitch: 1.5 },
+  stalk2: { beat: 1.8, lump: 0, glow: 0.6, land: 'tap', idle: 'buzz', hitT: 0, pitch: 1.5 },   // the new-rules stalk-eye fly (road.ts NEWBUG)
+  cricket2: { beat: 1.6, lump: 0, glow: 0.6, land: 'boing', idle: 'hiccup', hitT: 0, pitch: 1.3 },   // cave cricket B redone (road.ts NEWBUG)
+  stalk3: { beat: 1.8, lump: 0, glow: 0.6, land: 'tap', idle: 'buzz', hitT: 0, pitch: 1.5 },   // the new-rules stalk-eye fly (road.ts NEWBUG)
   devil: { beat: 1.1, lump: 1, glow: 1.1, land: 'stab', idle: 'flex', hitT: 0, pitch: 0.9 },
   peanut: { beat: 0.9, lump: 1, glow: 1, land: 'thunk', idle: 'hold', hitT: 0, pitch: 0.8 },
   herc: { beat: 0.7, lump: 1, glow: 1, land: 'thunk', idle: 'flex', hitT: 0, pitch: 0.55 },
@@ -61,6 +64,13 @@ export const ID: Record<string, BugId> = {
   ghemerald: { beat: 1.6, lump: 1, glow: 1.3, land: 'boing', idle: 'hiccup', hitT: 0, pitch: 1.3 },
   ghcopper: { beat: 1.6, lump: 1, glow: 1.3, land: 'boing', idle: 'hiccup', hitT: 0, pitch: 1.3 },
   ghlava: { beat: 1.6, lump: 1, glow: 1.3, land: 'boing', idle: 'hiccup', hitT: 0, pitch: 1.3 },
+  honeysprite: { beat: 1.1, lump: 0, glow: 0, land: 'face', idle: 'drift', hitT: 0.9, pitch: 0.9 },   // ?bug=honeysprite: Luke's honey beetle clips (road.ts SPRS)
+  battsprite: { beat: 1.1, lump: 0, glow: 0, land: 'face', idle: 'drift', hitT: 0.9, pitch: 1.1 },   // ?bug=battsprite (road.ts SPRS)
+  tick2: { beat: 1.0, lump: 0, glow: 0.6, land: 'boing', idle: 'hold', hitT: 0, pitch: 0.8 },   // the new-rules tick (road.ts NEWBUG)
+  doug2: { beat: 1.1, lump: 0, glow: 0, land: 'face', idle: 'drift', hitT: 0.9, pitch: 1 },   // ?bug=doug2 (road.ts SPRS)
+  spidersprite: { beat: 1.1, lump: 0, glow: 0, land: 'face', idle: 'drift', hitT: 0.9, pitch: 0.8 },   // ?bug=spidersprite (road.ts SPRS)
+  dougsprite: { beat: 1.1, lump: 0, glow: 0, land: 'face', idle: 'drift', hitT: 0.9, pitch: 1.0 },   // ?bug=dougsprite: Luke's 2D sprite sheets (road.ts SPRITE)
+  doug: { beat: 1.1, lump: 0, glow: 0, land: 'face', idle: 'drift', hitT: 0.9, pitch: 1.0 },   // Luke's own flying goo-belly bug (road.ts RAW)
   gobeetle: { beat: 1.2, lump: 1, glow: 1.3, land: 'boing', idle: 'groove', hitT: 0, pitch: 1.1 },
   frog3: { beat: 1.2, lump: 0.6, glow: 0.7, land: 'splat', idle: 'throat', hitT: 0.6, pitch: 0.7 },
 };
@@ -73,16 +83,37 @@ export function heart(p: number) {
 }
 
 /** goes into the bug skins next to the face code: cysts that swell in turn, the whole body throbbing with each beat */
-export const GOO_UNI = 'uniform vec4 uCy[3]; uniform float uBeat; uniform float uLump; uniform float uGR; uniform float uGT; varying float vGoo; varying vec3 vOP;\n';
+export const GOO_UNI = 'uniform vec4 uCy[3]; uniform float uBeat; uniform float uLump; uniform float uGR; uniform float uGT; uniform float uLegT; uniform vec3 uLegY; uniform vec2 uSacZ; uniform float uSlosh; uniform float uCore; uniform vec3 uWing; varying float vGoo; varying vec3 vOP; varying float vWing;\n';
 export const GOO_V = `
 { vec3 gp = transformed / uGR * 3.2;
   float gl = sin(gp.x * 1.7 + uGT * 2.3 + uCy[0].w) * sin(gp.y * 1.9 - uGT * 1.7) * sin(gp.z * 1.5 + uGT * 1.3 + uCy[1].w);
   gl = gl * 0.5 + 0.5; gl = gl * gl;
-  transformed += objectNormal * uGR * (uBeat * 0.03 + gl * 0.02 * uLump); vGoo = clamp(uBeat * 0.6, 0.0, 1.3); vOP = transformed / uGR; }
+  transformed += objectNormal * uGR * (uBeat * 0.03 + gl * 0.02 * uLump) * (uSacZ.x > -90.0 ? 0.0 : 1.0);   /* the new-rules bugs keep their sculpted shape: the heartbeat swell fattened their thin legs and stalks (Luke 2026-12-21 'too chunky'); only their sac breathes */ vGoo = clamp(uBeat * 0.6, 0.0, 1.3); vOP = transformed / uGR; }
+// legs that move (Luke 2026-12-18: "the legs/arms and wings dont move at all"): the bit of the sculpt below uLegY.x..y (mesh units,
+// down) and within uLegY.z of the middle paddles a little. Off for every bug without a NEWBUG entry (uLegY far away)
+{ float lw = smoothstep(uLegY.x, uLegY.y, -position.y) * smoothstep(uLegY.z, uLegY.z * 0.8, abs(position.x));
+  transformed.x += sin(uLegT * 11.0 + position.x * 13.0 + position.z * 7.0) * 0.035 * lw * uGR;
+  transformed.y += max(0.0, cos(uLegT * 11.0 + position.x * 13.0 + position.z * 7.0)) * 0.03 * lw * uGR; }
+// the sac breathes and wobbles like a full water balloon (Luke 2026-12-18 "a bloated, fluid-filled sack"): the back of the sculpt behind
+// uSacZ swells slowly and leans after every jolt on the slosh spring. Off unless NEWBUG gives sacZ
+{ // wings (Luke 2026-12-18 "legs/arms and wings dont move at all"): behind uWing.x and above uWing.y they lift slowly and now and then buzz, hinged at the root
+  float ww = uWing.z * smoothstep(uWing.y, uWing.y + 0.06, position.y) * smoothstep(uWing.x, uWing.x - 0.1, position.z), wd = max(0.0, uWing.x - position.z);
+  float wf = 0.05 * sin(uGT * 2.3) + 0.05 * sin(uGT * 34.0) * smoothstep(0.75, 1.0, sin(uGT * 0.6));
+  transformed.y += ww * wd * wf; transformed.x += sign(position.x) * ww * wd * wf * 0.6; vWing = ww; }
+{ float sw = 1.0 - smoothstep(uSacZ.x, uSacZ.y, position.z);
+  transformed += objectNormal * uGR * sw * (0.008 + 0.01 * sin(uGT * 1.3));
+  transformed.x += uSlosh * sw * sw * 0.06 * uGR * (0.6 + position.y);
+  transformed.y -= abs(uSlosh) * sw * sw * 0.025 * uGR;
+  transformed -= objectNormal * uGR * sw * uCore * 0.075; }   // the glowing core of a two-layer sac sits a little inside the skin
 `;
-export const GOO_FU = 'uniform vec3 uGoo; uniform float uGlow; uniform float uWet; uniform float uGT2; uniform float uSlosh; uniform float uLevel; uniform float uCrack; varying float vGoo; varying vec3 vOP;\n' + `
+export const GOO_FU = 'uniform vec3 uGoo; uniform float uGlow; uniform float uWet; uniform float uGT2; uniform float uSlosh; uniform float uLevel; uniform float uCrack; uniform float uSac; uniform float uSacS; uniform vec3 uSacC; uniform float uCore; varying float vGoo; varying vec3 vOP; varying float vWing;\n' + `
 vec3 gH3(vec3 p) { p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6))); return fract(sin(p) * 43758.5453); }
 // thin cracks: the edges between cells, broken up so it is a few runs of cracks, not a net
+float gCrackW(vec3 p, float w) {   // the same cracks, drawn w times wider (Gord's belly look)
+  vec3 q = p * 2.3, ip = floor(q), fp = fract(q); float d1 = 8.0, d2 = 8.0;
+  for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec3 o = vec3(float(x), float(y), float(z)); vec3 r = o + gH3(ip + o) - fp; float d = dot(r, r); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
+  return 1.0 - smoothstep(0.008 * w, 0.035 * w, sqrt(d2) - sqrt(d1));
+}
 float gCrack(vec3 p) {
   vec3 q = p * 2.3, ip = floor(q), fp = fract(q); float d1 = 8.0, d2 = 8.0;
   for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec3 o = vec3(float(x), float(y), float(z)); vec3 r = o + gH3(ip + o) - fp; float d = dot(r, r); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
@@ -95,20 +126,113 @@ float gCrack(vec3 p) {
 export const GOO_COL = `
 float gWet = 0.0, gLine = 0.0;   // the goo level slosh inside is gone (Luke 2026-12-12: "not hitting")
 float gCr = uCrack > 0.0 ? gCrack(vOP) * uCrack : 0.0;
+// THE SAC (new bug rules, Luke 2026-12-18: no goo ball, a bloated abdomen that reads apart from the body, gummy, an accent colour):
+// the sculpt paints it a pale cream; that paint is found by colour (pale and a little warm, not the white of the eyes) and turned gummy
+// uSacS picks a look to try (Luke 2026-12-18, his photo of the grape and gummy sacs, plus one for fun): 0 cream accent, 1 grape (soft, satin,
+// glowing deep inside), 2 gummy like Gord (glassy, sharp wet shine, little bubbles in it), 3 lava lamp (warm blobs drifting about inside)
+float gSac = 0.0, gLava = 0.0, gFleck = 0.0, gInner = 0.0, gFill = 1.0, gMen = 0.0;
+if (uSac > 0.0) { vec3 sc = diffuseColor.rgb; float smx = max(sc.r, max(sc.g, sc.b)), sst = (smx - min(sc.r, min(sc.g, sc.b))) / max(smx, 0.001);
+  gSac = uSac * (uSacS > 0.5 ? (uSacS > 18.5 ? smoothstep(0.58, 0.5, sst) * smoothstep(0.46, 0.4, abs(vOP.x)) : smoothstep(0.5, 0.36, sst)) * (uSacS > 16.5 ? smoothstep(0.1, 0.2, smx) : smoothstep(0.25, 0.4, smx)) * (uSacS > 18.5 ? 1.0 : smoothstep(0.9, 0.98, sc.r / max(sc.g, 0.001))) * (uSacS > 18.5 ? 1.0 - smoothstep(0.3, 0.5, vOP.z) * smoothstep(-0.06, 0.02, vOP.y) : (1.0 - smoothstep(0.3, 0.5, vOP.z) * smoothstep(0.08, 0.03, sst)) * (uSacS > 4.5 ? 1.0 - smoothstep(0.42, 0.56, vOP.z) : 1.0)) : smoothstep(0.03, 0.08, sst) * smoothstep(0.42, 0.3, sst) * smoothstep(0.38, 0.55, smx));   // the looks take in all the pale paint (not the eye whites up front)
+  if (uSacS > 19.5) gSac = max(gSac, uSac * smoothstep(-0.03, -0.12, vOP.z) * smoothstep(0.36, 0.3, abs(vOP.x)));   // 20: the whole back end is candy too, not just the cream belly
+  vec3 sb = uSacC * (0.62 + 0.38 * smx);
+  if (uSacS > 16.5) {   // 17 THE FIRST PICTURE (Luke 2026-12-21: "we need to capture that first picture"): a pale mint sac that is its own soft light, on a deeper matte green body
+    gInner = smx; sb = vec3(0.1, 0.26, 0.05);
+    { float wv = smoothstep(0.9, 0.98, abs(sin(abs(vOP.x) * 14.0 + vOP.z * 4.0)));   // wings: one even green a shade lighter than the body, fine veins, none of the sculpt's blotches
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.14, 0.27, 0.12) * (1.0 - 0.07 * wv), vWing * (1.0 - gSac)); }
+    if (uSacS > 18.5) sb = vec3(0.22, 0.0, 0.01);   // 19, 20: cherry candy
+    diffuseColor.rgb *= mix(uSacS > 18.5 ? vec3(0.82, 0.62, 0.45) : vec3(0.6, 0.7, 0.58), vec3(1.0), gSac);
+    if (uSacS > 17.5 && uSacS < 18.5) {   // 18 (Luke 2026-12-21: "the first pic sac isnt quite full of fluid"): a clear skin, the glowing fluid standing most of the way up it
+      float fy = vOP.y + 0.09 + 0.012 * sin(vOP.z * 9.0 + vOP.x * 7.0); gFill = smoothstep(0.03, -0.03, fy); gMen = smoothstep(0.035, 0.0, abs(fy));
+      diffuseColor.a = mix(diffuseColor.a, mix(0.92, 1.0, gFill), gSac); } }
+  else if (uSacS > 15.5) {   // 16 TWO LAYERS: uCore 1 = the solid glowing green core (only its sac is drawn); uCore 0 = the clear skin around it
+    vec3 vn7 = normalize(vNormal); float e7 = 1.0 - abs(vn7.z); gInner = smx;
+    if (uCore > 0.5) { if (gSac < 0.45) discard; sb = vec3(0.2, 0.45, 0.07) * (0.7 + 0.4 * smx); }
+    else { sb = vec3(0.42, 0.75, 0.3); diffuseColor.a = mix(diffuseColor.a, mix(0.12, 0.75, pow(e7, 1.6)), gSac); } }
+  else if (uSacS > 12.5) {   // 13-15 LIKE THE PICTURE (Luke 2026-12-21 on the stalk-eye fly: "the images ... look a little nicer, especially the goo belly"):
+    // a glossy gummy lit from inside, its colour rich in the middle and glowing at the thin edges, the sculpt's own segment grooves kept
+    vec3 vn5 = normalize(vNormal); float e5 = 1.0 - abs(vn5.z);
+    sb = uSacC * (0.5 + 0.4 * smx);
+    if (uSacS < 13.5) { sb = vec3(0.09, 0.2, 0.04); gInner = smx; }   // green: barely lit from outside, nearly all its light comes from inside (below)   // green: a deeper green skin; the light coming through does the rest
+    diffuseColor.a = mix(diffuseColor.a, mix(1.0, 0.7, smoothstep(0.5, 0.95, e5)), gSac); }
+  else if (uSacS > 4.5) {   // 5-9 CLEAR SAC (Luke 2026-12-20 "clear or transparent with a goo inside that looks like a gel with bubbles. No sloshing, it's a full sac"):
+    // a clear skin you can see the street through at the thin edges, the gel thick in the middle, bubbles hanging at different depths in it
+    // that slide past each other as he turns. 5 honey, 6 clear jelly, 7 lime slime, 8 strawberry jelly, 9 blue gel
+    vec3 vd = normalize(vViewPosition), vn = normalize(vNormal); float ed = pow(1.0 - abs(vn.z), 1.3);
+    float K = uSacS > 8.5 ? 6.5 : uSacS > 7.5 ? 5.0 : uSacS > 6.5 ? 4.5 : uSacS > 5.5 ? 8.0 : 3.5, dens = uSacS > 8.5 ? 0.5 : uSacS > 5.5 && uSacS < 6.5 ? 0.6 : 0.35;
+    float bub = 0.0;
+    for (int l = 0; l < 3; l++) { float d = 0.08 + 0.14 * float(l); vec3 bp = (vOP - vd * d) * K * (1.0 + 0.3 * float(l)); vec3 ci = floor(bp), rr = gH3(ci + float(l) * 17.0);
+      if (rr.y < dens) { float rad = 0.16 + 0.2 * rr.z, dd = length(fract(bp) - (0.3 + 0.4 * rr));
+        bub += (smoothstep(rad, rad * 0.78, dd) - 0.75 * smoothstep(rad * 0.8, rad * 0.45, dd) + smoothstep(rad * 0.3, 0.0, length(fract(bp) - (0.3 + 0.4 * rr) - vec3(-0.35, 0.35, 0.0) * rad)) * 0.9) * (1.0 - 0.25 * float(l)); } }
+    gFleck = clamp(bub, 0.0, 1.2) * (1.0 - ed * 0.7); gInner = 1.0 - ed;
+    sb = mix(uSacC * (0.75 + 0.25 * smx), vec3(0.92, 0.95, 1.0), ed * 0.2);
+    diffuseColor.a = mix(diffuseColor.a, mix(0.97, 0.12, smoothstep(0.2, 0.8, ed)), gSac); }
+  else if (uSacS > 3.5) {   // 4 = Gord's old belly (Luke 2026-12-18 11:43 AM PT "can we try and mimic that original"): amber, lit from inside in warm yellow
+    // patches, with the glowing crack lines running over it, very wet. No drips
+    float mt = sin(vOP.x * 3.3 + 0.7) * sin(vOP.y * 2.9 + 1.9) * sin(vOP.z * 3.1 + 0.3) + 0.35 * sin(vOP.x * 7.0 + vOP.z * 5.0) * sin(vOP.y * 6.0 + 2.0);
+    gLava = smoothstep(-0.1, 0.45, mt); gFleck = gCrackW(vOP * 0.55, 2.2) * smoothstep(-0.2, 0.3, sin(vOP.x * 2.1 - 0.6) * sin(vOP.y * 1.8 + 0.9) * 0.5 + 0.5);
+    // like the original: pale peach plates, soft yellow patches, deep glowing orange in the crack runs, a little see-through at the rim
+    sb = mix(vec3(0.66, 0.2, 0.03), vec3(0.9, 0.5, 0.05), gLava * 0.7); sb = mix(sb, vec3(0.32, 0.05, 0.0), gFleck * 0.85);
+    { vec3 vn4 = normalize(vNormal); diffuseColor.a = mix(diffuseColor.a, mix(1.0, 0.55, smoothstep(0.35, 0.9, 1.0 - abs(vn4.z))), gSac); } }
+  else if (uSacS > 2.5) { float ln = sin(vOP.x * 5.5 + uGT2 * 0.45) * sin(vOP.y * 4.5 - uGT2 * 0.6 + sin(vOP.z * 3.0 + uGT2 * 0.3) * 1.2) * sin(vOP.z * 5.0 + uGT2 * 0.35 + vOP.x * 1.3);
+    gLava = smoothstep(0.04, 0.3, ln); sb = mix(uSacC * 0.7, vec3(1.0, 0.74, 0.16), gLava); }
+  else if (uSacS > 1.5) { vec3 q = vOP * 9.0, ip = floor(q), rr = gH3(ip); gFleck = step(0.6, rr.x) * smoothstep(0.15, 0.05, length(fract(q) - (0.25 + 0.5 * rr))); sb = uSacC * (0.54 + 0.22 * smx);
+    // fluid inside, seen through the skin: soft cloudy shapes sampled deeper in along the view, so they slide against the surface as he turns
+    vec3 vd = normalize(vViewPosition), iq = vOP - vd * 0.32;
+    float cl = sin(iq.x * 3.6 + 1.3 + uGT2 * 0.15) * sin(iq.y * 3.1 - 0.4) * sin(iq.z * 3.3 + 2.0 - uGT2 * 0.1), c2 = sin(iq.x * 8.0 + 0.7) * sin(iq.y * 7.0 + 1.1) * sin(iq.z * 6.5);
+    gInner = smoothstep(-0.05, 0.45, cl) * 0.7 + smoothstep(0.25, 0.7, c2) * 0.3;
+    sb *= 1.0 - gInner * 0.4;
+    // fine veins in the stretched skin
+    float vn = abs(sin(vOP.x * 11.0 + sin(vOP.y * 6.0 + vOP.z * 3.0) * 2.2) * sin(vOP.z * 9.0 + sin(vOP.x * 5.0) * 1.7));
+    sb = mix(sb, uSacC * vec3(0.75, 0.42, 0.3), (1.0 - smoothstep(0.0, 0.07, vn)) * 0.5); }
+  else if (uSacS > 0.5) sb = uSacC * (0.72 + 0.28 * smx);
+  diffuseColor.rgb = mix(diffuseColor.rgb, sb, gSac); }
 { float gl = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)); diffuseColor.rgb = max(mix(vec3(gl), diffuseColor.rgb, 1.35), 0.0);   // richer colour so it pops off the soft world
   diffuseColor.rgb *= 0.86 + 0.2 * smoothstep(-0.9, 0.7, vOP.y); }                                                                   // a touch darker underneath: rounder, more solid
 `;
 export const GOO_EM = `
 { float gF = pow(max(0.0, 1.0 - abs(normalize(normal).z)), 1.8);
-  totalEmissiveRadiance += uGoo * (0.02 + 0.32 * gF * (0.5 + vGoo) + gWet * (0.38 + 0.3 * vGoo)) * uGlow;   // lit from inside: thin edges glow, the goo glows, flaring on the beat
+  totalEmissiveRadiance += uGoo * (0.02 + 0.32 * gF * (0.5 + vGoo) + gWet * (0.38 + 0.3 * vGoo)) * uGlow * (uSacS > 16.5 ? 0.0 : 1.0);   // lit from inside: thin edges glow, the goo glows, flaring on the beat
   totalEmissiveRadiance += (uGoo * 1.25 + vec3(0.12)) * gLine * 0.8 * uGlow;                                  // the shiny surface of the goo inside
-  totalEmissiveRadiance += uGoo * 1.8 * gCr * (0.8 + 1.0 * vGoo); diffuseColor.rgb *= 1.0 - gCr * 0.5; }                         // light leaking out of the cracks
+  totalEmissiveRadiance += uGoo * 1.8 * gCr * (0.8 + 1.0 * vGoo); diffuseColor.rgb *= 1.0 - gCr * 0.5;
+  float sE = uSacS > 16.5 ? -0.3 * vGoo : uSacS > 15.5 ? 0.0 : uSacS > 12.5 ? 0.22 + 1.5 * pow(gF, 1.5) : uSacS > 4.5 ? 0.18 + 0.25 * gInner : uSacS > 3.5 ? 0.04 + 0.15 * gLava + 0.8 * gF * gF : uSacS > 2.5 ? 0.3 + 0.8 * gF * gF + 0.9 * gLava : uSacS > 1.5 ? 0.1 + 2.4 * gF * gF : uSacS > 0.5 ? 0.28 + 0.9 * pow(gF, 1.2) : 0.3 + 1.1 * gF * gF;
+  totalEmissiveRadiance += mix(uSacC, vec3(1.0, 0.7, 0.12), gLava) * gSac * (sE + 0.3 * vGoo) + (uSacS > 4.5 ? vec3(1.0) * 0.9 : uSacS > 3.5 ? vec3(0.5, 0.12, 0.0) * 0.4 : vec3(1.0, 0.92, 0.75) * 0.8) * gSac * gFleck;
+  if (uSacS > 16.5) {   // the first picture: pale mint all over, the grooves between its segments a shade darker, the bottom edge brightest, nearly white
+    vec3 n8 = normalize(normal); float cv = (dFdx(n8.x) + dFdy(n8.y)) / max(length(fwidth(vViewPosition)), 0.00001);
+    float gr8 = smoothstep(0.5, -7.0, cv), lo8 = smoothstep(0.6, -0.8, n8.y);
+    vec3 cB = uSacS > 18.5 ? vec3(0.4, 0.0, 0.015) : vec3(0.2, 0.66, 0.09), cR = uSacS > 18.5 ? vec3(0.8, 0.06, 0.05) : vec3(0.36, 1.0, 0.16);
+    totalEmissiveRadiance += gSac * (cB * (0.8 + 0.4 * lo8) * (1.0 - 0.5 * gr8) * (0.75 + 0.3 * gInner) * mix(0.7, 1.0, gFill) + cR * pow(gF, 1.2) * (0.25 + 0.7 * lo8 * lo8) * mix(0.35, 1.0, gFill) + vec3(0.4, 0.9, 0.2) * gMen * 0.25); }
+  else if (uSacS > 15.5) {   // two layers: the core glows; the skin only catches the core's light at its thin edges
+    if (uCore > 0.5) totalEmissiveRadiance += gSac * vec3(0.3, 0.95, 0.08) * (0.6 + 0.75 * pow(gF, 1.2)) * (0.6 + 0.5 * gInner);
+    else totalEmissiveRadiance += gSac * vec3(0.45, 1.0, 0.3) * pow(gF, 1.6) * 0.45; }
+  if (uSacS > 12.5 && uSacS < 13.5) {   // the green gummy (Luke 2026-12-21: "like theres light shining through it a little bit"): light from behind comes through the
+    // thin skin, the whole sac glows softly from inside, brightest low down and at the back, like his first picture
+    vec3 n6 = normalize(normal), L6 = normalize(vec3(0.5, 0.7, -0.6));
+    float tr = pow(max(0.0, dot(-n6, L6) * 0.6 + 0.4), 2.0) * (0.4 + 0.6 * pow(gF, 0.8));
+    float lo6 = smoothstep(0.5, -0.7, n6.y);   // brightest low down, where the light pools in the goo
+    totalEmissiveRadiance += gSac * vec3(0.4, 0.92, 0.16) * (0.3 + tr * 0.2 + lo6 * 0.3 + pow(gF, 1.2) * 0.4) * (0.55 + 0.6 * gInner); }   // gInner here = the sculpt's shading, so the segment grooves stay darker
+  if (uSacS > 4.5 && uSacS < 12.5) { totalEmissiveRadiance += gSac * vec3(0.85, 0.92, 1.0) * pow(gF, 2.5) * 0.35; diffuseColor.rgb *= 1.0 - gSac * 0.35; }   // clear sac: a cool glassy rim, less matte surface light
+  if (uSacS > 1.5 && uSacS < 2.5) {   // gummy: thick and deep in the middle; thin, pale and lit through at the edges; light coming through
+    vec3 nn = normalize(normal);
+    diffuseColor.rgb *= 1.0 - gSac * (0.4 * (1.0 - gF) + 0.08);                                             // less surface shading: it reads as a skin over something, not a solid shell
+    totalEmissiveRadiance += gSac * (mix(uSacC * 0.6, vec3(1.0, 0.62, 0.16), gF) * (0.1 + 0.08 * (1.0 - gInner)) // a soft glow from inside, a little less where the cloudy fluid is
+      + vec3(1.0, 0.55, 0.1) * pow(gF, 1.2) * smoothstep(0.2, -0.7, nn.y) * 1.1); } }                       // the sun through the skin along the bottom edge, like a balloon of juice held up to the light   // gummy: deeper in the middle, bright at the thin edges   // the sac: lit from inside, its thin edges glowing like a gummy held up to the light                         // light leaking out of the cracks
 `;
 /** wet: small sharp highlights, so they look slick without going shiny-plastic all over */
 export const GOO_WET = `
 { vec3 gN = normalize(normal); vec3 gV = normalize(vViewPosition); vec3 gH = normalize(normalize(vec3(-0.45, 0.75, 0.55)) + gV);
   float gS = pow(max(dot(gN, gH), 0.0), 64.0) * (0.3 + 0.7 * vGoo) + pow(max(dot(gN, normalize(vec3(0.6, -0.2, 0.8) + gV)), 0.0), 90.0) * 0.25;
-  outgoingLight += vec3(1.0, 0.98, 0.94) * gS * uWet;
+  outgoingLight += vec3(1.0, 0.98, 0.94) * gS * uWet * (uSacS > 16.5 ? 0.12 : 1.0);
+  { float sh = max(dot(gN, gH), 0.0), s2 = max(dot(gN, normalize(vec3(0.6, -0.2, 0.8) + gV)), 0.0);
+    float sS = uSacS > 18.5 ? pow(sh, 130.0) * 3.0 + pow(sh, 30.0) * 0.12 + pow(s2, 70.0) * 1.0 + pow(max(dot(gN, normalize(vec3(0.7, 0.6, 0.5) + gV)), 0.0), 110.0) * 1.5 : uSacS > 16.5 ? pow(sh, 24.0) * 0.4 + pow(s2, 18.0) * 0.22 : uSacS > 15.5 ? (uCore > 0.5 ? pow(sh, 30.0) * 0.15 : pow(sh, 160.0) * 4.0 + pow(sh, 50.0) * 0.5 + pow(s2, 70.0) * 1.2 + pow(max(dot(gN, normalize(vec3(0.7, 0.6, 0.5) + gV)), 0.0), 120.0) * 1.5)
+             : uSacS > 12.5 && uSacS < 13.5 ? pow(sh, 90.0) * 1.4 + pow(s2, 40.0) * 0.4
+             : uSacS > 12.5 ? pow(sh, 18.0) * 0.45 + pow(sh, 80.0) * 1.6 + pow(s2, 30.0) * 0.7 + pow(max(dot(gN, normalize(vec3(0.7, 0.6, 0.5) + gV)), 0.0), 60.0) * 0.8
+             : uSacS > 4.5 ? pow(sh, 220.0) * 5.0 + pow(sh, 60.0) * 0.6 + pow(s2, 90.0) * 2.0 + pow(max(dot(gN, normalize(vec3(0.7, 0.6, 0.5) + gV)), 0.0), 160.0) * 2.5
+             : uSacS > 3.5 ? pow(sh, 120.0) * 3.5 + pow(sh, 30.0) * 0.25 + pow(s2, 50.0) * 1.0 + pow(max(dot(gN, normalize(vec3(0.7, 0.6, 0.5) + gV)), 0.0), 100.0) * 1.5
+             : uSacS > 2.5 ? pow(sh, 90.0) * 2.0 + pow(sh, 10.0) * 0.1 + pow(s2, 40.0) * 0.3
+             : uSacS > 1.5 ? pow(sh, 140.0) * 4.0 + pow(sh, 30.0) * 0.45 + pow(s2, 50.0) * 1.2 + pow(max(dot(gN, normalize(vec3(0.7, 0.6, 0.5) + gV)), 0.0), 120.0) * 2.0
+             : uSacS > 0.5 ? pow(sh, 14.0) * 0.28 + pow(sh, 40.0) * 0.3 + pow(s2, 12.0) * 0.08
+             : pow(sh, 48.0) * 1.5 + pow(sh, 8.0) * 0.12 + pow(s2, 20.0) * 0.18;
+    outgoingLight += vec3(1.0, 0.97, 0.9) * gSac * sS; }   // gummy: a broad wet shine on the sac
   // shimmer: tiny glints that twinkle on and off all over the skin, and a sheen of light sliding across it now and then
   vec3 gc = floor(vOP * 8.0); float gr = fract(sin(dot(gc, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
   float tw = max(0.0, sin(uGT2 * (2.0 + gr * 5.0) + gr * 40.0)); vec3 gfp = fract(vOP * 8.0) - 0.5;
