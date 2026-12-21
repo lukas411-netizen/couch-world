@@ -128,7 +128,9 @@ float gSac = 0.0, gLava = 0.0, gFleck = 0.0, gInner = 0.0;
 if (uSac > 0.0) { vec3 sc = diffuseColor.rgb; float smx = max(sc.r, max(sc.g, sc.b)), sst = (smx - min(sc.r, min(sc.g, sc.b))) / max(smx, 0.001);
   gSac = uSac * (uSacS > 0.5 ? smoothstep(0.5, 0.36, sst) * smoothstep(0.25, 0.4, smx) * smoothstep(0.9, 0.98, sc.r / max(sc.g, 0.001)) * (1.0 - smoothstep(0.3, 0.5, vOP.z) * smoothstep(0.08, 0.03, sst)) * (uSacS > 4.5 ? 1.0 - smoothstep(0.42, 0.56, vOP.z) : 1.0) : smoothstep(0.03, 0.08, sst) * smoothstep(0.42, 0.3, sst) * smoothstep(0.38, 0.55, smx));   // the looks take in all the pale paint (not the eye whites up front)
   vec3 sb = uSacC * (0.62 + 0.38 * smx);
-  if (uSacS > 15.5) {   // 16 TWO LAYERS: uCore 1 = the solid glowing green core (only its sac is drawn); uCore 0 = the clear skin around it
+  if (uSacS > 16.5) {   // 17 THE FIRST PICTURE (Luke 2026-12-21: "we need to capture that first picture"): a pale mint sac that is its own soft light, on a deeper matte green body
+    gInner = smx; sb = vec3(0.13, 0.24, 0.09); diffuseColor.rgb *= mix(vec3(0.6, 0.7, 0.58), vec3(1.0), gSac); }
+  else if (uSacS > 15.5) {   // 16 TWO LAYERS: uCore 1 = the solid glowing green core (only its sac is drawn); uCore 0 = the clear skin around it
     vec3 vn7 = normalize(vNormal); float e7 = 1.0 - abs(vn7.z); gInner = smx;
     if (uCore > 0.5) { if (gSac < 0.45) discard; sb = vec3(0.2, 0.45, 0.07) * (0.7 + 0.4 * smx); }
     else { sb = vec3(0.42, 0.75, 0.3); diffuseColor.a = mix(diffuseColor.a, mix(0.12, 0.75, pow(e7, 1.6)), gSac); } }
@@ -175,12 +177,16 @@ if (uSac > 0.0) { vec3 sc = diffuseColor.rgb; float smx = max(sc.r, max(sc.g, sc
 `;
 export const GOO_EM = `
 { float gF = pow(max(0.0, 1.0 - abs(normalize(normal).z)), 1.8);
-  totalEmissiveRadiance += uGoo * (0.02 + 0.32 * gF * (0.5 + vGoo) + gWet * (0.38 + 0.3 * vGoo)) * uGlow;   // lit from inside: thin edges glow, the goo glows, flaring on the beat
+  totalEmissiveRadiance += uGoo * (0.02 + 0.32 * gF * (0.5 + vGoo) + gWet * (0.38 + 0.3 * vGoo)) * uGlow * (uSacS > 16.5 ? 0.0 : 1.0);   // lit from inside: thin edges glow, the goo glows, flaring on the beat
   totalEmissiveRadiance += (uGoo * 1.25 + vec3(0.12)) * gLine * 0.8 * uGlow;                                  // the shiny surface of the goo inside
   totalEmissiveRadiance += uGoo * 1.8 * gCr * (0.8 + 1.0 * vGoo); diffuseColor.rgb *= 1.0 - gCr * 0.5;
-  float sE = uSacS > 15.5 ? 0.0 : uSacS > 12.5 ? 0.22 + 1.5 * pow(gF, 1.5) : uSacS > 4.5 ? 0.18 + 0.25 * gInner : uSacS > 3.5 ? 0.04 + 0.15 * gLava + 0.8 * gF * gF : uSacS > 2.5 ? 0.3 + 0.8 * gF * gF + 0.9 * gLava : uSacS > 1.5 ? 0.1 + 2.4 * gF * gF : uSacS > 0.5 ? 0.28 + 0.9 * pow(gF, 1.2) : 0.3 + 1.1 * gF * gF;
+  float sE = uSacS > 16.5 ? -0.3 * vGoo : uSacS > 15.5 ? 0.0 : uSacS > 12.5 ? 0.22 + 1.5 * pow(gF, 1.5) : uSacS > 4.5 ? 0.18 + 0.25 * gInner : uSacS > 3.5 ? 0.04 + 0.15 * gLava + 0.8 * gF * gF : uSacS > 2.5 ? 0.3 + 0.8 * gF * gF + 0.9 * gLava : uSacS > 1.5 ? 0.1 + 2.4 * gF * gF : uSacS > 0.5 ? 0.28 + 0.9 * pow(gF, 1.2) : 0.3 + 1.1 * gF * gF;
   totalEmissiveRadiance += mix(uSacC, vec3(1.0, 0.7, 0.12), gLava) * gSac * (sE + 0.3 * vGoo) + (uSacS > 4.5 ? vec3(1.0) * 0.9 : uSacS > 3.5 ? vec3(0.5, 0.12, 0.0) * 0.4 : vec3(1.0, 0.92, 0.75) * 0.8) * gSac * gFleck;
-  if (uSacS > 15.5) {   // two layers: the core glows; the skin only catches the core's light at its thin edges
+  if (uSacS > 16.5) {   // the first picture: pale mint all over, the grooves between its segments a shade darker, the bottom edge brightest, nearly white
+    vec3 n8 = normalize(normal); float cv = (dFdx(n8.x) + dFdy(n8.y)) / max(length(fwidth(vViewPosition)), 0.00001);
+    float gr8 = smoothstep(0.5, -7.0, cv), lo8 = smoothstep(0.6, -0.8, n8.y);
+    totalEmissiveRadiance += gSac * (vec3(0.19, 0.42, 0.15) * (0.66 + 0.4 * lo8) * (1.0 - 0.5 * gr8) * (0.75 + 0.3 * gInner) + vec3(0.5, 0.95, 0.4) * pow(gF, 1.2) * (0.15 + 1.5 * lo8 * lo8)); }
+  else if (uSacS > 15.5) {   // two layers: the core glows; the skin only catches the core's light at its thin edges
     if (uCore > 0.5) totalEmissiveRadiance += gSac * vec3(0.3, 0.95, 0.08) * (0.6 + 0.75 * pow(gF, 1.2)) * (0.6 + 0.5 * gInner);
     else totalEmissiveRadiance += gSac * vec3(0.45, 1.0, 0.3) * pow(gF, 1.6) * 0.45; }
   if (uSacS > 12.5 && uSacS < 13.5) {   // the green gummy (Luke 2026-12-21: "like theres light shining through it a little bit"): light from behind comes through the
@@ -200,9 +206,9 @@ export const GOO_EM = `
 export const GOO_WET = `
 { vec3 gN = normalize(normal); vec3 gV = normalize(vViewPosition); vec3 gH = normalize(normalize(vec3(-0.45, 0.75, 0.55)) + gV);
   float gS = pow(max(dot(gN, gH), 0.0), 64.0) * (0.3 + 0.7 * vGoo) + pow(max(dot(gN, normalize(vec3(0.6, -0.2, 0.8) + gV)), 0.0), 90.0) * 0.25;
-  outgoingLight += vec3(1.0, 0.98, 0.94) * gS * uWet;
+  outgoingLight += vec3(1.0, 0.98, 0.94) * gS * uWet * (uSacS > 16.5 ? 0.12 : 1.0);
   { float sh = max(dot(gN, gH), 0.0), s2 = max(dot(gN, normalize(vec3(0.6, -0.2, 0.8) + gV)), 0.0);
-    float sS = uSacS > 15.5 ? (uCore > 0.5 ? pow(sh, 30.0) * 0.15 : pow(sh, 160.0) * 4.0 + pow(sh, 50.0) * 0.5 + pow(s2, 70.0) * 1.2 + pow(max(dot(gN, normalize(vec3(0.7, 0.6, 0.5) + gV)), 0.0), 120.0) * 1.5)
+    float sS = uSacS > 16.5 ? pow(sh, 24.0) * 0.4 + pow(s2, 18.0) * 0.22 : uSacS > 15.5 ? (uCore > 0.5 ? pow(sh, 30.0) * 0.15 : pow(sh, 160.0) * 4.0 + pow(sh, 50.0) * 0.5 + pow(s2, 70.0) * 1.2 + pow(max(dot(gN, normalize(vec3(0.7, 0.6, 0.5) + gV)), 0.0), 120.0) * 1.5)
              : uSacS > 12.5 && uSacS < 13.5 ? pow(sh, 90.0) * 1.4 + pow(s2, 40.0) * 0.4
              : uSacS > 12.5 ? pow(sh, 18.0) * 0.45 + pow(sh, 80.0) * 1.6 + pow(s2, 30.0) * 0.7 + pow(max(dot(gN, normalize(vec3(0.7, 0.6, 0.5) + gV)), 0.0), 60.0) * 0.8
              : uSacS > 4.5 ? pow(sh, 220.0) * 5.0 + pow(sh, 60.0) * 0.6 + pow(s2, 90.0) * 2.0 + pow(max(dot(gN, normalize(vec3(0.7, 0.6, 0.5) + gV)), 0.0), 160.0) * 2.5
