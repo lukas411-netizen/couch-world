@@ -83,7 +83,7 @@ export function heart(p: number) {
 }
 
 /** goes into the bug skins next to the face code: cysts that swell in turn, the whole body throbbing with each beat */
-export const GOO_UNI = 'uniform vec4 uCy[3]; uniform float uBeat; uniform float uLump; uniform float uGR; uniform float uGT; uniform float uLegT; uniform vec3 uLegY; uniform vec2 uSacZ; uniform float uSlosh; uniform float uCore; uniform vec3 uWing; varying float vGoo; varying vec3 vOP; varying float vWing;\n';
+export const GOO_UNI = 'uniform vec4 uCy[3]; uniform float uBeat; uniform float uLump; uniform float uGR; uniform float uGT; uniform float uLegT; uniform vec3 uLegY; uniform vec2 uSacZ; uniform float uSlosh; uniform float uCore; uniform vec3 uWing; attribute float aSac; varying float vGoo; varying vec3 vOP; varying float vWing; varying float vSacA;\n';
 export const GOO_V = `
 { vec3 gp = transformed / uGR * 3.2;
   float gl = sin(gp.x * 1.7 + uGT * 2.3 + uCy[0].w) * sin(gp.y * 1.9 - uGT * 1.7) * sin(gp.z * 1.5 + uGT * 1.3 + uCy[1].w);
@@ -99,14 +99,14 @@ export const GOO_V = `
 { // wings (Luke 2026-12-18 "legs/arms and wings dont move at all"): behind uWing.x and above uWing.y they lift slowly and now and then buzz, hinged at the root
   float ww = uWing.z * smoothstep(uWing.y, uWing.y + 0.06, position.y) * smoothstep(uWing.x, uWing.x - 0.1, position.z), wd = max(0.0, uWing.x - position.z);
   float wf = 0.05 * sin(uGT * 2.3) + 0.05 * sin(uGT * 34.0) * smoothstep(0.75, 1.0, sin(uGT * 0.6));
-  transformed.y += ww * wd * wf; transformed.x += sign(position.x) * ww * wd * wf * 0.6; vWing = ww; }
+  transformed.y += ww * wd * wf; transformed.x += sign(position.x) * ww * wd * wf * 0.6; vWing = ww; vSacA = aSac; }
 { float sw = 1.0 - smoothstep(uSacZ.x, uSacZ.y, position.z);
   transformed += objectNormal * uGR * sw * (0.008 + 0.01 * sin(uGT * 1.3));
   transformed.x += uSlosh * sw * sw * 0.06 * uGR * (0.6 + position.y);
   transformed.y -= abs(uSlosh) * sw * sw * 0.025 * uGR;
   transformed -= objectNormal * uGR * sw * uCore * 0.075; }   // the glowing core of a two-layer sac sits a little inside the skin
 `;
-export const GOO_FU = 'uniform vec3 uGoo; uniform float uGlow; uniform float uWet; uniform float uGT2; uniform float uSlosh; uniform float uLevel; uniform float uCrack; uniform float uSac; uniform float uSacS; uniform vec3 uSacC; uniform float uCore; varying float vGoo; varying vec3 vOP; varying float vWing;\n' + `
+export const GOO_FU = 'uniform vec3 uGoo; uniform float uGlow; uniform float uWet; uniform float uGT2; uniform float uSlosh; uniform float uLevel; uniform float uCrack; uniform float uSac; uniform float uSacS; uniform vec3 uSacC; uniform float uCore; varying float vGoo; varying vec3 vOP; varying float vWing; varying float vSacA;\n' + `
 vec3 gH3(vec3 p) { p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6))); return fract(sin(p) * 43758.5453); }
 // thin cracks: the edges between cells, broken up so it is a few runs of cracks, not a net
 float gCrackW(vec3 p, float w) {   // the same cracks, drawn w times wider (Gord's belly look)
@@ -133,6 +133,7 @@ float gCr = uCrack > 0.0 ? gCrack(vOP) * uCrack : 0.0;
 float gSac = 0.0, gLava = 0.0, gFleck = 0.0, gInner = 0.0, gFill = 1.0, gMen = 0.0;
 if (uSac > 0.0) { vec3 sc = diffuseColor.rgb; float smx = max(sc.r, max(sc.g, sc.b)), sst = (smx - min(sc.r, min(sc.g, sc.b))) / max(smx, 0.001);
   gSac = uSac * (uSacS > 0.5 ? (uSacS > 18.5 ? smoothstep(0.58, 0.5, sst) * smoothstep(0.46, 0.4, abs(vOP.x)) : smoothstep(0.5, 0.36, sst)) * (uSacS > 16.5 ? smoothstep(0.1, 0.2, smx) : smoothstep(0.25, 0.4, smx)) * (uSacS > 18.5 ? 1.0 : smoothstep(0.9, 0.98, sc.r / max(sc.g, 0.001))) * (uSacS > 18.5 ? 1.0 - smoothstep(0.3, 0.5, vOP.z) * smoothstep(-0.06, 0.02, vOP.y) : (1.0 - smoothstep(0.3, 0.5, vOP.z) * smoothstep(0.08, 0.03, sst)) * (uSacS > 4.5 ? 1.0 - smoothstep(0.42, 0.56, vOP.z) : 1.0)) : smoothstep(0.03, 0.08, sst) * smoothstep(0.42, 0.3, sst) * smoothstep(0.38, 0.55, smx));   // the looks take in all the pale paint (not the eye whites up front)
+  if (uSacS > 16.5) gSac = uSac * smoothstep(0.3, 0.7, vSacA);   // the newer looks: where the sac is was worked out once per corner of the sculpt (road.ts sacAttr). Reading it off the paint here went wrong far away, where the blurred paint turned patches of the sac brown and they rippled as he flew in (Luke 2026-12-21)
   if (uSacS > 19.5) gSac = max(gSac, uSac * smoothstep(-0.03, -0.12, vOP.z) * smoothstep(0.36, 0.3, abs(vOP.x)));   // 20: the whole back end is candy too, not just the cream belly
   vec3 sb = uSacC * (0.62 + 0.38 * smx);
   if (uSacS > 16.5) {   // 17 THE FIRST PICTURE (Luke 2026-12-21: "we need to capture that first picture"): a pale mint sac that is its own soft light, on a deeper matte green body
