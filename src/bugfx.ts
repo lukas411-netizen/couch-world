@@ -91,7 +91,7 @@ export const GOO_V = `
   transformed += objectNormal * uGR * (uBeat * 0.03 + gl * 0.02 * uLump) * (uSacZ.x > -90.0 ? 0.0 : 1.0);   /* the new-rules bugs keep their sculpted shape: the heartbeat swell fattened their thin legs and stalks (Luke 2026-12-21 'too chunky'); only their sac breathes */ vGoo = clamp(uBeat * 0.6, 0.0, 1.3); vOP = transformed / uGR; }
 // legs that move (Luke 2026-12-18: "the legs/arms and wings dont move at all"): the bit of the sculpt below uLegY.x..y (mesh units,
 // down) and within uLegY.z of the middle paddles a little. Off for every bug without a NEWBUG entry (uLegY far away)
-{ float lw = smoothstep(uLegY.x, uLegY.y, -position.y) * smoothstep(uLegY.z, uLegY.z * 0.8, abs(position.x));
+{ float lw = smoothstep(uLegY.x, uLegY.y, -position.y) * smoothstep(uLegY.z, uLegY.z * 0.8, abs(position.x)) * (1.0 - smoothstep(0.2, 0.6, aSac));   /* never the sac: the bottom of the belly hangs as low as the feet and the leg wiggle sent waves across it (Luke 2026-12-21 'tummy still rippling') */
   transformed.x += sin(uLegT * 11.0 + position.x * 13.0 + position.z * 7.0) * 0.035 * lw * uGR;
   transformed.y += max(0.0, cos(uLegT * 11.0 + position.x * 13.0 + position.z * 7.0)) * 0.03 * lw * uGR; }
 // the sac breathes and wobbles like a full water balloon (Luke 2026-12-18 "a bloated, fluid-filled sack"): the back of the sculpt behind
