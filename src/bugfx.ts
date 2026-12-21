@@ -48,6 +48,7 @@ export const ID: Record<string, BugId> = {
   hopper: { beat: 1.5, lump: 1, glow: 1, land: 'boing', idle: 'hiccup', hitT: 0, pitch: 1.3 },
   stalk: { beat: 1.8, lump: 1, glow: 1, land: 'tap', idle: 'buzz', hitT: 0, pitch: 1.5 },
   stalk2: { beat: 1.8, lump: 0, glow: 0.6, land: 'tap', idle: 'buzz', hitT: 0, pitch: 1.5 },   // the new-rules stalk-eye fly (road.ts NEWBUG)
+  cricket2: { beat: 1.6, lump: 0, glow: 0.6, land: 'boing', idle: 'hiccup', hitT: 0, pitch: 1.3 },   // cave cricket B redone (road.ts NEWBUG)
   stalk3: { beat: 1.8, lump: 0, glow: 0.6, land: 'tap', idle: 'buzz', hitT: 0, pitch: 1.5 },   // the new-rules stalk-eye fly (road.ts NEWBUG)
   devil: { beat: 1.1, lump: 1, glow: 1.1, land: 'stab', idle: 'flex', hitT: 0, pitch: 0.9 },
   peanut: { beat: 0.9, lump: 1, glow: 1, land: 'thunk', idle: 'hold', hitT: 0, pitch: 0.8 },
@@ -131,14 +132,16 @@ float gCr = uCrack > 0.0 ? gCrack(vOP) * uCrack : 0.0;
 // glowing deep inside), 2 gummy like Gord (glassy, sharp wet shine, little bubbles in it), 3 lava lamp (warm blobs drifting about inside)
 float gSac = 0.0, gLava = 0.0, gFleck = 0.0, gInner = 0.0, gFill = 1.0, gMen = 0.0;
 if (uSac > 0.0) { vec3 sc = diffuseColor.rgb; float smx = max(sc.r, max(sc.g, sc.b)), sst = (smx - min(sc.r, min(sc.g, sc.b))) / max(smx, 0.001);
-  gSac = uSac * (uSacS > 0.5 ? smoothstep(0.5, 0.36, sst) * (uSacS > 16.5 ? smoothstep(0.1, 0.2, smx) : smoothstep(0.25, 0.4, smx)) * smoothstep(0.9, 0.98, sc.r / max(sc.g, 0.001)) * (1.0 - smoothstep(0.3, 0.5, vOP.z) * smoothstep(0.08, 0.03, sst)) * (uSacS > 4.5 ? 1.0 - smoothstep(0.42, 0.56, vOP.z) : 1.0) : smoothstep(0.03, 0.08, sst) * smoothstep(0.42, 0.3, sst) * smoothstep(0.38, 0.55, smx));   // the looks take in all the pale paint (not the eye whites up front)
+  gSac = uSac * (uSacS > 0.5 ? (uSacS > 18.5 ? smoothstep(0.58, 0.5, sst) * smoothstep(0.46, 0.4, abs(vOP.x)) : smoothstep(0.5, 0.36, sst)) * (uSacS > 16.5 ? smoothstep(0.1, 0.2, smx) : smoothstep(0.25, 0.4, smx)) * (uSacS > 18.5 ? 1.0 : smoothstep(0.9, 0.98, sc.r / max(sc.g, 0.001))) * (uSacS > 18.5 ? 1.0 - smoothstep(0.3, 0.5, vOP.z) * smoothstep(-0.06, 0.02, vOP.y) : (1.0 - smoothstep(0.3, 0.5, vOP.z) * smoothstep(0.08, 0.03, sst)) * (uSacS > 4.5 ? 1.0 - smoothstep(0.42, 0.56, vOP.z) : 1.0)) : smoothstep(0.03, 0.08, sst) * smoothstep(0.42, 0.3, sst) * smoothstep(0.38, 0.55, smx));   // the looks take in all the pale paint (not the eye whites up front)
+  if (uSacS > 19.5) gSac = max(gSac, uSac * smoothstep(-0.03, -0.12, vOP.z) * smoothstep(0.36, 0.3, abs(vOP.x)));   // 20: the whole back end is candy too, not just the cream belly
   vec3 sb = uSacC * (0.62 + 0.38 * smx);
   if (uSacS > 16.5) {   // 17 THE FIRST PICTURE (Luke 2026-12-21: "we need to capture that first picture"): a pale mint sac that is its own soft light, on a deeper matte green body
     gInner = smx; sb = vec3(0.1, 0.26, 0.05);
     { float wv = smoothstep(0.9, 0.98, abs(sin(abs(vOP.x) * 14.0 + vOP.z * 4.0)));   // wings: one even green a shade lighter than the body, fine veins, none of the sculpt's blotches
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.14, 0.27, 0.12) * (1.0 - 0.07 * wv), vWing * (1.0 - gSac)); }
-    diffuseColor.rgb *= mix(vec3(0.6, 0.7, 0.58), vec3(1.0), gSac);
-    if (uSacS > 17.5) {   // 18 (Luke 2026-12-21: "the first pic sac isnt quite full of fluid"): a clear skin, the glowing fluid standing most of the way up it
+    if (uSacS > 18.5) sb = vec3(0.22, 0.0, 0.01);   // 19, 20: cherry candy
+    diffuseColor.rgb *= mix(uSacS > 18.5 ? vec3(0.82, 0.62, 0.45) : vec3(0.6, 0.7, 0.58), vec3(1.0), gSac);
+    if (uSacS > 17.5 && uSacS < 18.5) {   // 18 (Luke 2026-12-21: "the first pic sac isnt quite full of fluid"): a clear skin, the glowing fluid standing most of the way up it
       float fy = vOP.y + 0.09 + 0.012 * sin(vOP.z * 9.0 + vOP.x * 7.0); gFill = smoothstep(0.03, -0.03, fy); gMen = smoothstep(0.035, 0.0, abs(fy));
       diffuseColor.a = mix(diffuseColor.a, mix(0.92, 1.0, gFill), gSac); } }
   else if (uSacS > 15.5) {   // 16 TWO LAYERS: uCore 1 = the solid glowing green core (only its sac is drawn); uCore 0 = the clear skin around it
@@ -196,7 +199,8 @@ export const GOO_EM = `
   if (uSacS > 16.5) {   // the first picture: pale mint all over, the grooves between its segments a shade darker, the bottom edge brightest, nearly white
     vec3 n8 = normalize(normal); float cv = (dFdx(n8.x) + dFdy(n8.y)) / max(length(fwidth(vViewPosition)), 0.00001);
     float gr8 = smoothstep(0.5, -7.0, cv), lo8 = smoothstep(0.6, -0.8, n8.y);
-    totalEmissiveRadiance += gSac * (vec3(0.2, 0.66, 0.09) * (0.8 + 0.4 * lo8) * (1.0 - 0.5 * gr8) * (0.75 + 0.3 * gInner) * mix(0.7, 1.0, gFill) + vec3(0.36, 1.0, 0.16) * pow(gF, 1.2) * (0.25 + 0.7 * lo8 * lo8) * mix(0.35, 1.0, gFill) + vec3(0.4, 0.9, 0.2) * gMen * 0.25); }
+    vec3 cB = uSacS > 18.5 ? vec3(0.4, 0.0, 0.015) : vec3(0.2, 0.66, 0.09), cR = uSacS > 18.5 ? vec3(0.8, 0.06, 0.05) : vec3(0.36, 1.0, 0.16);
+    totalEmissiveRadiance += gSac * (cB * (0.8 + 0.4 * lo8) * (1.0 - 0.5 * gr8) * (0.75 + 0.3 * gInner) * mix(0.7, 1.0, gFill) + cR * pow(gF, 1.2) * (0.25 + 0.7 * lo8 * lo8) * mix(0.35, 1.0, gFill) + vec3(0.4, 0.9, 0.2) * gMen * 0.25); }
   else if (uSacS > 15.5) {   // two layers: the core glows; the skin only catches the core's light at its thin edges
     if (uCore > 0.5) totalEmissiveRadiance += gSac * vec3(0.3, 0.95, 0.08) * (0.6 + 0.75 * pow(gF, 1.2)) * (0.6 + 0.5 * gInner);
     else totalEmissiveRadiance += gSac * vec3(0.45, 1.0, 0.3) * pow(gF, 1.6) * 0.45; }
@@ -219,7 +223,7 @@ export const GOO_WET = `
   float gS = pow(max(dot(gN, gH), 0.0), 64.0) * (0.3 + 0.7 * vGoo) + pow(max(dot(gN, normalize(vec3(0.6, -0.2, 0.8) + gV)), 0.0), 90.0) * 0.25;
   outgoingLight += vec3(1.0, 0.98, 0.94) * gS * uWet * (uSacS > 16.5 ? 0.12 : 1.0);
   { float sh = max(dot(gN, gH), 0.0), s2 = max(dot(gN, normalize(vec3(0.6, -0.2, 0.8) + gV)), 0.0);
-    float sS = uSacS > 16.5 ? pow(sh, 24.0) * 0.4 + pow(s2, 18.0) * 0.22 : uSacS > 15.5 ? (uCore > 0.5 ? pow(sh, 30.0) * 0.15 : pow(sh, 160.0) * 4.0 + pow(sh, 50.0) * 0.5 + pow(s2, 70.0) * 1.2 + pow(max(dot(gN, normalize(vec3(0.7, 0.6, 0.5) + gV)), 0.0), 120.0) * 1.5)
+    float sS = uSacS > 18.5 ? pow(sh, 130.0) * 3.0 + pow(sh, 30.0) * 0.12 + pow(s2, 70.0) * 1.0 + pow(max(dot(gN, normalize(vec3(0.7, 0.6, 0.5) + gV)), 0.0), 110.0) * 1.5 : uSacS > 16.5 ? pow(sh, 24.0) * 0.4 + pow(s2, 18.0) * 0.22 : uSacS > 15.5 ? (uCore > 0.5 ? pow(sh, 30.0) * 0.15 : pow(sh, 160.0) * 4.0 + pow(sh, 50.0) * 0.5 + pow(s2, 70.0) * 1.2 + pow(max(dot(gN, normalize(vec3(0.7, 0.6, 0.5) + gV)), 0.0), 120.0) * 1.5)
              : uSacS > 12.5 && uSacS < 13.5 ? pow(sh, 90.0) * 1.4 + pow(s2, 40.0) * 0.4
              : uSacS > 12.5 ? pow(sh, 18.0) * 0.45 + pow(sh, 80.0) * 1.6 + pow(s2, 30.0) * 0.7 + pow(max(dot(gN, normalize(vec3(0.7, 0.6, 0.5) + gV)), 0.0), 60.0) * 0.8
              : uSacS > 4.5 ? pow(sh, 220.0) * 5.0 + pow(sh, 60.0) * 0.6 + pow(s2, 90.0) * 2.0 + pow(max(dot(gN, normalize(vec3(0.7, 0.6, 0.5) + gV)), 0.0), 160.0) * 2.5
