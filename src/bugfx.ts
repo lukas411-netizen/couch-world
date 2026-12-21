@@ -101,6 +101,11 @@ export const GOO_V = `
 export const GOO_FU = 'uniform vec3 uGoo; uniform float uGlow; uniform float uWet; uniform float uGT2; uniform float uSlosh; uniform float uLevel; uniform float uCrack; uniform float uSac; uniform float uSacS; uniform vec3 uSacC; varying float vGoo; varying vec3 vOP;\n' + `
 vec3 gH3(vec3 p) { p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6))); return fract(sin(p) * 43758.5453); }
 // thin cracks: the edges between cells, broken up so it is a few runs of cracks, not a net
+float gCrackW(vec3 p, float w) {   // the same cracks, drawn w times wider (Gord's belly look)
+  vec3 q = p * 2.3, ip = floor(q), fp = fract(q); float d1 = 8.0, d2 = 8.0;
+  for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec3 o = vec3(float(x), float(y), float(z)); vec3 r = o + gH3(ip + o) - fp; float d = dot(r, r); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
+  return 1.0 - smoothstep(0.008 * w, 0.035 * w, sqrt(d2) - sqrt(d1));
+}
 float gCrack(vec3 p) {
   vec3 q = p * 2.3, ip = floor(q), fp = fract(q); float d1 = 8.0, d2 = 8.0;
   for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec3 o = vec3(float(x), float(y), float(z)); vec3 r = o + gH3(ip + o) - fp; float d = dot(r, r); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
@@ -136,8 +141,10 @@ if (uSac > 0.0) { vec3 sc = diffuseColor.rgb; float smx = max(sc.r, max(sc.g, sc
   else if (uSacS > 3.5) {   // 4 = Gord's old belly (Luke 2026-12-18 11:43 AM PT "can we try and mimic that original"): amber, lit from inside in warm yellow
     // patches, with the glowing crack lines running over it, very wet. No drips
     float mt = sin(vOP.x * 3.3 + 0.7) * sin(vOP.y * 2.9 + 1.9) * sin(vOP.z * 3.1 + 0.3) + 0.35 * sin(vOP.x * 7.0 + vOP.z * 5.0) * sin(vOP.y * 6.0 + 2.0);
-    gLava = smoothstep(-0.1, 0.45, mt); gFleck = gCrack(vOP * 0.9) * smoothstep(0.0, 0.4, sin(vOP.x * 2.1 - 0.6) * sin(vOP.y * 1.8 + 0.9) * 0.5 + 0.5);
-    sb = mix(uSacC * 0.85, vec3(1.0, 0.62, 0.08), gLava * 0.8); sb = mix(sb, vec3(1.0, 0.82, 0.35), gFleck); }
+    gLava = smoothstep(-0.1, 0.45, mt); gFleck = gCrackW(vOP * 0.55, 2.2) * smoothstep(-0.2, 0.3, sin(vOP.x * 2.1 - 0.6) * sin(vOP.y * 1.8 + 0.9) * 0.5 + 0.5);
+    // like the original: pale peach plates, soft yellow patches, deep glowing orange in the crack runs, a little see-through at the rim
+    sb = mix(vec3(0.66, 0.2, 0.03), vec3(0.9, 0.5, 0.05), gLava * 0.7); sb = mix(sb, vec3(0.32, 0.05, 0.0), gFleck * 0.85);
+    { vec3 vn4 = normalize(vNormal); diffuseColor.a = mix(diffuseColor.a, mix(1.0, 0.55, smoothstep(0.35, 0.9, 1.0 - abs(vn4.z))), gSac); } }
   else if (uSacS > 2.5) { float ln = sin(vOP.x * 5.5 + uGT2 * 0.45) * sin(vOP.y * 4.5 - uGT2 * 0.6 + sin(vOP.z * 3.0 + uGT2 * 0.3) * 1.2) * sin(vOP.z * 5.0 + uGT2 * 0.35 + vOP.x * 1.3);
     gLava = smoothstep(0.04, 0.3, ln); sb = mix(uSacC * 0.7, vec3(1.0, 0.74, 0.16), gLava); }
   else if (uSacS > 1.5) { vec3 q = vOP * 9.0, ip = floor(q), rr = gH3(ip); gFleck = step(0.6, rr.x) * smoothstep(0.15, 0.05, length(fract(q) - (0.25 + 0.5 * rr))); sb = uSacC * (0.54 + 0.22 * smx);
@@ -159,8 +166,8 @@ export const GOO_EM = `
   totalEmissiveRadiance += uGoo * (0.02 + 0.32 * gF * (0.5 + vGoo) + gWet * (0.38 + 0.3 * vGoo)) * uGlow;   // lit from inside: thin edges glow, the goo glows, flaring on the beat
   totalEmissiveRadiance += (uGoo * 1.25 + vec3(0.12)) * gLine * 0.8 * uGlow;                                  // the shiny surface of the goo inside
   totalEmissiveRadiance += uGoo * 1.8 * gCr * (0.8 + 1.0 * vGoo); diffuseColor.rgb *= 1.0 - gCr * 0.5;
-  float sE = uSacS > 4.5 ? 0.18 + 0.25 * gInner : uSacS > 3.5 ? 0.12 + 0.3 * gLava + 1.3 * gF * gF : uSacS > 2.5 ? 0.3 + 0.8 * gF * gF + 0.9 * gLava : uSacS > 1.5 ? 0.1 + 2.4 * gF * gF : uSacS > 0.5 ? 0.28 + 0.9 * pow(gF, 1.2) : 0.3 + 1.1 * gF * gF;
-  totalEmissiveRadiance += mix(uSacC, vec3(1.0, 0.7, 0.12), gLava) * gSac * (sE + 0.3 * vGoo) + (uSacS > 4.5 ? vec3(1.0) * 0.9 : uSacS > 3.5 ? vec3(1.0, 0.7, 0.2) * 1.4 : vec3(1.0, 0.92, 0.75) * 0.8) * gSac * gFleck;
+  float sE = uSacS > 4.5 ? 0.18 + 0.25 * gInner : uSacS > 3.5 ? 0.04 + 0.15 * gLava + 0.8 * gF * gF : uSacS > 2.5 ? 0.3 + 0.8 * gF * gF + 0.9 * gLava : uSacS > 1.5 ? 0.1 + 2.4 * gF * gF : uSacS > 0.5 ? 0.28 + 0.9 * pow(gF, 1.2) : 0.3 + 1.1 * gF * gF;
+  totalEmissiveRadiance += mix(uSacC, vec3(1.0, 0.7, 0.12), gLava) * gSac * (sE + 0.3 * vGoo) + (uSacS > 4.5 ? vec3(1.0) * 0.9 : uSacS > 3.5 ? vec3(0.5, 0.12, 0.0) * 0.4 : vec3(1.0, 0.92, 0.75) * 0.8) * gSac * gFleck;
   if (uSacS > 4.5) { totalEmissiveRadiance += gSac * vec3(0.85, 0.92, 1.0) * pow(gF, 2.5) * 0.35; diffuseColor.rgb *= 1.0 - gSac * 0.35; }   // clear sac: a cool glassy rim, less matte surface light
   if (uSacS > 1.5 && uSacS < 2.5) {   // gummy: thick and deep in the middle; thin, pale and lit through at the edges; light coming through
     vec3 nn = normalize(normal);
