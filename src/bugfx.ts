@@ -47,6 +47,7 @@ export const ID: Record<string, BugId> = {
   molecricket: { beat: 0.8, lump: 1, glow: 1.2, land: 'thunk', idle: 'flex', hitT: 0, pitch: 0.7 },
   hopper: { beat: 1.5, lump: 1, glow: 1, land: 'boing', idle: 'hiccup', hitT: 0, pitch: 1.3 },
   stalk: { beat: 1.8, lump: 1, glow: 1, land: 'tap', idle: 'buzz', hitT: 0, pitch: 1.5 },
+  stalk2: { beat: 1.8, lump: 0, glow: 0.6, land: 'tap', idle: 'buzz', hitT: 0, pitch: 1.5 },   // the new-rules stalk-eye fly (road.ts NEWBUG)
   devil: { beat: 1.1, lump: 1, glow: 1.1, land: 'stab', idle: 'flex', hitT: 0, pitch: 0.9 },
   peanut: { beat: 0.9, lump: 1, glow: 1, land: 'thunk', idle: 'hold', hitT: 0, pitch: 0.8 },
   herc: { beat: 0.7, lump: 1, glow: 1, land: 'thunk', idle: 'flex', hitT: 0, pitch: 0.55 },
@@ -124,7 +125,7 @@ float gCr = uCrack > 0.0 ? gCrack(vOP) * uCrack : 0.0;
 // glowing deep inside), 2 gummy like Gord (glassy, sharp wet shine, little bubbles in it), 3 lava lamp (warm blobs drifting about inside)
 float gSac = 0.0, gLava = 0.0, gFleck = 0.0, gInner = 0.0;
 if (uSac > 0.0) { vec3 sc = diffuseColor.rgb; float smx = max(sc.r, max(sc.g, sc.b)), sst = (smx - min(sc.r, min(sc.g, sc.b))) / max(smx, 0.001);
-  gSac = uSac * (uSacS > 0.5 ? smoothstep(0.5, 0.36, sst) * smoothstep(0.25, 0.4, smx) * (1.0 - smoothstep(0.3, 0.5, vOP.z) * smoothstep(0.08, 0.03, sst)) * (uSacS > 4.5 ? 1.0 - smoothstep(0.42, 0.56, vOP.z) : 1.0) : smoothstep(0.03, 0.08, sst) * smoothstep(0.42, 0.3, sst) * smoothstep(0.38, 0.55, smx));   // the looks take in all the pale paint (not the eye whites up front)
+  gSac = uSac * (uSacS > 0.5 ? smoothstep(0.5, 0.36, sst) * smoothstep(0.25, 0.4, smx) * smoothstep(0.9, 0.98, sc.r / max(sc.g, 0.001)) * (1.0 - smoothstep(0.3, 0.5, vOP.z) * smoothstep(0.08, 0.03, sst)) * (uSacS > 4.5 ? 1.0 - smoothstep(0.42, 0.56, vOP.z) : 1.0) : smoothstep(0.03, 0.08, sst) * smoothstep(0.42, 0.3, sst) * smoothstep(0.38, 0.55, smx));   // the looks take in all the pale paint (not the eye whites up front)
   vec3 sb = uSacC * (0.62 + 0.38 * smx);
   if (uSacS > 4.5) {   // 5-9 CLEAR SAC (Luke 2026-12-20 "clear or transparent with a goo inside that looks like a gel with bubbles. No sloshing, it's a full sac"):
     // a clear skin you can see the street through at the thin edges, the gel thick in the middle, bubbles hanging at different depths in it
