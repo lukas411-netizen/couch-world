@@ -20,6 +20,7 @@
     "@fontsource/permanent-marker": "^5.3.0",
     "@fontsource/special-elite": "^5.3.0",
     "@fontsource/titan-one": "^5.3.0",
+    "@mediapipe/tasks-vision": "^0.10.21",
     "three": "0.170.0"
   },
   "devDependencies": {
