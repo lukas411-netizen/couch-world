@@ -1,0 +1,20 @@
+<!doctype html><html><body style="margin:0;background:#89a">
+<canvas id="c" width="2400" height="600"></canvas>
+<script type="module">
+// view.html?m=layers/tmp/x.glb&clip=0&t=0.5 : four turns of a model side by side (0, 90, 180, 270 degrees about Y)
+import * as THREE from 'three'; import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+const Q = new URLSearchParams(location.search), cv = document.getElementById('c');
+const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true }); r.setClearColor(0x8899aa);
+const scene = new THREE.Scene(); scene.add(new THREE.HemisphereLight(0xffffff, 0x554433, 2.2)); const dl = new THREE.DirectionalLight(0xffffff, 1.6); dl.position.set(2, 3, 4); scene.add(dl);
+new GLTFLoader().load('/' + Q.get('m'), (gl) => {
+  const box = new THREE.Box3().setFromObject(gl.scene), sz = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  window.INFO = { size: sz.toArray(), center: c.toArray(), clips: gl.animations.map((a) => a.name + ':' + a.duration.toFixed(2)), bones: [] };
+  gl.scene.traverse((o) => { if (o.isBone) window.INFO.bones.push(o.name); });
+  const mixer = new THREE.AnimationMixer(gl.scene); if (Q.has('clip') && gl.animations.length) { const a = mixer.clipAction(gl.animations[+Q.get('clip')]); a.play(); mixer.setTime(+(Q.get('t') || 0) * gl.animations[+Q.get('clip')].duration); }
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 100); const m = Math.max(sz.x, sz.y, sz.z) * 0.75; cam.left = -m; cam.right = m; cam.top = m; cam.bottom = -m; cam.updateProjectionMatrix();
+  const piv = new THREE.Group(); piv.add(gl.scene); scene.add(piv); r.autoClear = false; r.clear();
+  const N = Q.has('strip') ? 8 : 4; let act = null; if (Q.has('strip')) { act = mixer.clipAction(gl.animations[0]); act.play(); }
+  for (let i = 0; i < N; i++) { if (act) { mixer.setTime(i / N * gl.animations[0].duration); piv.rotation.y = +(Q.get('yaw') || 0); } else piv.rotation.y = i * Math.PI / 2 + (+(Q.get('yaw') || 0)); cam.position.set(c.x, c.y, c.z + 10); cam.lookAt(c.x, c.y, c.z); r.setViewport(i * 300, 0, 300, 600 > 300 ? 300 : 300); r.setScissor(i * 300, 0, 300, 300); r.setScissorTest(true); r.render(scene, cam); }
+  window.DONE = true;
+});
+</script></body></html>
