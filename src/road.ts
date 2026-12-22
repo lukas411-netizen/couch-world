@@ -71,6 +71,14 @@ const WIPE2_ALL = /[?&]wipe2\b/.test(location.search), WIPE2_GAP = 0.4;
 // ?skill=a BULLSEYE (flick strength, hit dead centre), ?skill=b CLIMB THE GLASS (bug to bug, up), ?skill=c WAVES (clear the glass before the wipe).
 // Each one strips the extras (puffers, hotheads, colour blast, fever, coffee, power, curve, red rings, creatures, hail) and gets the big green GO.
 const SKM = ((/[?&]skill=([abc])/.exec(location.search) || [])[1] || '') as '' | 'a' | 'b' | 'c';
+// ?tap (Luke 2026-12-21, after kids AND adults all tapped the bug by instinct): TAP A BUG = Dad flies to it and plunges it, tap bare
+// glass = he hops off (the wiper dodge). The flick still works. The skill moves to the BEAT: after he lands on a bug a ring closes in
+// on the cup and goes green; tap the next bug while it's green and the streak (points, FEVER, star 2) lives. Too soon (tapping while
+// he's still flying, or spamming) or too late and the streak starts over. Bugs also get away sooner, so the order you take them matters.
+const TAP = /[?&]tap\b/.test(location.search) && !SKM;
+const TAP_R = 1.25;               // a tap this close to a bug (on the glass) goes for it
+const BEAT_LO = 0.16, BEAT_HI = 0.62;   // the green part of the ring, in seconds after he lands on a bug
+const TAP_ESC = 0.8;              // bugs get away this much sooner
 const OLDSPLAT = /[?&]oldsplat\b/.test(location.search), SPL_HOLD = 0.2, SPL_SAFE = 1.2, SPL_LIFE = 2;   // splats: full for a blink, then gone in 2 s, slippery for the first 1.2 s (Luke 2026-12-15: 5.5 s still too slow, clean the screen up; ?oldsplat = 14 s like before)
 const SKA = SKM === 'a', SKB = SKM === 'b', SKC = SKM === 'c';
 // ?boom (Luke 2026-12-13): every bug is a time bomb. Leave one too long and it blows, goo over the whole windshield, start the stop again. ?boom=8 sets every fuse to 8 s
@@ -592,7 +600,7 @@ const svg = (k: string) => `<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/20
 
 // plunger.html?new plays as a first-time player on a clean slate of its own (the real save is not touched)
 const FRESH = /[?&]new\b/.test(location.search);
-const SAVE = RATE_ON() ? 'cw.road.rate' : FRESH ? 'cw.road.new' : 'cw.road.v1';   // ?rate keeps its own save, so rating bugs never touches the real game's
+const SAVE = RATE_ON() ? 'cw.road.rate' : /[?&]tap\b/.test(location.search) ? 'cw.road.tap' : FRESH ? 'cw.road.new' : 'cw.road.v1';   // ?rate keeps its own save, so rating bugs never touches the real game's
 function RATE_ON() { return /[?&]rate\b/.test(location.search); }
 if (FRESH) try { localStorage.removeItem(SAVE); } catch { /* blocked */ }
 interface PSave { dd?: string; dn?: number; sg2?: number[]; clean?: number[]; escB?: number[]; best: number; plays: number; bugs: number; spare: number; spSeen?: number; beaten: number[]; tools: string[]; secrets: string[]; stars: number[]; chains: number[]; seen: number[]; chat: number; at: number; taught: Record<string, number>; sg: number[]; belly?: Record<string, number>; bellyNew?: boolean; named?: number[]; named2?: number[]; sq?: Record<number, number>; met?: Record<number, number> }
@@ -1840,6 +1848,7 @@ export class RoadTrip {
   private lessonBug() { return this.things.find((k) => k.kind === 'small' && this.live(k)); }
   private lessonStart() {
     this.lesson = true; this.ui.ready.classList.add('hide'); this.ui.hint.classList.add('hide'); this.goShow(false); this.howto.ask(false);
+    if (TAP) { const l = this.ui.lsn; (l.querySelector('.wd') as HTMLElement).innerHTML = [...'TAP!'].map((c, j) => `<em style="--j:${j}">${c}</em>`).join(''); l.querySelector('.th')?.classList.add('tap'); l.classList.add('tapm'); }
     this.lessonPlace(); this.ui.lsn.classList.add('on');
   }
   private lessonPlace() {
@@ -1852,6 +1861,7 @@ export class RoadTrip {
     set('--sx', `${(c.x + b.x) / 2}px`); set('--sy', `${(c.y + b.y) / 2}px`); set('--bx', `${b.x}px`); set('--by', `${b.y}px`);
     set('--hx', `${hx}px`); set('--hy', `${hy}px`); set('--dx', `${dx * len}px`); set('--dy', `${dy * len}px`); set('--len', `${len}px`);
     set('--fx', dx < -0.2 ? '-1' : '1');   // the thumb flicks toward the bug's side
+    if (TAP) { const tw = Math.min(W * 0.26, 112); set('--hx', `${b.x + tw * 0.32}px`); set('--hy', `${b.y + tw * 1.05}px`); set('--fx', '1'); }   // ?tap: the thumb sits on the bug and taps it
   }
   /** they flicked: off he goes at the bug, and the game starts for real */
   private lessonEnd(flicked: boolean) {
@@ -1891,7 +1901,8 @@ export class RoadTrip {
     if (this.zip && this.phase !== 'over') return;   // the coffee has him: hands off till the run is done
     if (this.phase === 'over') { this.overTap(); return; }
     const v = this.flickVec(d), len = Math.hypot(v.x, v.y);
-    const act = len < TAP_MAX ? { pop: true, x: 0, y: 0 } : { pop: false, ...this.aim(v) };
+    let act = len < TAP_MAX ? { pop: true, x: 0, y: 0 } : { pop: false, ...this.aim(v) };
+    if (TAP && len < TAP_MAX && !this.blind) { const k = this.tapPick(d.x, d.y); if (k) act = { pop: false, x: k.x, y: k.y }; }   // ?tap: a tap on a bug sends him to it
     if (this.phase === 'ready') {
       if (this.lesson) { if (act.pop) { const l = this.ui.lsn; l.classList.remove('nope'); void l.offsetWidth; l.classList.add('nope'); this.snd('hop', () => this.host.audio.popOff(true), { rate: 1.4, vol: 0.5 }); } else this.lessonEnd(true); return; }   // a tap just wiggles the hand: it's a flick we want
       if (this.lessonDue()) { if (act.pop) this.lessonStart(); else { this.lesson = true; this.lessonEnd(true); } return; }   // flicked straight off the card: they've got it
@@ -1902,6 +1913,7 @@ export class RoadTrip {
     if (d.br && this.flickLen(d) < TAP_MAX) return;   // that was a brace through a curve, not a tap: he stays on
     if (this.webStick > 0 && this.phase === 'hang') { this.webTug(); return; }   // Gail's web: nothing gets him off for 2 s
     if (this.stuckT > 0 && this.phase === 'hang') { this.shake = 0.12; this.snd('peel', () => this.host.audio.rubberSqueak(0.3), { rate: 0.8, vol: 1.6 }); this.stuckT -= 0.25; return; }   // caught in the web: every tap pulls him a bit freer
+    if (TAP && !act.pop) this.beatCheck();
     if ((this.phase === 'hang' && this.t > 0.05) || (this.phase === 'fall' && !SKB)) { this.act(act); return; }
     if (this.phase === 'hang' || this.phase === 'jump') this.next = act;   // a flick a moment early still counts
   }
@@ -2182,8 +2194,9 @@ export class RoadTrip {
     }
     this.escStep(dt, playing);
     if (SKM) this.skStep(dt, playing);
+    if (TAP) this.tapRingStep();
     this.quillStep(dt); if (ZAP) this.zapStep(dt, playing); this.stormStep(dt, playing);
-    this.bodyLate(); { const card = this.phase === 'ready' && !this.lesson && !this.onMap && this.active && !this.result; this.howto.ask(card); if (card && !this.save.taught.howto && !this.howto.open && !SKM && (!MAN_LATER || this.save.beaten.length > 0)) this.howto.show(); }   // HOW TO PLAY opens by itself once on the first stop card anyone sees, old saves too (Luke didn't get it on his) if (this.lesson) this.lessonPlace();
+    this.bodyLate(); { const card = this.phase === 'ready' && !this.lesson && !this.onMap && this.active && !this.result; this.howto.ask(card); if (card && !this.save.taught.howto && !this.howto.open && !SKM && !TAP && (!MAN_LATER || this.save.beaten.length > 0)) this.howto.show(); }   // HOW TO PLAY opens by itself once on the first stop card anyone sees, old saves too (Luke didn't get it on his) if (this.lesson) this.lessonPlace();
     this.bossStep(dt, playing); this.tutStep(); this.blastStep(dt); this.colStep(dt); if (playing) this.feverStep(dt); this.powerStep(dt); this.pwShow(playing && !this.result);
     if (this.auto && this.pw >= this.pwNeed() && this.bugs() >= 4) this.power();
     switch (this.phase) {
@@ -5350,13 +5363,48 @@ export class RoadTrip {
     if (bump) { c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
   }
 
+  // ---------------------------------------------------------------- ?tap: tap a bug, keep the beat
+  /** the bug nearest a tap on the screen, if one is close enough */
+  private tapPick(cx: number, cy: number) {
+    const p = this.toGlass(cx, cy); let best: Thing | undefined, bd = Infinity;
+    for (const k of this.things) {
+      if (k.kind === 'wide' || (k.kind === 'tox' && !this.sq()) || !this.live(k)) continue;
+      const r = k.boss !== undefined ? TAP_R * 1.5 : TAP_R, d = Math.hypot(k.x - p.x, k.y - p.y) / r;
+      if (d < 1 && d < bd) { bd = d; best = k; }
+    }
+    return best;
+  }
+  /** he goes for the next bug: on the beat the streak lives, too soon or too late it starts over */
+  private beatCheck() {
+    if (this.chain < 1 || this.result || this.wvRest()) return;
+    const on = this.phase === 'hang' && this.t >= BEAT_LO && this.t <= BEAT_HI;
+    if (on) return;
+    if (this.fev > 0) return;   // FEVER forgives
+    const late = this.phase === 'hang' && this.t > BEAT_HI;
+    if (this.chain >= 2) { this.pop(this.ax, this.ay + 1.2, late ? 'LATE' : 'TOO SOON', ''); this.snd('slip', () => this.host.audio.smoosh(), { vol: 0.35, rate: 1.4 }); }
+    this.chain = 0; this.setChain();
+  }
+  private bRing: THREE.Mesh | null = null;
+  /** the ring that closes in on the cup after he lands on a bug: white, then GREEN (go now), then gone */
+  private tapRingStep() {
+    if (!this.bRing) { this.bRing = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: canvasTex(256, 256, (g) => { g.strokeStyle = 'rgba(16,40,6,.9)'; g.lineWidth = 40; g.beginPath(); g.arc(128, 128, 100, 0, 7); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 26; g.beginPath(); g.arc(128, 128, 100, 0, 7); g.stroke(); }), transparent: true, depthWrite: false, toneMapped: false })); this.bRing.renderOrder = 7; this.layer.add(this.bRing); }
+    const m = this.bRing, mat = m.material as THREE.MeshBasicMaterial;
+    const show = this.active && this.phase === 'hang' && this.chain >= 1 && !this.result && this.t < BEAT_HI && !this.wvRest() && this.bugs() > 0;
+    m.visible = show; if (!show) return;
+    const t = this.t, green = t >= BEAT_LO && t <= BEAT_HI, u = Math.min(1, t / BEAT_LO);
+    m.position.set(this.ax, this.ay, GZ + 0.014);
+    m.scale.setScalar(CUP * (green ? 1.9 + 0.12 * Math.sin((t - BEAT_LO) * 30) : 3.6 - 1.7 * u));   // closes in, then sits round the cup and throbs GREEN while it's time
+    mat.color.setHex(green ? 0x9bff2a : 0xffffff);
+    mat.opacity = green ? 1 : t < BEAT_LO ? 0.6 : Math.max(0, 1 - (t - BEAT_HI) / 0.12);
+  }
+
   // ---------------------------------------------------------------- ONE SKILL tests (?skill=a|b|c)
   private sk = { h: 0, wave: 0, on: false, gap: 0, flicks: 0, miss: 0, perf: 0, best: 0, el: null as HTMLElement | null, tg: new Map<Thing, THREE.Mesh>(), tgT: null as THREE.Texture | null, key: '' };
   // ---------------------------------------------------------------- GET THEM ALL
   /** a bug that can get away: a plain one (not gold, not a creature, not a puffer, Gus or Bert, not a boss) */
   private escOk(k: Thing) { return k.kind === 'small' && !k.gold && k.shiny === undefined && !k.rb && !k.sp && k.boss === undefined && k.swell === undefined && k.qf === undefined && k.gait !== 'jack'; }
   private escStep(dt: number, playing: boolean) {
-    const T = ESC_T[this.lv] ?? 9;
+    const T = (ESC_T[this.lv] ?? 9) * (TAP ? TAP_ESC : 1);
     for (let i = this.things.length - 1; i >= 0; i--) {
       const k = this.things[i];
       if (k.gone !== undefined) {   // off it goes: up, out and away into the sky
@@ -5716,6 +5764,7 @@ export class RoadTrip {
   }
   /** the bottom of the stop card. First time at a stop: what is new here, as pictures. After that: the stars still to get */
   private hintHTML() {
+    if (TAP) return `<div class="nu"><small>TAP TEST</small><div class="boomh">TAP A BUG. DAD GETS IT.<br>TAP THE NEXT ONE IN THE GREEN RING</div></div>`;
     if (this.save.beaten.includes(this.lv)) { const m = this.sgs[this.lv] || 0; return `<div class="goals">${this.starGoals().map(([ic, t], i) => `<div class="${m >> i & 1 ? 'y' : ''}"><em>${m >> i & 1 ? '★' : '☆'}</em>${this.ic(ic)}<span>${t}</span></div>`).join('')}</div>`; }
     if (BOOM) return `<div class="nu"><small>BOOM TEST</small><div class="boomh">EVERY BUG IS A TIME BOMB.<br>THE SHAKY ONES ARE ABOUT TO BLOW</div></div>`;
     return '';   // Luke 2026-12-13: no "new at this stop" tiles, they'll figure out what's new as they play (v.nu still feeds the guide)
