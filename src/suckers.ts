@@ -339,7 +339,9 @@ function drawHero() {
   else if (h.mode === 'hit') { n = 'hit'; H0 = 26; ay = 0.5; }
   else if (h.mode === 'win') { n = 'win'; H0 = 29; ay = 0.5; rot = 0; sy = sx = 1 + Math.sin(now * 8) * 0.04; }
   if (h.z > 0.3) { const p = P(h.x, h.y + 4, h.z); glow(p.x, p.y - 2 * p.s, 13 * p.s + 3, 'rgba(255,255,235,1)', 0.2 + Math.min(0.3, h.z * 0.02)); }
+  if (h.z > 0.3) { g.shadowColor = 'rgba(255,255,225,0.95)'; g.shadowBlur = 1.6 * U; pic(n, h.x, h.y, h.z, H0, ax, ay, rot, false, sx, sy, blink); }   // a bright rim so he reads when he is small and deep
   pic(n, h.x, h.y, h.z, H0, ax, ay, rot, false, sx, sy, blink);
+  g.shadowBlur = 0; g.shadowColor = 'transparent';
   if (h.mode === 'hang' && game.state === 'play') { const p = P(h.x, h.y, h.z), X = W / 2 + (p.x + 9 * p.s) * U, Y = H / 2 + (p.y - 1) * U, R = Math.max(2.2, 4.5 * p.s) * U; g.lineWidth = R * 0.42; g.lineCap = 'round'; g.strokeStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.arc(X, Y, R, 0, 6.283); g.stroke(); g.strokeStyle = h.grip > 0.35 ? '#ffe45c' : '#ff6a4d'; g.beginPath(); g.arc(X, Y, R, -1.571, -1.571 + 6.283 * h.grip); g.stroke(); }
 }
 
