@@ -111,7 +111,7 @@ function reset() {
   Object.assign(hero, { d: 0, x: 60, y: 0, vx: 0, vy: 0, face: 1, ground: true, seg: null, dist: 0, hop: null, hopCool: 0, glass: null, hurt: 0, blink: 0, star: 0, fallen: false, safeX: 60, safeD: 0, lives: 3, landT: 0, idleT: 0 });
   const from = Number(Q.get('from')); if (from) { hero.x = hero.safeX = from; hero.d = hero.safeD = Q.get('d') === '1' ? 1 : 0; }
   if (Q.has('lever')) { LEVER.on = 1; BRIDGE.on = true; BRIDGE.t = 1; }
-  Object.assign(game, { t: 0, cam: hero.x, coins: 0, endT: 0, shake: 0, rockT: 0 }); bits.length = 0; kisses.length = 0;
+  Object.assign(game, { t: 0, cam: hero.x, coins: 0, endT: 0, shake: 0, rockT: 0 }); bits.length = 0; kisses.length = 0; clouds.length = 0; stinks.length = 0; words.length = 0;
 }
 
 // ---------- sound (a tiny synth) ----------
@@ -127,16 +127,32 @@ function noise(d: number, vol: number, f: number, f1 = f, q = 0.8, delay = 0) {
   const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), v = AC.createGain(), t = AC.currentTime + delay; s.buffer = b; fl.type = 'bandpass'; fl.Q.value = q;
   fl.frequency.setValueAtTime(f, t); fl.frequency.exponentialRampToValueAtTime(f1, t + d); v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(0.001, t + d); s.connect(fl).connect(v).connect(AC.destination); s.start(t);
 }
-// the jump: a rude buzz that flutters and tails off, a little different every time
+// the jump: a raspy buzz chopped into flutters that slow down and sag in pitch, a little different every time
 function fart() {
-  if (!AC) return; const t = AC.currentTime, d = 0.2 + Math.random() * 0.16, f = 70 + Math.random() * 50;
-  const o = AC.createOscillator(), lfo = AC.createOscillator(), lg = AC.createGain(), v = AC.createGain(), fl = AC.createBiquadFilter();
-  o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 1.5, t); o.frequency.exponentialRampToValueAtTime(f * (0.6 + Math.random() * 0.5), t + d);
-  lfo.type = 'square'; lfo.frequency.setValueAtTime(26 + Math.random() * 22, t); lfo.frequency.linearRampToValueAtTime(14, t + d); lg.gain.value = 0.11;
-  fl.type = 'lowpass'; fl.frequency.value = 700; fl.Q.value = 3;
-  v.gain.setValueAtTime(0.13, t); v.gain.exponentialRampToValueAtTime(0.001, t + d); lfo.connect(lg).connect(v.gain);
-  o.connect(fl).connect(v).connect(AC.destination); o.start(t); lfo.start(t); o.stop(t + d + 0.03); lfo.stop(t + d + 0.03);
-  noise(d * 0.8, 0.05, 260, 120, 1.5);
+  if (!AC) return; const t = AC.currentTime, big = Math.random() < 0.3, d = (big ? 0.5 : 0.26) + Math.random() * 0.18, f = (big ? 52 : 68) + Math.random() * 40;
+  const out = AC.createGain(), chop = AC.createGain(), lfo = AC.createOscillator(), ld = AC.createGain(), bp = AC.createBiquadFilter(), lp = AC.createBiquadFilter();
+  out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(0.3, t + 0.015); out.gain.setValueAtTime(0.3, t + d * 0.6); out.gain.exponentialRampToValueAtTime(0.001, t + d);
+  chop.gain.value = 0.55; lfo.type = 'square'; lfo.frequency.setValueAtTime(44 + Math.random() * 20, t); lfo.frequency.exponentialRampToValueAtTime(11 + Math.random() * 6, t + d); ld.gain.value = 0.45; lfo.connect(ld).connect(chop.gain);
+  bp.type = 'bandpass'; bp.Q.value = 2.2; bp.frequency.setValueAtTime(420, t); bp.frequency.exponentialRampToValueAtTime(190, t + d); lp.type = 'lowpass'; lp.frequency.value = 1500;
+  for (const [type, mul, vol] of [['sawtooth', 1, 0.8], ['square', 0.5, 0.5], ['sawtooth', 1.51, 0.3]] as [OscillatorType, number, number][]) {
+    const o = AC.createOscillator(), v = AC.createGain(); o.type = type; v.gain.value = vol;
+    o.frequency.setValueAtTime(f * mul * 1.5, t); o.frequency.exponentialRampToValueAtTime(f * mul * (0.62 + Math.random() * 0.2), t + d); o.connect(v).connect(bp); o.start(t); o.stop(t + d + 0.03);
+  }
+  const n = Math.floor(AC.sampleRate * d), b = AC.createBuffer(1, n, AC.sampleRate), a = b.getChannelData(0); for (let k = 0; k < n; k++) a[k] = Math.random() * 2 - 1;
+  const ns = AC.createBufferSource(), nv = AC.createGain(); ns.buffer = b; nv.gain.value = 0.5; ns.connect(nv).connect(bp); ns.start(t);
+  bp.connect(lp).connect(chop).connect(out).connect(AC.destination); lfo.start(t); lfo.stop(t + d + 0.03);
+  if (Math.random() < 0.35) tone(330 + Math.random() * 200, 700 + Math.random() * 300, 0.09, 'sine', 0.07, d - 0.02);   // the little squeak at the end
+}
+// what you see of it: a rolling green cloud, a burst, wavy stink lines and a comic word
+const WORDS = ['PFFT!', 'BRAAP!', 'TOOT!', 'PARP!', 'FRRRT!', 'POOT!'];
+const clouds: { x: number; y: number; vx: number; vy: number; t: number; life: number; r: number; k: number }[] = [];
+const stinks: { x: number; y: number; t: number; k: number }[] = [];
+const words: { x: number; y: number; t: number; w: string; rot: number }[] = [];
+function fartFx(x: number, y: number, s: number, face: number) {
+  for (let i = 0; i < 9; i++) clouds.push({ x: x - face * (6 + Math.random() * 10) * s, y: y + (Math.random() - 0.5) * 10 * s, vx: -face * (20 + Math.random() * 70) * s, vy: (Math.random() - 0.6) * 40 * s, t: -i * 0.015, life: 0.8 + Math.random() * 0.6, r: (7 + Math.random() * 7) * s, k: Math.random() * 9 });
+  for (let i = 0; i < 8; i++) { const a = Math.PI * (face > 0 ? 0.75 + Math.random() * 0.5 : -0.25 + Math.random() * 0.5), v = (120 + Math.random() * 120) * s; bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, t: 0, life: 0.25 + Math.random() * 0.2, r: (1.5 + Math.random() * 2) * s, c: '#e6f08a', grav: 60 }); }
+  for (let i = 0; i < 3; i++) stinks.push({ x: x - face * (10 + i * 9) * s, y: y - 4 * s, t: -0.15 - i * 0.12, k: Math.random() * 9 });
+  words.push({ x: x - face * 26 * s, y: y - 22 * s, t: 0, w: WORDS[Math.floor(Math.random() * WORDS.length)], rot: (Math.random() - 0.5) * 0.5 });
 }
 const sfx = {
   land: () => noise(0.09, 0.12, 300, 120),
@@ -199,6 +215,9 @@ function respawn() { const H = hero; H.d = H.safeD; H.x = H.safeX; H.y = 90; H.v
 function update(dt: number) {
   game.t += dt; game.shake = Math.max(0, game.shake - dt); game.hintT += dt;
   for (let i = bits.length - 1; i >= 0; i--) { const b = bits[i]; b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += b.grav * dt; if (b.t > b.life) bits.splice(i, 1); }
+  for (let i = clouds.length - 1; i >= 0; i--) { const c = clouds[i]; c.t += dt; if (c.t > 0) { c.x += c.vx * dt; c.y += c.vy * dt; c.vx *= 1 - 2.6 * dt; c.vy = c.vy * (1 - 2 * dt) - 14 * dt; } if (c.t > c.life) clouds.splice(i, 1); }
+  for (let i = stinks.length - 1; i >= 0; i--) { stinks[i].t += dt; stinks[i].y -= 26 * dt; if (stinks[i].t > 1.1) stinks.splice(i, 1); }
+  for (let i = words.length - 1; i >= 0; i--) { words[i].t += dt; words[i].y -= 22 * dt; if (words[i].t > 0.8) words.splice(i, 1); }
   for (let i = kisses.length - 1; i >= 0; i--) { kisses[i].t += dt; if (kisses[i].t > 4) kisses.splice(i, 1); }
   for (const f of FOES) { if (f.dead) { f.dead += dt; continue; } f.x += f.v * dt; f.hop += dt; if (f.x > f.b) { f.x = f.b; f.v = -Math.abs(f.v); } if (f.x < f.a) { f.x = f.a; f.v = Math.abs(f.v); } }
   // the sliding piece of path: waits at the front, rides back, waits, rides forward
@@ -249,11 +268,12 @@ function update(dt: number) {
   } else {
     if (H.jbuf > 0 && (H.ground || H.coyote > 0) && H.y >= 0) {
       H.vy = 335; H.ground = false; H.seg = null; H.jbuf = 0; H.coyote = 0; H.squash = -0.6; H.air = 0; fart(); game.did.jump = true; H.idleT = 0;
-      const p = heroScreen(); for (let i = 0; i < 7; i++) bits.push({ x: p.x - H.face * 12 * p.s, y: p.y - 18 * p.s, vx: -H.face * (30 + Math.random() * 50) * p.s, vy: (Math.random() - 0.3) * 30, t: 0, life: 0.5 + Math.random() * 0.4, r: (5 + Math.random() * 5) * p.s, c: 'rgba(168,190,96,', grav: -30 });
+      const p = heroScreen(); fartFx(p.x - H.face * 9 * p.s, p.y - 16 * p.s, p.s, H.face); game.shake = Math.max(game.shake, 0.07);
     }
     const px = H.x, py = H.y; H.x += H.vx * dt;
     if (H.ground) {
       H.dist += Math.abs(H.vx) * dt;
+      if (Math.abs(H.vx) > 90 && game.t % 0.13 < dt) { const p = heroScreen(); bits.push({ x: p.x - H.face * 8 * p.s, y: p.gy + 1, vx: -H.face * (10 + Math.random() * 25), vy: -8 - Math.random() * 14, t: 0, life: 0.4 + Math.random() * 0.25, r: (2.5 + Math.random() * 2.5) * p.s, c: 'rgba(255,232,190,', grav: -8 }); }
       const s = H.seg && H.seg.on && H.x >= H.seg.a && H.x <= H.seg.b ? H.seg : ground(H.x, H.d, 0.2);
       if (!s) { H.ground = false; H.seg = null; H.coyote = 0.09; H.vy = 0; H.air = 0.3; }
       else {
@@ -327,7 +347,7 @@ function heroPose(): Pose {
   if (H.glass) return { a: 'open', ta: OPEN_T, yaw: 0, nod: -0.12 + Math.sin(game.t * 9) * (H.glass.t > 1 ? 0.03 : 0), tilt: Math.sin(game.t * 2.3) * 0.05 + H.vx * 0.002, big: true };
   if (H.fallen) return { a: 'flyup', ta: loop('flyup', game.t * 1.5), ...bob };
   if (H.hurt > 0) return { a: 'hit', ta: clamp((0.5 - H.hurt) * 2, 0, DUR.hit - 0.05), ...bob };
-  if (!H.ground) return { a: 'jump', ta: clamp(2.02 + H.air / 0.74 * 0.84, 2.02, 2.9), ...bob };
+  if (!H.ground) { const k = Number(Q.get('tk') ?? -1); return { a: 'idle', ta: 0.2, ...bob, tuck: k >= 0 ? k : smooth(H.air / 0.12) * (1 - smooth((H.air - 0.52) / 0.2)) }; }
   const sp = Math.abs(H.vx) / 150;
   if (sp > 0.12) return { a: 'idle', ta: loop('idle', game.t), b: 'run', tb: loop('run', H.dist / 62 * DUR.run), mix: clamp(sp * 1.6, 0, 1), ...bob };
   if (H.idleT > 6 && (H.idleT - 6) % 14 < DUR.scratch) return { a: 'scratch', ta: (H.idleT - 6) % 14, ...bob };
@@ -368,6 +388,11 @@ function plank(a: number, da: number, b: number, db: number, o: { front?: boolea
   for (let x = Math.ceil(a / 60) * 60; x < b; x += 60) { const t = (x - a) / (b - a), px = lerp(x0, x1, t), py = lerp(y0, y1, t), s = lerp(s0, s1, t); if (px > Math.min(x0, x1) + 6 && px < Math.max(x0, x1) - 6) { g.moveTo(px + 3 * s, py - 6 * s); g.lineTo(px, py + 10 * s); g.lineTo(px, py + 22 * s); } }
   g.moveTo(x0, y0 + 10 * s0); g.lineTo(x1, y1 + 10 * s1); g.stroke();
   g.strokeStyle = 'rgba(255,240,200,.55)'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(x0 + 5 * s0, y0 - 6 * s0); g.lineTo(x1 - 5 * s1, y1 - 6 * s1); g.stroke();
+  if (!o.legs && !o.thick) for (let x = Math.ceil((a + 12) / 47) * 47; x < b - 12; x += 47) {   // pebbles and dry grass along the top
+    const t = (x - a) / (b - a), px = lerp(x0, x1, t), py = lerp(y0, y1, t), s = lerp(s0, s1, t), h = (x * 7919) % 5; if (px < -10 || px > VW + 10) continue;
+    if (h < 2) { g.fillStyle = 'rgba(120,60,20,.45)'; g.beginPath(); g.ellipse(px, py + 3 * s, 3.2 * s, 1.6 * s, 0, 0, 6.283); g.fill(); g.fillStyle = 'rgba(255,236,190,.5)'; g.beginPath(); g.ellipse(px - 0.6 * s, py + 2.4 * s, 1.6 * s, 0.7 * s, 0, 0, 6.283); g.fill(); }
+    else if (h === 2) { g.strokeStyle = 'rgba(150,120,40,.8)'; g.lineWidth = 1.1 * s; g.beginPath(); for (let k = -2; k <= 2; k++) { g.moveTo(px, py - 5 * s); g.lineTo(px + k * 2.6 * s + Math.sin(game.t * 2 + x) * 0.8, py - (12 - Math.abs(k) * 2) * s); } g.stroke(); }
+  }
 }
 function drawSeg(s: Seg) {
   if (s.kind === 'path') plank(s.a, s.d0, s.b, s.d1, { front: s.d0 === 0 });
@@ -399,7 +424,7 @@ function drawThings(lo: number, hi: number) {   // everything that stands at a d
     g.strokeStyle = '#a8703a'; g.lineWidth = 5; g.beginPath(); g.moveTo(mx - 3, P.gy + 4); g.lineTo(mx - 3, P.gy - 60); g.lineTo(mx + 51, P.gy - 60); g.lineTo(mx + 51, P.gy + 4); g.stroke();
   }
   for (const k of SPIKES) if (inR(k.d)) { const P = DP(k.d); sprite('spikes', sx(k.d, k.x), P.gy + 9 * P.s, 34 * P.s, false, 0, 2 * P.s); }
-  for (const c of COINS) if (inR(c.d) && c.got < 0.3) { const P = DP(c.d), y = P.gy - (c.h + Math.sin(game.t * 3 + c.x) * 2 + c.got * 120) * P.s; g.globalAlpha = 1 - c.got / 0.3; const w = Math.cos(game.t * 3.2 + c.x * 0.05); g.save(); g.translate(sx(c.d, c.x), y); g.scale(0.35 + 0.65 * Math.abs(w), 1); sprite('coin', 0, 0, 21 * P.s, false, 0, 0, 0.5, 0.5); g.restore(); g.globalAlpha = 1; }
+  for (const c of COINS) if (inR(c.d) && c.got < 0.3) { const P = DP(c.d), y = P.gy - (c.h + Math.sin(game.t * 3 + c.x) * 2 + c.got * 120) * P.s; g.globalAlpha = 1 - c.got / 0.3; const w = Math.cos(game.t * 3.2 + c.x * 0.05); g.save(); g.translate(sx(c.d, c.x), y); g.scale(0.35 + 0.65 * Math.abs(w), 1); sprite('coin', 0, 0, 21 * P.s, false, 0, 0, 0.5, 0.5); g.restore(); const gl = (game.t * 0.9 + c.x * 0.013) % 2.2; if (gl < 0.3 && !c.got) { const q = Math.sin(gl / 0.3 * Math.PI) * 6 * P.s, cx = sx(c.d, c.x) + 4 * P.s, cy = y - 5 * P.s; g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(cx - q, cy); g.lineTo(cx + q, cy); g.moveTo(cx, cy - q); g.lineTo(cx, cy + q); g.stroke(); } g.globalAlpha = 1; }
   for (const c of STARS) if (inR(c.d) && c.got < 0.3) { const P = DP(c.d), x = sx(c.d, c.x), y = P.gy - (c.h + Math.sin(game.t * 2.4) * 5) * P.s, r = 30 * P.s * (1 + c.got * 3); g.globalAlpha = 1 - c.got / 0.3; const gl = g.createRadialGradient(x, y, 2, x, y, r * 1.5); gl.addColorStop(0, 'rgba(255,244,170,.75)'); gl.addColorStop(1, 'rgba(255,244,170,0)'); g.fillStyle = gl; g.fillRect(x - r * 1.5, y - r * 1.5, r * 3, r * 3); sprite('star', x, y, r, false, Math.sin(game.t * 2) * 0.15, 0, 0.5, 0.5); g.globalAlpha = 1; }
   for (const f of FOES) if (inR(f.d) && f.dead < 0.5) {
     const P = DP(f.d), near = Math.abs(H.d - f.d) < 0.3 && Math.abs(f.x - H.x) < 110, hop = Math.abs(Math.sin(f.hop * 5)) * 7, x = sx(f.d, f.x), h = 34 * P.s;
@@ -441,6 +466,9 @@ function draw() {
   const H = hero, hs = heroScreen(), hd = hs.d;
   const sky = g.createLinearGradient(0, 0, 0, 210); sky.addColorStop(0, '#3f9aa0'); sky.addColorStop(0.45, '#f0b77a'); sky.addColorStop(1, '#ff8a3c'); g.fillStyle = sky; g.fillRect(-10, -10, VW + 20, 230);
   const sun = g.createRadialGradient(VW * 0.7, 196, 8, VW * 0.7, 196, 130); sun.addColorStop(0, 'rgba(255,246,200,1)'); sun.addColorStop(0.22, 'rgba(255,226,150,.9)'); sun.addColorStop(1, 'rgba(255,200,120,0)'); g.fillStyle = sun; g.fillRect(VW * 0.7 - 140, 50, 280, 160);
+  g.save(); g.translate(VW * 0.7, 196); g.globalCompositeOperation = 'lighter';   // slow fan of light from the low sun
+  for (let i = 0; i < 9; i++) { const a = -Math.PI + (i + 0.5) / 9 * Math.PI + Math.sin(game.t * 0.15 + i) * 0.04, w = 0.05 + (i % 3) * 0.018; g.fillStyle = 'rgba(255,230,160,0.05)'; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a - w) * 520, Math.sin(a - w) * 520); g.lineTo(Math.cos(a + w) * 520, Math.sin(a + w) * 520); g.fill(); }
+  g.restore();
   for (let i = 0; i < 6; i++) {   // clouds hang on strings, like the old ride
     const span = VW + 400, x = ((i * 310 + 90 - game.cam * 0.06 - game.t * 2) % span + span) % span - 200, y = 84 + (i * 37 % 50) + Math.sin(game.t * 0.7 + i) * 2, n = 'cloud' + (i % 3), h = 34 + (i % 3) * 6;
     g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(x, 30); g.lineTo(x, y - h * 0.8); g.stroke(); sprite(n, x, y, h, false, 0, 3, 0.5, 1);
@@ -449,6 +477,7 @@ function draw() {
   const fl = g.createLinearGradient(0, 196, 0, 262); fl.addColorStop(0, '#f1b877'); fl.addColorStop(1, '#d98b4c'); g.fillStyle = fl; g.fillRect(-10, 198, VW + 20, 70);
   for (const p of PROPS) sprite(p.n, AX() + p.x - game.cam * p.p, p.y, p.h, p.flip, Math.sin(game.t * 0.6 + p.k) * 0.01, 3);
   const cn = g.createLinearGradient(0, 258, 0, 400); cn.addColorStop(0, '#a85a30'); cn.addColorStop(0.5, '#7a3a1e'); cn.addColorStop(1, '#4a1e10'); g.fillStyle = cn; g.fillRect(-10, 262, VW + 20, 200);
+  for (let i = 0; i < 5; i++) { const y = 272 + i * 17, off = ((-game.cam * (0.86 + i * 0.03)) % 240 + 240) % 240; g.strokeStyle = i % 2 ? 'rgba(255,190,130,.13)' : 'rgba(40,10,0,.16)'; g.lineWidth = 2 + (i % 3); g.beginPath(); for (let x = -240 + off; x < VW + 20; x += 240) { g.moveTo(x, y); g.bezierCurveTo(x + 60, y - 4, x + 120, y + 5, x + 150 + i * 12, y + 1); } g.stroke(); }
   // back to front. He is drawn in the slot his depth puts him in; down a hole he goes behind that path's planks
   const hole = H.y < -3 && !H.hop && !H.glass;
   const slot = hd < 0 ? 3 : hd > 0.75 ? 0 : hd > 0.2 ? 1 : 2;
@@ -464,6 +493,14 @@ function draw() {
   drawThings(-1, 0.2); if (slot === 2 && !hole) drawHero();
   for (const p of FORE) { g.globalAlpha = 0.92; sprite(p.n, AX() + (p.x - game.cam) * p.p, p.y, p.h, false, 0, 0); g.globalAlpha = 1; }
   for (const b of bits) { const a = 1 - b.t / b.life; if (b.c.endsWith(',')) { g.fillStyle = b.c + (a * 0.7) + ')'; g.beginPath(); g.arc(b.x, b.y, b.r * (1 + b.t * 2), 0, 6.283); g.fill(); } else { g.globalAlpha = a; g.fillStyle = b.c; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 6.283); g.fill(); g.globalAlpha = 1; } }
+  for (const c of clouds) if (c.t > 0) {   // each puff is three soft blobs that swell and thin out
+    const u = c.t / c.life, a = (1 - u) * (1 - u) * 0.85, r = c.r * (1 + u * 2.4);
+    for (let k = 0; k < 3; k++) { const ox = Math.cos(c.k + k * 2.1) * r * 0.45, oy = Math.sin(c.k * 1.7 + k * 2.1) * r * 0.35, gr = g.createRadialGradient(c.x + ox, c.y + oy - r * 0.2, r * 0.1, c.x + ox, c.y + oy, r); gr.addColorStop(0, `rgba(226,240,120,${a})`); gr.addColorStop(0.6, `rgba(150,186,70,${a * 0.8})`); gr.addColorStop(1, 'rgba(110,140,50,0)'); g.fillStyle = gr; g.beginPath(); g.arc(c.x + ox, c.y + oy, r, 0, 6.283); g.fill(); }
+  }
+  g.lineCap = 'round';
+  for (const k of stinks) if (k.t > 0) { g.strokeStyle = `rgba(120,160,50,${Math.sin(Math.PI * Math.min(1, k.t / 1.1)) * 0.8})`; g.lineWidth = 2.2; g.beginPath(); for (let i = 0; i <= 8; i++) { const yy = k.y - i * 3.2, xx = k.x + Math.sin(i * 0.9 + k.k + k.t * 6) * 3.2; if (i) g.lineTo(xx, yy); else g.moveTo(xx, yy); } g.stroke(); }
+  g.lineCap = 'butt';
+  for (const w of words) { const u = w.t / 0.8, sc = u < 0.15 ? 0.4 + u / 0.15 * 0.8 : 1.2 - Math.min(0.2, (u - 0.15) * 1.2); g.save(); g.translate(w.x, w.y); g.rotate(w.rot); g.scale(sc, sc); g.globalAlpha = u > 0.6 ? 1 - (u - 0.6) / 0.4 : 1; g.font = '900 15px system-ui, -apple-system, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = '#2f4a12'; g.strokeText(w.w, 0, 0); g.fillStyle = '#e6f56a'; g.fillText(w.w, 0, 0); g.restore(); }
   // the glass: lip prints he left, the fog of his breath, then him
   for (const k of kisses) {
     const a = clamp(1 - k.t / 4, 0, 1) * 0.5; g.fillStyle = `rgba(255,120,150,${a})`;
@@ -480,7 +517,12 @@ function draw() {
       g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.ellipse(hs.x - 6, my - 6, 4, 1.8, -0.2, 0, 6.283); g.fill();
     }
   }
+  for (let i = 0; i < 16; i++) {   // dust drifting in the low light, close to the glass
+    const span = VW + 60, x = ((i * 97.3 - game.cam * (1.1 + (i % 4) * 0.15) + game.t * (6 + i % 5)) % span + span) % span - 30, y = 120 + (i * 53) % 270 + Math.sin(game.t * 0.6 + i * 1.7) * 8;
+    g.fillStyle = `rgba(255,240,200,${0.16 + 0.12 * Math.sin(game.t * 1.3 + i)})`; g.beginPath(); g.arc(x, y, 1 + (i % 3) * 0.6, 0, 6.283); g.fill();
+  }
   g.setTransform(K, 0, 0, K, 0, 0);
+  { const v = g.createRadialGradient(VW / 2, VH * 0.5, VH * 0.45, VW / 2, VH * 0.5, VW * 0.62); v.addColorStop(0, 'rgba(40,10,0,0)'); v.addColorStop(1, 'rgba(40,10,0,.38)'); g.fillStyle = v; g.fillRect(0, 0, VW, VH); }
   if (game.state !== 'title') {
     for (let i = 0; i < 3; i++) heart(26 + i * 28, 26, 10, i < hero.lives);
     sprite('coin', VW - 62, 26, 22, false, 0, 0, 0.5, 0.5); g.font = '800 20px system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = '#3a1c10'; g.strokeText(String(game.coins), VW - 46, 27); g.fillStyle = '#fff8e2'; g.fillText(String(game.coins), VW - 46, 27);

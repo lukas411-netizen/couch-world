@@ -6,12 +6,14 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 export const MOVES = ['idle', 'run', 'jump', 'backflip', 'hit', 'flyup', 'cheer', 'knock', 'open', 'scratch'];
-export type Pose = { a: string; ta: number; b?: string; tb?: number; mix?: number; yaw: number; nod?: number; tilt?: number; big?: boolean };
+export type Pose = { a: string; ta: number; b?: string; tb?: number; mix?: number; yaw: number; nod?: number; tilt?: number; big?: boolean; tuck?: number; lean?: number };
 
 export const VIEW = 2.6;          // the canvas shows a square this many body-heights wide
 export const FEET = 1.9 / VIEW;   // his feet sit this far down the canvas
 let renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.OrthographicCamera, pivot: THREE.Group, mixer: THREE.AnimationMixer;
 let head: THREE.Object3D | null = null, size = 0;
+const bones: Record<string, THREE.Object3D> = {};
+const T = (window as any).TUCK = { up: -1.9, knee: 2.0, arm: 0.5, ax: 'x' };   // how far the thighs lift and the knees bend in a full tuck
 const acts: Record<string, THREE.AnimationAction> = {};
 export const DUR: Record<string, number> = {};
 const qx = new THREE.Quaternion(), e = new THREE.Euler();
@@ -28,7 +30,7 @@ export async function loadGuy(base = 'layers/guy/') {
   const L = new GLTFLoader(), get = (n: string) => new Promise<any>((ok) => L.load(base + n + '.glb', ok, undefined, () => ok(null)));
   const [body, ...clips] = await Promise.all([get('base'), ...MOVES.map(get)]);
   pivot = new THREE.Group(); pivot.add(body.scene); scene.add(pivot);
-  body.scene.traverse((o: any) => { if (o.isBone && o.name === 'Head') head = o; if (o.isMesh) { o.frustumCulled = false; if (o.material) { o.material.metalness = 0; o.material.roughness = 0.78; } } });
+  body.scene.traverse((o: any) => { if (o.isBone) bones[o.name] = o; if (o.isBone && o.name === 'Head') head = o; if (o.isMesh) { o.frustumCulled = false; if (o.material) { o.material.metalness = 0; o.material.roughness = 0.78; } } });
   mixer = new THREE.AnimationMixer(body.scene);
   clips.forEach((gl, i) => {
     if (!gl || !gl.animations[0]) return; const clip: THREE.AnimationClip = gl.animations[0];
@@ -44,7 +46,12 @@ export function drawGuy(p: Pose): HTMLCanvasElement {
   const A = acts[p.a] || acts.idle; A.setEffectiveWeight(1 - m); A.time = p.ta;
   if (m > 0) { const B = acts[p.b!]; B.setEffectiveWeight(m); B.time = p.tb ?? 0; }
   mixer.update(0);
+  if (p.tuck) {   // knees up to the chest, on top of whatever move is playing
+    const k = p.tuck, rot = (n: string, x: number, z = 0) => { const b = bones[n]; if (b) { e.set(T.ax === 'x' ? x : 0, 0, T.ax === 'z' ? x : z); qx.setFromEuler(e); b.quaternion.multiply(qx); } };
+    rot('LeftUpLeg', T.up * k); rot('RightUpLeg', T.up * k * 0.9); rot('LeftLeg', T.knee * k); rot('RightLeg', T.knee * k * 0.95);
+    rot('LeftArm', 0, -T.arm * k); rot('RightArm', 0, T.arm * k); rot('Spine', 0.25 * k);
+  }
   if (head && (p.nod || p.tilt)) { e.set(p.nod || 0, 0, p.tilt || 0); qx.setFromEuler(e); head.quaternion.multiply(qx); }   // the bobble
-  pivot.rotation.y = p.yaw;
+  pivot.rotation.y = p.yaw; pivot.rotation.x = p.lean || 0;
   renderer.render(scene, cam); return renderer.domElement;
 }
