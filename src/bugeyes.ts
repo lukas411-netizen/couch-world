@@ -7,7 +7,7 @@ const Q = new URLSearchParams(location.search);
 /** which bugs get the new eyes: ?eyes = the four test bugs, ?eyes=all = every bug that has a face */
 export const EYES: Set<string> | 'all' | null = !Q.has('eyes') ? null : Q.get('eyes') === 'all' ? 'all' : new Set((Q.get('eyes') || 'grub,tick,stink,roach').split(','));
 /** ?bob: the bobblehead-finish remakes (clean glazed vinyl body, goo belly kept, big eyes) stand in for these bugs (Luke 2026-12-13) */
-export const BOB = new Set(Q.has('oldbugs') ? [] : (Q.get('bob') || 'grub,moth,fuzz,beetle,puff,spike,bean,tick,skeeter,firefly,stink,dot,fly3,aphid,honey,maggot,june,cricket,roach,batbug,angler,pillbug,molecricket,porc,thorn,jack,zap,storm,bee3,spider3,frog3,hopper,stalk,devil,peanut,herc,rosy,leaf,rainbow,hop,prionus,tenline,mantis,gobeetle,ghchrome,ghemerald,ghcopper,ghlava').split(','));   // the normal look since Luke 2026-12-13 12:31 PM; ?oldbugs = the old sculpts
+export const BOB = new Set(Q.has('oldbugs') ? [] : (Q.get('bob') || 'grub,moth,fuzz,beetle,puff,spike,bean,tick,skeeter,firefly,stink,dot,fly3,aphid,honey,maggot,june,cricket,roach,batbug,angler,pillbug,molecricket,porc,thorn,jack,zap,storm,bee3,spider3,frog3,hopper,stalk,devil,peanut,herc,rosy,leaf,rainbow,hop,prionus,tenline,mantis,gobeetle,ghchrome,ghemerald,ghcopper,ghlava,tick2,stalk2,stalk3,cricket2').split(','));   // the normal look since Luke 2026-12-13 12:31 PM; ?oldbugs = the old sculpts
 export const hasEyes = (key: string) => BOB.has(key) || (!!EYES && (EYES === 'all' || EYES.has(key)));   // the bobblehead bugs always get the big eyes (Luke: "they look so alive")
 
 const scleraM = new THREE.MeshPhysicalMaterial({ color: 0xfffdf4, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05, emissive: 0x2a2822 });
@@ -78,6 +78,7 @@ function skinNear(mesh: THREE.Mesh, at: THREE.Vector3, r: number) {
 interface Kind {
   size: number; mis?: number; iris?: number; irisR?: number; glow?: number; pupil: number; sclera?: number;
   lid0: number; lo0: number; glare0?: number; blink: [number, number]; flutter?: boolean;
+  sculpt?: boolean;   // 2026-12-18 new-rules bugs: the eyeballs are part of the sculpt (Luke: "the eyes in all the B's are great"): no code white, the pupils and lids ride on the sculpted ball (lm r = its real radius)
   carve?: number;   // also drop sculpt bits lying over the top front of the eye out to this many eye radii (Stan's antenna tips)
   jiggle?: number; dart?: number; indep?: boolean; cross?: boolean; lazy?: boolean; doze?: boolean; drift?: boolean; follow: number; roll?: number;
   near: 'wide' | 'glare' | 'smug' | 'nervous' | 'snap';
@@ -89,6 +90,7 @@ const KIND: Record<string, Kind> = {
   fuzz:   { size: 0.92, iris: 0xd8761e, irisR: 0.55, pupil: 0.5, lid0: 0.46, lo0: 0.32, glare0: 0.6, blink: [4, 8], follow: 1, near: 'glare', daze: 'shut' },                // Gary: the grump
   beetle: { size: 1.1, mis: 1.3, carve: 2.4, pupil: 0.95, lid0: 0.08, lo0: 0, blink: [2, 4], jiggle: 0.8, cross: true, follow: 0.8, near: 'wide', daze: 'swirl' },                      // Stan: goofy, one eye bigger, goes cross-eyed
   bean:   { size: 0.95, iris: 0xc08a2a, irisR: 0.55, pupil: 0.6, lid0: 0.62, lo0: 0.25, blink: [5, 9], doze: true, follow: 0.35, near: 'snap', daze: 'droop' },                // Walt: half asleep, nods off
+  tick2:  { sculpt: true, size: 1, iris: 0x2a4c9a, irisR: 0.54, pupil: 0.74, lid0: 0, lo0: 0, blink: [1.2, 3], dart: 2, follow: 0.6, near: 'nervous', daze: 'flutter' },   // the new-rules tick (2026-12-18): Gord's nerves; Luke 8:43 AM PT: smaller dark navy iris, big black pupil, like his B picture
   tick:   { size: 0.9, pupil: 0.38, lid0: 0, lo0: 0, blink: [0.8, 2], dart: 2.4, follow: 0.5, near: 'nervous', daze: 'flutter' },                                              // Gord: nervous wreck, darting
   stink:  { size: 1, iris: 0xa8c020, irisR: 0.6, pupil: 0.65, lid0: 0.4, lo0: 0.36, glare0: 0.55, blink: [3, 6], follow: 1, roll: 7, near: 'glare', daze: 'shut' },       // Earl: the stink-eye
   dot:    { size: 1.05, iris: 0x2f86ff, irisR: 0.74, pupil: 0.6, lid0: 0.04, lo0: 0, blink: [1.5, 3.5], flutter: true, follow: 1, near: 'wide', daze: 'flutter' },              // Dot: sweet, big blue eyes, flutters
@@ -118,6 +120,9 @@ const KIND: Record<string, Kind> = {
   frog3:  { size: 1.05, iris: 0xd8b020, irisR: 0.6, pupil: 0.7, lid0: 0.38, lo0: 0.05, blink: [3, 6], jiggle: 0.3, follow: 0.5, near: 'wide', daze: 'swirl' },          // the frog: heavy-lidded, dopey
   // the weird bugs (Luke 2026-12-13)
   hopper: { size: 1, iris: 0x8a5a2a, irisR: 0.5, pupil: 0.45, lid0: 0.05, lo0: 0.2, blink: [1, 2.5], dart: 1.6, follow: 0.7, near: 'nervous', daze: 'flutter' },      // Norm the treehopper: worried, that thing on his head
+  stalk2: { sculpt: true, size: 1, iris: 0x4a86d0, irisR: 0.5, pupil: 0.7, lid0: 0, lo0: 0, blink: [2, 4], indep: true, follow: 1, near: 'wide', daze: 'wobble' },   // the new-rules stalk-eye fly (2026-12-21), the B picture's blue eyes
+  cricket2: { sculpt: true, size: 1, iris: 0xb06a22, irisR: 0.56, pupil: 0.6, lid0: 0, lo0: 0, blink: [2, 5], follow: 1, near: 'wide', daze: 'wobble' },   // cave cricket B (2026-12-21), amber eyes like his picture
+  stalk3: { sculpt: true, size: 1, iris: 0x4a86d0, irisR: 0.5, pupil: 0.7, lid0: 0, lo0: 0, blink: [2, 4], indep: true, follow: 1, near: 'wide', daze: 'wobble' },   // the new-rules stalk-eye fly (2026-12-21), the B picture's blue eyes
   stalk:  { size: 1.15, pupil: 0.8, lid0: 0.1, lo0: 0, blink: [2, 4], jiggle: 1.2, indep: true, follow: 1, near: 'wide', daze: 'wobble' },                            // Lyle the stalk-eyed fly: eyes on poles, each its own way
   devil:  { size: 0.95, iris: 0xff7a20, irisR: 0.55, pupil: 0.5, lid0: 0.42, lo0: 0.25, glare0: 0.5, blink: [4, 8], follow: 1, roll: 6, near: 'smug', daze: 'cross' },   // Rocco the horned devil: up to something
   peanut: { size: 0.95, iris: 0x7a8a40, irisR: 0.5, pupil: 0.55, lid0: 0.55, lo0: 0.3, blink: [5, 9], doze: true, follow: 0.4, near: 'snap', daze: 'droop' },          // Wade the peanut-head: deadpan
@@ -141,7 +146,7 @@ const kindOf = (key: string) => KIND[key] ?? K0;
 /** one eyeball: white (or tinted), a coloured iris if it has one, a pupil that rolls, two fixed glints, an upper and a lower lid */
 function eye(R: number, skin: THREE.Color, side: number, kd: Kind) {
   const e = new THREE.Group(); e.name = 'eye'; e.userData.side = side; e.userData.R = R;
-  const w = new THREE.Mesh(sphG, kd.sclera ? scleraM.clone() : scleraM); if (kd.sclera) { (w.material as THREE.MeshPhysicalMaterial).color.set(kd.sclera); (w.material as THREE.MeshPhysicalMaterial).emissive.set(kd.sclera).multiplyScalar(0.18); } w.scale.setScalar(R); e.add(w);
+  const w = new THREE.Mesh(sphG, kd.sclera ? scleraM.clone() : scleraM); if (kd.sclera) { (w.material as THREE.MeshPhysicalMaterial).color.set(kd.sclera); (w.material as THREE.MeshPhysicalMaterial).emissive.set(kd.sclera).multiplyScalar(0.18); } w.scale.setScalar(R); w.name = 'white'; w.visible = !kd.sculpt; e.add(w);
   const look = new THREE.Group(); look.name = 'look'; e.add(look);
   if (kd.iris) { const ic = new THREE.Color(kd.iris), ir = new THREE.Mesh(capG(Math.asin(Math.min(0.9, kd.irisR ?? 0.6)), [ic.clone().multiplyScalar(0.45), ic.clone().lerp(new THREE.Color(0xffffff), 0.18)]), new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05, emissive: ic.clone().multiplyScalar(0.25 * (kd.glow ?? 1)) })); ir.name = 'iris'; ir.scale.setScalar(R * 1.004); look.add(ir); }
   const p = new THREE.Mesh(pupilG(0.5), pupilM); p.name = 'pupil'; p.scale.setScalar(R * 1.008); look.add(p);
@@ -168,13 +173,13 @@ export function addEyes(top: THREE.Object3D, lm: { eyes: number[][] }, key = '')
   const holder = new THREE.Group(); holder.name = 'eyes';
   two.forEach((e, i) => {
     const skin = skinNear(mesh!, new THREE.Vector3(e[0], e[1], e[2]), e[3]);
-    const r = R * (kd.mis && i === 1 ? kd.mis : 1) / (kd.mis ? Math.sqrt(kd.mis) : 1);   // Stan: one eye bigger than the other
+    const r = kd.sculpt ? e[3] * k : R * (kd.mis && i === 1 ? kd.mis : 1) / (kd.mis ? Math.sqrt(kd.mis) : 1);   // Stan: one eye bigger than the other
     const g = eye(r, skin, two.length > 1 ? (i ? 1 : -1) : 0, kd); const c = at[i];
-    g.position.set(c.x + (two.length > 1 ? (i ? 1 : -1) * r * 0.1 : 0), c.y + r * 0.2, c.z - r * 0.25);   // sunk into the face so the lids meet the skin
+    if (kd.sculpt) g.position.set(c.x, c.y, c.z - r * 0.8); else g.position.set(c.x + (two.length > 1 ? (i ? 1 : -1) * r * 0.1 : 0), c.y + r * 0.2, c.z - r * 0.25);   // sunk into the face so the lids meet the skin
     holder.add(g);
   });
   holder.traverse((m) => { m.userData.eye = true; }); top.add(holder);
-  carveEyes(mesh, toTop, holder, kd.carve ?? 0);
+  if (!kd.sculpt) carveEyes(mesh, toTop, holder, kd.carve ?? 0);
 }
 
 /** anything of the sculpt that sits inside a big eyeball (Stan's antennae, old painted eye bumps) poked through the white as
