@@ -8,6 +8,7 @@
 import { gltfLoader } from './gltf';
 import { shrinkTextures } from './gltex';
 import { loadStreet, loadNose, Street, TILE, NOSE, glassArt, CRISP, TT } from './roadart';
+const DIOCAM = ((q) => [+(q.get('lift') ?? 9), THREE.MathUtils.degToRad(+(q.get('tilt') ?? 4.5))])(new URLSearchParams(location.search));   // the diorama Driveway's world camera
 const BIRD = ((q) => [+(q.get('lift') ?? 10), THREE.MathUtils.degToRad(+(q.get('tilt') ?? 8))])(new URLSearchParams(location.search));   // toy town's world camera: how much higher, how far it looks down
 import * as THREE from 'three';
 import type { CastHero } from './cast';
@@ -2111,8 +2112,8 @@ export class RoadTrip {
     fit(this.glass, GZ, 1.0);
     // the world's own camera: in toy town (?tt, Luke 2026-12-15 "closer to that birds eye perspective while still being able to drive")
     // it rides higher and looks down on the street; Dad, the bugs, the glass and the hood keep the flat camera
-    this.bgCam.copy(this.cam); const lift = TT && this.wld === 0 ? BIRD[0] : 0;
-    if (lift) { this.bgCam.position.y += lift; this.bgCam.rotateX(-BIRD[1]); this.bgCam.updateMatrixWorld(); }
+    this.bgCam.copy(this.cam); const dioV = !!this.art?.sharp && this.artOn, lift = dioV ? DIOCAM[0] : TT && this.wld === 0 ? BIRD[0] : 0;   // the diorama too: from higher up you see row behind row
+    if (lift) { this.bgCam.position.y += lift; this.bgCam.rotateX(-(dioV ? DIOCAM[1] : BIRD[1])); this.bgCam.updateMatrixWorld(); }
     if (this.art) { const z = -430, hh = (dist - z) * Math.tan(vf / 2), hs = Math.max(hh * 1.16, hh * a * 2.3 / (1376 / 768)); this.art.sky.scale.setScalar(hs); this.art.sky.position.set(Math.sin(this.time * 0.013) * hs * 0.1, lift - hh * (lift ? 0.11 : 0.055) + hs / 2, z); this.art.sky.rotation.z = this.world.rotation.z; }
     // the hood and dashboard along the bottom of the glass, and the wiper's pivot on it
     const dw = this.gw * 2 * 1.04;
@@ -2145,7 +2146,7 @@ export class RoadTrip {
     const r = this.host.renderer, s = this.soft; r.autoClear = true;
     if (RATE && !/[?&]world\b/.test(location.search)) { r.setClearColor(/[?&]dark\b/.test(location.search) ? 0x0b1121 : RATE_BG, 1); r.clear(); }   // bug test view: a plain backdrop so the bugs are easy to see (Luke 2026-12-18); ?world = the street
     else if (s && s.on) {   // the world, small and soft; then the car's hood over it, sharp
-      const b = r.getDrawingBufferSize(V2), dv = CRISP ? 1 : 2, w = Math.max(2, Math.ceil(b.x / dv)), h = Math.max(2, Math.ceil(b.y / dv));
+      const b = r.getDrawingBufferSize(V2), dv = CRISP || this.art?.sharp ? 1 : 2, w = Math.max(2, Math.ceil(b.x / dv)), h = Math.max(2, Math.ceil(b.y / dv));
       if (s.rt.width !== w || s.rt.height !== h) { s.rt.setSize(w, h); ((s.quad.material as THREE.ShaderMaterial).uniforms.px.value as THREE.Vector2).set(1 / w, 1 / h); }
       r.setRenderTarget(s.rt); r.render(this.bg, this.bgCam); r.setRenderTarget(null); r.render(s.scene, s.cam);
       r.autoClear = false; r.clearDepth(); r.render(s.mid, this.cam);
@@ -4281,7 +4282,7 @@ export class RoadTrip {
     { const gm = this.ground.material as THREE.MeshStandardMaterial; gm.map = art ? art.groundT : null; gm.color.set(art ? 0xffffff : W.gnd); gm.needsUpdate = true; } this.roadM.color.set(W.road);
     this.bg.background = art ? (this.skyC ??= new THREE.Color()).set(art.bgc) : this.skies[w] || (this.skies[w] = skyTex(w));
     const f = this.scene.fog as THREE.Fog, fg = art ? art.fog : W.fog; f.color.set(fg[0]); f.near = fg[1]; f.far = fg[2];
-    if (this.soft) { const u = (this.soft.quad.material as THREE.ShaderMaterial).uniforms; this.soft.on = !!art && !/[?&]sharp\b/.test(location.search); if (art) { (u.haze.value as THREE.Color).set(art.veil[0]).convertLinearToSRGB(); u.amt.value = art.veil[1]; u.blur.value = CRISP ? 0 : art.soft?.[0] ?? SOFT[0]; u.sat.value = art.soft?.[1] ?? SOFT[1]; } }
+    if (this.soft) { const u = (this.soft.quad.material as THREE.ShaderMaterial).uniforms; this.soft.on = !!art && !/[?&]sharp\b/.test(location.search); if (art) { (u.haze.value as THREE.Color).set(art.veil[0]).convertLinearToSRGB(); u.amt.value = art.veil[1]; u.blur.value = CRISP || art.sharp ? 0 : art.soft?.[0] ?? SOFT[0]; u.sat.value = art.soft?.[1] ?? SOFT[1]; } }
     this.hemi.color.set(BUG_LIGHT.hemi[0]); this.hemi.groundColor.set(BUG_LIGHT.hemi[1]); this.hemi.intensity = BUG_LIGHT.hemi[2]; this.keyL.color.set(BUG_LIGHT.key[0]); this.keyL.intensity = BUG_LIGHT.key[1];   // the bugs (and Dad) get the same bright white light on every stop so they pop (Luke 2026-12-13); the world behind keeps its own
     this.bgHemi.color.set(W.hemi[0]); this.bgHemi.groundColor.set(W.hemi[1]); this.bgHemi.intensity = W.hemi[2]; this.bgKey.color.set(W.key[0]); this.bgKey.intensity = W.key[1]; this.bgKey.position.set(-4, 8, 10);
     if (art) { this.bgKey.position.set(art.key[2], art.key[3], art.key[4]); this.bgKey.color.set(art.key[0]); this.bgKey.intensity = art.key[1]; this.bgHemi.color.set(art.hemi[0]); this.bgHemi.groundColor.set(art.hemi[1]); this.bgHemi.intensity = art.hemi[2]; }   // morning sun from the left, the way the painted shadows fall
