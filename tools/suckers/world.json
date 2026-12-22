@@ -1,0 +1,10 @@
+{"monkey":{"frames":["monkey","monkey_b","monkey_shock"],"height":560,"anchor":[0.62,0.62]},
+ "monkey2":{"frames":["monkey2","monkey2_idle","monkey2_throw","monkey2_laugh","monkey2_mad"],"height":415,"anchor":[0.5,1]},
+ "gorilla_beat":{"frames":["gorilla_beat","gbeat_b"],"height":800,"anchor":[0.5,1]},
+ "gorilla_run":{"frames":["gorilla_run","grun_b","gsplat"],"height":880,"anchor":[0.5,0.75]},
+ "gorilla_kiss":{"frames":["gorilla_kiss","gkiss_b","gsad"],"height":1000,"anchor":[0.5,1]},
+ "toucan":{"frames":["toucan","toucan_b","toucan_c"],"height":480,"anchor":[0.5,1]},
+ "parrot":{"frames":["parrot","parrot_b"],"height":240,"anchor":[0.5,0.5]},
+ "bananas":{"frames":["bananas"],"height":330},"branch2":{"frames":["branch2"],"height":740},"bush":{"frames":["bush"],"height":400},"jungle":{"frames":["jungle"],"height":700},
+ "canopy":{"frames":["canopy"],"height":480},"coconut":{"frames":["coconut"],"height":300},"fgleaves":{"frames":["fgleaves"],"height":900},"idol":{"frames":["idol"],"height":420},
+ "temple":{"frames":["temple"],"height":675},"trunk":{"frames":["trunk"],"height":1400},"vine":{"frames":["vine"],"height":1300}}

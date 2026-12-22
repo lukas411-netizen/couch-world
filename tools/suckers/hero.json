@@ -1,0 +1,7 @@
+{"stuck":{"frames":["stuck","stuck2","stuck3","blink","strain1","strain2","scared1","scared2","wince","splat","relief","horror"],"height":700,"anchor":[0.5,0.36],"head":true},
+ "hop":{"frames":["hop","hop2","yell"],"height":640,"anchor":[0.5,0.42],"head":true},
+ "leap":{"frames":["leap","leap2","tuck","swan"],"height":560,"anchor":[0.5,0.45],"head":true},
+ "hang":{"frames":["hang","hang2","hang3"],"height":640,"anchor":[0.14,0.03],"head":true},
+ "back":{"frames":["back","back2","tuck2"],"height":640,"anchor":[0.5,0.33],"head":true},
+ "hit":{"frames":["hit","hit2"],"height":640,"anchor":[0.5,0.5],"head":true},
+ "win":{"frames":["win","win2"],"height":640,"anchor":[0.5,0.5],"head":true}}

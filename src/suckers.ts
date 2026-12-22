@@ -7,7 +7,7 @@
 const Q = new URLSearchParams(location.search);
 const cv = document.getElementById('c') as HTMLCanvasElement;
 const g = cv.getContext('2d')!;
-const F = 8;                                   // camera distance: scale at depth z = F / (F + z)
+const F = 11;                                  // camera distance: scale at depth z = F / (F + z)
 const sc = (z: number) => F / (F + z);
 const HW0 = 23;                                // design half-width (a phone); wider screens just see more jungle
 let W = 0, H = 0, U = 1, HW = 28, DPR = 1;     // HW = half the screen width in units
@@ -20,11 +20,24 @@ function fit() {
 fit(); addEventListener('resize', fit);
 
 // ---------- pictures ----------
-const NAMES = ['bg', 'stuck', 'hop', 'leap', 'hang', 'back', 'hit', 'win', 'bananas', 'branch2', 'monkey', 'monkey2', 'bush', 'jungle', 'canopy', 'coconut',
-  'fgleaves', 'gorilla_beat', 'gorilla_kiss', 'gorilla_run', 'idol', 'parrot', 'temple', 'toucan', 'trunk', 'vine'] as const;
-type Name = typeof NAMES[number];
-const IMG = {} as Record<Name, HTMLImageElement>;
-const load = () => Promise.all(NAMES.map((n) => new Promise<void>((ok) => { const i = new Image(); i.onload = () => ok(); i.onerror = () => ok(); i.src = `suckers/${n}.webp`; IMG[n] = i; })));
+// Two looks of the same jungle: b = full vivid 3D, a = pop-up paper diorama (?look=a). The guy is the same in both.
+// Every character is a FAMILY of frames cut on one shared crop (tools/suckers/build_art.py), so frames swap without jumping.
+const LOOK = Q.get('look') === 'a' ? 'a' : 'b';
+interface Fam { w: number; h: number; k: number; ax?: number; ay?: number; frames: Record<string, number | number[]> }
+type Name = string;
+const IMG: Record<string, HTMLImageElement> = {};
+const FAM: Record<string, Fam> = {};           // frame name -> its family (world things)
+const HFAM: Record<string, Fam> = {};          // frame name -> its family (the guy)
+const HPIV: Record<string, number[]> = {};
+const HNAME: Record<string, string> = {};      // the guy: frame -> family name     // the guy: where the head pivots on the neck, per frame
+const one = (key: string, src: string) => new Promise<void>((ok) => { const i = new Image(); i.onload = () => ok(); i.onerror = () => ok(); i.src = src; IMG[key] = i; });
+async function load() {
+  const [wm, hm] = await Promise.all([fetch(`suckers/${LOOK}/manifest.json`).then((r) => r.json()), fetch('suckers/hero/manifest.json').then((r) => r.json())]) as Record<string, Fam>[];
+  const jobs: Promise<void>[] = [one('bg', `suckers/${LOOK}/bg.webp`)];
+  for (const f of Object.values(wm)) for (const n of Object.keys(f.frames)) { FAM[n] = f; jobs.push(one(n, `suckers/${LOOK}/${n}.webp`)); }
+  for (const [fn, f] of Object.entries(hm)) for (const n of Object.keys(f.frames)) { HFAM[n] = f; HNAME[n] = fn; HPIV[n] = f.frames[n] as number[]; jobs.push(one('H:' + n + '_b', `suckers/hero/${n}_b.webp`), one('H:' + n + '_h', `suckers/hero/${n}_h.webp`)); }
+  await Promise.all(jobs);
+}
 // far things get a little green-gold haze baked in once, so depth reads
 const hazed = new Map<string, HTMLCanvasElement>();
 function haze(n: Name, z: number, flip = false): CanvasImageSource {
@@ -33,7 +46,7 @@ function haze(n: Name, z: number, flip = false): CanvasImageSource {
   if (!c) {
     const im = IMG[n]; c = document.createElement('canvas'); c.width = im.naturalWidth || 1; c.height = im.naturalHeight || 1; const x = c.getContext('2d')!;
     if (flip) { x.translate(c.width, 0); x.scale(-1, 1); } x.drawImage(im, 0, 0); x.setTransform(1, 0, 0, 1, 0, 0);
-    x.globalCompositeOperation = 'source-atop'; x.fillStyle = `rgba(196,232,170,${amt})`; x.fillRect(0, 0, c.width, c.height); hazed.set(k, c);
+    x.globalCompositeOperation = 'source-atop'; x.fillStyle = LOOK === 'a' ? `rgba(206,232,214,${amt * 1.15})` : `rgba(196,232,170,${amt})`; x.fillRect(0, 0, c.width, c.height); hazed.set(k, c);
   }
   return c;
 }
@@ -72,6 +85,7 @@ const SFX = {
   roar() { tone(140, 70, 0.9, 0.35, 'sawtooth'); tone(97, 52, 0.9, 0.3, 'square'); noise(0.9, 0.3, 500, 250, 0.7); },
   kiss() { noise(0.5, 0.5, 700, 1800, 4); tone(200, 60, 0.5, 0.5); },
   ouch() { tone(420, 140, 0.4, 0.3, 'sawtooth'); },
+  yell() { const n = [392, 523, 392, 523, 392, 587, 523]; n.forEach((f, i) => { tone(f, f * 1.02, 0.13, 0.13, 'sawtooth', 0.05 + i * 0.1); tone(f * 2, f * 2, 0.13, 0.05, 'triangle', 0.05 + i * 0.1); }); },
   win() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f, 0.28, 0.25, 'triangle', i * 0.11)); },
   open() { tone(70, 110, 1.2, 0.4, 'sawtooth'); noise(1.2, 0.2, 200, 400, 0.6); },
 };
@@ -97,7 +111,7 @@ const unP = (sx: number, sy: number, z: number) => { const s = sc(z); return { x
 
 interface Piece { n: Name; x: number; y: number; z: number; h: number; ax: number; ay: number; flip?: boolean; sway?: number }
 // Set pieces are placed by where they sit ON SCREEN (camera at rest) and how tall they look there; pc() turns that into the world.
-const pc = (n: Name, sx: number, sy: number, z: number, sh: number, ax: number, ay: number, flip = false, sway = 0): Piece => ({ n, x: sx / sc(z), y: sy / sc(z), z, h: sh / sc(z), ax, ay, flip, sway });
+const pc = (n: Name, sx: number, sy: number, z: number, sh: number, ax: number, ay: number, flip = false, sway = LOOK === 'a' ? 0.3 : 0): Piece => ({ n, x: sx / sc(z), y: sy / sc(z), z, h: sh / sc(z), ax, ay, flip, sway });
 const PIECES: Piece[] = [
   pc('temple', 8, 16, 24, 24, 0.5, 1),
   pc('jungle', -25, 22, 20, 46, 0.5, 1),
@@ -106,30 +120,34 @@ const PIECES: Piece[] = [
   pc('trunk', 31, 40, 13, 104, 0.5, 1, true),
   pc('branch2', -HW0 - 2, -25, 6, 21, 0, 0.3),
   pc('bush', -15, 41, 4, 14, 0.5, 1),
-  pc('toucan', 16, 49, 3.2, 15, 0.5, 1, true),
-  pc('canopy', 0, -53, 1.6, 15, 0.5, 0, false, 0.6),
+    pc('canopy', 0, -53, 1.6, 15, 0.5, 0, false, 0.6),
   pc('fgleaves', -18, 58, 1.1, 22, 0.5, 1, false, 0.5),
   pc('fgleaves', 19, 59, 0.9, 20, 0.5, 1, true, 0.5),
 ];
 
 // things he can leap to. A bunch is worth bananas; a vine gives a ride too.
-interface Target { kind: 'bunch' | 'vine' | 'monkey' | 'idol'; x: number; y: number; z: number; r: number; worth: number; on: boolean; back: number; px?: number; py?: number; len?: number; amp?: number; w?: number; ph?: number; ang?: number; kick?: number; hide?: number; hasBunch?: boolean }
+interface Target { kind: 'bunch' | 'vine' | 'monkey' | 'idol' | 'hold'; x: number; y: number; z: number; r: number; worth: number; on: boolean; back: number; px?: number; py?: number; len?: number; amp?: number; w?: number; ph?: number; ang?: number; kick?: number; hide?: number; hasBunch?: boolean; hw?: number }
 const bunch = (sx: number, sy: number, z: number, worth: number): Target => ({ kind: 'bunch', x: sx / sc(z), y: sy / sc(z), z, r: 5.2 / sc(z), worth, on: true, back: 0 });
 const swing = (kind: 'vine' | 'monkey', sx: number, sy: number, slen: number, z: number, amp: number, w: number, ph: number, worth: number): Target => ({ kind, x: 0, y: 0, z, r: (kind === 'monkey' ? 6.5 : 5.2) / sc(z), worth, on: true, back: 0, px: sx / sc(z), py: sy / sc(z), len: slen / sc(z), amp, w, ph, hide: 0, hasBunch: true });
+// a branch he can hang from anywhere along it (screen x0..x1 at rest)
+const hold = (sx0: number, sx1: number, sy: number, z: number): Target => ({ kind: 'hold', x: (sx0 + sx1) / 2 / sc(z), y: sy / sc(z), z, r: 5 / sc(z), worth: 0, on: true, back: 0, hw: (sx1 - sx0) / 2 / sc(z) });
 const IDOL = { sx: 8, sy: 8, z: 24 };
 const TARGETS: Target[] = [
-  bunch(1, -16, 6, 3), bunch(-13, -15, 6, 3), bunch(0, 1, 10, 3), bunch(9, 2, 10, 3), bunch(-15, 28, 4, 2),
+  bunch(1, -15, 6, 3), bunch(-13, -14, 6, 3), bunch(1, 1, 10, 3), bunch(10, 2, 10, 3), bunch(-15, 28, 4, 2), bunch(-9, -3, 15, 3), bunch(3, 15, 18, 3), bunch(15, 22, 7, 2),
+  hold(-22, 5, -22.5, 6), hold(0, 21, -5.5, 10),
   swing('vine', -6, -62, 58, 2.6, 0.3, 1.5, 0, 2),
   swing('vine', 11, -64, 52, 8.5, 0.28, 1.15, 2, 3),
   swing('monkey', -2, -72, 47, 13, 0.34, 0.9, 1, 5),
   { kind: 'idol', x: IDOL.sx / sc(IDOL.z), y: IDOL.sy / sc(IDOL.z), z: IDOL.z, r: 6 / sc(IDOL.z), worth: 0, on: false, back: 0 },
 ];
+const IDOLT = TARGETS[TARGETS.length - 1];
 const NEED = +(Q.get('need') || 20);
 function vineTip(t: Target) { const a = t.ang || 0; return { x: t.px! + Math.sin(a) * t.len!, y: t.py! + Math.cos(a) * t.len! - (t.hide || 0) }; }
 
-type Mode = 'stuck' | 'hop' | 'leap' | 'hang' | 'back' | 'hit' | 'fall' | 'win';
-const hero = { x: 0, y: 12, z: 0, mode: 'stuck' as Mode, t: 0, T: 1, fx: 0, fy: 0, fz: 0, tx: 0, ty: 0, tz: 0, tgt: null as Target | null, grip: 0, squash: 0, stuckT: 0, slide: 0, rot: 0, safe: 0, missed: false };
-const game = { state: 'title' as 'title' | 'play' | 'won' | 'lost', bananas: 0, lives: 3, time: 0, open: false, shake: 0, hint: 0, hops: 0, grabs: 0, cardT: 0, flash: 0 };
+type Mode = 'stuck' | 'air' | 'hang' | 'back' | 'hit' | 'fall' | 'win';
+const G = 80;                                  // 'gravity' pulls him back toward the glass, not down
+const hero = { x: 0, y: 12, z: 0, mode: 'stuck' as Mode, t: 0, T: 1, fx: 0, fy: 0, fz: 0, tx: 0, ty: 0, tz: 0, tgt: null as Target | null, sx: 0, sy: 0, vsx: 0, vsy: 0, vz: 0, apex: 0, air: 0, up: 1, gx: 0, flips: 0, grip: 0, squash: 0, stuckT: 0, slide: 0, rot: 0, safe: 0, missed: false };
+const game = { state: 'title' as 'title' | 'play' | 'won' | 'lost', bananas: 0, lives: 3, time: 0, open: false, shake: 0, hint: 0, hops: 0, grabs: 0, picks: 0, taps: 0, cardT: 0, flash: 0 };
 const prints: { x: number; y: number; t: number; r: number }[] = [];
 const cracks: { x: number; y: number; t: number; life: number; lines: number[][] }[] = [];
 const parts: { x: number; y: number; vx: number; vy: number; t: number; life: number; kind: number; r: number; txt?: string }[] = [];
@@ -139,6 +157,45 @@ const nut = { on: false, t: 0, T: 1.25, fx: 0, fy: 0, tx: 0, ty: 0, wind: 0, nex
 const ape = { mode: 'off' as 'off' | 'beat' | 'run' | 'slam' | 'kiss', t: 0, x: 14, tx: 0, next: 24, n: 0 };
 const bird = { on: false, x: 0, y: 0, d: 1, next: 6 };
 const NUTSPOT = { x: 15 / sc(10), y: -8.5 / sc(10), z: 10 };
+
+// ---------- acting: springs, blinks, glances, reactions ----------
+const act = { blink: 0, blinkIn: 2, glance: 0, glanceIn: 3, glanceF: 'stuck2', splat: 0, relief: 0, horror: 0, got: false,
+  ha: 0, hv: 0, hs: 0, hsv: 0,        // his head: wobble angle and squash, on springs (he is a bobblehead)
+  ba: 0, bv: 0, px: 0, pvx: 0,        // his body and legs swing under the lips like a pendulum
+  m2: 'monkey2_idle', m2t: 0, tou: 'toucan', tout: 0 };
+const coin = () => (Math.random() < 0.5 ? -1 : 1);
+function kick(head: number, body = 0, squash = 0) { act.hv += head * coin(); act.bv += body * coin(); act.hsv -= squash; }
+function toucan(f: string, t: number) { act.tou = f; act.tout = t; }
+function actUpdate(dt: number) {
+  act.hv += (-380 * act.ha - 4.2 * act.hv) * dt; act.ha = clamp(act.ha + act.hv * dt, -0.34, 0.34);
+  act.hsv += (-520 * act.hs - 9 * act.hsv) * dt; act.hs = clamp(act.hs + act.hsv * dt, -0.3, 0.3);
+  act.bv += (-60 * act.ba - 1.9 * act.bv) * dt; act.ba = clamp(act.ba + act.bv * dt, -0.7, 0.7);
+  const p = P(hero.x, hero.y, hero.z), vx = (p.x - act.px) / Math.max(dt, 0.004), dv = clamp(vx - act.pvx, -80, 80); act.pvx = vx; act.px = p.x; act.hv -= dv * 0.03; act.bv -= dv * 0.012;
+  act.blinkIn -= dt; if (act.blinkIn < 0) { act.blink = 0.13; act.blinkIn = rnd(1.4, 4); } act.blink -= dt;
+  act.glanceIn -= dt; if (act.glanceIn < 0) { act.glance = rnd(0.5, 1.1); act.glanceIn = rnd(2.2, 4.6); act.glanceF = act.glanceF === 'stuck2' ? 'stuck3' : 'stuck2'; act.hv += 2.5 * coin(); } act.glance -= dt;
+  act.splat -= dt; act.relief -= dt; if (hero.mode === 'stuck') act.horror -= dt; act.m2t -= dt; act.tout -= dt;
+}
+const alt = (fps: number) => (Math.floor(now * fps) & 1) === 0;
+function heroFrame(): string {
+  const h = hero, k = Math.min(1, h.t / h.T);
+  switch (h.mode) {
+    case 'stuck':
+      if (act.splat > 0) return 'splat';
+      if (ape.mode === 'beat' || ape.mode === 'run') return alt(7) ? 'scared1' : 'scared2';
+      if (act.horror > 0) return 'horror';
+      if (nut.on && nut.t / nut.T > 0.4 && Math.hypot(h.x - nut.tx, h.y - nut.ty) < 16) return 'wince';
+      if (h.slide > 0.12) return alt(5) ? 'strain1' : 'strain2';
+      if (act.relief > 0) return 'relief';
+      if (act.blink > 0) return 'blink';
+      if (act.glance > 0 || nut.wind > 0) return nut.wind > 0 ? 'stuck2' : act.glanceF;
+      return 'stuck';
+    case 'air': { if (h.apex < 4.2) return h.vz > 0 ? 'hop2' : 'hop'; if (h.vz > 0) { const u = h.air / Math.max(0.01, h.up); return u < 0.12 ? 'yell' : u < 0.6 ? 'tuck' : 'swan'; } const d = h.z / Math.max(0.1, h.apex); return d > 0.82 ? 'swan' : d > 0.42 ? 'tuck2' : alt(9) ? 'back' : 'back2'; }
+    case 'hang': { const t = h.tgt; if (t && t.px !== undefined) { const a = t.ang || 0; return a > 0.08 ? 'hang3' : a < -0.08 ? 'hang2' : 'hang'; } return ['hang', 'hang2', 'hang', 'hang3'][Math.floor(now * 3.5) % 4]; }
+    case 'back': return alt(9) ? 'back' : 'back2';
+    case 'win': return alt(2.5) ? 'win' : 'win2';
+    default: return alt(6) ? 'hit' : 'hit2';
+  }
+}
 
 // ---------- words (one at a time, short, deadpan) ----------
 const say = { txt: '', t: 0, cool: 0 };
@@ -167,55 +224,71 @@ const L = {
 // ---------- moves ----------
 function setMode(m: Mode, T = 1) { hero.mode = m; hero.t = 0; hero.T = T; }
 function land(x: number, y: number) {
-  hero.x = clamp(x, -HW + 7, HW - 7); hero.y = clamp(y, -40, 40); hero.z = 0; setMode('stuck'); hero.squash = 1; hero.stuckT = 0; hero.slide = 0; hero.rot = 0; hero.tgt = null;
+  hero.x = clamp(x, -HW + 7, HW - 7); hero.y = clamp(y, -40, 40); hero.z = 0; setMode('stuck'); hero.squash = 1; act.splat = 0.17; kick(8, 4, 6); if (act.got) { act.relief = 1.3; act.got = false; } hero.stuckT = 0; hero.slide = 0; hero.rot = 0; hero.tgt = null;
   prints.push({ x: hero.x, y: hero.y, t: 0, r: rnd(-0.25, 0.25) }); if (prints.length > 14) prints.shift(); SFX.smooch();
   for (let i = 0; i < 7; i++) parts.push({ x: hero.x + rnd(-3, 3), y: hero.y + rnd(-2, 2), vx: rnd(-14, 14), vy: rnd(-16, 4), t: 0, life: 0.5, kind: 2, r: rnd(0.3, 0.7) });
 }
-function hopTo(x: number, y: number) {
-  x = clamp(x, -HW + 7, HW - 7); y = clamp(y, -40, 40); const d = Math.hypot(x - hero.x, y - hero.y); if (d < 2) return;
-  hero.fx = hero.x; hero.fy = hero.y; hero.fz = 0; hero.tx = x; hero.ty = y; hero.tz = 0; setMode('hop', 0.2 + d * 0.0045); SFX.pop(); game.hops++;
+// FLICK: he launches off the glass (or off a branch) the way you swiped. A longer flick goes farther AND deeper.
+function launch(dx: number, dy: number) {
+  const h = hero, len = Math.hypot(dx, dy), pw = clamp((len - 3) / 36, 0, 1), from = h.mode === 'hang' ? h.z : 0, rise = from > 0 ? 1.5 + pw * 17 : 1.4 + pw * 20;
+  const p = P(h.x, h.y, h.z); h.sx = p.x; h.sy = p.y; h.apex = from + rise; h.vz = Math.sqrt(2 * G * rise); h.up = h.vz / G; const T = h.up + Math.sqrt(2 * h.apex / G);
+  h.vsx = dx / T; h.vsy = dy / T; h.air = 0; h.flips = h.apex > 5 ? (Math.abs(dx) > 4 ? Math.sign(dx) : coin()) : 0;
+  if (h.tgt && h.tgt.kind === 'vine') h.tgt.kick = 0; h.tgt = null; setMode('air', T); SFX.pop(); SFX.whoosh(Math.min(0.9, T)); if (h.apex > 9) SFX.yell(); kick(5, 3); act.got = false; game.hops++;
 }
-function leapTo(t: Target, wx: number, wy: number) {
-  hero.fx = hero.x; hero.fy = hero.y; hero.fz = 0; hero.tx = wx; hero.ty = wy; hero.tz = t.z; hero.tgt = t; hero.missed = false;
-  setMode('leap', 0.3 + t.z * 0.034); SFX.pop(); SFX.whoosh(hero.T);
+function drop() { const h = hero, p = P(h.x, h.y, h.z); h.sx = p.x; h.sy = p.y; h.vsx = 0; h.vsy = 0; h.vz = 0; h.apex = h.z; h.up = 0; h.air = 0; h.flips = 0; if (h.tgt && h.tgt.kind === 'vine') h.tgt.kick = 0; h.tgt = null; setMode('air', 1); kick(3, 2); }
+// where on a thing his hand would go, and whether he is close enough right now to grab it
+function grabSpot(t: Target) { if (t.kind !== 'hold') return { x: t.x, y: t.y }; return { x: clamp(hero.x, t.x - t.hw!, t.x + t.hw!), y: t.y }; }
+function canGrab(t: Target) {
+  if (!t.on || t.kind === 'bunch' || t.kind === 'idol' || (t.kind === 'monkey' && (t.hide || 0) > 5)) return 1e9; const sp = grabSpot(t), a = P(sp.x, sp.y, t.z), dz = Math.abs(hero.z - t.z);
+  const d = Math.hypot(a.x - hero.sx, a.y - 3 * a.s - hero.sy); return dz < 4.6 && d < Math.max(6.5, 10 * a.s) ? d + dz : 1e9;
+}
+function grab() {
+  let best: Target | null = null, bd = 1e8; for (const t of TARGETS) { const d = canGrab(t); if (d < bd) { bd = d; best = t; } }
+  if (!best) { SFX.squeak(); kick(4, 3); return; }
+  const h = hero, sp = grabSpot(best); h.tgt = best; h.gx = sp.x; h.x = sp.x; h.y = sp.y; h.z = best.z; setMode('hang', 2.4); h.grip = 1; best.kick = 1; SFX.grab(); kick(8, 6, 4); game.grabs++;
+  if (best.kind === 'monkey' && best.back <= 0) collect(best); else if (game.grabs === 1) line(L.grab, true);
 }
 function springBack() {
   const p = P(hero.x, hero.y, hero.z); hero.fx = hero.x; hero.fy = hero.y; hero.fz = hero.z; hero.tx = clamp(p.x, -HW + 7, HW - 7); hero.ty = clamp(p.y, -40, 40); hero.tz = 0;
   if (hero.tgt && hero.tgt.kind === 'vine') hero.tgt.kick = 0; hero.tgt = null; setMode('back', 0.24 + hero.z * 0.026); SFX.whoosh(hero.T);
 }
 function hurt(why: 'nut' | 'ape' | 'fall') {
-  if (hero.safe > 0 || game.state !== 'play') return; game.lives--; game.shake = 1; game.flash = 1; hero.safe = 2.2; setMode('hit', 1.3); hero.fx = hero.x; hero.fy = hero.y; SFX.ouch();
+  if (hero.safe > 0 || game.state !== 'play') return; game.lives--; game.shake = 1; game.flash = 1; hero.safe = 2.2; setMode('hit', 1.3); hero.fx = hero.x; hero.fy = hero.y; SFX.ouch(); kick(13, 6, 4); toucan('toucan_c', 2); if (why === 'ape') act.horror = 2.6;
   if (why === 'nut') line(L.nutHit, true); else if (why === 'ape') line(L.apeKiss, true);
   if (game.lives <= 0) { game.state = 'lost'; game.cardT = 0; line(L.lose, true); }
 }
 function collect(t: Target) {
-  const p = P(t.x, t.y, t.z); game.grabs++;
+  const p = P(t.x, t.y, t.z); act.got = true;
   if (t.kind === 'idol') { game.state = 'won'; game.cardT = 0; SFX.win(); line(L.win, true); for (let i = 0; i < 40; i++) parts.push({ x: p.x, y: p.y, vx: rnd(-30, 30), vy: rnd(-40, 10), t: 0, life: rnd(0.8, 1.6), kind: 1, r: rnd(0.5, 1.3) }); return; }
-  if (t.kind === 'vine' && !t.hasBunch) { SFX.grab(); return; }
+  if (t.kind === 'vine' && !t.hasBunch) return;
   if (t.kind === 'vine') t.hasBunch = false; else if (t.kind !== 'monkey') t.on = false;
-  t.back = t.kind === 'monkey' ? 16 : rnd(9, 14); game.bananas += t.worth; SFX.ding(Math.min(6, game.grabs % 7));
+  t.back = t.kind === 'monkey' ? 16 : rnd(9, 14); game.bananas += t.worth; game.picks++; SFX.ding(Math.min(6, game.picks % 7));
   for (let i = 0; i < t.worth; i++) fly.push({ x: p.x + rnd(-2, 2), y: p.y + rnd(-2, 2), t: -i * 0.09 });
   for (let i = 0; i < 14; i++) parts.push({ x: p.x, y: p.y, vx: rnd(-22, 22), vy: rnd(-26, 8), t: 0, life: rnd(0.4, 0.9), kind: 1, r: rnd(0.4, 1) });
   parts.push({ x: p.x, y: p.y - 4, vx: 0, vy: -9, t: 0, life: 1, kind: 3, r: 1, txt: '+' + t.worth });
-  if (t.kind === 'monkey') line(L.monkey); else if (game.grabs === 1) line(L.grab, true); else if (Math.random() < 0.25) line(L.grab);
-  if (!game.open && game.bananas >= NEED) { game.open = true; TARGETS[TARGETS.length - 1].on = true; SFX.open(); game.shake = 0.5; line(L.open, true); }
+  if (t.kind === 'monkey') line(L.monkey); else if (Math.random() < 0.2) line(L.grab);
+  if (!game.open && game.bananas >= NEED) { game.open = true; IDOLT.on = true; SFX.open(); game.shake = 0.5; line(L.open, true); }
 }
 
 function tap(sx: number, sy: number) {
   audio();
-  if (game.state === 'title') { game.state = 'play'; game.time = 0; line(L.start, true); return; }
+  if (game.state === 'title') { if (sy < -39) { location.search = LOOK === 'a' ? '' : '?look=a'; return; } game.state = 'play'; game.time = 0; line(L.start, true); return; }
   if (game.state !== 'play') { if (game.cardT > 0.9) reset(); return; }
-  if (hero.mode === 'hang') { springBack(); return; }
-  if (hero.mode !== 'stuck') return;
-  let best: Target | null = null, bd = 1e9;
-  for (const t of TARGETS) { if (!t.on || (t.kind === 'monkey' && (t.hide || 0) > 5)) continue; const p = P(t.x, t.y, t.z), d = Math.hypot(p.x - sx, p.y - sy), r = Math.max(6.5, t.r * p.s * 1.25); if (d < r && d < bd) { bd = d; best = t; } }
-  if (best) { const moving = best.kind === 'vine' || best.kind === 'monkey'; const w = moving ? unP(sx, sy, best.z) : { x: best.x, y: best.y }; leapTo(best, w.x, w.y); }
-  else hopTo(sx, sy);
+  if (hero.mode === 'hang') drop(); else if (hero.mode === 'air') grab(); else if (hero.mode === 'stuck') { game.taps++; kick(3, 1); }
 }
-cv.addEventListener('pointerdown', (e) => { e.preventDefault(); const r = cv.getBoundingClientRect(); tap(((e.clientX - r.left) / r.width - 0.5) * 2 * HW, ((e.clientY - r.top) / r.height - 0.5) * 100); });
+function flick(dx: number, dy: number) {
+  audio(); if (game.state !== 'play') { tap(0, 0); return; }
+  if (hero.mode === 'stuck' || hero.mode === 'hang') launch(dx, dy); else if (hero.mode === 'air') grab();
+}
+const drag = { on: false, x0: 0, y0: 0, x: 0, y: 0 };
+const toU = (e: PointerEvent) => { const r = cv.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width - 0.5) * 2 * HW, y: ((e.clientY - r.top) / r.height - 0.5) * 100 }; };
+cv.addEventListener('pointerdown', (e) => { e.preventDefault(); const p = toU(e); drag.on = true; drag.x0 = drag.x = p.x; drag.y0 = drag.y = p.y; if (game.state === 'play' && hero.mode === 'air') { grab(); drag.on = false; } try { cv.setPointerCapture(e.pointerId); } catch { /* fine */ } });
+cv.addEventListener('pointermove', (e) => { if (!drag.on) return; const p = toU(e); drag.x = p.x; drag.y = p.y; });
+const up = (e: PointerEvent) => { if (!drag.on) return; drag.on = false; const p = toU(e), dx = p.x - drag.x0, dy = p.y - drag.y0; if (Math.hypot(dx, dy) < 3) tap(p.x, p.y); else flick(dx, dy); };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', () => { drag.on = false; });
 
 function reset() {
-  Object.assign(game, { state: 'play', bananas: 0, lives: 3, time: 0, open: false, shake: 0, hops: 0, grabs: 0, cardT: 0 });
+  Object.assign(game, { state: 'play', bananas: 0, lives: 3, time: 0, open: false, shake: 0, hops: 0, grabs: 0, picks: 0, cardT: 0 });
   for (const t of TARGETS) { t.on = t.kind !== 'idol'; t.back = 0; if (t.kind === 'vine') t.hasBunch = true; t.hide = 0; }
   Object.assign(hero, { x: 0, y: 12, z: 0, mode: 'stuck', t: 0, stuckT: 0, slide: 0, safe: 1, tgt: null }); nut.on = false; nut.next = 9; nut.wind = 0; ape.mode = 'off'; ape.next = 24; ape.n = 0; cracks.length = 0; prints.length = 0; used.clear(); say.t = 0; say.cool = 0; line(L.start, true);
 }
@@ -223,7 +296,7 @@ function reset() {
 // ---------- every frame ----------
 let now = 0;
 function update(dt: number) {
-  now += dt; say.t -= dt; say.cool -= dt; game.shake = Math.max(0, game.shake - dt * 2.2); game.flash = Math.max(0, game.flash - dt * 2.5); hero.safe -= dt; hero.squash = Math.max(0, hero.squash - dt * 4.5); game.cardT += dt;
+  now += dt; actUpdate(dt); say.t -= dt; say.cool -= dt; game.shake = Math.max(0, game.shake - dt * 2.2); game.flash = Math.max(0, game.flash - dt * 2.5); hero.safe -= dt; hero.squash = Math.max(0, hero.squash - dt * 4.5); game.cardT += dt;
   // swinging things
   for (const t of TARGETS) {
     if (t.px !== undefined) {
@@ -245,21 +318,21 @@ function update(dt: number) {
   if (h.mode === 'stuck') {
     if (game.state === 'play') {
       h.stuckT += dt; game.time += dt;
-      if (h.stuckT > (game.grabs ? 2.8 : 6)) { h.slide = Math.min(1, h.slide + dt * 0.5); h.y += h.slide * 5.5 * dt; if (Math.random() < dt * 7 * h.slide) SFX.squeak(); if (h.slide > 0.4) line(L.slide); }
+      if (h.stuckT > (game.hops > 2 ? 2.8 : 6)) { h.slide = Math.min(1, h.slide + dt * 0.5); h.y += h.slide * 5.5 * dt; if (Math.random() < dt * 7 * h.slide) SFX.squeak(); if (h.slide > 0.4) line(L.slide); }
       if (h.y > 46) { hurt('fall'); h.fx = h.x; h.fy = h.y; }
       if (h.stuckT > 1.2 && game.time > 14 && say.cool < -9) line(L.idle);
     }
-  } else if (h.mode === 'hop') {
-    const e = ease(k); h.x = h.fx + (h.tx - h.fx) * e; h.y = h.fy + (h.ty - h.fy) * e; h.z = Math.sin(k * Math.PI) * 1.1; if (k >= 1) land(h.tx, h.ty);
-  } else if (h.mode === 'leap') {
-    const e = 1 - (1 - k) * (1 - k); h.x = h.fx + (h.tx - h.fx) * e; h.y = h.fy + (h.ty - h.fy) * e - Math.sin(k * Math.PI) * (4 + h.tz * 0.8); h.z = h.tz * e;
-    if (k >= 1) {
-      const t = h.tgt!; const d = Math.hypot(t.x - h.tx, t.y - h.ty);
-      if (t.on && d < t.r * (t.px !== undefined ? 1.45 : 1.15)) { setMode('hang', 1.25); h.grip = 1; t.kick = 1; SFX.grab(); collect(t); if (game.state === 'won') setMode('win', 99); }
-      else { h.missed = true; h.tgt = null; SFX.miss(); line(L.miss); setMode('hit', 0.55); h.fx = h.x; h.fy = h.y; }
+  } else if (h.mode === 'air') {
+    h.air += dt; h.vz -= G * dt; h.z += h.vz * dt; h.sx += h.vsx * dt; h.sy += h.vsy * dt;
+    if (Math.abs(h.sx) > HW - 5) { h.sx = clamp(h.sx, -HW + 5, HW - 5); h.vsx *= -0.4; } if (Math.abs(h.sy) > 43) { h.sy = clamp(h.sy, -43, 43); h.vsy *= -0.3; }
+    const w = unP(h.sx, h.sy, Math.max(0, h.z)); h.x = w.x; h.y = w.y; h.rot = 0;
+    if (h.z <= 0 && h.vz < 0) land(h.sx, h.sy);
+    else for (const t of TARGETS) {      // bananas (and the idol) are picked up just by touching them
+      if (!t.on || t.kind === 'hold' || t.kind === 'monkey' || (t.kind === 'vine' && !t.hasBunch)) continue; const a = P(t.x, t.y, t.z);
+      if (Math.abs(h.z - t.z) < 3.8 && Math.hypot(a.x - h.sx, a.y - h.sy) < Math.max(5.5, 8.5 * a.s)) { collect(t); if (game.state === 'won') { setMode('win', 99); break; } }
     }
   } else if (h.mode === 'hang') {
-    const t = h.tgt!; h.x = t.x; h.y = t.y; h.rot = (t.ang || 0) * -0.8; h.grip = 1 - k; if (k >= 1) springBack();
+    const t = h.tgt!; if (t.kind === 'hold') { h.x = h.gx; h.y = t.y; } else { h.x = t.x; h.y = t.y; } h.z = t.z; h.rot = (t.ang || 0) * -0.8; h.grip = 1 - k; if (k >= 1) drop();
   } else if (h.mode === 'back') {
     const e = k * k; h.x = h.fx + (h.tx - h.fx) * e; h.y = h.fy + (h.ty - h.fy) * e; h.z = h.fz * (1 - e); h.rot *= 0.9; if (k >= 1) land(h.tx, h.ty);
   } else if (h.mode === 'hit') {
@@ -275,15 +348,15 @@ function update(dt: number) {
   // the monkey with the coconut
   nut.next -= dt; nut.bt += dt;
   if (!nut.on && nut.wind <= 0 && nut.next < 0 && ape.mode === 'off') nut.wind = 0.9;
-  if (nut.wind > 0) { nut.wind -= dt; if (nut.wind <= 0) { nut.on = true; nut.t = 0; nut.fx = NUTSPOT.x - 6; nut.fy = NUTSPOT.y - 12; const hp = P(h.x, h.y, h.z); nut.tx = clamp(hp.x, -HW + 5, HW - 5); nut.ty = clamp(hp.y, -42, 42); SFX.whoosh(nut.T); } }
+  if (nut.wind > 0) { nut.wind -= dt; if (nut.wind <= 0) { nut.on = true; nut.t = 0; nut.fx = NUTSPOT.x - 6; nut.fy = NUTSPOT.y - 12; const hp = P(h.x, h.y, h.z); nut.tx = clamp(hp.x, -HW + 5, HW - 5); nut.ty = clamp(hp.y, -42, 42); SFX.whoosh(nut.T); act.m2 = 'monkey2_throw'; act.m2t = 0.7; } }
   if (nut.on) {
     nut.t += dt; if (nut.t >= nut.T) {
       nut.on = false; nut.next = rnd(4.5, 8) - Math.min(2, game.time * 0.02); nut.bx = nut.tx; nut.by = nut.ty; nut.bt = 0; SFX.thunk(); game.shake = Math.max(game.shake, 0.45); crack(nut.tx, nut.ty, 5, 5, 5);
-      if (h.z < 0.5 && (h.mode === 'stuck') && Math.hypot(h.x - nut.tx, h.y - nut.ty) < 8.5) hurt('nut'); else if (Math.random() < 0.4) line(L.nutMiss);
+      if (h.z < 0.5 && (h.mode === 'stuck') && Math.hypot(h.x - nut.tx, h.y - nut.ty) < 8.5 && hero.safe <= 0) { hurt('nut'); act.m2 = 'monkey2_laugh'; act.m2t = 2; } else { act.m2 = 'monkey2_mad'; act.m2t = 1.5; if (Math.random() < 0.4) line(L.nutMiss); }
     }
   }
   // the gorilla
-  if (ape.mode === 'off') { ape.next -= dt; if (ape.next < 0) { ape.mode = 'beat'; ape.t = 0; ape.x = 8 / sc(22); ape.n++; for (let i = 0; i < 10; i++) SFX.drum(i); line(L.apeWarn, true); } }
+  if (ape.mode === 'off') { ape.next -= dt; if (ape.next < 0) { ape.mode = 'beat'; ape.t = 0; ape.x = 8 / sc(22); ape.n++; for (let i = 0; i < 10; i++) SFX.drum(i); line(L.apeWarn, true); toucan('toucan_b', 3.2); } }
   else {
     ape.t += dt;
     if (ape.mode === 'beat') { if (ape.t > 1.7) { ape.mode = 'run'; ape.t = 0; SFX.roar(); } }
@@ -293,7 +366,7 @@ function update(dt: number) {
         const got = h.z < 0.5 && h.mode === 'stuck' && Math.abs(h.x - ape.tx) < 15 && hero.safe <= 0;
         ape.mode = got ? 'kiss' : 'slam'; ape.t = 0; game.shake = 1; if (got) { SFX.kiss(); hurt('ape'); } else { SFX.crack(); crack(ape.tx, 4, 11, 16, 10); line(L.apeMiss, true); }
       }
-    } else if (ape.t > (ape.mode === 'kiss' ? 1.5 : 1.3)) { ape.mode = 'off'; ape.next = rnd(15, 22); }
+    } else if (ape.t > (ape.mode === 'kiss' ? 1.7 : 2.1)) { ape.mode = 'off'; ape.next = rnd(15, 22); }
   }
 }
 function crack(x: number, y: number, n: number, len: number, life: number) {
@@ -306,7 +379,7 @@ function spr(img: CanvasImageSource, iw: number, ih: number, x: number, y: numbe
   const p = P(x, y, z), hh = h * p.s * U, ww = hh * iw / ih; g.save(); g.translate(W / 2 + p.x * U, H / 2 + p.y * U); if (rot) g.rotate(rot); g.scale(sxk, syk); if (alpha < 1) g.globalAlpha = alpha;
   g.drawImage(img, -ww * ax, -hh * ay, ww, hh); g.restore();
 }
-const pic = (n: Name, x: number, y: number, z: number, h: number, ax: number, ay: number, rot = 0, flip = false, sxk = 1, syk = 1, alpha = 1) => { const im = IMG[n]; if (!im.naturalWidth) return; spr(haze(n, z, flip), im.naturalWidth, im.naturalHeight, x, y, z, h, flip ? 1 - ax : ax, ay, rot, sxk, syk, alpha); };
+const pic = (n: Name, x: number, y: number, z: number, h: number, ax: number, ay: number, rot = 0, flip = false, sxk = 1, syk = 1, alpha = 1) => { const im = IMG[n], f = FAM[n]; if (!im || !im.naturalWidth) return; if (f && f.ax !== undefined) { ax = f.ax; ay = f.ay!; } spr(haze(n, z, flip), im.naturalWidth, im.naturalHeight, x, y, z, h * (f ? f.k : 1), flip ? 1 - ax : ax, ay, rot, sxk, syk, alpha); };
 function lips(x: number, y: number, w: number, rot: number, col: string, a: number) {
   g.save(); g.translate(W / 2 + x * U, H / 2 + y * U); g.rotate(rot); g.scale(w * U, w * U); g.globalAlpha = a; g.fillStyle = col; g.beginPath(); g.moveTo(-1, 0);
   g.bezierCurveTo(-0.6, -0.62, -0.16, -0.56, 0, -0.3); g.bezierCurveTo(0.16, -0.56, 0.6, -0.62, 1, 0); g.bezierCurveTo(0.5, 0.66, -0.5, 0.66, -1, 0); g.fill();
@@ -322,27 +395,40 @@ function drawBunch(t: Target) {
   pic('bananas', t.x, t.y + Math.sin(now * 2 + t.x) * 0.6, t.z, 12, 0.5, 0.35, Math.sin(now * 1.7 + t.y) * 0.12); star(p.x + 3.4 * p.s, p.y - 3.4 * p.s, (1.6 + pulse * 1.2) * Math.max(0.7, p.s), now * 1.5, 0.9);
 }
 function drawVine(t: Target) {
-  const p = P(t.px!, t.py! - (t.hide || 0), t.z), im = IMG.vine, mk = IMG.monkey; g.save(); g.translate(W / 2 + p.x * U, H / 2 + p.y * U); g.rotate(-(t.ang || 0));
-  if (t.kind === 'monkey') { const hh = 46 * p.s * U, ww = hh * mk.naturalWidth / mk.naturalHeight, L2 = t.len! * p.s * U; g.strokeStyle = '#4d8a2c'; g.lineWidth = 1.6 * p.s * U; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, L2 - hh * 0.55); g.stroke(); g.drawImage(haze('monkey', t.z), -ww * 0.62, L2 - hh * 0.62, ww, hh); }
-  else { const hh = (t.len! + 6) * p.s * U, ww = hh * im.naturalWidth / im.naturalHeight; g.drawImage(haze('vine', t.z), -ww * 0.55, 0, ww, hh); }
+  const p = P(t.px!, t.py! - (t.hide || 0), t.z); g.save(); g.translate(W / 2 + p.x * U, H / 2 + p.y * U); g.rotate(-(t.ang || 0));
+  if (t.kind === 'monkey') {
+    const n = t.back > 0 ? 'monkey_shock' : Math.cos(now * t.w! + t.ph!) > 0 ? 'monkey' : 'monkey_b', mk = IMG[n] && IMG[n].naturalWidth ? IMG[n] : IMG.monkey, F = FAM[n] || FAM.monkey;
+    const hh = 46 * F.k * p.s * U, ww = hh * F.w / F.h, L2 = t.len! * p.s * U; g.strokeStyle = LOOK === 'a' ? '#5a9a3a' : '#4d8a2c'; g.lineWidth = 1.6 * p.s * U; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, L2 - hh * 0.5); g.stroke();
+    g.translate(0, L2); g.rotate((t.ang || 0) * 0.5 + Math.sin(now * 5) * 0.04); g.drawImage(haze(mk === IMG[n] ? n : 'monkey', t.z), -ww * (F.ax ?? 0.62), -hh * (F.ay ?? 0.62), ww, hh);
+  } else { const im = IMG.vine, hh = (t.len! + 6) * p.s * U, ww = hh * im.naturalWidth / Math.max(1, im.naturalHeight); g.drawImage(haze('vine', t.z), -ww * 0.55, 0, ww, hh); }
   g.restore(); if (t.kind === 'vine' && t.hasBunch) drawBunch(t);
   if (t.kind === 'monkey' && t.back <= 0) { const q = P(t.x, t.y, t.z), pulse = 0.5 + 0.5 * Math.sin(now * 4); glow(q.x, q.y, 9, 'rgba(255,236,120,0.9)', 0.3 + pulse * 0.2); star(q.x + 2, q.y - 2, 1.6 + pulse, now * 1.5, 0.9); }
 }
+const HSIZE: Record<string, number> = { stuck: 27, hop: 26, leap: 25, hang: 29, back: 27, hit: 26, win: 29 };
+function aimDots() {      // while you drag: where the flick would take him, dots shrink with depth
+  if (!drag.on || game.state !== 'play' || (hero.mode !== 'stuck' && hero.mode !== 'hang')) return; const dx = drag.x - drag.x0, dy = drag.y - drag.y0, len = Math.hypot(dx, dy); if (len < 3) return;
+  const pw = clamp((len - 3) / 36, 0, 1), from = hero.mode === 'hang' ? hero.z : 0, rise = from > 0 ? 1.5 + pw * 17 : 1.4 + pw * 20, vz = Math.sqrt(2 * G * rise), T = vz / G + Math.sqrt(2 * (from + rise) / G), p = P(hero.x, hero.y, hero.z);
+  for (let i = 1; i <= 12; i++) { const t = T * i / 12, z = Math.max(0, from + vz * t - G * t * t / 2), x = clamp(p.x + dx * t / T, -HW + 5, HW - 5), y = clamp(p.y + dy * t / T, -43, 43), r = (0.5 + 1.1 * sc(z)) * U; g.globalAlpha = 0.85; g.fillStyle = i === 12 ? '#ff5d8f' : '#fff'; g.beginPath(); g.arc(W / 2 + x * U, H / 2 + y * U, i === 12 ? 2 * U : r, 0, 6.283); g.fill(); g.strokeStyle = 'rgba(10,40,25,0.6)'; g.lineWidth = 0.25 * U; g.stroke(); } g.globalAlpha = 1;
+}
 function drawHero() {
   const h = hero; if (game.state === 'lost' && h.mode === 'hit' && h.t > h.T) return;
-  const blink = h.safe > 0 && h.mode !== 'hit' && Math.sin(now * 30) > 0.2 ? 0.45 : 1; let n: Name = 'stuck', H0 = 27, ax = 0.5, ay = 0.36, rot = h.rot, sx = 1, sy = 1;
-  if (h.mode === 'stuck') { const q = h.squash; sx = 1 + q * 0.2; sy = 1 - q * 0.16 + h.slide * 0.07; rot = Math.sin(now * 1.6) * 0.03 + h.slide * Math.sin(now * 23) * 0.012; }
-  else if (h.mode === 'hop') { n = 'hop'; H0 = 26; ay = 0.42; rot = (h.tx - h.fx) * 0.012 * Math.sin(Math.min(1, h.t / h.T) * Math.PI); }
-  else if (h.mode === 'leap') { n = 'leap'; H0 = 25; ay = 0.45; rot = clamp((h.tx - h.fx) * 0.006, -0.5, 0.5); }
-  else if (h.mode === 'hang') { n = 'hang'; H0 = 29; ax = 0.14; ay = 0.03; }
-  else if (h.mode === 'back') { n = 'back'; H0 = 27; ay = 0.33; const k = Math.min(1, h.t / h.T); sx = sy = 1 + k * 0.08; }
-  else if (h.mode === 'hit') { n = 'hit'; H0 = 26; ay = 0.5; }
-  else if (h.mode === 'win') { n = 'win'; H0 = 29; ay = 0.5; rot = 0; sy = sx = 1 + Math.sin(now * 8) * 0.04; }
-  if (h.z > 0.3) { const p = P(h.x, h.y + 4, h.z); glow(p.x, p.y - 2 * p.s, 13 * p.s + 3, 'rgba(255,255,235,1)', 0.2 + Math.min(0.3, h.z * 0.02)); }
-  if (h.z > 0.3) { g.shadowColor = 'rgba(255,255,225,0.95)'; g.shadowBlur = 1.6 * U; pic(n, h.x, h.y, h.z, H0, ax, ay, rot, false, sx, sy, blink); }   // a bright rim so he reads when he is small and deep
-  pic(n, h.x, h.y, h.z, H0, ax, ay, rot, false, sx, sy, blink);
-  g.shadowBlur = 0; g.shadowColor = 'transparent';
-  if (h.mode === 'hang' && game.state === 'play') { const p = P(h.x, h.y, h.z), X = W / 2 + (p.x + 9 * p.s) * U, Y = H / 2 + (p.y - 1) * U, R = Math.max(2.2, 4.5 * p.s) * U; g.lineWidth = R * 0.42; g.lineCap = 'round'; g.strokeStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.arc(X, Y, R, 0, 6.283); g.stroke(); g.strokeStyle = h.grip > 0.35 ? '#ffe45c' : '#ff6a4d'; g.beginPath(); g.arc(X, Y, R, -1.571, -1.571 + 6.283 * h.grip); g.stroke(); }
+  let f = heroFrame(); if (!IMG['H:' + f + '_b'] || !IMG['H:' + f + '_b'].naturalWidth) f = h.mode === 'air' ? (h.vz > 0 ? 'leap' : 'back') : h.mode === 'fall' ? 'hit' : h.mode; const F = HFAM[f], fam = HNAME[f]; if (!F) return;
+  const blink = h.safe > 0 && h.mode !== 'hit' && Math.sin(now * 30) > 0.2 ? 0.45 : 1; let rot = h.rot, sx = 1, sy = 1;
+  if (h.mode === 'stuck') { const q = h.squash; sx = 1 + q * 0.22; sy = 1 - q * 0.18 + h.slide * 0.07; rot = act.ba * 0.5 + Math.sin(now * 1.6) * 0.03 + h.slide * Math.sin(now * 23) * 0.015; }
+  else if (h.mode === 'air') { rot = clamp(h.vsx * 0.012, -0.5, 0.5); if (f === 'tuck') rot = h.flips * 6.283 * clamp((h.air / Math.max(0.01, h.up) - 0.12) / 0.48, 0, 1); else if (f === 'tuck2') rot = -h.flips * 6.283 * clamp((0.82 - h.z / Math.max(0.1, h.apex)) / 0.4, 0, 1); else if (f === 'back' || f === 'back2') { const q = 1 + (1 - h.z / Math.max(0.1, h.apex)) * 0.1; sx = sy = q; } }
+  else if (h.mode === 'hang') rot = h.rot + act.ba * 0.6;
+  else if (h.mode === 'back') { const k = Math.min(1, h.t / h.T); sx = sy = 1 + k * 0.1; rot = h.rot + Math.sin(now * 20) * 0.04; }
+  else if (h.mode === 'win') { rot = Math.sin(now * 5) * 0.08; sy = sx = 1 + Math.sin(now * 8) * 0.04; }
+  const p = P(h.x, h.y, h.z), hh = HSIZE[fam] * F.k * p.s * U, ww = hh * F.w / F.h, X = -ww * (F.ax ?? 0.5), Y = -hh * (F.ay ?? 0.5), pv = HPIV[f] || [0.5, 0.5], px = X + pv[0] * ww, py = Y + pv[1] * hh;
+  const body = IMG['H:' + f + '_b'], head = IMG['H:' + f + '_h'], hs = act.hs + (h.mode === 'stuck' ? h.squash * -0.12 : 0);
+  if (h.z > 0.3) glow(p.x, p.y - 2 * p.s, 13 * p.s + 3, 'rgba(255,255,235,1)', 0.2 + Math.min(0.3, h.z * 0.02));
+  g.save(); g.translate(W / 2 + p.x * U, H / 2 + p.y * U); g.rotate(rot); g.scale(sx, sy); g.globalAlpha = blink;
+  for (const rim of h.z > 0.3 ? [1, 0] : [0]) {       // a bright rim first, so he reads when he is small and deep
+    if (rim) { g.shadowColor = 'rgba(255,255,225,0.95)'; g.shadowBlur = 1.6 * U; } else { g.shadowBlur = 0; g.shadowColor = 'transparent'; }
+    g.drawImage(body, X, Y, ww, hh); g.save(); g.translate(px, py); g.rotate(act.ha); g.scale(1 - hs * 0.5, 1 + hs); g.translate(-px, -py); g.drawImage(head, X, Y, ww, hh); g.restore();
+  }
+  g.restore();
+  if (h.mode === 'hang' && game.state === 'play') { const X2 = W / 2 + (p.x + 9 * p.s) * U, Y2 = H / 2 + (p.y - 1) * U, R = Math.max(2.2, 4.5 * p.s) * U; g.lineWidth = R * 0.42; g.lineCap = 'round'; g.strokeStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.arc(X2, Y2, R, 0, 6.283); g.stroke(); g.strokeStyle = h.grip > 0.35 ? '#ffe45c' : '#ff6a4d'; g.beginPath(); g.arc(X2, Y2, R, -1.571, -1.571 + 6.283 * h.grip); g.stroke(); }
 }
 
 function draw() {
@@ -356,11 +442,12 @@ function draw() {
   // the temple door: dark until the bananas are in, then gold
   list.push({ z: 23.9, f: () => { const I = TARGETS[TARGETS.length - 1], p = P(I.x, I.y, I.z); if (game.open) { const pu = 0.5 + 0.5 * Math.sin(now * 3); glow(p.x, p.y, 11 + pu * 3, 'rgba(255,225,110,1)', 0.8); pic('idol', I.x, I.y + 16, 23.8, 34, 0.5, 1, 0, false, 1, 1); star(p.x, p.y - 4, 3 + pu * 2, now, 0.95); if (hero.mode === 'stuck') { const a = 0.5 + 0.5 * Math.sin(now * 6); text('▼', p.x, p.y - 13 - a * 1.5, 4, '#fff3a6', '#7a4a00', 0.8); } } } });
   // coconut monkey on his branch
-  list.push({ z: NUTSPOT.z - 0.1, f: () => { const w = nut.wind > 0 ? Math.sin(nut.wind * 22) * 0.1 : 0; pic('monkey2', NUTSPOT.x, NUTSPOT.y + (nut.wind > 0 ? -2 : 0), NUTSPOT.z, 25, 0.5, 1, w, true); } });
+  list.push({ z: NUTSPOT.z - 0.1, f: () => { const n = nut.wind > 0 ? 'monkey2' : act.m2t > 0 ? act.m2 : 'monkey2_idle', w = nut.wind > 0 ? Math.sin(nut.wind * 22) * 0.12 : n === 'monkey2_laugh' ? Math.sin(now * 16) * 0.08 : Math.sin(now * 2.2) * 0.04, hop = n === 'monkey2_laugh' ? Math.abs(Math.sin(now * 9)) * 3 : n === 'monkey2_mad' ? Math.abs(Math.sin(now * 13)) * 1.6 : nut.wind > 0 ? 2 : Math.abs(Math.sin(now * 2.2)) * 0.8; pic(IMG[n] && IMG[n].naturalWidth ? n : 'monkey2', NUTSPOT.x, NUTSPOT.y - hop, NUTSPOT.z, 25, 0.5, 1, w, true, 1, 1 + Math.sin(now * 4.4) * 0.02); } });
+  list.push({ z: 3.2, f: () => { const n = act.tout > 0 ? act.tou : 'toucan', hop = n === 'toucan_b' ? Math.abs(Math.sin(now * 12)) * 2.2 : 0; pic(IMG[n] && IMG[n].naturalWidth ? n : 'toucan', 16 / sc(3.2), 49 / sc(3.2) - hop, 3.2, 15 / sc(3.2), 0.5, 1, n === 'toucan_b' ? Math.sin(now * 20) * 0.05 : Math.sin(now * 1.3) * 0.02, true); } });
   if (nut.on) { const k = nut.t / nut.T, z = NUTSPOT.z * (1 - k), w0 = { x: nut.fx, y: nut.fy }, w1 = unP(nut.tx, nut.ty, 0), x = w0.x + (w1.x - w0.x) * k, y = w0.y + (w1.y - w0.y) * k - Math.sin(k * Math.PI) * 26 * (1 - k * 0.5); list.push({ z: z + 0.01, f: () => pic('coconut', x, y, z, 9, 0.5, 0.5, now * 9) }); }
-  if (bird.on) list.push({ z: 9, f: () => pic('parrot', bird.x, bird.y + Math.sin(now * 6) * 3, 9, 20, 0.5, 0.5, 0, bird.d < 0, 1, 1 + Math.sin(now * 14) * 0.08) });
-  if (ape.mode === 'beat') list.push({ z: 22, f: () => pic('gorilla_beat', ape.x, 17 / sc(22) + Math.abs(Math.sin(ape.t * 12)) * -5, 22, 84, 0.5, 1, Math.sin(ape.t * 12) * 0.05) });
-  if (ape.mode === 'run') { const k = Math.min(1, ape.t / 1.35), z = 22 * (1 - k * k) + 0.4, w = unP(ape.tx, 26, z), x = ape.x + (w.x - ape.x) * k; list.push({ z, f: () => pic('gorilla_run', x, w.y + (1 - k) * 40 - Math.abs(Math.sin(ape.t * 16)) * 5, z, 70, 0.5, 0.75, Math.sin(ape.t * 16) * 0.06) }); }
+  if (bird.on) list.push({ z: 9, f: () => pic(alt(8) ? 'parrot' : 'parrot_b', bird.x, bird.y + Math.sin(now * 6) * 3, 9, 20, 0.5, 0.5, 0, bird.d < 0, 1, 1 + Math.sin(now * 14) * 0.08) });
+  if (ape.mode === 'beat') list.push({ z: 22, f: () => pic(alt(7) ? 'gorilla_beat' : 'gbeat_b', ape.x, 17 / sc(22) + Math.abs(Math.sin(ape.t * 12)) * -5, 22, 84, 0.5, 1, Math.sin(ape.t * 12) * 0.05) });
+  if (ape.mode === 'run') { const k = Math.min(1, ape.t / 1.35), z = 22 * (1 - k * k) + 0.4, w = unP(ape.tx, 26, z), x = ape.x + (w.x - ape.x) * k; list.push({ z, f: () => pic(alt(8) ? 'gorilla_run' : 'grun_b', x, w.y + (1 - k) * 40 - Math.abs(Math.sin(ape.t * 16)) * 5, z, 70, 0.5, 0.75, Math.sin(ape.t * 16) * 0.06) }); }
   for (const m of motes) list.push({ z: m.z, f: () => { const p = P(m.x + Math.sin(now * m.v + m.p) * 6, ((m.y + now * 3 * m.v + 80) % 160) - 80, m.z); glow(p.x, p.y, 1.6 * p.s + 0.4, 'rgba(255,250,200,1)', 0.35 + 0.3 * Math.sin(now * 2 + m.p)); } });
   list.push({ z: hero.z - (hero.mode === 'hang' ? 0.2 : 0), f: drawHero });
   list.sort((a, b) => b.z - a.z);
@@ -371,14 +458,16 @@ function draw() {
     d.f();
   }
   // ---- the glass ----
-  if (ape.mode === 'slam') { const k = Math.min(1, ape.t / 1.3); pic('gorilla_run', ape.tx, 30 + k * k * 95, 0, 120, 0.5, 0.6, 0, false, 1.12, 0.94, 1); }
-  if (ape.mode === 'kiss') { const k = Math.min(1, ape.t / 1.5); pic('gorilla_kiss', ape.tx, 62 + (k > 0.75 ? (k - 0.75) * 300 : 0) - Math.sin(Math.min(1, k * 4) * 1.57) * 8, 0, 112, 0.5, 1, 0); if (k < 0.8) for (let i = 0; i < 3; i++) text('♥', ape.tx - 14 + i * 14, -22 - ((ape.t * 18 + i * 9) % 26), 5, '#ff5d8f', '#fff', 0.6); }
+  if (ape.mode === 'slam') { const t = ape.t; if (t < 0.95) { const q = Math.max(0, 1 - t * 5); pic('gsplat', ape.tx, 26 + t * 6, 0, 104, 0.5, 0.6, Math.sin(t * 40) * 0.02 * (1 - t), false, 1 + q * 0.14, 1 - q * 0.1); } else { const k = Math.min(1, (t - 0.95) / 1.15); pic('gsad', ape.tx, 66 + k * k * 120, 0, 104, 0.5, 1, Math.sin(t * 3) * 0.03); if (Math.random() < 0.2) SFX.squeak(); } }
+  if (ape.mode === 'kiss') { const k = Math.min(1, ape.t / 1.7); pic(alt(3) ? 'gorilla_kiss' : 'gkiss_b', ape.tx, 62 + (k > 0.75 ? (k - 0.75) * 300 : 0) - Math.sin(Math.min(1, k * 4) * 1.57) * 8, 0, 112, 0.5, 1, 0); if (k < 0.8) for (let i = 0; i < 3; i++) text('♥', ape.tx - 14 + i * 14, -22 - ((ape.t * 18 + i * 9) % 26), 5, '#ff5d8f', '#fff', 0.6); }
   for (const p of prints) { if (hero.z < 1.2 && Math.hypot(p.x - hero.x, p.y - hero.y) < 9) continue; lips(p.x, p.y, 4.2, p.r, '#ff5d8f', Math.max(0, 0.5 * (1 - p.t / 9))); }
   if (hero.mode === 'stuck') { const f = Math.min(1, hero.stuckT / 1.5); glow(hero.x, hero.y - 1, 9 + f * 7, 'rgba(255,255,255,1)', 0.1 + f * 0.16); if (hero.slide > 0.05) { g.globalAlpha = 0.25 * hero.slide; g.fillStyle = '#fff'; g.fillRect(W / 2 + (hero.x - 3) * U, H / 2 + (hero.y - 16) * U, 6 * U, 13 * U); g.globalAlpha = 1; } }
   if (nut.on) { const k = nut.t / nut.T, X = W / 2 + nut.tx * U, Y = H / 2 + nut.ty * U; g.lineWidth = 0.7 * U; g.strokeStyle = `rgba(255,70,50,${0.35 + k * 0.6})`; g.beginPath(); g.arc(X, Y, (14 - k * 6.5) * U, 0, 6.283); g.stroke(); g.fillStyle = `rgba(255,70,50,${0.1 + k * 0.2})`; g.beginPath(); g.arc(X, Y, 7.5 * U, 0, 6.283); g.fill(); }
   if (nut.bt < 0.9) pic('coconut', nut.bx + nut.bt * 10, nut.by + nut.bt * nut.bt * 90, 0, 12, 0.5, 0.5, nut.bt * 9);
   if (ape.mode === 'run') { const k = Math.min(1, ape.t / 1.35), a = 0.3 + 0.5 * Math.abs(Math.sin(ape.t * 14)); g.fillStyle = `rgba(255,60,40,${a * 0.35})`; g.fillRect(W / 2 + (ape.tx - 15) * U, 0, 30 * U, H); text('!', ape.tx, -38, 9 + k * 3, '#ff4a2e', '#fff', 1.2); }
   for (const c of cracks) { const a = Math.min(1, (c.life - c.t) / 1.5); g.save(); g.translate(W / 2 + c.x * U, H / 2 + c.y * U); g.lineCap = 'round'; g.lineJoin = 'round'; for (const pass of [0, 1]) { g.strokeStyle = pass ? `rgba(255,255,255,${0.9 * a})` : `rgba(20,40,40,${0.35 * a})`; g.lineWidth = (pass ? 0.22 : 0.6) * U; for (const l of c.lines) { g.beginPath(); for (let i = 0; i < l.length; i += 2) g.lineTo(l[i] * U, l[i + 1] * U); g.stroke(); } } g.restore(); }
+  if (game.state === 'play' && hero.mode === 'air') for (const t of TARGETS) { if (canGrab(t) > 1e8) continue; const sp = grabSpot(t), a = P(sp.x, sp.y, t.z), pu = 0.5 + 0.5 * Math.sin(now * 18); g.strokeStyle = `rgba(255,240,120,${0.7 + pu * 0.3})`; g.lineWidth = 0.8 * U; g.beginPath(); g.arc(W / 2 + a.x * U, H / 2 + a.y * U, (4 + pu) * U, 0, 6.283); g.stroke(); if (game.grabs < 3) text('TAP!', a.x, a.y - 7.5, 4, '#ffe45c', '#12301f', 1); }
+  aimDots();
   // reflections
   g.save(); g.globalCompositeOperation = 'lighter'; for (const [x, w, a] of [[0.18, 0.16, 0.07], [0.5, 0.05, 0.05], [0.95, 0.22, 0.045]] as number[][]) { const x0 = W * x - cam.x * U * 0.5; g.fillStyle = `rgba(255,255,255,${a})`; g.beginPath(); g.moveTo(x0, 0); g.lineTo(x0 + W * w, 0); g.lineTo(x0 + W * w - H * 0.42, H); g.lineTo(x0 - H * 0.42, H); g.fill(); } g.restore();
   { const v = g.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.72); v.addColorStop(0, 'rgba(0,20,10,0)'); v.addColorStop(1, 'rgba(0,20,10,0.42)'); g.fillStyle = v; g.fillRect(-50, -50, W + 100, H + 100); }
@@ -403,13 +492,16 @@ function hud() {
     const im = IMG.bananas; g.drawImage(im, W / 2 + (bx - 3.2) * U, H / 2 + (top - 2.6) * U, 5.6 * U, 5.6 * U * im.naturalHeight / Math.max(1, im.naturalWidth)); text(`${Math.min(game.bananas, 999)}/${NEED}`, bx + 3.6, top + 0.2, 3.6, game.open ? '#ffe45c' : '#fff', '', 0, 'left');
     for (let i = 0; i < 3; i++) lips(HW - 5 - i * 6.6, top, 2.7, 0, i < game.lives ? '#ff5d8f' : '#16261d', i < game.lives ? 1 : 0.55);
     for (const f of fly) { if (f.t < 0) continue; const k = ease(f.t), x = f.x + (bx - f.x) * k, y = f.y + (top - f.y) * k - Math.sin(k * 3.14) * 8, s = 5 * (1 - k * 0.4); g.drawImage(im, W / 2 + (x - s / 2) * U, H / 2 + (y - s / 2) * U, s * U, s * U * im.naturalHeight / im.naturalWidth); }
-    if (say.t > 0 && game.state === 'play') { const p = P(hero.x, hero.y, hero.z); bubble(say.txt, p.x, clamp(p.y - 20 * p.s - 5, -38, 40)); }
+    if (say.t > 0 && game.state === 'play') bubble(say.txt, 0, -36);
     // first-time pointers
-    if (game.state === 'play' && game.grabs === 0 && say.t <= 0 && hero.mode === 'stuck') { const t = TARGETS[0], p = P(t.x, t.y, t.z), a = 0.5 + 0.5 * Math.sin(now * 5); g.strokeStyle = `rgba(255,255,255,${0.5 + a * 0.5})`; g.lineWidth = 0.6 * U; g.beginPath(); g.arc(W / 2 + p.x * U, H / 2 + p.y * U, (7 + a * 2) * U, 0, 6.283); g.stroke(); text('TAP', p.x, p.y + 11.5, 3.6, '#fff', '#12301f', 1); }
-    else if (game.state === 'play' && game.grabs > 0 && game.hops === 0 && hero.mode === 'stuck' && hero.stuckT > 1.5) text('TAP THE GLASS TO HOP', 0, 44, 3.2, '#fff', '#12301f', 1);
+    if (game.state === 'play' && game.hops < 2 && hero.mode === 'stuck' && !drag.on) {       // show the flick: a thumb dot sliding up from him
+      const k = (now * 0.8) % 1, e = ease(Math.min(1, k * 1.4)), x = hero.x + 2 - e * 6, y = hero.y + 16 - e * 30, a = k < 0.75 ? 1 : (1 - k) * 4; g.globalAlpha = a * 0.9; g.fillStyle = '#fff'; g.strokeStyle = '#12301f'; g.lineWidth = 0.4 * U; g.beginPath(); g.arc(W / 2 + x * U, H / 2 + y * U, 3 * U, 0, 6.283); g.fill(); g.stroke(); g.globalAlpha = 1;
+      if (say.t <= 0) text(game.taps > 1 ? 'SWIPE, DON\'T TAP' : 'FLICK HIM INTO THE JUNGLE', 0, 44, 3.1, '#fff', '#12301f', 1);
+    } else if (game.state === 'play' && game.grabs === 0 && game.hops >= 2 && hero.mode === 'stuck' && say.t <= 0) text('IN THE AIR: TAP TO GRAB A BRANCH', 0, 44, 2.8, '#fff', '#12301f', 1);
   }
   if (game.state === 'title') {
     g.fillStyle = 'rgba(4,20,12,0.45)'; g.fillRect(0, 0, W, H); const ts = Math.min(13, HW * 0.4); text('GLASS', 0, -31, ts, '#ff5d8f', '#fff', 1.4); text('SUCKERS', 0, -31 + ts * 0.95, ts, '#ff5d8f', '#fff', 1.4); text('jungle test', 0, -10, 3.4, '#fff', '#12301f', 0.9);
+    g.fillStyle = 'rgba(10,30,20,0.7)'; g.beginPath(); g.roundRect(W / 2 - 20 * U, H / 2 - 48 * U, 40 * U, 7.6 * U, 3.8 * U); g.fill(); text(LOOK === 'a' ? 'LOOK: POP-UP  ⇄' : 'LOOK: VIVID 3D  ⇄', 0, -44.1, 3, '#ffe45c');
     const a = 1 + Math.sin(now * 4) * 0.04; g.save(); g.translate(W / 2, H / 2 + 33 * U); g.scale(a, a); g.fillStyle = '#34c759'; g.strokeStyle = '#0c5a25'; g.lineWidth = 0.8 * U; g.beginPath(); g.roundRect(-13 * U, -6.5 * U, 26 * U, 13 * U, 6.5 * U); g.fill(); g.stroke(); g.restore(); text('GO', 0, 33.4, 8, '#fff', '#0c5a25', 1);
   }
   if (game.state === 'won' || game.state === 'lost') {
@@ -424,5 +516,5 @@ function hud() {
 let last = 0, paused = false;
 function frame(ms: number) { if (!paused) { const dt = Math.min(0.05, (ms - last) / 1000 || 0.016); last = ms; update(dt); draw(); requestAnimationFrame(frame); } }
 // test hooks: step the clock by hand and take pictures
-(window as any).GS = { game, hero, ape, nut, TARGETS, tap, step(sec: number, n = 1) { paused = true; for (let i = 0; i < n; i++) update(sec / n); draw(); }, P, line, reset };
+(window as any).GS = { game, hero, ape, nut, act, TARGETS, tap, flick, launch, grab, canGrab, step(sec: number, n = 1) { paused = true; for (let i = 0; i < n; i++) update(sec / n); draw(); }, P, line, reset };
 load().then(() => { document.getElementById('loading')?.remove(); if (Q.has('shot')) { paused = true; update(0.016); draw(); (window as any).GS.ready = true; } else requestAnimationFrame(frame); });
