@@ -73,6 +73,7 @@ export default defineConfig({
         plunger: resolve(__dirname, 'plunger.html'),
         mix: resolve(__dirname, 'mix.html'),   // the Road Trip sound mix listen page (2026-12-14)
         selfie: resolve(__dirname, 'selfie.html'), // big lips bobblehead photo test (2026-12-22)
+        suckers: resolve(__dirname, 'suckers.html'), // Glass Suckers jungle test (2026-12-22)
       },
     },
   },
