@@ -79,6 +79,11 @@ const TAP = /[?&]tap\b/.test(location.search) && !SKM;
 const TAP_R = 1.25;               // a tap this close to a bug (on the glass) goes for it
 const BEAT_LO = 0.16, BEAT_HI = 0.62;   // the green part of the ring, in seconds after he lands on a bug
 const TAP_ESC = 0.8;              // bugs get away this much sooner
+// TAP TEACHES THE FLICK (Luke 2026-12-21 picked "keep flick, fix teaching" after the tap test had "no skill"): everyone taps the bug,
+// so a tap on a bug shows the flick right there: a ring on that bug and the thumb flicking from Dad toward it, "FLICK!". Dad stays put
+// (no hop), time does NOT slow (Luke 2026-12-11: slow-mo hints feel like lag). It stops after FH_N real flicks. Never while the wiper
+// is coming (a tap there is the dodge). ?noteach = off.
+const FH = !/[?&]noteach\b/.test(location.search), FH_N = 6, FH_T = 1.6;
 const OLDSPLAT = /[?&]oldsplat\b/.test(location.search), SPL_HOLD = 0.2, SPL_SAFE = 1.2, SPL_LIFE = 2;   // splats: full for a blink, then gone in 2 s, slippery for the first 1.2 s (Luke 2026-12-15: 5.5 s still too slow, clean the screen up; ?oldsplat = 14 s like before)
 const SKA = SKM === 'a', SKB = SKM === 'b', SKC = SKM === 'c';
 // ?boom (Luke 2026-12-13): every bug is a time bomb. Leave one too long and it blows, goo over the whole windshield, start the stop again. ?boom=8 sets every fuse to 8 s
@@ -1757,7 +1762,7 @@ export class RoadTrip {
     this.ui.hud.classList.remove('on'); this.ui.stop.classList.remove('on'); this.ui.goal?.classList.remove('on'); this.ui.quit.style.display = '';
     this.stormReset();
     this.zapT = 0; this.zapNext = 8 + Math.random() * 6; this.zapGot = 0; this.sqHave = false; this.ui.sqb?.classList.remove('on'); this.zip = null; this.jitT = 0; this.el.classList.remove('joe'); this.el.classList.remove('zap'); this.ui.zap?.classList.remove('on', 'end'); this.ui.zpb?.classList.remove('on', 'end'); if (this.zs) { for (const m of this.zs.xr) this.layer.remove(m); for (const k of this.zs.ks) k.m.visible = true; this.zs = null; } this.goo?.clear(); for (const q of this.quills) this.layer.remove(q.m); this.quills = []; this.porcNext = 6 + Math.random() * 10; this.jackNext = 5; this.cracks = 0; this.mvN = 0;
-    this.cause = ''; this.moment = null; this.halfSaid = false; this.quipT = -99; this.quipN = 0; this.quipQ = null; this.failLine = null; clearTimeout(this.failTm); this.notes.clear(); this.slow = 0; this.snapAt = -1; this.snapNow = false;
+    this.cause = ''; this.moment = null; this.halfSaid = false; this.quipT = -99; this.quipN = 0; this.quipQ = null; this.failLine = null; clearTimeout(this.failTm); this.notes.clear(); this.slow = 0; this.snapAt = -1; this.snapNow = false; this.fhEnd(); this.fhSaid = false;
     this.pts = 0; this.ptsShown = -1; this.fev = 0; this.el?.classList.remove('fever'); this.colN = 0; this.colC = -1; this.cq = []; this.chainWas = 0; this.chainKey = ''; this.ptsDraw(); this.ui.pts?.classList.remove('on');
     this.chain = 0; this.got = 0; this.gripMax = GRIP; this.blind = false; this.chatT = 7; this.ui.car?.classList.remove('on'); this.ui.chain?.classList.remove('on');
     this.score = 0; this.time = 0; this.wpEndT = -99; this.spawnT = 0.8; this.next = null; this.hitStop = 0; this.runBelly = []; this.shake = 0; this.smooshT = -1; this.squash = 0; this.squashV = 0;
@@ -1851,8 +1856,8 @@ export class RoadTrip {
     if (TAP) { const l = this.ui.lsn; (l.querySelector('.wd') as HTMLElement).innerHTML = [...'TAP!'].map((c, j) => `<em style="--j:${j}">${c}</em>`).join(''); l.querySelector('.th')?.classList.add('tap'); l.classList.add('tapm'); }
     this.lessonPlace(); this.ui.lsn.classList.add('on');
   }
-  private lessonPlace() {
-    const k = this.lessonBug(), L0 = this.ui.lsn, r = this.host.renderer.domElement.getBoundingClientRect(), W = r.width, H = r.height;
+  private lessonPlace(bug?: Thing) {
+    const k = bug ?? this.lessonBug(), L0 = this.ui.lsn, r = this.host.renderer.domElement.getBoundingClientRect(), W = r.width, H = r.height;
     const sc = (x: number, y: number) => ({ x: (x / this.gw + 1) / 2 * W, y: (1 - y / this.gh) / 2 * H });
     const c = sc(this.ax, this.ay), b = k ? sc(k.x, k.y) : { x: c.x + 120, y: c.y };
     let dx = b.x - c.x, dy = b.y - c.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
@@ -1903,6 +1908,8 @@ export class RoadTrip {
     const v = this.flickVec(d), len = Math.hypot(v.x, v.y);
     let act = len < TAP_MAX ? { pop: true, x: 0, y: 0 } : { pop: false, ...this.aim(v) };
     if (TAP && len < TAP_MAX && !this.blind) { const k = this.tapPick(d.x, d.y); if (k) act = { pop: false, x: k.x, y: k.y }; }   // ?tap: a tap on a bug sends him to it
+    if (FH && !TAP && !SKM && len < TAP_MAX && this.phase === 'hang' && this.wp.phase === 'rest' && (this.save.taught.fl || 0) < FH_N && !this.blind && !this.result && !this.lesson) { const k = this.tapPick(d.x, d.y); if (k) { this.flickHint(k); return; } }   // poked a bug: show the flick instead of hopping
+    if (FH && !act.pop && (this.phase === 'hang' || this.phase === 'jump' || this.phase === 'fall') && (this.save.taught.fl || 0) < FH_N) { this.save.taught.fl = (this.save.taught.fl || 0) + 1; store(this.save); this.fhEnd(); }
     if (this.phase === 'ready') {
       if (this.lesson) { if (act.pop) { const l = this.ui.lsn; l.classList.remove('nope'); void l.offsetWidth; l.classList.add('nope'); this.snd('hop', () => this.host.audio.popOff(true), { rate: 1.4, vol: 0.5 }); } else this.lessonEnd(true); return; }   // a tap just wiggles the hand: it's a flick we want
       if (this.lessonDue()) { if (act.pop) this.lessonStart(); else { this.lesson = true; this.lessonEnd(true); } return; }   // flicked straight off the card: they've got it
@@ -2195,6 +2202,7 @@ export class RoadTrip {
     this.escStep(dt, playing);
     if (SKM) this.skStep(dt, playing);
     if (TAP) this.tapRingStep();
+    if (this.fhT > 0) this.fhStep(dt);
     this.quillStep(dt); if (ZAP) this.zapStep(dt, playing); this.stormStep(dt, playing);
     this.bodyLate(); { const card = this.phase === 'ready' && !this.lesson && !this.onMap && this.active && !this.result; this.howto.ask(card); if (card && !this.save.taught.howto && !this.howto.open && !SKM && !TAP && (!MAN_LATER || this.save.beaten.length > 0)) this.howto.show(); }   // HOW TO PLAY opens by itself once on the first stop card anyone sees, old saves too (Luke didn't get it on his) if (this.lesson) this.lessonPlace();
     this.bossStep(dt, playing); this.tutStep(); this.blastStep(dt); this.colStep(dt); if (playing) this.feverStep(dt); this.powerStep(dt); this.pwShow(playing && !this.result);
@@ -5362,6 +5370,21 @@ export class RoadTrip {
     c.innerHTML = `<b>x${this.chain}</b><span><small>${f ? 'FEVER! ' : ''}POINTS x${this.mult()}</small><u><i style="width:${pct}%"></i></u>${pips}</span>`;
     if (bump) { c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
   }
+
+  // ---------------------------------------------------------------- a tap on a bug shows the flick
+  private fhT = 0; private fhBug: Thing | undefined; private fhSaid = false;
+  private flickHint(k: Thing) {
+    const l = this.ui.lsn; this.fhBug = k; this.fhT = FH_T;
+    l.classList.remove('on'); void l.offsetWidth; l.classList.add('on', 'mini'); this.lessonPlace(k);
+    this.snd('hop', () => this.host.audio.popOff(true), { rate: 1.5, vol: 0.35 });
+    if (!this.fhSaid) { this.fhSaid = true; this.say('Flick. Don’t poke.', 1.4); }
+  }
+  private fhStep(dt: number) {
+    this.fhT -= dt; const k = this.fhBug;
+    if (this.fhT <= 0 || !k || !this.live(k) || this.phase !== 'hang' || this.result) { this.fhEnd(); return; }
+    this.lessonPlace(k);
+  }
+  private fhEnd() { if (this.fhT <= 0 && !this.ui.lsn.classList.contains('mini')) return; this.fhT = 0; this.fhBug = undefined; this.ui.lsn.classList.remove('on', 'mini'); }
 
   // ---------------------------------------------------------------- ?tap: tap a bug, keep the beat
   /** the bug nearest a tap on the screen, if one is close enough */
