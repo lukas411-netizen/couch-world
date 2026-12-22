@@ -6,7 +6,7 @@
 
 const Q = new URLSearchParams(location.search);
 const cv = document.getElementById('c') as HTMLCanvasElement;
-const g = cv.getContext('2d')!;
+const g = cv.getContext('2d', { alpha: false, desynchronized: true }) as CanvasRenderingContext2D;
 const F = 11;                                  // camera distance: scale at depth z = F / (F + z)
 const sc = (z: number) => F / (F + z);
 const HW0 = 23;                                // design half-width (a phone); wider screens just see more jungle
@@ -133,7 +133,7 @@ const swing = (kind: 'vine' | 'monkey', sx: number, sy: number, slen: number, z:
 const hold = (sx0: number, sx1: number, sy: number, z: number): Target => ({ kind: 'hold', x: (sx0 + sx1) / 2 / sc(z), y: sy / sc(z), z, r: 5 / sc(z), worth: 0, on: true, back: 0, hw: (sx1 - sx0) / 2 / sc(z) });
 const IDOL = { sx: 8, sy: 8, z: 24 };
 const TARGETS: Target[] = [
-  bunch(1, -15, 6, 3), bunch(-13, -14, 6, 3), bunch(1, 1, 10, 3), bunch(10, 2, 10, 3), bunch(-15, 28, 4, 2), bunch(-9, -3, 15, 3), bunch(3, 15, 18, 3), bunch(15, 22, 7, 2),
+  bunch(-13, -14, 6, 3), bunch(10, 2, 10, 3), bunch(-15, 28, 4, 2), bunch(-9, 2, 15, 3), bunch(3, 15, 18, 3),
   hold(-22, 5, -22.5, 6), hold(0, 21, -5.5, 10),
   swing('vine', -6, -62, 58, 2.6, 0.3, 1.5, 0, 2),
   swing('vine', 11, -64, 52, 8.5, 0.28, 1.15, 2, 3),
@@ -146,7 +146,7 @@ function vineTip(t: Target) { const a = t.ang || 0; return { x: t.px! + Math.sin
 
 type Mode = 'stuck' | 'air' | 'hang' | 'back' | 'hit' | 'fall' | 'win';
 const G = 80;                                  // 'gravity' pulls him back toward the glass, not down
-const hero = { x: 0, y: 12, z: 0, mode: 'stuck' as Mode, t: 0, T: 1, fx: 0, fy: 0, fz: 0, tx: 0, ty: 0, tz: 0, tgt: null as Target | null, sx: 0, sy: 0, vsx: 0, vsy: 0, vz: 0, apex: 0, air: 0, up: 1, gx: 0, flips: 0, grip: 0, squash: 0, stuckT: 0, slide: 0, rot: 0, safe: 0, missed: false };
+const hero = { x: 0, y: 12, z: 0, mode: 'stuck' as Mode, t: 0, T: 1, fx: 0, fy: 0, fz: 0, tx: 0, ty: 0, tz: 0, tgt: null as Target | null, sx: 0, sy: 0, apex: 0, rise: 0, gx: 0, skx: 0, sky: 0, dirx: 0, grip: 0, squash: 0, stuckT: 0, slide: 0, rot: 0, safe: 0, missed: false };
 const game = { state: 'title' as 'title' | 'play' | 'won' | 'lost', bananas: 0, lives: 3, time: 0, open: false, shake: 0, hint: 0, hops: 0, grabs: 0, picks: 0, taps: 0, cardT: 0, flash: 0 };
 const prints: { x: number; y: number; t: number; r: number }[] = [];
 const cracks: { x: number; y: number; t: number; life: number; lines: number[][] }[] = [];
@@ -167,12 +167,12 @@ const coin = () => (Math.random() < 0.5 ? -1 : 1);
 function kick(head: number, body = 0, squash = 0) { act.hv += head * coin(); act.bv += body * coin(); act.hsv -= squash; }
 function toucan(f: string, t: number) { act.tou = f; act.tout = t; }
 function actUpdate(dt: number) {
-  act.hv += (-380 * act.ha - 4.2 * act.hv) * dt; act.ha = clamp(act.ha + act.hv * dt, -0.34, 0.34);
+  act.hv += (-170 * act.ha - 5.5 * act.hv) * dt; act.ha = clamp(act.ha + act.hv * dt, -0.22, 0.22);
   act.hsv += (-520 * act.hs - 9 * act.hsv) * dt; act.hs = clamp(act.hs + act.hsv * dt, -0.3, 0.3);
-  act.bv += (-60 * act.ba - 1.9 * act.bv) * dt; act.ba = clamp(act.ba + act.bv * dt, -0.7, 0.7);
-  const p = P(hero.x, hero.y, hero.z), vx = (p.x - act.px) / Math.max(dt, 0.004), dv = clamp(vx - act.pvx, -80, 80); act.pvx = vx; act.px = p.x; act.hv -= dv * 0.03; act.bv -= dv * 0.012;
+  act.bv += (-42 * act.ba - 2.1 * act.bv) * dt; act.ba = clamp(act.ba + act.bv * dt, -0.7, 0.7);
+  const p = P(hero.x, hero.y, hero.z), vx = (p.x - act.px) / Math.max(dt, 0.004), dv = clamp(vx - act.pvx, -80, 80); act.pvx = vx; act.px = p.x; act.hv -= dv * 0.012; act.bv -= dv * 0.006;
   act.blinkIn -= dt; if (act.blinkIn < 0) { act.blink = 0.13; act.blinkIn = rnd(1.4, 4); } act.blink -= dt;
-  act.glanceIn -= dt; if (act.glanceIn < 0) { act.glance = rnd(0.5, 1.1); act.glanceIn = rnd(2.2, 4.6); act.glanceF = act.glanceF === 'stuck2' ? 'stuck3' : 'stuck2'; act.hv += 2.5 * coin(); } act.glance -= dt;
+  act.glanceIn -= dt; if (act.glanceIn < 0) { act.glance = rnd(0.5, 1.1); act.glanceIn = rnd(2.2, 4.6); act.glanceF = act.glanceF === 'stuck2' ? 'stuck3' : 'stuck2'; } act.glance -= dt;
   act.splat -= dt; act.relief -= dt; if (hero.mode === 'stuck') act.horror -= dt; act.m2t -= dt; act.tout -= dt;
 }
 const alt = (fps: number) => (Math.floor(now * fps) & 1) === 0;
@@ -189,9 +189,9 @@ function heroFrame(): string {
       if (act.blink > 0) return 'blink';
       if (act.glance > 0 || nut.wind > 0) return nut.wind > 0 ? 'stuck2' : act.glanceF;
       return 'stuck';
-    case 'air': { if (h.apex < 4.2) return h.vz > 0 ? 'hop2' : 'hop'; if (h.vz > 0) { const u = h.air / Math.max(0.01, h.up); return u < 0.12 ? 'yell' : u < 0.6 ? 'tuck' : 'swan'; } const d = h.z / Math.max(0.1, h.apex); return d > 0.82 ? 'swan' : d > 0.42 ? 'tuck2' : alt(9) ? 'back' : 'back2'; }
-    case 'hang': { const t = h.tgt; if (t && t.px !== undefined) { const a = t.ang || 0; return a > 0.08 ? 'hang3' : a < -0.08 ? 'hang2' : 'hang'; } return ['hang', 'hang2', 'hang', 'hang3'][Math.floor(now * 3.5) % 4]; }
-    case 'back': return alt(9) ? 'back' : 'back2';
+    case 'air': { if (h.rise < 4 && h.fz <= 0) return 'hop'; const u = h.t / h.T; return h.rise > 0 && u < 0.5 ? 'leap' : 'back'; }
+    case 'hang': return act.ba > 0.14 ? 'hang3' : act.ba < -0.14 ? 'hang2' : 'hang';
+    case 'back': return 'back';
     case 'win': return alt(2.5) ? 'win' : 'win2';
     default: return alt(6) ? 'hit' : 'hit2';
   }
@@ -224,18 +224,21 @@ const L = {
 // ---------- moves ----------
 function setMode(m: Mode, T = 1) { hero.mode = m; hero.t = 0; hero.T = T; }
 function land(x: number, y: number) {
-  hero.x = clamp(x, -HW + 7, HW - 7); hero.y = clamp(y, -40, 40); hero.z = 0; setMode('stuck'); hero.squash = 1; act.splat = 0.17; kick(8, 4, 6); if (act.got) { act.relief = 1.3; act.got = false; } hero.stuckT = 0; hero.slide = 0; hero.rot = 0; hero.tgt = null;
+  hero.x = clamp(x, -HW + 7, HW - 7); hero.y = clamp(y, -40, 40); hero.z = 0; setMode('stuck'); hero.squash = 1; act.splat = 0.15; kick(3, 0, 5); act.bv += hero.dirx * 6 + (hero.dirx ? 0 : coin() * 2); { const far = Math.hypot(hero.tx - hero.fx, hero.ty - hero.fy), q = Math.min(1, far / 30) * 22; hero.skx = far > 4 ? (hero.tx - hero.fx) / far * q : 0; hero.sky = far > 4 ? (hero.ty - hero.fy) / far * q : 0; game.shake = Math.max(game.shake, Math.min(0.4, 0.1 + hero.apex * 0.018)); if (far > 14) SFX.squeak(); } if (act.got) { act.relief = 1.3; act.got = false; } hero.stuckT = 0; hero.slide = 0; hero.rot = 0; hero.tgt = null;
   prints.push({ x: hero.x, y: hero.y, t: 0, r: rnd(-0.25, 0.25) }); if (prints.length > 14) prints.shift(); SFX.smooch();
   for (let i = 0; i < 7; i++) parts.push({ x: hero.x + rnd(-3, 3), y: hero.y + rnd(-2, 2), vx: rnd(-14, 14), vy: rnd(-16, 4), t: 0, life: 0.5, kind: 2, r: rnd(0.3, 0.7) });
 }
-// FLICK: he launches off the glass (or off a branch) the way you swiped. A longer flick goes farther AND deeper.
+// FLICK (same idea as the plunger game): he goes the way you flick and lands twice the flick away, so you can aim.
+// A longer flick also carries him deeper into the screen on the way. Gravity is toward the glass: every jump ends in a kiss.
+const FLICK = 2, MAXF = 23, WIND = 0.07;       // distance per flick length; the longest flick that counts; the wind-up before he lets go
 function launch(dx: number, dy: number) {
-  const h = hero, len = Math.hypot(dx, dy), pw = clamp((len - 3) / 36, 0, 1), from = h.mode === 'hang' ? h.z : 0, rise = from > 0 ? 1.5 + pw * 17 : 1.4 + pw * 20;
-  const p = P(h.x, h.y, h.z); h.sx = p.x; h.sy = p.y; h.apex = from + rise; h.vz = Math.sqrt(2 * G * rise); h.up = h.vz / G; const T = h.up + Math.sqrt(2 * h.apex / G);
-  h.vsx = dx / T; h.vsy = dy / T; h.air = 0; h.flips = h.apex > 5 ? (Math.abs(dx) > 4 ? Math.sign(dx) : coin()) : 0;
-  if (h.tgt && h.tgt.kind === 'vine') h.tgt.kick = 0; h.tgt = null; setMode('air', T); SFX.pop(); SFX.whoosh(Math.min(0.9, T)); if (h.apex > 9) SFX.yell(); kick(5, 3); act.got = false; game.hops++;
+  const h = hero, p = P(h.x, h.y, h.z), from = h.mode === 'hang' ? h.z : 0, len = Math.min(MAXF, Math.hypot(dx, dy)), k = len / Math.max(0.01, Math.hypot(dx, dy)), pw = len / MAXF;
+  h.fx = p.x; h.fy = p.y; h.fz = from; h.tx = clamp(p.x + dx * k * FLICK, -HW + 7, HW - 7); h.ty = clamp(p.y + dy * k * FLICK, -40, 40); h.rise = 1.2 + pw * 16 + (from > 0 ? 1.5 : 0); h.apex = from + h.rise;
+  h.dirx = Math.sign(h.tx - h.fx) * Math.min(1, Math.abs(h.tx - h.fx) / 12); h.sx = p.x; h.sy = p.y;
+  if (h.tgt && h.tgt.kind === 'vine') h.tgt.kick = 0; h.tgt = null; setMode('air', WIND + 0.34 + pw * 0.5 + from * 0.012); SFX.pop(); SFX.whoosh(Math.min(0.8, h.T)); act.bv -= h.dirx * 3; act.got = false; game.hops++;
 }
-function drop() { const h = hero, p = P(h.x, h.y, h.z); h.sx = p.x; h.sy = p.y; h.vsx = 0; h.vsy = 0; h.vz = 0; h.apex = h.z; h.up = 0; h.air = 0; h.flips = 0; if (h.tgt && h.tgt.kind === 'vine') h.tgt.kick = 0; h.tgt = null; setMode('air', 1); kick(3, 2); }
+function drop() { const h = hero, p = P(h.x, h.y, h.z); h.fx = h.tx = h.sx = p.x; h.fy = h.ty = h.sy = p.y; h.fz = h.z; h.rise = 0; h.apex = h.z; h.dirx = 0; if (h.tgt && h.tgt.kind === 'vine') h.tgt.kick = 0; h.tgt = null; setMode('air', 0.3 + h.z * 0.03); }
+function pop() { const h = hero; h.fx = h.tx = h.sx = h.x; h.fy = h.ty = h.sy = h.y; h.fz = 0; h.rise = h.apex = 2.4; h.dirx = 0; setMode('air', 0.4); SFX.pop(); game.taps++; }
 // where on a thing his hand would go, and whether he is close enough right now to grab it
 function grabSpot(t: Target) { if (t.kind !== 'hold') return { x: t.x, y: t.y }; return { x: clamp(hero.x, t.x - t.hw!, t.x + t.hw!), y: t.y }; }
 function canGrab(t: Target) {
@@ -244,8 +247,8 @@ function canGrab(t: Target) {
 }
 function grab() {
   let best: Target | null = null, bd = 1e8; for (const t of TARGETS) { const d = canGrab(t); if (d < bd) { bd = d; best = t; } }
-  if (!best) { SFX.squeak(); kick(4, 3); return; }
-  const h = hero, sp = grabSpot(best); h.tgt = best; h.gx = sp.x; h.x = sp.x; h.y = sp.y; h.z = best.z; setMode('hang', 2.4); h.grip = 1; best.kick = 1; SFX.grab(); kick(8, 6, 4); game.grabs++;
+  if (!best) return;
+  const h = hero, sp = grabSpot(best); h.tgt = best; h.gx = sp.x; h.x = sp.x; h.y = sp.y; h.z = best.z; setMode('hang', 2.6); h.grip = 1; best.kick = 1; SFX.grab(); kick(3, 0, 3); act.bv += h.dirx * 7 + (h.dirx ? 0 : coin() * 3); game.grabs++;
   if (best.kind === 'monkey' && best.back <= 0) collect(best); else if (game.grabs === 1) line(L.grab, true);
 }
 function springBack() {
@@ -272,9 +275,9 @@ function collect(t: Target) {
 
 function tap(sx: number, sy: number) {
   audio();
-  if (game.state === 'title') { if (sy < -39) { location.search = LOOK === 'a' ? '' : '?look=a'; return; } game.state = 'play'; game.time = 0; line(L.start, true); return; }
+  if (game.state === 'title') { game.state = 'play'; game.time = 0; line(L.start, true); return; }
   if (game.state !== 'play') { if (game.cardT > 0.9) reset(); return; }
-  if (hero.mode === 'hang') drop(); else if (hero.mode === 'air') grab(); else if (hero.mode === 'stuck') { game.taps++; kick(3, 1); }
+  if (hero.mode === 'hang') drop(); else if (hero.mode === 'air') grab(); else if (hero.mode === 'stuck') pop();
 }
 function flick(dx: number, dy: number) {
   audio(); if (game.state !== 'play') { tap(0, 0); return; }
@@ -283,7 +286,7 @@ function flick(dx: number, dy: number) {
 const drag = { on: false, x0: 0, y0: 0, x: 0, y: 0 };
 const toU = (e: PointerEvent) => { const r = cv.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width - 0.5) * 2 * HW, y: ((e.clientY - r.top) / r.height - 0.5) * 100 }; };
 cv.addEventListener('pointerdown', (e) => { e.preventDefault(); const p = toU(e); drag.on = true; drag.x0 = drag.x = p.x; drag.y0 = drag.y = p.y; if (game.state === 'play' && hero.mode === 'air') { grab(); drag.on = false; } try { cv.setPointerCapture(e.pointerId); } catch { /* fine */ } });
-cv.addEventListener('pointermove', (e) => { if (!drag.on) return; const p = toU(e); drag.x = p.x; drag.y = p.y; });
+cv.addEventListener('pointermove', (e) => { if (!drag.on) return; const p = toU(e); drag.x = p.x; drag.y = p.y; if (game.state === 'play' && Math.hypot(p.x - drag.x0, p.y - drag.y0) >= MAXF) { drag.on = false; flick(p.x - drag.x0, p.y - drag.y0); } });
 const up = (e: PointerEvent) => { if (!drag.on) return; drag.on = false; const p = toU(e), dx = p.x - drag.x0, dy = p.y - drag.y0; if (Math.hypot(dx, dy) < 3) tap(p.x, p.y); else flick(dx, dy); };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', () => { drag.on = false; });
 
@@ -318,21 +321,22 @@ function update(dt: number) {
   if (h.mode === 'stuck') {
     if (game.state === 'play') {
       h.stuckT += dt; game.time += dt;
+      if (Math.abs(h.skx) + Math.abs(h.sky) > 0.3) { h.x = clamp(h.x + h.skx * dt, -HW + 7, HW - 7); h.y = clamp(h.y + h.sky * dt, -40, 44); const f = Math.exp(-11 * dt); h.skx *= f; h.sky *= f; }   // he skids a little: he has weight
       if (h.stuckT > (game.hops > 2 ? 2.8 : 6)) { h.slide = Math.min(1, h.slide + dt * 0.5); h.y += h.slide * 5.5 * dt; if (Math.random() < dt * 7 * h.slide) SFX.squeak(); if (h.slide > 0.4) line(L.slide); }
       if (h.y > 46) { hurt('fall'); h.fx = h.x; h.fy = h.y; }
       if (h.stuckT > 1.2 && game.time > 14 && say.cool < -9) line(L.idle);
     }
   } else if (h.mode === 'air') {
-    h.air += dt; h.vz -= G * dt; h.z += h.vz * dt; h.sx += h.vsx * dt; h.sy += h.vsy * dt;
-    if (Math.abs(h.sx) > HW - 5) { h.sx = clamp(h.sx, -HW + 5, HW - 5); h.vsx *= -0.4; } if (Math.abs(h.sy) > 43) { h.sy = clamp(h.sy, -43, 43); h.vsy *= -0.3; }
-    const w = unP(h.sx, h.sy, Math.max(0, h.z)); h.x = w.x; h.y = w.y; h.rot = 0;
-    if (h.z <= 0 && h.vz < 0) land(h.sx, h.sy);
+    const w0 = WIND / h.T, u = h.rise > 2.5 || h.fz > 0 ? clamp((k - w0) / (1 - w0), 0, 1) : k, e = 1 - Math.pow(1 - u, 1.2), a = Math.pow(u, 0.82);
+    h.sx = h.fx + (h.tx - h.fx) * e; h.sy = h.fy + (h.ty - h.fy) * e; h.z = Math.max(0, h.fz * (1 - u * u) + h.rise * 4 * a * (1 - a));       // out fast, hang at the top, fall faster and faster
+    const w = unP(h.sx, h.sy, h.z); h.x = w.x; h.y = w.y; h.rot = 0;
+    if (k >= 1) land(h.tx, h.ty);
     else for (const t of TARGETS) {      // bananas (and the idol) are picked up just by touching them
-      if (!t.on || t.kind === 'hold' || t.kind === 'monkey' || (t.kind === 'vine' && !t.hasBunch)) continue; const a = P(t.x, t.y, t.z);
-      if (Math.abs(h.z - t.z) < 3.8 && Math.hypot(a.x - h.sx, a.y - h.sy) < Math.max(5.5, 8.5 * a.s)) { collect(t); if (game.state === 'won') { setMode('win', 99); break; } }
+      if (!t.on || t.kind === 'hold' || t.kind === 'monkey' || (t.kind === 'vine' && !t.hasBunch)) continue; const q = P(t.x, t.y, t.z);
+      if (Math.abs(h.z - t.z) < 3.8 && Math.hypot(q.x - h.sx, q.y - h.sy) < Math.max(5.5, 8.5 * q.s)) { collect(t); if (game.state === 'won') { setMode('win', 99); break; } }
     }
   } else if (h.mode === 'hang') {
-    const t = h.tgt!; if (t.kind === 'hold') { h.x = h.gx; h.y = t.y; } else { h.x = t.x; h.y = t.y; } h.z = t.z; h.rot = (t.ang || 0) * -0.8; h.grip = 1 - k; if (k >= 1) drop();
+    const t = h.tgt!; if (t.kind === 'hold') { h.x = h.gx; h.y = t.y; } else { h.x = t.x; h.y = t.y; } h.z = t.z; h.rot = (t.ang || 0) * -0.8; h.grip = 1 - k; h.sx = P(h.x, h.y, h.z).x; h.sy = P(h.x, h.y, h.z).y; if (k >= 1) drop();
   } else if (h.mode === 'back') {
     const e = k * k; h.x = h.fx + (h.tx - h.fx) * e; h.y = h.fy + (h.ty - h.fy) * e; h.z = h.fz * (1 - e); h.rot *= 0.9; if (k >= 1) land(h.tx, h.ty);
   } else if (h.mode === 'hit') {
@@ -385,7 +389,11 @@ function lips(x: number, y: number, w: number, rot: number, col: string, a: numb
   g.bezierCurveTo(-0.6, -0.62, -0.16, -0.56, 0, -0.3); g.bezierCurveTo(0.16, -0.56, 0.6, -0.62, 1, 0); g.bezierCurveTo(0.5, 0.66, -0.5, 0.66, -1, 0); g.fill();
   g.globalAlpha = a * 0.55; g.strokeStyle = '#b5234f'; g.lineWidth = 0.06; g.lineCap = 'round'; g.beginPath(); g.moveTo(-0.82, 0); g.quadraticCurveTo(0, 0.16, 0.82, 0); g.stroke(); g.restore();
 }
-function glow(x: number, y: number, r: number, col: string, a: number) { const X = W / 2 + x * U, Y = H / 2 + y * U, R = r * U, gr = g.createRadialGradient(X, Y, 0, X, Y, R); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.globalAlpha = a; g.fillStyle = gr; g.fillRect(X - R, Y - R, R * 2, R * 2); g.globalAlpha = 1; }
+const glows = new Map<string, HTMLCanvasElement>();
+function glow(x: number, y: number, r: number, col: string, a: number) {
+  let c = glows.get(col); if (!c) { c = document.createElement('canvas'); c.width = c.height = 64; const x2 = c.getContext('2d')!, gr = x2.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, col); gr.addColorStop(1, col.replace(/,[^,]*\)$/, ',0)')); x2.fillStyle = gr; x2.fillRect(0, 0, 64, 64); glows.set(col, c); }
+  g.globalAlpha = Math.max(0, Math.min(1, a)); g.drawImage(c, W / 2 + (x - r) * U, H / 2 + (y - r) * U, r * 2 * U, r * 2 * U); g.globalAlpha = 1;
+}
 function star(x: number, y: number, r: number, rot: number, a: number) { g.save(); g.translate(W / 2 + x * U, H / 2 + y * U); g.rotate(rot); g.globalAlpha = a; g.fillStyle = '#fffbe0'; g.beginPath(); for (let i = 0; i < 8; i++) { const rr = (i % 2 ? 0.22 : 1) * r * U, an = i * Math.PI / 4; g.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); } g.fill(); g.restore(); }
 const FONT = (px: number) => `900 ${Math.round(px * U)}px "Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif`;
 function text(s: string, x: number, y: number, px: number, fill: string, stroke = '', sw = 0.9, align: CanvasTextAlign = 'center') { g.font = FONT(px); g.textAlign = align; g.textBaseline = 'middle'; const X = W / 2 + x * U, Y = H / 2 + y * U; if (stroke) { g.lineJoin = 'round'; g.lineWidth = sw * U; g.strokeStyle = stroke; g.strokeText(s, X, Y); } g.fillStyle = fill; g.fillText(s, X, Y); }
@@ -404,29 +412,29 @@ function drawVine(t: Target) {
   g.restore(); if (t.kind === 'vine' && t.hasBunch) drawBunch(t);
   if (t.kind === 'monkey' && t.back <= 0) { const q = P(t.x, t.y, t.z), pulse = 0.5 + 0.5 * Math.sin(now * 4); glow(q.x, q.y, 9, 'rgba(255,236,120,0.9)', 0.3 + pulse * 0.2); star(q.x + 2, q.y - 2, 1.6 + pulse, now * 1.5, 0.9); }
 }
+const fade = { cur: '', prev: '', t: 0 };
 const HSIZE: Record<string, number> = { stuck: 27, hop: 26, leap: 25, hang: 29, back: 27, hit: 26, win: 29 };
-function aimDots() {      // while you drag: where the flick would take him, dots shrink with depth
-  if (!drag.on || game.state !== 'play' || (hero.mode !== 'stuck' && hero.mode !== 'hang')) return; const dx = drag.x - drag.x0, dy = drag.y - drag.y0, len = Math.hypot(dx, dy); if (len < 3) return;
-  const pw = clamp((len - 3) / 36, 0, 1), from = hero.mode === 'hang' ? hero.z : 0, rise = from > 0 ? 1.5 + pw * 17 : 1.4 + pw * 20, vz = Math.sqrt(2 * G * rise), T = vz / G + Math.sqrt(2 * (from + rise) / G), p = P(hero.x, hero.y, hero.z);
-  for (let i = 1; i <= 12; i++) { const t = T * i / 12, z = Math.max(0, from + vz * t - G * t * t / 2), x = clamp(p.x + dx * t / T, -HW + 5, HW - 5), y = clamp(p.y + dy * t / T, -43, 43), r = (0.5 + 1.1 * sc(z)) * U; g.globalAlpha = 0.85; g.fillStyle = i === 12 ? '#ff5d8f' : '#fff'; g.beginPath(); g.arc(W / 2 + x * U, H / 2 + y * U, i === 12 ? 2 * U : r, 0, 6.283); g.fill(); g.strokeStyle = 'rgba(10,40,25,0.6)'; g.lineWidth = 0.25 * U; g.stroke(); } g.globalAlpha = 1;
+function aimDots() {      // while you drag: a line from him and the spot where he will kiss the glass
+  if (!drag.on || game.state !== 'play' || (hero.mode !== 'stuck' && hero.mode !== 'hang')) return; const dx = drag.x - drag.x0, dy = drag.y - drag.y0, l0 = Math.hypot(dx, dy); if (l0 < 3) return;
+  const k = Math.min(MAXF, l0) / l0, p = P(hero.x, hero.y, hero.z), x = clamp(p.x + dx * k * FLICK, -HW + 7, HW - 7), y = clamp(p.y + dy * k * FLICK, -40, 40);
+  g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = 0.7 * U; g.lineCap = 'round'; g.setLineDash([1.6 * U, 1.8 * U]); g.beginPath(); g.moveTo(W / 2 + p.x * U, H / 2 + p.y * U); g.lineTo(W / 2 + x * U, H / 2 + y * U); g.stroke(); g.setLineDash([]); lips(x, y, 3.4, 0, '#ff5d8f', 0.8);
 }
 function drawHero() {
   const h = hero; if (game.state === 'lost' && h.mode === 'hit' && h.t > h.T) return;
-  let f = heroFrame(); if (!IMG['H:' + f + '_b'] || !IMG['H:' + f + '_b'].naturalWidth) f = h.mode === 'air' ? (h.vz > 0 ? 'leap' : 'back') : h.mode === 'fall' ? 'hit' : h.mode; const F = HFAM[f], fam = HNAME[f]; if (!F) return;
+  let f = heroFrame(); if (!IMG['H:' + f + '_b'] || !IMG['H:' + f + '_b'].naturalWidth) f = h.mode === 'air' ? 'back' : h.mode === 'fall' ? 'hit' : h.mode; const F = HFAM[f], fam = HNAME[f]; if (!F) return;
   const blink = h.safe > 0 && h.mode !== 'hit' && Math.sin(now * 30) > 0.2 ? 0.45 : 1; let rot = h.rot, sx = 1, sy = 1;
   if (h.mode === 'stuck') { const q = h.squash; sx = 1 + q * 0.22; sy = 1 - q * 0.18 + h.slide * 0.07; rot = act.ba * 0.5 + Math.sin(now * 1.6) * 0.03 + h.slide * Math.sin(now * 23) * 0.015; }
-  else if (h.mode === 'air') { rot = clamp(h.vsx * 0.012, -0.5, 0.5); if (f === 'tuck') rot = h.flips * 6.283 * clamp((h.air / Math.max(0.01, h.up) - 0.12) / 0.48, 0, 1); else if (f === 'tuck2') rot = -h.flips * 6.283 * clamp((0.82 - h.z / Math.max(0.1, h.apex)) / 0.4, 0, 1); else if (f === 'back' || f === 'back2') { const q = 1 + (1 - h.z / Math.max(0.1, h.apex)) * 0.1; sx = sy = q; } }
-  else if (h.mode === 'hang') rot = h.rot + act.ba * 0.6;
+  else if (h.mode === 'air') { const u = h.t / h.T, w0 = WIND / h.T; if (u < w0 && h.fz <= 0) { const q = u / w0; sy = 1 + q * 0.16; sx = 1 - q * 0.08; } else if (f === 'hop') rot = h.dirx * 0.25 * Math.sin(u * Math.PI); else { rot = h.dirx * (f === 'leap' ? 0.3 : -0.22) * Math.sin(Math.min(1, u * 2) * Math.PI * 0.5) * (f === 'leap' ? 1 : 2 - 2 * u); sx = Math.min(1, Math.abs(u - 0.5) / 0.07) * 0.75 + 0.25; if (f === 'back') { const q = 1 + u * 0.08; sx *= q; sy = q; } } }
+  else if (h.mode === 'hang') rot = h.rot + act.ba * 0.9;
   else if (h.mode === 'back') { const k = Math.min(1, h.t / h.T); sx = sy = 1 + k * 0.1; rot = h.rot + Math.sin(now * 20) * 0.04; }
   else if (h.mode === 'win') { rot = Math.sin(now * 5) * 0.08; sy = sx = 1 + Math.sin(now * 8) * 0.04; }
   const p = P(h.x, h.y, h.z), hh = HSIZE[fam] * F.k * p.s * U, ww = hh * F.w / F.h, X = -ww * (F.ax ?? 0.5), Y = -hh * (F.ay ?? 0.5), pv = HPIV[f] || [0.5, 0.5], px = X + pv[0] * ww, py = Y + pv[1] * hh;
   const body = IMG['H:' + f + '_b'], head = IMG['H:' + f + '_h'], hs = act.hs + (h.mode === 'stuck' ? h.squash * -0.12 : 0);
-  if (h.z > 0.3) glow(p.x, p.y - 2 * p.s, 13 * p.s + 3, 'rgba(255,255,235,1)', 0.2 + Math.min(0.3, h.z * 0.02));
+  if (h.z > 0.3) glow(p.x, p.y + 2 * p.s, 15 * p.s + 4, 'rgba(255,255,235,1)', 0.3 + Math.min(0.35, h.z * 0.03));
   g.save(); g.translate(W / 2 + p.x * U, H / 2 + p.y * U); g.rotate(rot); g.scale(sx, sy); g.globalAlpha = blink;
-  for (const rim of h.z > 0.3 ? [1, 0] : [0]) {       // a bright rim first, so he reads when he is small and deep
-    if (rim) { g.shadowColor = 'rgba(255,255,225,0.95)'; g.shadowBlur = 1.6 * U; } else { g.shadowBlur = 0; g.shadowColor = 'transparent'; }
-    g.drawImage(body, X, Y, ww, hh); g.save(); g.translate(px, py); g.rotate(act.ha); g.scale(1 - hs * 0.5, 1 + hs); g.translate(-px, -py); g.drawImage(head, X, Y, ww, hh); g.restore();
-  }
+  const one = (fr: string, al: number) => { const b = IMG['H:' + fr + '_b'], hd = IMG['H:' + fr + '_h'], v = HPIV[fr] || pv, qx = X + v[0] * ww, qy = Y + v[1] * hh; g.globalAlpha = al; g.drawImage(b, X, Y, ww, hh); g.save(); g.translate(qx, qy); g.rotate(act.ha); g.scale(1 - hs * 0.5, 1 + hs); g.translate(-qx, -qy); g.drawImage(hd, X, Y, ww, hh); g.restore(); };
+  if (f !== fade.cur) { fade.prev = HNAME[fade.cur] === fam ? fade.cur : ''; fade.cur = f; fade.t = now; }
+  const fk = fade.prev ? Math.min(1, (now - fade.t) / 0.09) : 1; if (fk < 1) one(fade.prev, blink); one(f, blink * fk);
   g.restore();
   if (h.mode === 'hang' && game.state === 'play') { const X2 = W / 2 + (p.x + 9 * p.s) * U, Y2 = H / 2 + (p.y - 1) * U, R = Math.max(2.2, 4.5 * p.s) * U; g.lineWidth = R * 0.42; g.lineCap = 'round'; g.strokeStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.arc(X2, Y2, R, 0, 6.283); g.stroke(); g.strokeStyle = h.grip > 0.35 ? '#ffe45c' : '#ff6a4d'; g.beginPath(); g.arc(X2, Y2, R, -1.571, -1.571 + 6.283 * h.grip); g.stroke(); }
 }
@@ -496,12 +504,11 @@ function hud() {
     // first-time pointers
     if (game.state === 'play' && game.hops < 2 && hero.mode === 'stuck' && !drag.on) {       // show the flick: a thumb dot sliding up from him
       const k = (now * 0.8) % 1, e = ease(Math.min(1, k * 1.4)), x = hero.x + 2 - e * 6, y = hero.y + 16 - e * 30, a = k < 0.75 ? 1 : (1 - k) * 4; g.globalAlpha = a * 0.9; g.fillStyle = '#fff'; g.strokeStyle = '#12301f'; g.lineWidth = 0.4 * U; g.beginPath(); g.arc(W / 2 + x * U, H / 2 + y * U, 3 * U, 0, 6.283); g.fill(); g.stroke(); g.globalAlpha = 1;
-      if (say.t <= 0) text(game.taps > 1 ? 'SWIPE, DON\'T TAP' : 'FLICK HIM INTO THE JUNGLE', 0, 44, 3.1, '#fff', '#12301f', 1);
+      if (say.t <= 0) text(game.taps > 1 ? 'SWIPE TO SEND HIM' : 'FLICK HIM INTO THE JUNGLE', 0, 44, 3.1, '#fff', '#12301f', 1);
     } else if (game.state === 'play' && game.grabs === 0 && game.hops >= 2 && hero.mode === 'stuck' && say.t <= 0) text('IN THE AIR: TAP TO GRAB A BRANCH', 0, 44, 2.8, '#fff', '#12301f', 1);
   }
   if (game.state === 'title') {
     g.fillStyle = 'rgba(4,20,12,0.45)'; g.fillRect(0, 0, W, H); const ts = Math.min(13, HW * 0.4); text('GLASS', 0, -31, ts, '#ff5d8f', '#fff', 1.4); text('SUCKERS', 0, -31 + ts * 0.95, ts, '#ff5d8f', '#fff', 1.4); text('jungle test', 0, -10, 3.4, '#fff', '#12301f', 0.9);
-    g.fillStyle = 'rgba(10,30,20,0.7)'; g.beginPath(); g.roundRect(W / 2 - 20 * U, H / 2 - 48 * U, 40 * U, 7.6 * U, 3.8 * U); g.fill(); text(LOOK === 'a' ? 'LOOK: POP-UP  ⇄' : 'LOOK: VIVID 3D  ⇄', 0, -44.1, 3, '#ffe45c');
     const a = 1 + Math.sin(now * 4) * 0.04; g.save(); g.translate(W / 2, H / 2 + 33 * U); g.scale(a, a); g.fillStyle = '#34c759'; g.strokeStyle = '#0c5a25'; g.lineWidth = 0.8 * U; g.beginPath(); g.roundRect(-13 * U, -6.5 * U, 26 * U, 13 * U, 6.5 * U); g.fill(); g.stroke(); g.restore(); text('GO', 0, 33.4, 8, '#fff', '#0c5a25', 1);
   }
   if (game.state === 'won' || game.state === 'lost') {
@@ -516,5 +523,5 @@ function hud() {
 let last = 0, paused = false;
 function frame(ms: number) { if (!paused) { const dt = Math.min(0.05, (ms - last) / 1000 || 0.016); last = ms; update(dt); draw(); requestAnimationFrame(frame); } }
 // test hooks: step the clock by hand and take pictures
-(window as any).GS = { game, hero, ape, nut, act, TARGETS, tap, flick, launch, grab, canGrab, step(sec: number, n = 1) { paused = true; for (let i = 0; i < n; i++) update(sec / n); draw(); }, P, line, reset };
+(window as any).GS = { game, hero, ape, nut, act, TARGETS, tap, flick, launch, grab, canGrab, drag, step(sec: number, n = 1) { paused = true; for (let i = 0; i < n; i++) update(sec / n); draw(); }, P, line, reset };
 load().then(() => { document.getElementById('loading')?.remove(); if (Q.has('shot')) { paused = true; update(0.016); draw(); (window as any).GS.ready = true; } else requestAnimationFrame(frame); });
