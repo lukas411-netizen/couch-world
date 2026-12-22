@@ -1,0 +1,45 @@
+<!doctype html><html><body style="margin:0;background:#f1e8d6"><canvas id="c" style="width:100vw;height:100vh;display:block"></canvas>
+<script type="module">
+// Studio look for a photo-made toy: soft warm key, cool fill, rim; fuzzy fleece (sheen) found by colour; glossy lips; soft matte skin.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+const Q=new URLSearchParams(location.search);
+const c=document.getElementById('c'), r=new THREE.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true});
+r.setPixelRatio(devicePixelRatio); r.setSize(innerWidth,innerHeight,false);
+r.toneMapping=THREE.NeutralToneMapping; r.toneMappingExposure=+(Q.get('ex')||1.0); r.shadowMap.enabled=true; r.shadowMap.type=THREE.PCFSoftShadowMap;
+const s=new THREE.Scene(); s.background=new THREE.Color('#f1e8d6');
+s.environment=new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(),0.06).texture; s.environmentIntensity=+(Q.get('env')||0.55);
+const key=new THREE.DirectionalLight(0xfff1e0,2.0); key.position.set(-1.5,2.2,3); key.castShadow=true; key.shadow.mapSize.set(1024,1024); key.shadow.radius=6; key.shadow.bias=-0.0005; s.add(key);
+const fill=new THREE.DirectionalLight(0xdfe8ff,0.7); fill.position.set(2,0.6,2); s.add(fill);
+const rim=new THREE.DirectionalLight(0xffffff,1.1); rim.position.set(0.5,1.5,-3); s.add(rim);
+s.add(new THREE.HemisphereLight(0xfff6ea,0xc9b89a,0.35));
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(6,6),new THREE.ShadowMaterial({opacity:0.18})); floor.rotation.x=-Math.PI/2; floor.receiveShadow=true; s.add(floor);
+const cam=new THREE.PerspectiveCamera(28,innerWidth/innerHeight,0.01,50);
+const g=await new GLTFLoader().loadAsync(Q.get('m'));
+const m=g.scene; const box=new THREE.Box3().setFromObject(m); const sz=box.getSize(new THREE.Vector3()), ce=box.getCenter(new THREE.Vector3());
+const k=1/sz.y; m.scale.setScalar(k); m.position.set(-ce.x*k,-box.min.y*k-0.5,-ce.z*k); floor.position.y=-0.5;
+const rig=new THREE.Group(); rig.add(m); s.add(rig);
+if(Q.get('rot')) m.rotation.y=+Q.get('rot');
+const look=Q.get('look')!=='raw';
+m.traverse(o=>{ if(!o.isMesh) return; o.castShadow=true; o.receiveShadow=true; const om=o.material; if(!look) return;
+  const map=om.map; const img=map.image; const W=img.width,H=img.height;
+  const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const x=cv.getContext('2d'); x.drawImage(img,0,0); const px=x.getImageData(0,0,W,H);
+  const sheen=x.createImageData(W,H), rough=x.createImageData(W,H);
+  for(let i=0;i<W*H;i++){ const R=px.data[i*4],G=px.data[i*4+1],B=px.data[i*4+2];
+    const blue=B>R+18&&B>G+5, green=G>R+8&&G>B-10&&G>120, dark=R+G+B<120;
+    const fleece = blue||dark&&B>=R ? 1 : 0;
+    const lip = R>170&&R>G+45&&R>B+25 ? 1 : 0;
+    const o=i*4;
+    // sheen colour: soft blue-white haze on the fleece
+    sheen.data[o]=fleece?150:0; sheen.data[o+1]=fleece?165:0; sheen.data[o+2]=fleece?200:0; sheen.data[o+3]=255;
+    // roughness (green channel): fleece 1, skin .62, lips .22, hair .7
+    const rg = fleece?255 : lip?56 : 205; rough.data[o]=0; rough.data[o+1]=rg; rough.data[o+2]=0; rough.data[o+3]=255; }
+  const tx=(id)=>{const c2=document.createElement('canvas'); c2.width=W; c2.height=H; c2.getContext('2d').putImageData(id,0,0); const t=new THREE.CanvasTexture(c2); t.flipY=map.flipY; t.channel=map.channel; return t;};
+  const sm=tx(sheen); sm.colorSpace=THREE.SRGBColorSpace;
+  const nm=new THREE.MeshPhysicalMaterial({ map, normalMap: om.normalMap||null, roughness:1, roughnessMap: tx(rough), metalness:0,
+    sheen:1, sheenRoughness:0.55, sheenColor:new THREE.Color(1,1,1), sheenColorMap: sm, clearcoat:0 });
+  o.material=nm; });
+window.__view=(yaw,dist=3.0,y=0)=>{ rig.rotation.y=yaw; cam.position.set(0,y+0.05,dist); cam.lookAt(0,y,0); r.render(s,cam); };
+window.__ready=1;
+</script></body></html>
