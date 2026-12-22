@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d2a1c">
+<title>Glass Suckers</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #07140d; touch-action: none; overscroll-behavior: none; }
+  #c { position: fixed; top: 0; left: 50%; transform: translateX(-50%); height: 100%; display: block; }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; color: #f6efdc; font: 700 20px system-ui, sans-serif; letter-spacing: .2em; z-index: 50; background: #0d2a1c; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="loading">ONE SEC…</div>
+<script type="module" src="/src/suckers.ts"></script>
+</body>
+</html>
