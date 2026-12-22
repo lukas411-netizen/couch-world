@@ -4,6 +4,7 @@
 // Every path is laid out in the same "camera" units: a spot at x on the back path sits behind x on the front path when the
 // camera is on it, and the back path is drawn smaller and scrolls slower by the same factor (that is the depth).
 
+export {};
 const Q = new URLSearchParams(location.search);
 const cv = document.getElementById('c') as HTMLCanvasElement, g = cv.getContext('2d')!;
 const VH = 354, OY = -46; let VW = 800, DPR = 1, K = 1;
