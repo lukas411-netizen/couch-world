@@ -53,6 +53,7 @@ export const NAMES: Record<string, BugName> = {
   battsprite: { name: 'Battery Beetle', meet: 'Battery beetle. Charged.' },
   tick2: { name: 'Tick', meet: 'Tick. Twitchy.' },
   stalk2: { name: 'Stalk-Eye Fly', meet: 'Eyes on sticks.' },
+  skeeter2: { name: 'Skeeter', meet: 'Skeeter. Full tank.' }, pill2: { name: 'Pill Bug', meet: 'Pill bug. Not a morning bug.' }, gob2: { name: 'Go Beetle', meet: 'Go beetle. Just happy to be here.' },
   cricket2: { name: 'Cave Cricket', meet: 'Cave cricket. Seen things.' },
   stalk3: { name: 'Stalk-Eye Fly', meet: 'Eyes on sticks.' },
   doug2: { name: 'Goo Belly Fly', meet: 'Goo belly fly. Splat.' },

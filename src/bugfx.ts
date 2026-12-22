@@ -48,6 +48,7 @@ export const ID: Record<string, BugId> = {
   hopper: { beat: 1.5, lump: 1, glow: 1, land: 'boing', idle: 'hiccup', hitT: 0, pitch: 1.3 },
   stalk: { beat: 1.8, lump: 1, glow: 1, land: 'tap', idle: 'buzz', hitT: 0, pitch: 1.5 },
   stalk2: { beat: 1.8, lump: 0, glow: 0.6, land: 'tap', idle: 'buzz', hitT: 0, pitch: 1.5 },   // the new-rules stalk-eye fly (road.ts NEWBUG)
+  skeeter2: { beat: 1.6, lump: 0, glow: 0.6, land: 'boing', idle: 'hiccup', hitT: 0, pitch: 1.4 }, pill2: { beat: 1.6, lump: 0, glow: 0.6, land: 'boing', idle: 'hiccup', hitT: 0, pitch: 0.9 }, gob2: { beat: 1.6, lump: 0, glow: 0.6, land: 'boing', idle: 'hiccup', hitT: 0, pitch: 1.1 },   // the next three redone (road.ts NEWBUG)
   cricket2: { beat: 1.6, lump: 0, glow: 0.6, land: 'boing', idle: 'hiccup', hitT: 0, pitch: 1.3 },   // cave cricket B redone (road.ts NEWBUG)
   stalk3: { beat: 1.8, lump: 0, glow: 0.6, land: 'tap', idle: 'buzz', hitT: 0, pitch: 1.5 },   // the new-rules stalk-eye fly (road.ts NEWBUG)
   devil: { beat: 1.1, lump: 1, glow: 1.1, land: 'stab', idle: 'flex', hitT: 0, pitch: 0.9 },
@@ -91,7 +92,7 @@ export const GOO_V = `
   transformed += objectNormal * uGR * (uBeat * 0.03 + gl * 0.02 * uLump) * (uSacZ.x > -90.0 ? 0.0 : 1.0);   /* the new-rules bugs keep their sculpted shape: the heartbeat swell fattened their thin legs and stalks (Luke 2026-12-21 'too chunky'); only their sac breathes */ vGoo = clamp(uBeat * 0.6, 0.0, 1.3); vOP = transformed / uGR; }
 // legs that move (Luke 2026-12-18: "the legs/arms and wings dont move at all"): the bit of the sculpt below uLegY.x..y (mesh units,
 // down) and within uLegY.z of the middle paddles a little. Off for every bug without a NEWBUG entry (uLegY far away)
-{ float lw = smoothstep(uLegY.x, uLegY.y, -position.y) * smoothstep(uLegY.z, uLegY.z * 0.8, abs(position.x));
+{ float lw = smoothstep(uLegY.x, uLegY.y, -position.y) * smoothstep(uLegY.z, uLegY.z * 0.8, abs(position.x)) * (1.0 - smoothstep(0.2, 0.6, aSac));   /* never the sac: the bottom of the belly hangs as low as the feet and the leg wiggle sent waves across it (Luke 2026-12-21 'tummy still rippling') */
   transformed.x += sin(uLegT * 11.0 + position.x * 13.0 + position.z * 7.0) * 0.035 * lw * uGR;
   transformed.y += max(0.0, cos(uLegT * 11.0 + position.x * 13.0 + position.z * 7.0)) * 0.03 * lw * uGR; }
 // the sac breathes and wobbles like a full water balloon (Luke 2026-12-18 "a bloated, fluid-filled sack"): the back of the sculpt behind
@@ -106,7 +107,7 @@ export const GOO_V = `
   transformed.y -= abs(uSlosh) * sw * sw * 0.025 * uGR;
   transformed -= objectNormal * uGR * sw * uCore * 0.075; }   // the glowing core of a two-layer sac sits a little inside the skin
 `;
-export const GOO_FU = 'uniform vec3 uGoo; uniform float uGlow; uniform float uWet; uniform float uGT2; uniform float uSlosh; uniform float uLevel; uniform float uCrack; uniform float uSac; uniform float uSacS; uniform vec3 uSacC; uniform float uCore; varying float vGoo; varying vec3 vOP; varying float vWing; varying float vSacA;\n' + `
+export const GOO_FU = 'uniform vec3 uGoo; uniform float uGlow; uniform float uWet; uniform float uGT2; uniform float uSlosh; uniform float uLevel; uniform float uCrack; uniform float uGR; uniform float uCases; uniform vec3 uBodyT; uniform vec3 uWingC; uniform vec4 uEW[2]; uniform float uSac; uniform float uSacS; uniform vec3 uSacC; uniform float uCore; varying float vGoo; varying vec3 vOP; varying float vWing; varying float vSacA;\n' + `
 vec3 gH3(vec3 p) { p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6))); return fract(sin(p) * 43758.5453); }
 // thin cracks: the edges between cells, broken up so it is a few runs of cracks, not a net
 float gCrackW(vec3 p, float w) {   // the same cracks, drawn w times wider (Gord's belly look)
@@ -130,18 +131,23 @@ float gCr = uCrack > 0.0 ? gCrack(vOP) * uCrack : 0.0;
 // the sculpt paints it a pale cream; that paint is found by colour (pale and a little warm, not the white of the eyes) and turned gummy
 // uSacS picks a look to try (Luke 2026-12-18, his photo of the grape and gummy sacs, plus one for fun): 0 cream accent, 1 grape (soft, satin,
 // glowing deep inside), 2 gummy like Gord (glassy, sharp wet shine, little bubbles in it), 3 lava lamp (warm blobs drifting about inside)
-float gSac = 0.0, gLava = 0.0, gFleck = 0.0, gInner = 0.0, gFill = 1.0, gMen = 0.0;
+float gSac = 0.0, gLava = 0.0, gFleck = 0.0, gInner = 0.0, gFill = 1.0, gMen = 0.0, gEW = 0.0;
+for (int i = 0; i < 2; i++) { if (uEW[i].w > 0.0) { vec3 ec = diffuseColor.rgb; float emx = max(ec.r, max(ec.g, ec.b)), est = (emx - min(ec.r, min(ec.g, ec.b))) / max(emx, 0.001);   // the whites of the sculpted eyes: pure white so they pop (Luke 2026-12-21)
+  gEW = max(gEW, smoothstep(1.5, 1.2, length(vOP * uGR - uEW[i].xyz + vec3(0.0, 0.0, uEW[i].w)) / uEW[i].w) * smoothstep(0.3, 0.45, emx) * smoothstep(0.3, 0.18, est)); } }
 if (uSac > 0.0) { vec3 sc = diffuseColor.rgb; float smx = max(sc.r, max(sc.g, sc.b)), sst = (smx - min(sc.r, min(sc.g, sc.b))) / max(smx, 0.001);
   gSac = uSac * (uSacS > 0.5 ? (uSacS > 18.5 ? smoothstep(0.58, 0.5, sst) * smoothstep(0.46, 0.4, abs(vOP.x)) : smoothstep(0.5, 0.36, sst)) * (uSacS > 16.5 ? smoothstep(0.1, 0.2, smx) : smoothstep(0.25, 0.4, smx)) * (uSacS > 18.5 ? 1.0 : smoothstep(0.9, 0.98, sc.r / max(sc.g, 0.001))) * (uSacS > 18.5 ? 1.0 - smoothstep(0.3, 0.5, vOP.z) * smoothstep(-0.06, 0.02, vOP.y) : (1.0 - smoothstep(0.3, 0.5, vOP.z) * smoothstep(0.08, 0.03, sst)) * (uSacS > 4.5 ? 1.0 - smoothstep(0.42, 0.56, vOP.z) : 1.0)) : smoothstep(0.03, 0.08, sst) * smoothstep(0.42, 0.3, sst) * smoothstep(0.38, 0.55, smx));   // the looks take in all the pale paint (not the eye whites up front)
   if (uSacS > 16.5) gSac = uSac * smoothstep(0.3, 0.7, vSacA);   // the newer looks: where the sac is was worked out once per corner of the sculpt (road.ts sacAttr). Reading it off the paint here went wrong far away, where the blurred paint turned patches of the sac brown and they rippled as he flew in (Luke 2026-12-21)
-  if (uSacS > 19.5) gSac = max(gSac, uSac * smoothstep(-0.03, -0.12, vOP.z) * smoothstep(0.36, 0.3, abs(vOP.x)));   // 20: the whole back end is candy too, not just the cream belly
+  if (uSacS > 19.5 && uSacS < 20.5) gSac = max(gSac, uSac * smoothstep(-0.03, -0.12, vOP.z) * smoothstep(0.36, 0.3, abs(vOP.x)));   // 20: the whole back end is candy too, not just the cream belly
   vec3 sb = uSacC * (0.62 + 0.38 * smx);
   if (uSacS > 16.5) {   // 17 THE FIRST PICTURE (Luke 2026-12-21: "we need to capture that first picture"): a pale mint sac that is its own soft light, on a deeper matte green body
     gInner = smx; sb = vec3(0.1, 0.26, 0.05);
     { float wv = smoothstep(0.9, 0.98, abs(sin(abs(vOP.x) * 14.0 + vOP.z * 4.0)));   // wings: one even green a shade lighter than the body, fine veins, none of the sculpt's blotches
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.14, 0.27, 0.12) * (1.0 - 0.07 * wv), vWing * (1.0 - gSac)); }
+      diffuseColor.rgb = mix(diffuseColor.rgb, (uSacS > 20.5 ? uWingC : vec3(0.14, 0.27, 0.12)) * (1.0 - 0.07 * wv), vWing * (1.0 - gSac)); }
     if (uSacS > 18.5) sb = vec3(0.22, 0.0, 0.01);   // 19, 20: cherry candy
-    diffuseColor.rgb *= mix(uSacS > 18.5 ? vec3(0.82, 0.62, 0.45) : vec3(0.6, 0.7, 0.58), vec3(1.0), gSac);
+    if (uCases > 0.5) { float cm = (1.0 - gSac) * smoothstep(0.52, 0.42, vOP.y) * smoothstep(-0.6, -0.48, vOP.y) * max(smoothstep(0.3, 0.42, abs(vOP.x)), smoothstep(-0.15, -0.3, vOP.z)), cl = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));   // the go beetle's wing cases: green at the top running to blue (Luke 2026-12-21, his picture)
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.03, 0.4, 0.2), vec3(0.03, 0.17, 0.6), smoothstep(0.35, -0.35, vOP.y)) * (0.45 + 1.1 * cl) / uBodyT, cm); }
+    if (uSacS > 20.5) sb = uSacC * 0.3;   // 21: the same glowing candy sac in the bug's own colour
+    diffuseColor.rgb *= mix(uSacS > 20.5 ? uBodyT : uSacS > 18.5 ? vec3(0.82, 0.62, 0.45) : vec3(0.6, 0.7, 0.58), vec3(1.0), gSac);
     if (uSacS > 17.5 && uSacS < 18.5) {   // 18 (Luke 2026-12-21: "the first pic sac isnt quite full of fluid"): a clear skin, the glowing fluid standing most of the way up it
       float fy = vOP.y + 0.09 + 0.012 * sin(vOP.z * 9.0 + vOP.x * 7.0); gFill = smoothstep(0.03, -0.03, fy); gMen = smoothstep(0.035, 0.0, abs(fy));
       diffuseColor.a = mix(diffuseColor.a, mix(0.92, 1.0, gFill), gSac); } }
@@ -192,6 +198,7 @@ if (uSac > 0.0) { vec3 sc = diffuseColor.rgb; float smx = max(sc.r, max(sc.g, sc
 `;
 export const GOO_EM = `
 { float gF = pow(max(0.0, 1.0 - abs(normalize(normal).z)), 1.8);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), gEW); totalEmissiveRadiance += vec3(0.3) * gEW;
   totalEmissiveRadiance += uGoo * (0.02 + 0.32 * gF * (0.5 + vGoo) + gWet * (0.38 + 0.3 * vGoo)) * uGlow * (uSacS > 16.5 ? 0.0 : 1.0);   // lit from inside: thin edges glow, the goo glows, flaring on the beat
   totalEmissiveRadiance += (uGoo * 1.25 + vec3(0.12)) * gLine * 0.8 * uGlow;                                  // the shiny surface of the goo inside
   totalEmissiveRadiance += uGoo * 1.8 * gCr * (0.8 + 1.0 * vGoo); diffuseColor.rgb *= 1.0 - gCr * 0.5;
@@ -201,6 +208,7 @@ export const GOO_EM = `
     vec3 n8 = normalize(normal); float cv = (dFdx(n8.x) + dFdy(n8.y)) / max(length(fwidth(vViewPosition)), 0.00001);
     float gr8 = smoothstep(0.5, -7.0, cv), lo8 = smoothstep(0.6, -0.8, n8.y);
     vec3 cB = uSacS > 18.5 ? vec3(0.4, 0.0, 0.015) : vec3(0.2, 0.66, 0.09), cR = uSacS > 18.5 ? vec3(0.8, 0.06, 0.05) : vec3(0.36, 1.0, 0.16);
+    if (uSacS > 20.5) { cB = uSacC * 0.5; cR = uSacC * 0.9 + 0.06; }
     totalEmissiveRadiance += gSac * (cB * (0.8 + 0.4 * lo8) * (1.0 - 0.5 * gr8) * (0.75 + 0.3 * gInner) * mix(0.7, 1.0, gFill) + cR * pow(gF, 1.2) * (0.25 + 0.7 * lo8 * lo8) * mix(0.35, 1.0, gFill) + vec3(0.4, 0.9, 0.2) * gMen * 0.25); }
   else if (uSacS > 15.5) {   // two layers: the core glows; the skin only catches the core's light at its thin edges
     if (uCore > 0.5) totalEmissiveRadiance += gSac * vec3(0.3, 0.95, 0.08) * (0.6 + 0.75 * pow(gF, 1.2)) * (0.6 + 0.5 * gInner);
