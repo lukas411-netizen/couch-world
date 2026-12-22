@@ -40,6 +40,11 @@ export const HOWTO_CSS = `
 @keyframes lsnWave { 0%,70%,100% { transform:translateY(0) scale(1); } 80% { transform:translateY(-8px) scale(1.08,.94); } 90% { transform:translateY(0) scale(.96,1.05); } }
 #rd .lsn .hd { position:absolute; left:var(--hx); top:var(--hy); width:0; height:0; transform:scaleX(var(--fx,1)); --tw:min(26vw,112px); }
 #rd .lsn.nope .hd .th { animation:lsnNope .4s ease-in-out; }
+/* a tap on a bug mid-run: the same thumb + ring, no dim, smaller word (road.ts flickHint) */
+#rd .lsn.mini { transition:opacity .15s; }
+#rd .lsn.mini .dim, #rd .lsn.mini .ring + .ring { display:none; }
+#rd .lsn.mini .ring { width:104px; height:104px; margin:-52px; }
+#rd .lsn.mini .wd { top:20%; font-size:min(46px,12vw); -webkit-text-stroke:8px #173f05; }
 @keyframes lsnNope { 0%,100% { transform:translate(0,0); } 25% { transform:translate(-12px,0) rotate(-8deg); } 75% { transform:translate(12px,0) rotate(8deg); } }
 @keyframes lsnNope { 0%,100% { transform:translate(0,0); opacity:1; } 25% { transform:translate(-14px,0) rotate(-6deg); } 75% { transform:translate(14px,0) rotate(6deg); } }
 
