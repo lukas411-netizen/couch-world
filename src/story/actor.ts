@@ -5,6 +5,8 @@ import { gltfLoader } from '../gltf';
 
 const load = (u: string) => new Promise<any>((ok) => gltfLoader().load(u, ok, undefined, () => ok(null)));
 
+// idle only: the upper arms are swung in toward the body a little so the hands hang by the legs instead of out to the sides
+const _at = (new URLSearchParams(location.search).get('arm') || 'z,-0.34,1,1,-1').split(','), ARMTUCK = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(+(_at[0] === 'x'), +(_at[0] === 'y'), +(_at[0] === 'z')), +_at[1]), ARMFLIP = [+_at[2], +_at[3], +_at[4]];
 export class Actor {
   root = new THREE.Group(); body!: THREE.Object3D; mixer!: THREE.AnimationMixer; acts: Record<string, THREE.AnimationAction> = {}; cur = '';
   bones: Record<string, THREE.Object3D> = {}; height = 1.5; yaw = 0; wantYaw = 0; x = 0; z = 0; y = 0; bounce = 0; private t = Math.random() * 9;
@@ -25,8 +27,9 @@ export class Actor {
       if (moves[i] === 'idle') { const q0 = new THREE.Quaternion(), q = new THREE.Quaternion(); for (const t of clip.tracks) { const v = t.values, bn = t.name.split('.')[0], b = a.bones[bn];
         if (t.name.endsWith('.quaternion')) { const legs = /Hips|UpLeg|Leg|Foot|Toe/.test(bn), spine = /Spine|Neck|Head/.test(bn);
           if (b && (legs || spine)) { q0.copy(b.quaternion); for (let k = 0; k < v.length; k += 4) { if (legs) q.copy(q0); else { q.fromArray(v, k); q.copy(q0.clone().slerp(q, 0.22)); } q.toArray(v, k); } }
-          else { q0.fromArray(v, 0); const fore = /ForeArm/.test(bn) && b ? b.quaternion : null; if (fore) q0.slerp(fore, 0.65);   // elbows mostly straight, so the hands hang by his sides instead of out in front
-            for (let k = 0; k < v.length; k += 4) { q.fromArray(v, k); q.copy(q0.clone().slerp(fore ? q.slerp(fore, 0.65) : q, 0.3)); q.toArray(v, k); } } }
+          else { q0.fromArray(v, 0); const fore = /ForeArm/.test(bn) && b ? b.quaternion : null; if (fore) q0.slerp(fore, 0.45);   // elbows half straightened, so the hands hang by his sides instead of out in front
+            const tuck = /^(Left|Right)Arm$/.test(bn) ? ARMTUCK.clone() : null; if (tuck && bn.startsWith('Right')) { tuck.x *= ARMFLIP[0]; tuck.y *= ARMFLIP[1]; tuck.z *= ARMFLIP[2]; }
+            for (let k = 0; k < v.length; k += 4) { q.fromArray(v, k); q.copy(q0.clone().slerp(fore ? q.slerp(fore, 0.45) : q, 0.3)); if (tuck) q.premultiply(tuck); q.toArray(v, k); } } }
         else if (t.name === 'Hips.position' && b) for (let k = 0; k < v.length; k += 3) { v[k] = b.position.x; v[k + 1] = b.position.y; v[k + 2] = b.position.z; } } }
       a.acts[moves[i]] = a.mixer.clipAction(clip); if (moves[i] === 'idle') a.acts.idle.timeScale = 0.7;
     });

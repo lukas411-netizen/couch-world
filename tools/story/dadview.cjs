@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
   const out = process.argv[2];
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport: { width: 600, height: 700 }, deviceScaleFactor: 1 });
-  await page.goto(`http://localhost:5183/story.html?manual&f=intro&x=-1&z=1.5`);
+  await page.goto(`http://localhost:5183/story.html?manual&f=intro&x=-1&z=1.5${process.env.QX || ""}`);
   await page.waitForFunction(() => window.__ready, null, { timeout: 240000 });
   await page.evaluate(() => { __story.step(0.05, 10); document.querySelector('#ui').style.display = 'none'; });
   for (const [n, yaw] of [['front', 0], ['back', Math.PI], ['left', Math.PI / 2], ['right', -Math.PI / 2]]) {

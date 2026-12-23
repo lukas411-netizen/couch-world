@@ -35,7 +35,7 @@ export const D = (t: string, f?: () => void): Line => ['dad', t, f];
 export async function boot(def: Def, make: (E: Engine) => Promise<Hooks>) { const E = await engine(def); E.run(await make(E)); }
 export type Engine = Awaited<ReturnType<typeof engine>>;
 
-const HAT = { w: 0.55, x: 0, y: 0.275, z: 0.04, tilt: 0, yaw: -Math.PI / 2 };   // the hat on Dad's head bone: its width in metres, where it sits above the bone, tilt, and which way the sculpt faces
+const HAT = { w: 0.52, x: 0, y: 0.185, z: 0.04, brim: 0.86, flat: 0.12, tilt: 0.12, yaw: -Math.PI / 2 };   // the hat on Dad's head bone: its width in metres, where it sits above the bone, tilt, and which way the sculpt faces
 async function engine(def: Def) {
   const canvas = $<HTMLCanvasElement>('#c');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -74,10 +74,13 @@ async function engine(def: Def) {
   const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!, r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(190,255,150,1)'); r.addColorStop(0.4, 'rgba(110,255,90,.55)'); r.addColorStop(1, 'rgba(60,255,60,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
   const shoeGlow: THREE.Sprite[] = [];
   for (const n of ['LeftToeBase', 'RightToeBase', 'LeftFoot', 'RightFoot']) { const b = dad.bones[n]; if (!b) continue; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); s.scale.setScalar(n.includes('Toe') ? 26 : 22); b.add(s); shoeGlow.push(s); }
+  // under a hat the tuft of hair on top is pressed down, so the hat can sit on his head instead of on his hair
+  if ((Q.get('hat') || 'hatA') !== 'none') dad.root.traverse((o: any) => { if (!o.isSkinnedMesh) return; const p = o.geometry.attributes.position; o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox, H = bb.max.y - bb.min.y, y0 = bb.max.y - H * 0.19;
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > y0) p.setY(i, y0 + (y - y0) * HAT.flat); } p.needsUpdate = true; });
   const bootMats: THREE.MeshStandardMaterial[] = []; dad.root.traverse((o: any) => { if (o.isMesh && o.material?.emissiveMap) { o.material.emissive = new THREE.Color(0xffffff); bootMats.push(o.material); } });
   // Dad's hat is its own piece on his head bone, so it can be swapped (Luke likes four: grey work cap, toque, olive cap, orange hunting cap; ?hat=<file> tries one)
-  { const hat = Q.get('hat') || 'hatA', hb = dad.bones.Head, g = hat === 'none' ? null : await loadG(`story/props/${hat}.glb`); if (g && hb) { const o = g.scene, piv = new THREE.Group(); o.rotation.y = HAT.yaw; o.updateMatrixWorld(true); let b = new THREE.Box3().setFromObject(o); o.scale.setScalar(HAT.w / (b.max.x - b.min.x)); o.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(o);
-      o.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); piv.add(o); hb.updateWorldMatrix(true, false); const ws = new THREE.Vector3(); hb.getWorldScale(ws); piv.scale.setScalar(1 / ws.x); piv.position.set(HAT.x / ws.x, HAT.y / ws.x, HAT.z / ws.x); piv.rotation.x = HAT.tilt; hb.add(piv);
+  { const hat = Q.get('hat') || 'hatA', hb = dad.bones.Head, g = hat === 'none' ? null : await loadG(`story/props/${hat}.glb`); if (g && hb) { const o = g.scene, piv = new THREE.Group(); o.rotation.y = HAT.yaw; o.updateMatrixWorld(true); let b = new THREE.Box3().setFromObject(o); { const k = HAT.w / (b.max.x - b.min.x); o.scale.set(k, k, k); } o.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(o);
+      o.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); piv.add(o); hb.updateWorldMatrix(true, false); const ws = new THREE.Vector3(); hb.getWorldScale(ws); piv.scale.set(1 / ws.x, 1 / ws.x, HAT.brim / ws.x); piv.position.set(HAT.x / ws.x, HAT.y / ws.x, HAT.z / ws.x); piv.rotation.x = HAT.tilt; hb.add(piv);
       o.traverse((m: any) => { if (m.isMesh) { m.castShadow = true; if (m.material) { m.material.metalness = 0; m.material.roughness = 0.8; } } }); (dad as any).hat = piv; } }
   const shoeLight = new THREE.PointLight(0x6dff5a, 0.5, 0.75, 2); shoeLight.position.y = 0.15; dad.root.add(shoeLight);
   const prints: { m: THREE.Mesh; t: number }[] = []; let printI = 0, printD = 0;
