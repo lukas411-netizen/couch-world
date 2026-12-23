@@ -162,10 +162,12 @@ export function makeHandle2() {
 // the bobblehead Dad is the Dad of the road trip game (Luke 2026-12-13: "the new dad makes more sense in this world"); ?dad=old brings the first one back
 export const DADBOB = /plunger/.test(location.pathname) && !/[?&]dad=old\b/.test(location.search);
 /** who you play as (Luke 2026-12-22: "choose your character"): picked on the map, kept in cw.road.who, ?who=luke for tests. A change reloads the page */
-export const CHARS: { id: string; name: string; file?: string; soon?: boolean }[] = [{ id: 'dad', name: 'DAD', file: 'dadbob2.glb' }, { id: 'luke', name: 'LUKE', file: 'lukebob.glb' }, { id: 'mullet', name: 'MULLET', soon: true }, { id: 'lips', name: 'LIPS', soon: true }];
+/** ONE LOOK (2026-12-23): every player is a toy from Dad's toy line (same sculpt style, same proportions, same skeleton), art/pipeline/one. ?oldlook = the photo bobblehead Luke */
+export const ONECAST = !new URLSearchParams(location.search).has('oldlook');
+export const CHARS: { id: string; name: string; file?: string; soon?: boolean; arm?: number }[] = ONECAST ? [{ id: 'dad', name: 'DAD', file: 'dadbob2.glb' }, { id: 'luke', name: 'LUKE', file: 'one-luke.glb', arm: 1.3 }, { id: 'mullet', name: 'MULLET', file: 'one-mullet.glb' }, { id: 'lips', name: 'LIPS', file: 'one-girl.glb', arm: 1.5 }] : [{ id: 'dad', name: 'DAD', file: 'dadbob2.glb' }, { id: 'luke', name: 'LUKE', file: 'lukebob.glb' }, { id: 'mullet', name: 'MULLET', soon: true }, { id: 'lips', name: 'LIPS', soon: true }];
 export const WHO: string = (() => { let w = new URLSearchParams(location.search).get('who') || ''; if (!w) try { w = localStorage.getItem('cw.road.who') || ''; } catch { /* storage blocked */ } return DADBOB && CHARS.some((c) => c.id === w && c.file) ? w : 'dad'; })();
 /** a tiny-body bobblehead (Luke's own character...): the head is far bigger than the arms can get round, so he hangs by the RIGHT fist held out beside it */
-export const TINY = DADBOB && WHO !== 'dad';
+export const TINY = DADBOB && WHO !== 'dad' && !ONECAST;
 const TINY_HANG: Ov = { UpperArm_L: [0.1, 0, 0.2], UpperArm_R: [0.1, 0, -2.05], LowerArm_L: [0, 0, 0.35], LowerArm_R: [0, 0, -0.25], Head: [-0.06, 0, 0.14], Spine: [0, 0, 0.1] };
 const TINY_STAB: Ov = { UpperArm_L: [0.3, 0, 1.2], UpperArm_R: [-0.9, 0, -2.1], LowerArm_L: [0, 0, 0.6], LowerArm_R: [0, 0, -0.2] };
 export const HANG: Ov = { ...(DADBOB ? { UpperArm_L: [0.12, 0, 2.55], UpperArm_R: [0.12, 0, -2.55], LowerArm_L: [0, 0, 1.0], LowerArm_R: [0, 0, -1.0], Head: [-0.1, 0, 0] } : { UpperArm_L: [0.3, 0, 3.0], UpperArm_R: [0.3, 0, -3.0], LowerArm_L: [0, 0, 0.12], LowerArm_R: [0, 0, -0.12], Head: [-0.25, 0, 0] }) as Ov, Spine: [0.05, 0, 0], ...(TINY ? TINY_HANG : {}), UpperLeg_L: [-0.15, 0, 0.08], UpperLeg_R: [-0.05, 0, -0.08], LowerLeg_L: [0.35, 0, 0], LowerLeg_R: [0.2, 0, 0], Foot_L: [0.3, 0, 0], Foot_R: [0.3, 0, 0] };

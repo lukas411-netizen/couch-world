@@ -1,6 +1,6 @@
 // Choose your character (Luke 2026-12-22: "Can we have a choose your character added to the home page"). The round face on the road map opens it.
 // The pick is kept in cw.road.who and the page loads again with that character (models load once, at the start).
-import { CHARS, WHO } from './plunge';
+import { CHARS, WHO, ONECAST } from './plunge';
 
 export const WHO_CSS = `
 #rd .map .who { position:absolute; z-index:6; left:8px; bottom:10px; width:74px; padding:0; border:0; background:none; cursor:pointer; text-align:center; animation:rdRwPop .45s .2s cubic-bezier(.2,1.6,.4,1) backwards; }
@@ -21,7 +21,7 @@ export const WHO_CSS = `
 #rd .whp .x { margin-top:14px; padding:10px 26px; min-height:44px; border:0; border-radius:14px; background:#14122a; color:#fbf8f0; font:400 15px/1 var(--slab); cursor:pointer; }
 `;
 
-const pic = (id: string) => `plunge/who/${id}.webp`;
+const pic = (id: string) => `plunge/who/${ONECAST ? 'one-' : ''}${id}.webp`;
 export const whoButton = () => `<button class="who" aria-label="Choose your character"><i style="background-image:url(${pic(WHO)})"></i><b>CHANGE</b></button>`;
 
 /** the picker card. A tap on another ready character keeps it and loads the game again as them */

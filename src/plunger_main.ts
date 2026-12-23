@@ -11,7 +11,7 @@ import { CastHero } from './cast';
 import { Audio } from './audio';
 import { RoadTrip } from './road';
 import { shrinkTextures } from './gltex';
-import { DADBOB, WHO, CHARS } from './plunge';
+import { DADBOB, WHO, CHARS, TINY } from './plunge';
 import { DadFace } from './dadface';
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
@@ -43,8 +43,9 @@ const vibrate = (ms: number) => { try { if (localStorage.getItem('cw.road.buzz')
   const [got] = await Promise.all([bobUrl, fonts]);
   const bob = !!got, dadUrl = got ?? (await import('./dad_glb')).DAD_GLB;
   const dad = await CastHero.load(dadUrl);
-  if (bob) { dad.limiter = null; dad.shoulders = null; dad.root.traverse((o: any) => { if (o.isMesh && o.material?.isMeshStandardMaterial) { o.material.color.setScalar(WHO === 'dad' ? 0.8 : 0.92); o.material.roughness = WHO === 'dad' ? 0.42 : 0.6; o.material.metalness = 0; } }); }   // a toy: his arms arch round his big head, which a person's joints would not allow
-  if (bob && WHO !== 'dad') { const k = +(new URLSearchParams(location.search).get('arm') || 1.6); for (const n of ['UpperArm_L', 'UpperArm_R']) dad.nodes[n]?.scale.setScalar(k); }   // tiny-body bobbleheads: toy-long arms like Dad's, so both fists reach the stick over the big head
+  if (bob) { dad.limiter = null; dad.shoulders = null; dad.root.traverse((o: any) => { if (o.isMesh && o.material?.isMeshStandardMaterial) { o.material.color.setScalar(!TINY ? 0.8 : 0.92); o.material.roughness = !TINY ? 0.42 : 0.6; o.material.metalness = 0; } }); }   // a toy: his arms arch round his big head, which a person's joints would not allow
+  if (bob && !TINY) { const k = +(new URLSearchParams(location.search).get('arm') || CHARS.find((c) => c.id === WHO)?.arm || 1); if (k !== 1) for (const n of ['UpperArm_L', 'UpperArm_R']) dad.nodes[n]?.scale.setScalar(k); }   // ONE LOOK cast: big heads need toy-long arms so both fists reach the stick above the head, like Dad's
+  if (bob && TINY) { const k = +(new URLSearchParams(location.search).get('arm') || 1.6); for (const n of ['UpperArm_L', 'UpperArm_R']) dad.nodes[n]?.scale.setScalar(k); }   // tiny-body bobbleheads: toy-long arms like Dad's, so both fists reach the stick over the big head
   const face = bob && WHO === 'dad' && dad.nodes.Head ? new DadFace(dad.nodes.Head) : null;   // his eyes, brows and mouth move (dadbob2.glb has the painted brows and mouth taken off)
   shrinkTextures(dad.root, 1024);   // Dad is a few hundred px tall on a phone: his 2048 skin was a big share of the graphics memory
   dad.showRockets = false; dad.root.remove(dad.flameLight);
