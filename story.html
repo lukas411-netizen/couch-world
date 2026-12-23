@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#2b6fc2">
+<title>Don't Tell Your Mother</title>
+<style>
+  :root { --slab:'Alfa Slab One','Rockwell',serif; --body:'Nunito',system-ui,sans-serif; --navy:#1d2a4d; --cream:#fbf3df; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2b6fc2; touch-action: none; overscroll-behavior: none; font-family: var(--body); }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; color: var(--cream); font: 400 22px var(--slab); letter-spacing: .08em; z-index: 50; background: #2b6fc2; text-align: center; transition: opacity .5s; }
+  #loading small { display: block; font: 800 14px var(--body); letter-spacing: .12em; opacity: .8; margin-top: 10px; }
+  #ui { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+  /* the to-do note */
+  #todo { position: absolute; left: max(10px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); max-width: min(64vw, 300px); background: #ffe66b; color: var(--navy); border: 3px solid var(--navy); border-radius: 6px 14px 8px 16px; padding: 8px 12px 9px; transform: rotate(-1.5deg); box-shadow: 0 4px 0 rgba(29,42,77,.35); }
+  #todo h4 { margin: 0 0 3px; font: 400 12px var(--slab); letter-spacing: .1em; opacity: .7; }
+  #todo div { font: 900 15px/1.25 var(--body); } #todo div.sub { font-weight: 800; font-size: 13px; opacity: .78; } #todo div.ok { text-decoration: line-through; opacity: .5; }
+  #stars { position: absolute; right: max(10px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); background: var(--navy); color: #ffe66b; border-radius: 99px; padding: 6px 12px; font: 900 14px var(--body); border: 3px solid var(--cream); }
+  /* pocket */
+  #pocket { position: absolute; left: 0; right: 0; bottom: max(10px, env(safe-area-inset-bottom)); display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; padding: 0 10px; transition: opacity .2s; }
+  .it { width: 46px; height: 46px; border-radius: 14px; background: #fff url(story/icons.webp) 0 0 / 400% 300% no-repeat; border: 3px solid var(--navy); box-shadow: 0 3px 0 rgba(29,42,77,.4); display: grid; place-items: center; font-size: 26px; }
+  .it.new { animation: pop .5s cubic-bezier(.3,1.8,.5,1); }
+  @keyframes pop { from { transform: scale(0); } }
+  /* talk bubble */
+  #dlg { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); width: min(94vw, 560px); transform: translate(-50%, 130%); transition: transform .22s cubic-bezier(.3,1.4,.5,1); pointer-events: auto; }
+  #dlg.on { transform: translate(-50%, 0); }
+  #dlg .bub { background: var(--cream); border: 4px solid var(--navy); border-radius: 22px; padding: 16px 18px 20px 92px; min-height: 96px; color: var(--navy); font: 900 20px/1.28 var(--body); box-shadow: 0 6px 0 rgba(29,42,77,.45); position: relative; }
+  #dlg .face { position: absolute; left: -8px; top: -22px; width: 92px; height: 92px; border-radius: 50%; border: 4px solid var(--navy); background: #8fd3ff center / cover; box-shadow: 0 4px 0 rgba(29,42,77,.4); display: grid; place-items: center; font-size: 46px; }
+  #dlg .who { position: absolute; left: 92px; top: -16px; background: var(--navy); color: #ffe66b; font: 400 13px var(--slab); letter-spacing: .1em; padding: 4px 12px; border-radius: 99px; }
+  #dlg .nx { position: absolute; right: 14px; bottom: 6px; font-size: 14px; color: var(--navy); opacity: .55; animation: bob .7s infinite alternate; }
+  @keyframes bob { to { transform: translateY(4px); } }
+  /* use chip + dots */
+  #chip { position: absolute; left: 0; top: 0; pointer-events: auto; background: #58d66a; color: #fff; border: 3px solid var(--navy); border-radius: 99px; padding: 7px 16px; font: 400 15px var(--slab); letter-spacing: .06em; box-shadow: 0 4px 0 rgba(29,42,77,.45); text-shadow: 0 2px 0 rgba(29,42,77,.5); white-space: nowrap; display: none; will-change: transform; }
+  .dot { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 3px solid var(--navy); opacity: .9; display: none; will-change: transform; }
+  .dot::after { content: ''; position: absolute; inset: -7px; border-radius: 50%; border: 3px solid #fff; animation: ring 1.3s infinite; }
+  .dot.hot { background: #ffe66b; }
+  @keyframes ring { from { transform: scale(.5); opacity: .9; } to { transform: scale(1.5); opacity: 0; } }
+  #stick { position: absolute; left: -60px; top: -60px; width: 120px; height: 120px; border-radius: 50%; border: 4px solid rgba(255,255,255,.55); background: rgba(29,42,77,.18); display: none; }
+  #stick i { position: absolute; left: 36px; top: 36px; width: 48px; height: 48px; border-radius: 50%; background: rgba(255,255,255,.8); border: 3px solid var(--navy); }
+  /* got-an-item moment */
+  #got { position: absolute; inset: 0; display: none; place-items: center; background: radial-gradient(circle, rgba(255,240,150,.55), rgba(29,42,77,.0) 60%); }
+  #got.on { display: grid; }
+  #got .card { text-align: center; animation: pop .45s cubic-bezier(.3,1.8,.5,1); }
+  #got .big { width: 150px; height: 150px; margin: 0 auto; border-radius: 36px; background: #fff url(story/icons.webp) 0 0 / 400% 300% no-repeat; border: 5px solid var(--navy); box-shadow: 0 8px 0 rgba(29,42,77,.45), 0 0 60px #fff6a8; display: grid; place-items: center; font-size: 90px; }
+  #got b { display: inline-block; margin-top: 12px; background: var(--navy); color: #ffe66b; font: 400 20px var(--slab); letter-spacing: .06em; padding: 8px 18px; border-radius: 99px; border: 3px solid var(--cream); }
+  #flash { position: absolute; inset: 0; background: #7dff6a; opacity: 0; transition: opacity .25s; }
+  #end { position: absolute; inset: 0; display: none; place-items: center; background: rgba(29,42,77,.72); pointer-events: auto; }
+  #end.on { display: grid; }
+  #end .card { background: var(--cream); border: 5px solid var(--navy); border-radius: 26px; padding: 22px 22px 18px; width: min(88vw, 400px); text-align: center; color: var(--navy); box-shadow: 0 8px 0 rgba(29,42,77,.5); }
+  #end h2 { font: 400 28px/1.05 var(--slab); margin: 0 0 6px; } #end p { font: 800 16px/1.35 var(--body); margin: 6px 0 14px; }
+  #end button { display: block; width: 100%; margin-top: 10px; font: 400 20px var(--slab); padding: 14px; border-radius: 16px; border: 4px solid var(--navy); background: #58d66a; color: #fff; text-shadow: 0 2px 0 rgba(29,42,77,.5); box-shadow: 0 5px 0 rgba(29,42,77,.5); }
+  #end button.b { background: #fff; color: var(--navy); text-shadow: none; font-size: 15px; padding: 10px; }
+  #ring { position: absolute; left: 0; top: 0; display: none; font: 400 16px var(--slab); color: #fff; background: #e2553f; border: 3px solid var(--navy); border-radius: 12px; padding: 4px 10px; animation: shake .12s infinite alternate; }
+  @keyframes shake { from { margin-left: -3px; rotate: -4deg; } to { margin-left: 3px; rotate: 4deg; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <div id="todo"></div><div id="stars"></div>
+  <div id="pocket"></div>
+  <div id="ring">RING RING</div>
+  <div id="stick"><i></i></div>
+  <button id="chip"></button>
+  <div id="got"><div class="card"><div class="big"></div><br><b></b></div></div>
+  <div id="flash"></div>
+  <div id="dlg"><div class="bub"><div class="face"></div><div class="who"></div><span class="tx"></span><span class="nx">&#9660;</span></div></div>
+  <div id="end"><div class="card"><h2></h2><p></p><button class="go"></button><button class="b again">START THE HOUSE OVER</button></div></div>
+</div>
+<div id="loading"><div>DON'T TELL<br>YOUR MOTHER<small>ONE SEC…</small></div></div>
+<script type="module" src="/src/story/main.ts"></script>
+</body>
+</html>

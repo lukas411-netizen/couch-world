@@ -100,6 +100,7 @@ const PORC_FORCE = /[?&]porc\b/.test(location.search), PORC = !/[?&]noporc\b/.te
 const PRESS_T = 0.2, PRESS_D = 1.1, FLIP_D = 1.9;   // a bug that takes more than one hit: how long it stays pressed under the cup, how far back the cup sits, how far Bert flips (2026-12-15)
 const STICK = /[?&]belly\b/.test(location.search), GRIP_ALL = !/[?&]grip=two\b/.test(location.search),   /* Luke 2026-12-23 11:06 AM PT: 'i like that behaviour. lets make it default for all the bugs from now on' (?grip=two = only the tick + go beetle) */ GRIP_OFF = /[?&]hover\b/.test(location.search), GRIP_CI = [7, 57];   // Luke 2026-12-23 (second go): belly-to-the-glass hid what the bugs look like ("they look best from face on or the side"), so it is only ?belly now. GRIP = they face you and the GLASS shows they are stuck to it: tick + go beetle first (?grip=all = every bug, ?hover = off)
 const STICK_OLD = !/[?&]hover\b/.test(location.search);   // Luke 2026-12-23: bugs never just hover. On the glass they are planted on their feet and crawl with their legs; in the air the winged ones beat their wings (?hover = before)
+const STORY = new URLSearchParams(location.search).has('story');   // came from STORY MODE (story.html): straight into the Driveway, and a win goes back to the story
 const WINGED = new Set(['moth', 'skeeter', 'firefly', 'stink', 'dot', 'fly3', 'june', 'batbug', 'hopper', 'stalk', 'rainbow', 'tenline', 'gobeetle', 'beetle', 'stalk2', 'stalk3', 'skeeter2', 'gob2', 'herc', 'prionus', 'mantis', 'leaf', 'rosy']);
 const MOVE = /[?&]move\b/.test(location.search) && !SKM, MOVE_LV = 0, JACK_LV = 2, JACK_CI = 25, JACK_WALK = 0.35, JACK_REAR = 0.35, JACK_DRILL = 0.7, JACK_HP = 3, JACK_KB = 0.75;   // Luke 2026-12-13: quicker (all three goes inside ~5 s) and three stomps to squash him
 /** ?zap (Luke 2026-12-13): Rod, a rare hopping bug full of electricity, once a stop. Plunge him (a small pickup) and a solid blue ZAP button is yours
@@ -1760,7 +1761,7 @@ export class RoadTrip {
     if (!this.wideT.length) { for (let i = 0; i < WIDE; i++) this.wideT.push(wideTex(i)); for (let i = 0; i < SMALL; i++) this.smallT.push(pic(BUGS[i])); for (const n of ['bee', 'spider', 'frog']) this.spT[n] = pic(n); this.toxV = [0, 1, 2].map((i) => pic('goo' + i)); this.toxT = this.toxV[0]; this.dripPic = pic('drip'); this.webT = webTex(); }
     this.measure();
     this.lv = Math.min(LEVELS.length - 1, this.save.beaten.length ? Math.max(...this.save.beaten) + 1 : 0);
-    if (RATE) { this.save.taught.flick = 1; this.save.taught.howto = 1; this.lv = 0; this.reset(); this.rateBar(); setTimeout(() => { if (this.phase === 'ready') { this.begin(); this.act({ pop: true, x: 0, y: 0 }); } }, 700); } else if (STORM) { this.lv = 4; this.reset(); } else if (!this.save.plays && !this.save.beaten.length) { this.lv = 0; this.reset(); } else { this.reset(); this.showMap(); }
+    if (RATE) { this.save.taught.flick = 1; this.save.taught.howto = 1; this.lv = 0; this.reset(); this.rateBar(); setTimeout(() => { if (this.phase === 'ready') { this.begin(); this.act({ pop: true, x: 0, y: 0 }); } }, 700); } else if (STORM) { this.lv = 4; this.reset(); } else if (STORY || (!this.save.plays && !this.save.beaten.length)) { this.lv = 0; this.reset(); } else { this.reset(); this.showMap(); }
   }
   private finish() {
     if (!this.active) return;
@@ -1941,6 +1942,7 @@ export class RoadTrip {
     const win = this.result === 'win';
     if (this.t < (btn ? 0.2 : win ? 0.45 : 0.35)) return;
     if (!btn) this.snd('click', () => this.host.audio.click());
+    if (win && STORY) { location.href = 'story.html?at=gas'; return; }   // STORY MODE: a won drive goes on to the next walk-around stop, not the map
     if (win) { this.showMap(this.lv); return; }
     this.reset(); if (!this.lessonDue()) { this.begin(); this.act({ pop: true, x: 0, y: 0 }); }   // straight into another run, no stop card in between (Luke 2026-12-13: "a bit too many steps")
   }
