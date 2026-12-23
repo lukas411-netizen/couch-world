@@ -12,7 +12,7 @@ export class Actor {
   static async make(name: string, moves: string[], scale = 1, arm = 1, head = 1) {
     const a = new Actor(); const [g, ...cl] = await Promise.all([load(`story/cast/${name}.glb`), ...moves.map((m) => load(`story/cast/${name}-${m}.glb`))]);
     a.body = g.scene; a.root.add(g.scene); a.root.scale.setScalar(scale); a.height = 1.5 * scale;
-    g.scene.traverse((o: any) => { if (o.isBone) a.bones[o.name] = o; if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; if (o.material) { o.material.metalness = 0; o.material.roughness = 0.58; } } });
+    g.scene.traverse((o: any) => { if (o.isBone) a.bones[o.name] = o; if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; if (o.material) { o.material.metalness = 0; o.material.roughness = 0.74; } } });
     a.arm = arm; a.head = head; a.mixer = new THREE.AnimationMixer(g.scene);
     cl.forEach((c, i) => {
       const clip: THREE.AnimationClip | undefined = c?.animations?.[0]; if (!clip) return;

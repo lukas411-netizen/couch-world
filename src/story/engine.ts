@@ -73,7 +73,7 @@ async function engine(def: Def) {
   const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!, r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(190,255,150,1)'); r.addColorStop(0.4, 'rgba(110,255,90,.55)'); r.addColorStop(1, 'rgba(60,255,60,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
   const shoeGlow: THREE.Sprite[] = [];
   for (const n of ['LeftToeBase', 'RightToeBase', 'LeftFoot', 'RightFoot']) { const b = dad.bones[n]; if (!b) continue; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); s.scale.setScalar(n.includes('Toe') ? 26 : 22); b.add(s); shoeGlow.push(s); }
-  const shoeLight = new THREE.PointLight(0x6dff5a, 0.5, 1.6, 2); shoeLight.position.y = 0.15; dad.root.add(shoeLight);
+  const shoeLight = new THREE.PointLight(0x6dff5a, 0.5, 0.75, 2); shoeLight.position.y = 0.15; dad.root.add(shoeLight);
   const prints: { m: THREE.Mesh; t: number }[] = []; let printI = 0, printD = 0;
   for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.42), new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 })); m.rotation.x = -Math.PI / 2; m.position.y = 0.03; scene.add(m); prints.push({ m, t: 9 }); }
 
