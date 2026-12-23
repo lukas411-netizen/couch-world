@@ -329,7 +329,7 @@ async function dioStreet(lot: Lot) {
   const [h1, h2, h3, h4, h5, h6, t1, t2, t3, t4, t5, t6, t7, t8, T1, T2, T3, T4, T5, T6, T7, fence, bush, hedge, flam, mail, gnome, shed, hyd, lemon, bins, hoop, rv, c1, c2, c3, sun, hill1, hill2] = await Promise.all([
     bd('h1', 19, 'w'), bd('h2', 21, 'w'), bd('h3', 13, 'w'), bd('h4', 22, 'w'), bd('h5', 19, 'w'), bd('h6', 17.5, 'w'),
     ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => bd('t' + i, 11)), ...[1, 2, 3, 4, 5, 6, 7].map((i) => bd('t' + i, 30)),
-    bd('fence', 3.6, 'w'), bd('bush', 2.3), bd('hedge', 5, 'w'), bd('flamingo', 2.5), bd('mailbox', 2.6), bd('gnome', 1.9), bd('shed', 5.6), bd('hydrant', 1.8), bd('lemon', 4.2), bd('bins', 3.4, 'w'), bd('hoop', 6.5), bd('rv', 8.5, 'w'),
+    bd('fence', 3.6, 'w'), bd('bush', 2.3), bd('hedge', 5, 'w'), bd('flamingo', 2.5), bd('mailbox', 2.6), bd('gnome', 1.9), bd('shed', 5.6), bd('hydrant', 1.8), bd('lemon', 4.2), bd('bins', 1.9, 'w'), bd('hoop', 6.5), bd('rv', 8.5, 'w'),
     bd('cloud1', 1, 'w'), bd('cloud2', 1, 'w'), bd('cloud3', 1, 'w'), bd('sun', 1, 'w'), bd('hill1', 1, 'w'), bd('hill2', 1, 'w'),
   ]), stop = await model('stop', 9.5);
   let ids = 1000;

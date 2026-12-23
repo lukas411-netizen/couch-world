@@ -2,7 +2,7 @@
 
 Luke handed over every look decision ("pick the background, bugs, ui, player, all of it"). The rules:
 
-1. **Outside the glass = flat paint.** Every outdoor stop is a painted ride set (cut-out boards with a cream die-cut rim), sharp, vibrant,
+1. Outside the glass = glossy 3D vinyl toy set pieces (same material as the bugs: no ink outlines, no cream sticker rim), still flat boards in the game, sharp + vibrant, paler with distance. Luke rejected the flat ink-outline painted boards 2026-12-23 ("bugs vs background looks bad"). Sheets are re-rendered with nano-banana and cut by art/pipeline/world/dio/cut3.py (stops) and cut3d.py (Driveway).
    and it goes pale with distance (scene fog as painted haze) over a light calm road, so the world never out-shouts the glass.
 2. **On the glass = glossy toys.** Dad, the other players, the plunger and the bugs are the richest, most contrasty things on screen,
    lit from where the painted sun hangs (top right), each with a soft shadow on the glass.
@@ -15,7 +15,7 @@ Luke handed over every look decision ("pick the background, bugs, ui, player, al
 `?oldlook` = everything as it was before.
 
 ## Make a new player
-1. `tools/who/nb.py c-<name>.png "<prompt>" art/pipeline/dadbob/tpose.png <identity picture>` (prompt in tools/who/char.sh notes: "same toy line, same T-pose ...").
+1. Outside the glass = glossy 3D vinyl toy set pieces (same material as the bugs: no ink outlines, no cream sticker rim), still flat boards in the game, sharp + vibrant, paler with distance. Luke rejected the flat ink-outline painted boards 2026-12-23 ("bugs vs background looks bad"). Sheets are re-rendered with nano-banana and cut by art/pipeline/world/dio/cut3.py (stops) and cut3d.py (Driveway).
 2. `tools/who/char.sh <name>`: back/left/right views -> Tripo multiview on fal -> glb.
 3. `tools/who/rig2.sh <name>`: turn the Tripo model to face +Z (it comes out facing +X; rigging it unturned gives garbage), Meshy rigging on fal.
 4. `MESH=/art/pipeline/one/<name>/rig.glb node tools/plunge/bobrig14.cjs art/pipeline/one/<name>/bob.glb '{"hip":H,"rough":0.42}'` (vite on 5174);
