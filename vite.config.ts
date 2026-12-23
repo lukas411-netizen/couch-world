@@ -74,6 +74,7 @@ export default defineConfig({
         mix: resolve(__dirname, 'mix.html'),   // the Road Trip sound mix listen page (2026-12-14)
         selfie: resolve(__dirname, 'selfie.html'), // big lips bobblehead photo test (2026-12-22)
         suckers: resolve(__dirname, 'suckers.html'), // Glass Suckers jungle test (2026-12-22)
+        story: resolve(__dirname, 'story.html'),     // STORY MODE walk-around stops, the house first (2026-12-23)
       },
     },
   },
