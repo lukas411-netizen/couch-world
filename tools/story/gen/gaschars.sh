@@ -1,0 +1,6 @@
+#!/bin/bash
+cd /home/user/story/gen
+G="Image 1 is the STYLE and POSE reference: a glossy vivid vinyl toy figure with a big head, standing in a T-pose with arms straight out to the sides, fists closed, legs slightly apart, seen straight from the front, on a plain light grey background. Make a NEW character as a toy from the SAME toy line: same glossy vinyl finish, same chunky proportions and big head, same simple round eyes, same exact T-pose, same framing and plain light grey background, full body in frame, nothing cut off. No text."
+AR=3:2 python3 nb.py c-dot.png "$G The character: DOT, a gas station clerk, a thin woman in her sixties with a tall silver-grey beehive hairdo, pointy cat-eye glasses, a flat bored unimpressed face with half-closed eyelids and a small straight mouth, a teal work vest with a blank white name tag over a pink blouse, grey slacks, white nurse shoes." dad-tpose.jpg &
+AR=3:2 python3 nb.py c-dale.png "$G The character: DALE, a heavyset tanker truck driver in his fifties with a big brown walrus moustache, round red cheeks, a nervous friendly smile, a yellow hard hat, an orange hi-vis safety vest over grey coveralls, tan work boots." dad-tpose.jpg &
+wait; ls -la c-dot.png c-dale.png

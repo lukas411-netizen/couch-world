@@ -3,15 +3,15 @@
 // (couch, fridge, TV, bunk bed, freezer, table, workbench, bikes, truck) are sculpted toys in public/story/props.
 import * as THREE from 'three';
 import { Kit } from './kit';
-import { gltfLoader } from '../gltf';
+import { Prop, loadProps } from './props';
 
-export type Box = { x0: number; x1: number; z0: number; z1: number };
+export type { Box } from './engine';
+import type { Box } from './engine';
 export const Z0 = -3.4, Z1 = 3.4, WH = 3.0, WT = 0.22;
 export const ROOMS = { kids: [-10.2, -4.2], living: [-4, 3], kitchen: [3.2, 8.6], garage: [8.8, 15], drive: [15.2, 24.5] } as const;
 export const XMIN = -10.2, XMAX = 24.5;
 const DOOR: [number, number] = [0.7, 2.5];   // the gap in the walls between rooms (z)
 
-type Prop = { level?: boolean; file: string; x: number; z: number; h: number; yaw?: number; solid?: boolean; y?: number; pad?: number };
 export const PROPS: Record<string, Prop> = {
   bunk: { file: 'bunk', x: -8.9, z: -2.45, h: 2.3, yaw: 0 },
   couch: { file: 'couch', x: -0.9, z: -2.6, h: 1.05, yaw: -Math.PI / 2 },
@@ -25,7 +25,6 @@ export const PROPS: Record<string, Prop> = {
   gary: { file: 'gary', x: 11.9, z: -2.75, h: 0.95, yaw: 0.5 + Math.PI, solid: false, y: 0.16 },
 };
 
-const load = (u: string) => new Promise<any>((ok) => gltfLoader().load(u, ok, undefined, () => ok(null)));
 
 export async function buildHouse(scene: THREE.Scene) {
   const house = new THREE.Group(); scene.add(house);
@@ -108,30 +107,6 @@ export async function buildHouse(scene: THREE.Scene) {
     o.box(XMAX - XMIN + 14, 0.2, 9, (XMIN + XMAX) / 2, -0.6, Z0 - 4.6, 0x7ed46a, 0.05); const m = o.mesh(false); house.add(m); }
 
   // --- the sculpted hero pieces ---
-  const props: Record<string, THREE.Object3D> = {};
-  await Promise.all(Object.entries(PROPS).map(async ([id, p]) => {
-    const g = await load(`story/props/${p.file}.glb`); if (!g) return;
-    const o: THREE.Object3D = g.scene, piv = new THREE.Group();
-    if (p.level) {   // a sculpt that came out leaning: stand it up by finding the small tilt that makes its box smallest
-      const pts: THREE.Vector3[] = []; o.updateMatrixWorld(true); o.traverse((m: any) => { if (m.isMesh) { const a = m.geometry.attributes.position, st = Math.max(1, Math.floor(a.count / 1500)); for (let i = 0; i < a.count; i += st) pts.push(new THREE.Vector3().fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld)); } });
-      let best = [0, 0, 0], bv = 1e9; const e = new THREE.Euler(), q = new THREE.Quaternion(), v = new THREE.Vector3(), bb = new THREE.Box3();
-      for (let ry = -0.5; ry <= 0.5; ry += 0.1) for (let rx = -0.3; rx <= 0.3; rx += 0.05) for (let rz = -0.3; rz <= 0.3; rz += 0.05) { q.setFromEuler(e.set(rx, ry, rz, 'YXZ')); bb.makeEmpty(); for (const pt of pts) bb.expandByPoint(v.copy(pt).applyQuaternion(q)); const vol = (bb.max.x - bb.min.x) * (bb.max.y - bb.min.y) * (bb.max.z - bb.min.z); if (vol < bv) { bv = vol; best = [rx, ry, rz]; } }
-      const inner = new THREE.Group(); inner.rotation.set(best[0], best[1], best[2], 'YXZ'); inner.add(...o.children.slice()); o.add(inner);
-    }
-    o.rotation.y = p.yaw ?? 0; o.updateMatrixWorld(true);
-    let b = new THREE.Box3().setFromObject(o); const s = p.h / (b.max.y - b.min.y); o.scale.setScalar(s); o.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(o);
-    o.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); piv.add(o); piv.position.set(p.x, p.y ?? 0, p.z); house.add(piv); props[id] = piv;
-    o.traverse((m: any) => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; if (m.material) { m.material.metalness = 0; m.material.roughness = 0.36; } } });
-    const w = (b.max.x - b.min.x) / 2 - (p.pad ?? 0.06), d = (b.max.z - b.min.z) / 2 - (p.pad ?? 0.06); (piv as any).half = [w, d];
-    if (p.solid !== false) block(p.x - w, p.x + w, p.z - d, p.z + d);
-  }));
-  if (!props.couch) {   // the sculpted couch isn't in yet: a kit-built plaid one stands in
-    const c = new Kit(), P = PROPS.couch, cols = [0xe8742c, 0xf2b632, 0x9a4f22];
-    c.box(2.9, 0.34, 1.1, 0, 0.14, 0, 0xb5571f, 0.12); c.box(2.9, 0.75, 0.32, 0, 0.3, -0.42, 0xe8742c, 0.14);
-    for (const sx of [-1, 1]) c.box(0.36, 0.52, 1.1, sx * 1.36, 0.2, 0, 0xd9642a, 0.14);
-    for (let i = 0; i < 3; i++) { c.box(0.7, 0.22, 0.72, -0.72 + i * 0.72, 0.44, 0.1, cols[i], 0.1); c.box(0.7, 0.5, 0.26, -0.72 + i * 0.72, 0.6, -0.3, cols[(i + 1) % 3], 0.12, 0, -0.15); }
-    for (const sx of [-1.25, 1.25]) for (const sz of [-0.42, 0.42]) c.cyl(0.07, 0.14, sx, 0, sz, 0x6b3a1c);
-    const m = c.mesh(), piv = new THREE.Group(); piv.add(m); piv.position.set(P.x, 0, P.z); (piv as any).half = [1.5, 0.52]; house.add(piv); props.couch = piv; block(P.x - 1.5, P.x + 1.5, P.z - 0.52, P.z + 0.52);
-  }
+  const props = await loadProps(PROPS, house, block);
   return { house, blockers, props, windows, glass };
 }
