@@ -14,7 +14,7 @@ const DOOR: [number, number] = [0.7, 2.5];   // the gap in the walls between roo
 type Prop = { level?: boolean; file: string; x: number; z: number; h: number; yaw?: number; solid?: boolean; y?: number; pad?: number };
 export const PROPS: Record<string, Prop> = {
   bunk: { file: 'bunk', x: -8.9, z: -2.45, h: 2.3, yaw: 0 },
-  couch: { file: 'couch', x: -0.9, z: -2.6, h: 1.05, yaw: 0 },
+  couch: { file: 'couch', x: -0.9, z: -2.6, h: 1.05, yaw: -Math.PI / 2 },
   tv: { file: 'tv', x: -3.3, z: -1.5, h: 1.45, yaw: Math.PI / 2 },
   fridge: { level: true, file: 'fridge', x: 7.8, z: -2.75, h: 2.25, yaw: 0 },
   table: { file: 'table', x: 5.6, z: 0.9, h: 1.3, yaw: 0 },
