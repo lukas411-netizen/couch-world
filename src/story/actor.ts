@@ -20,7 +20,14 @@ export class Actor {
       clip.tracks = clip.tracks.filter((t) => !t.name.endsWith('.scale') && (!t.name.endsWith('.position') || t.name.startsWith('Hips')));
       for (const t of clip.tracks) if (t.name === 'Hips.position') { const v = t.values; for (let k = 3; k < v.length; k += 3) { v[k] = v[0]; v[k + 2] = v[2]; } }
       // Luke 2026-12-23: standing still looked like "one of those blow up things outside of a gas station": keep only a third of the idle sway, and slow it
-      if (moves[i] === 'idle') { const q0 = new THREE.Quaternion(), q = new THREE.Quaternion(); for (const t of clip.tracks) { const v = t.values; if (t.name.endsWith('.quaternion')) { q0.fromArray(v, 0); for (let k = 4; k < v.length; k += 4) { q.fromArray(v, k); q.copy(q0.clone().slerp(q, 0.3)); q.toArray(v, k); } } else if (t.name === 'Hips.position') for (let k = 3; k < v.length; k++) v[k] = v[k % 3] + (v[k] - v[k % 3]) * 0.3; } }
+      // Luke 2026-12-23 (2): a normal, square stance. The library idle stands with one foot forward and the body turned, so the legs and hips
+      // are held in the sculpt's own straight stand, the spine keeps a quarter of the clip's breathing, and only the arms come from the clip.
+      if (moves[i] === 'idle') { const q0 = new THREE.Quaternion(), q = new THREE.Quaternion(); for (const t of clip.tracks) { const v = t.values, bn = t.name.split('.')[0], b = a.bones[bn];
+        if (t.name.endsWith('.quaternion')) { const legs = /Hips|UpLeg|Leg|Foot|Toe/.test(bn), spine = /Spine|Neck|Head/.test(bn);
+          if (b && (legs || spine)) { q0.copy(b.quaternion); for (let k = 0; k < v.length; k += 4) { if (legs) q.copy(q0); else { q.fromArray(v, k); q.copy(q0.clone().slerp(q, 0.22)); } q.toArray(v, k); } }
+          else { q0.fromArray(v, 0); const fore = /ForeArm/.test(bn) && b ? b.quaternion : null; if (fore) q0.slerp(fore, 0.65);   // elbows mostly straight, so the hands hang by his sides instead of out in front
+            for (let k = 0; k < v.length; k += 4) { q.fromArray(v, k); q.copy(q0.clone().slerp(fore ? q.slerp(fore, 0.65) : q, 0.3)); q.toArray(v, k); } } }
+        else if (t.name === 'Hips.position' && b) for (let k = 0; k < v.length; k += 3) { v[k] = b.position.x; v[k + 1] = b.position.y; v[k + 2] = b.position.z; } } }
       a.acts[moves[i]] = a.mixer.clipAction(clip); if (moves[i] === 'idle') a.acts.idle.timeScale = 0.7;
     });
     a.play('idle', 0); return a;

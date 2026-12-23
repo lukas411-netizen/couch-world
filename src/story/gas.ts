@@ -19,7 +19,7 @@ export const PROPS: Record<string, Prop> = {
   counter: { file: 'counter', x: 4.3, z: -1.75, h: 1.3, yaw: -Math.PI / 2 },
   slush: { rough: 0.3, file: 'slush', x: 0.0, z: -2.8, h: 1.75, yaw: -Math.PI / 2 },
   capsule: { rough: 0.3, file: 'capsule', x: 5.75, z: -2.9, h: 1.4, yaw: -Math.PI / 2, pad: 0.1 },
-  shelf: { file: 'shelf', x: 2.0, z: 1.0, h: 1.45, yaw: -Math.PI / 2 },
+  shelf: { file: 'shelf', x: 1.7, z: 0.0, h: 1.45, yaw: -Math.PI / 2 },
   tanker: { rough: 0.22, file: 'tanker', x: 11.0, z: -1.5, h: 2.5, yaw: -Math.PI / 2 },
   picnic: { file: 'picnic', x: 8.4, z: 2.3, h: 1.05, yaw: 0 },
   dumpster: { file: 'dumpster', x: 13.6, z: 2.3, h: 1.6, yaw: Math.PI },
@@ -80,7 +80,7 @@ export async function buildGas(scene: THREE.Scene) {
   { const s = label('RESTROOM', 0.7, 0.18, '#fff6e0', '#1d2a4d'); s.position.set(7.5, 1.72, Z0 + 0.105); set.add(s); }
   // back lot dressing: a fence along the back, crates, a lamp post
   for (let i = 0; i < 8; i++) { const x = 9.0 + i * 0.75; k.box(0.56, 1.5 + (i % 2) * 0.08, 0.08, x, 0, Z0 + 0.1, 0xc98f5a, 0.04); } k.box(6.0, 0.1, 0.06, 11.6, 0.9, Z0 + 0.06, 0xa9703f, 0.02);
-  k.box(0.7, 0.6, 0.6, 7.0, 0, 3.0 - 0.45, 0xd9a066, 0.05, 0.2); block(6.6, 7.4, 2.2, 2.95);
+  k.box(0.7, 0.6, 0.6, 9.7, 0, -2.95, 0xd9a066, 0.05, 0.2); block(9.3, 10.1, -3.3, -2.6);   // crate by the fence, clear of the shop's back door
   // forecourt back edge: guard rail and a hedge
   for (let i = 0; i < 8; i++) k.cyl(0.07, 0.6, -8.7 + i * 0.95, 0, Z0 + 0.12, 0xcfd6e4); k.box(7.2, 0.2, 0.06, -5.4, 0.42, Z0 + 0.12, 0xe9edf5, 0.03);
   set.add(k.mesh());

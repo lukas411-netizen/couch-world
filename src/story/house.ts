@@ -18,7 +18,7 @@ export const PROPS: Record<string, Prop> = {
   couch: { rough: 0.9, file: 'couch', x: 0.75, z: -1.2, h: 1.05, yaw: Math.PI },
   tv: { file: 'tv', x: -2.95, z: -2.65, h: 1.45, yaw: -Math.PI / 2 + 0.5 },
   fridge: { file: 'fridge', x: 7.85, z: -2.8, h: 2.35, yaw: -Math.PI / 2 },   // door faces the room, hinge by the wall
-  table: { file: 'table', x: 5.6, z: 0.9, h: 1.3, yaw: 0 },
+  table: { file: 'table', x: 5.5, z: -0.2, h: 1.3, yaw: 0 },
   freezer: { file: 'freezer', x: 10.3, z: -2.6, h: 1.25, yaw: 0 },
   bench: { file: 'bench', x: 13.4, z: -2.75, h: 1.95, yaw: -Math.PI / 2 },   // pegboard against the wall
   bikes: { file: 'bikes', x: 13.8, z: 2.4, h: 1.1, yaw: 0 },
@@ -26,6 +26,7 @@ export const PROPS: Record<string, Prop> = {
   gary: { file: 'gary', x: 11.9, z: -2.75, h: 0.95, yaw: 0.5 + Math.PI, solid: false, y: 0.16 },
 };
 const TVS = [-0.1, 0.95, 0.3, 0.5, 0.38];   // the TV picture: across, up, out from the middle of the set, then its width and height
+export const PLANT_X = -1.7;   // the fern sits under the window, clear of the front door (Luke 2026-12-23)
 export const COUCH_F: [number, number] = [-1, 0], COUCH_L: [number, number] = [0, -1];   // the way the couch faces, and along its seat
 
 export async function buildHouse(scene: THREE.Scene) {
@@ -77,8 +78,8 @@ export async function buildHouse(scene: THREE.Scene) {
   k.box(1.0, 2.15, 0.1, 2.0, 0, Z0 + 0.05, 0xe2553f, 0.04); k.box(1.16, 0.1, 0.14, 2.0, 2.15, Z0 + 0.05, 0xf6eedb, 0.03); for (const sx of [-0.55, 0.55]) k.box(0.1, 2.2, 0.14, 2.0 + sx, 0, Z0 + 0.05, 0xf6eedb, 0.03);
   k.box(0.45, 0.4, 0.04, 2.0, 1.45, Z0 + 0.11, 0xbfe6ff, 0.03); k.ball(0.06, 2.36, 1.05, Z0 + 0.14, 0xffd23f); k.box(1.0, 0.03, 0.6, 2.0, 0, Z0 + 0.5, 0x8a5a3a, 0.02);
   k.box(0.5, 0.12, 0.05, 1.0, 1.55, Z0 + 0.03, 0x8a5a3a, 0.02); for (let i = 0; i < 3; i++) k.cyl(0.02, 0.1, 0.84 + i * 0.16, 1.48, Z0 + 0.09, 0xd9dbe4, 0.02, Math.PI / 2);
-  k.cyl(0.24, 0.42, 2.55, 0, -2.9, 0xe8804a, 0.3); for (let i = 0; i < 6; i++) { const a = i * 1.05; k.ball(0.2, 2.55 + Math.cos(a) * 0.2, 0.75 + (i % 2) * 0.22, -2.9 + Math.sin(a) * 0.16, i % 2 ? 0x3fae5a : 0x58c76a, 1.5); } block(2.25, 2.85, -3.2, -2.6);
-  k.cyl(0.2, 0.04, 1.35, 0, -2.95, 0x3b4252); k.cyl(0.025, 1.45, 1.35, 0.04, -2.95, 0x3b4252); k.cyl(0.28, 0.32, 1.35, 1.45, -2.95, 0xffe7a3, 0.17); block(1.1, 1.6, -3.2, -2.7);   // reading lamp behind the couch
+  k.cyl(0.24, 0.42, PLANT_X, 0, -2.9, 0xe8804a, 0.3); for (let i = 0; i < 6; i++) { const a = i * 1.05; k.ball(0.2, PLANT_X + Math.cos(a) * 0.2, 0.75 + (i % 2) * 0.22, -2.9 + Math.sin(a) * 0.16, i % 2 ? 0x3fae5a : 0x58c76a, 1.5); } block(PLANT_X - 0.3, PLANT_X + 0.3, -3.2, -2.6);
+  k.cyl(0.2, 0.04, 0.55, 0, -2.85, 0x3b4252); k.cyl(0.025, 1.45, 0.55, 0.04, -2.85, 0x3b4252); k.cyl(0.28, 0.32, 0.55, 1.45, -2.85, 0xffe7a3, 0.17); block(0.3, 0.8, -3.2, -2.6);   // reading lamp behind the couch
   for (let i = 0; i < 2; i++) k.box(0.42, 0.5, 0.04, 0.35 + i * 0.0, 1.5, Z0 + 0.03, 0xffd84d, 0.02);
   // --- kitchen: cabinets along the back wall, sink under the window, the wall phone ---
   k.box(3.6, 0.86, 0.62, 5.2, 0, Z0 + 0.31, 0x35b6a8, 0.04); k.box(3.7, 0.08, 0.7, 5.2, 0.86, Z0 + 0.33, 0xfff6e0, 0.03); block(3.35, 7.05, Z0, Z0 + 0.72);

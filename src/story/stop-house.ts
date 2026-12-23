@@ -3,7 +3,7 @@
 // bug-sized on the windshield in the drive that follows.
 import * as THREE from 'three';
 import { Actor } from './actor';
-import { buildHouse, XMIN, XMAX, Z0, Z1, ROOMS, PROPS, COUCH_F, COUCH_L } from './house';
+import { buildHouse, XMIN, XMAX, Z0, Z1, ROOMS, PROPS, COUCH_F, COUCH_L, PLANT_X } from './house';
 import { Engine, Def, Hooks, Line, Todo, Box, D, $, phys, loadG } from './engine';
 
 export const HOUSE: Def = {
@@ -16,7 +16,7 @@ export const HOUSE: Def = {
 export async function house(E: Engine): Promise<Hooks> {
   const { scene, F, S, dad, say, give, take, has, secret, save, tone, add, findPath, npcBox, regrid, refresh, glowTex } = E;
   const H = await buildHouse(scene); E.blockers.push(...H.blockers);
-  const [sis, bro] = await Promise.all([Actor.make('sis', ['idle', 'run', 'talk', 'win'], 0.8, 0.85), Actor.make('bro', ['idle', 'run', 'talk', 'win'], 0.66, 0.85)]);
+  const [sis, bro] = await Promise.all([Actor.make('sis', ['idle', 'run', 'talk', 'win'], 0.72, 0.85), Actor.make('bro', ['idle', 'run', 'talk', 'win'], 0.66, 0.85)]);
   for (const a of [sis, bro]) scene.add(a.root); E.cast.sis = sis; E.cast.bro = bro;
   sis.walkClip = bro.walkClip = 'run'; sis.speed = 3.0; bro.speed = 3.2;
   const half = (id: string): [number, number] => (H.props[id] as any)?.half ?? [0.5, 0.4];
@@ -36,7 +36,7 @@ export async function house(E: Engine): Promise<Hooks> {
   const hoppers: { o: THREE.Object3D; x: number; z: number; ph: number; y: number }[] = [];
   if (bugSrc.length) { const spots: [number, number, number][] = [[16.3, -2.6, 0], [17.0, 2.3, 0], [22.9, 0.4, 0], [23.6, -0.9, 0], [16.2, 0.9, 0], [22.6, 2.6, 0], [19.2, -1.0, 1.52], [20.6, -1.25, 2.38], [21.4, -0.8, 1.5], [18.3, -0.9, 1.35]];
     spots.forEach(([x, z, y], i) => { const o = bugSrc[i % bugSrc.length].clone(true), h = new THREE.Group(); o.rotation.x = -Math.PI / 2; o.position.z = 0; h.add(o); h.scale.setScalar(0.3 + (i % 3) * 0.05); h.rotation.y = i * 1.3; scene.add(h); hoppers.push({ o: h, x, z, y, ph: i * 2.1 }); }); }
-  const gold = new THREE.Group(); if (bugSrc[1]) { const o = bugSrc[1].clone(true); o.traverse((m: any) => { if (m.isMesh) m.material = new THREE.MeshPhysicalMaterial({ color: 0xffc928, metalness: 1, roughness: 0.18, emissive: 0x7a5200, emissiveIntensity: 0.5 }); }); o.scale.setScalar(0.24); gold.add(o); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffe27a, blending: THREE.AdditiveBlending, depthWrite: false })); sp.scale.setScalar(0.7); gold.add(sp); gold.position.set(2.55, 1.32, -2.62); scene.add(gold); }
+  const gold = new THREE.Group(); if (bugSrc[1]) { const o = bugSrc[1].clone(true); o.traverse((m: any) => { if (m.isMesh) m.material = new THREE.MeshPhysicalMaterial({ color: 0xffc928, metalness: 1, roughness: 0.18, emissive: 0x7a5200, emissiveIntensity: 0.5 }); }); o.scale.setScalar(0.24); gold.add(o); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffe27a, blending: THREE.AdditiveBlending, depthWrite: false })); sp.scale.setScalar(0.7); gold.add(sp); gold.position.set(PLANT_X, 1.32, -2.62); scene.add(gold); }
 
   const kidsIn = () => (F.broGone ? 1 : 0) + (F.sisGone ? 1 : 0);
   // ---------- the people ----------
@@ -69,7 +69,7 @@ export async function house(E: Engine): Promise<Hooks> {
   add('tv', P.tv.x, P.tv.z, 0.9, 0.6, [P.tv.x + 0.35, P.tv.z + 1.05], 'WATCH', () => say([['tv', "...officials say the smell is 'within normal limits'..."], ['tv', "...and remind residents that the deer have 'always looked like that'."], D('Nothing good on.')], () => secret('tv')));
   add('window', -0.9, Z0, 2.2, 0.8, [-0.9, -2.55], 'LOOK', () => say([D('More than this morning.'), D("They're just looking.")]));
   add('door', 2.0, Z0, 1.2, 0.6, [2.0, -2.5], 'LOOK', () => say([D('Bugs on the porch. Big ones.'), D("We'll go out through the garage.")]));
-  add('plant', 2.55, -2.9, 1.2, 0.5, [2.3, -2.25], () => (F.s_gold ? 'LOOK' : 'GRAB'), () => { if (F.s_gold) return say([D("Your mother's fern."), D('It was doing better before I started helping.')]); say([D('Huh. A gold one.')], () => { secret('gold'); give('gold'); }); }, { hot: () => !F.s_gold });
+  add('plant', PLANT_X, -2.9, 1.2, 0.5, [PLANT_X + 0.15, -2.25], () => (F.s_gold ? 'LOOK' : 'GRAB'), () => { if (F.s_gold) return say([D("Your mother's fern."), D('It was doing better before I started helping.')]); say([D('Huh. A gold one.')], () => { secret('gold'); give('gold'); }); }, { hot: () => !F.s_gold });
   add('sis', -5.6, 0.7, 0.9, 0.5, [-4.9, 1.3], 'TALK', () => {
     if (F.keys) return say([D('Truck. Now.'), ['sis', "Is there Wi-Fi where we're going?"], D('...'), D('Sure.'), ['sis', "That's the longest you've ever thought about anything."]], () => { F.sisGone = 1; save(); sendKid(sis, 1); refresh(); });
     if (has('charger')) return say([D('One charger.'), ['sis', 'Took you long enough.'], ['sis', "The stool's yours. Don't make it weird."]], () => { take('charger'); F.sisDone = F.stool = 1; save(); give('stool'); });

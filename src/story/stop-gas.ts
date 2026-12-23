@@ -22,7 +22,7 @@ export const GAS: Def = {
 export async function gas(E: Engine): Promise<Hooks> {
   const { scene, F, dad, say, give, take, has, secret, save, tone, add, findPath, npcBox, refresh, glowTex } = E;
   const G = await buildGas(scene); E.blockers.push(...G.blockers);
-  const [sis, bro, dot, dale] = await Promise.all([Actor.make('sis', ['idle', 'run', 'talk', 'win'], 0.8, 0.85), Actor.make('bro', ['idle', 'run', 'talk', 'win'], 0.66, 0.85), Actor.make('dot', ['idle', 'talk', 'shrug'], 0.97, 0.85), Actor.make('dale', ['idle', 'talk', 'shrug', 'scratch'], 1.0, 0.85)]);
+  const [sis, bro, dot, dale] = await Promise.all([Actor.make('sis', ['idle', 'run', 'talk', 'win'], 0.72, 0.85), Actor.make('bro', ['idle', 'run', 'talk', 'win'], 0.66, 0.85), Actor.make('dot', ['idle', 'talk', 'shrug'], 0.97, 0.85), Actor.make('dale', ['idle', 'talk', 'shrug', 'scratch'], 1.0, 0.85)]);
   for (const a of [sis, bro, dot, dale]) scene.add(a.root); Object.assign(E.cast, { sis, bro, dot, dale }); sis.walkClip = bro.walkClip = 'run'; sis.speed = 3.0; bro.speed = 3.2;
   const P = PROPS, half = (id: string): [number, number] => (G.props[id] as any)?.half ?? [0.5, 0.4];
   const front = (id: string, dx = 0, gap = 0.5): [number, number] => [P[id].x + dx, Math.min(Z1 - 0.5, P[id].z + half(id)[1] + gap)];

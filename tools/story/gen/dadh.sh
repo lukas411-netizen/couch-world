@@ -1,0 +1,5 @@
+#!/bin/bash
+cd /home/user/story/gen
+AR=3:2 python3 nb.py c-dadh.png "Keep this exact toy character, same T-pose, same face, beard, clothes, boots, proportions, framing, plain light grey background and soft matte finish. Change ONLY his head: remove the cap completely. He now has short, neat, slightly messy brown hair that matches his beard, a normal round head shape, both ears visible. Nothing on his head. Even flat lighting, no glossy highlights." c-dad2a.png &
+AR=1:1 python3 nb.py p-hatA.png "Image 1 shows a toy character wearing a cap. Make a picture of ONLY THE CAP by itself, as a separate toy accessory in the same soft matte toy style: the same dark grey work cap with its orange patch on the front and curved brim, empty (no head, no hair, no face, no person), floating on a plain light grey background, seen from the front three-quarter view slightly from above so the brim, the front panel and the round crown are all clear. The whole cap in frame with space around it. No text, no logos, no glossy highlights." /mnt/project-files/dad/hats/hat-A.png &
+wait; ls -la c-dadh.png p-hatA.png

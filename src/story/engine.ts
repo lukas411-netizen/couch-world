@@ -35,6 +35,7 @@ export const D = (t: string, f?: () => void): Line => ['dad', t, f];
 export async function boot(def: Def, make: (E: Engine) => Promise<Hooks>) { const E = await engine(def); E.run(await make(E)); }
 export type Engine = Awaited<ReturnType<typeof engine>>;
 
+const HAT = { w: 0.55, x: 0, y: 0.275, z: 0.04, tilt: 0, yaw: -Math.PI / 2 };   // the hat on Dad's head bone: its width in metres, where it sits above the bone, tilt, and which way the sculpt faces
 async function engine(def: Def) {
   const canvas = $<HTMLCanvasElement>('#c');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -68,11 +69,16 @@ async function engine(def: Def) {
   const F = S.f, ITEM = def.items;
 
   // ---------- Dad, his glowing shoes and the footprints he leaves ----------
-  const dad = await Actor.make('dad', ['idle', 'walk', 'quick', 'talk', 'shrug', 'scratch', 'pick', 'door'], 1, 0.74, 0.88); scene.add(dad.root);
+  const dad = await Actor.make('dad', ['idle', 'walk', 'quick', 'talk', 'shrug', 'scratch', 'pick', 'door'], 1, 1, 1); scene.add(dad.root);
   const cast: Record<string, Actor> = { dad };
   const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!, r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(190,255,150,1)'); r.addColorStop(0.4, 'rgba(110,255,90,.55)'); r.addColorStop(1, 'rgba(60,255,60,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
   const shoeGlow: THREE.Sprite[] = [];
   for (const n of ['LeftToeBase', 'RightToeBase', 'LeftFoot', 'RightFoot']) { const b = dad.bones[n]; if (!b) continue; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); s.scale.setScalar(n.includes('Toe') ? 26 : 22); b.add(s); shoeGlow.push(s); }
+  const bootMats: THREE.MeshStandardMaterial[] = []; dad.root.traverse((o: any) => { if (o.isMesh && o.material?.emissiveMap) { o.material.emissive = new THREE.Color(0xffffff); bootMats.push(o.material); } });
+  // Dad's hat is its own piece on his head bone, so it can be swapped (Luke likes four: grey work cap, toque, olive cap, orange hunting cap; ?hat=<file> tries one)
+  { const hat = Q.get('hat') || 'hatA', hb = dad.bones.Head, g = hat === 'none' ? null : await loadG(`story/props/${hat}.glb`); if (g && hb) { const o = g.scene, piv = new THREE.Group(); o.rotation.y = HAT.yaw; o.updateMatrixWorld(true); let b = new THREE.Box3().setFromObject(o); o.scale.setScalar(HAT.w / (b.max.x - b.min.x)); o.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(o);
+      o.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); piv.add(o); hb.updateWorldMatrix(true, false); const ws = new THREE.Vector3(); hb.getWorldScale(ws); piv.scale.setScalar(1 / ws.x); piv.position.set(HAT.x / ws.x, HAT.y / ws.x, HAT.z / ws.x); piv.rotation.x = HAT.tilt; hb.add(piv);
+      o.traverse((m: any) => { if (m.isMesh) { m.castShadow = true; if (m.material) { m.material.metalness = 0; m.material.roughness = 0.8; } } }); (dad as any).hat = piv; } }
   const shoeLight = new THREE.PointLight(0x6dff5a, 0.5, 0.75, 2); shoeLight.position.y = 0.15; dad.root.add(shoeLight);
   const prints: { m: THREE.Mesh; t: number }[] = []; let printI = 0, printD = 0;
   for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.42), new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 })); m.rotation.x = -Math.PI / 2; m.position.y = 0.03; scene.add(m); prints.push({ m, t: 9 }); }
@@ -149,7 +155,8 @@ async function engine(def: Def) {
   const add = (id: string, x: number, z: number, y: number, r: number, stand: [number, number], label: string | (() => string), use: () => void, o: Partial<It> = {}) => its.push({ id, x, z, y, r, stand, label: typeof label === 'string' ? () => label : label, use, ...o });
 
   // ---------- Dad's size: he shrinks at the truck and it wears off at each stop ----------
-  const SMALL = 0.14; let morph = 0, dir = 0;   // dir -1 = shrinking, +1 = growing; morph = seconds into it
+  const SMALL = 0.45;   // Luke 2026-12-23: 0.14 was too tiny to see, "3 or 4 x the size"
+   let morph = 0, dir = 0;   // dir -1 = shrinking, +1 = growing; morph = seconds into it
   if (def.tiny && !F.intro) dad.root.scale.setScalar(SMALL);
   const flash = () => { $('#flash').style.opacity = '0.85'; setTimeout(() => ($('#flash').style.opacity = '0'), 320); };
   const resize = (d: -1 | 1) => { dir = d; morph = 0.001; flash(); for (let i = 0; i < 9; i++) tone(d < 0 ? 900 - i * 80 : 260 + i * 80, 0.09, 0.06, 'sine', i * 0.06); };
@@ -198,7 +205,7 @@ async function engine(def: Def) {
       dad.root.scale.setScalar(s); dad.root.rotation.y = dad.yaw + (1 - k) * morph * 14; shoeLight.intensity = 0.5 + (1 - k) * 14; if (k >= 1 && dir > 0) { morph = 0; dad.root.scale.setScalar(1); shoeLight.intensity = 0.5; } }
     if (sp > 0) { printD += sp * dt; if (printD > 0.42) { printD = 0; const p = prints[printI++ % prints.length], side = printI % 2 ? 0.1 : -0.1; p.m.position.set(dad.x + Math.cos(dad.yaw) * side, 0.03, dad.z - Math.sin(dad.yaw) * side); p.m.rotation.z = dad.yaw; p.t = 0; } }
     for (const p of prints) { p.t += dt; (p.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.75 - p.t * 0.25); }
-    const pulse = 0.85 + Math.sin(tAll * 5) * 0.15; for (const s of shoeGlow) (s.material as THREE.SpriteMaterial).opacity = pulse;
+    const pulse = 0.85 + Math.sin(tAll * 5) * 0.15; for (const s of shoeGlow) (s.material as THREE.SpriteMaterial).opacity = pulse * 0.4; for (const m of bootMats) m.emissiveIntensity = 0.34 + Math.sin(tAll * 5) * 0.12;   // the boots themselves glow (the model's glow map); the halo is only a soft spill on the floor
     hooks?.frame?.(dt, tAll);
     // camera: never turns, follows him, looks a little ahead; it leans in when he is tiny
     const lookX = Math.max(def.cam[0], Math.min(def.cam[1], dad.x + Math.sin(dad.yaw) * (sp > 0 ? 0.5 : 0)));
