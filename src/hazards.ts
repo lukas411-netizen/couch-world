@@ -76,10 +76,10 @@ export const HAZ_CSS = `
 #rd .hud .lives .pl.hid { visibility:hidden; }
 /* the golden bug's moment */
 #rd .gburst { position:absolute; width:20px; height:20px; margin:-10px; pointer-events:none; z-index:4; }
-#rd .gburst i { position:absolute; left:-140vmax; top:-140vmax; width:280vmax; height:280vmax; background:repeating-conic-gradient(rgba(255,214,60,.55) 0 7deg, rgba(255,214,60,0) 7deg 17deg); -webkit-mask:radial-gradient(circle, #000 0, transparent 46%); mask:radial-gradient(circle, #000 0, transparent 46%); animation:gbRay 1.4s ease-out forwards; }
+#rd .gburst i { position:absolute; left:-34vmin; top:-34vmin; width:68vmin; height:68vmin; background:repeating-conic-gradient(rgba(255,214,60,.55) 0 7deg, rgba(255,214,60,0) 7deg 17deg); -webkit-mask:radial-gradient(circle, #000 0, transparent 46%); mask:radial-gradient(circle, #000 0, transparent 46%); animation:gbRay 1.4s ease-out forwards; }
 #rd .gburst b { position:absolute; left:-10px; top:-10px; width:20px; height:20px; border-radius:50%; background:radial-gradient(circle, #fff 0, #ffe680 35%, rgba(255,200,40,0) 70%); animation:gbPop 1s ease-out forwards; }
 @keyframes gbRay { 0% { transform:scale(.05) rotate(0); opacity:1; } 30% { opacity:1; } 100% { transform:scale(1) rotate(50deg); opacity:0; } }
-@keyframes gbPop { 0% { transform:scale(1); opacity:1; } 100% { transform:scale(60); opacity:0; } }
+@keyframes gbPop { 0% { transform:scale(1); opacity:1; } 100% { transform:scale(12); opacity:0; } }
 #rd .gtime { position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .25s; box-shadow:inset 0 0 0 5px #ffd23c, inset 0 0 40px 8px rgba(255,200,40,.55); z-index:3; }
 #rd .gtime.on { opacity:1; animation:gtPulse .5s ease-in-out infinite alternate; }
 @keyframes gtPulse { to { box-shadow:inset 0 0 0 5px #fff3a8, inset 0 0 56px 14px rgba(255,214,60,.7); } }
@@ -336,18 +336,12 @@ export class Hazards {
     if (on && !this.gEl) { const e = document.createElement('div'); e.className = 'gtime'; e.innerHTML = `<div class="chip">GOLD TIME ×2<small><u></u></small></div>`; g.el.appendChild(e); this.gEl = e; this.gBar = e.querySelector('u'); }
     this.gEl?.classList.toggle('on', on); g.el.classList.toggle('goldtime', on);
   }
-  /** he plunged a golden bug: the show, then five seconds where every bug is gold and worth double */
+  /** he plunged the golden bug. Luke 2026-12-23: "i like the original just one golden bug feel, it made it special": no GOLD TIME, no other bug turns gold. Just a small gold burst on the catch (?goldtime = the five seconds of all-gold bugs, to look at) */
   gold(bug: any) {
     const g = this.g; if (g.result) return;
-    g.slow = Math.max(g.slow, 0.8); g.hitStop = Math.max(g.hitStop, 0.2); g.shake = Math.max(g.shake, 0.6); g.camPunch = Math.max(g.camPunch, 2.8); g.host.vibrate(120);
-    g.snd('plunge_l', () => g.host.audio.squish(0.6), { rate: 0.5, vol: 1.3, pan: g.panX(bug.x) }); g.sx.play('power_go', { vol: 0.5, rate: 0.8 });   // the long schloop
-    for (let i = 0; i < 4; i++) g.host.audio.tone('triangle', [1047, 1319, 1568, 2093][i], [1047, 1319, 1568, 2093][i], 0.2, 0.12, 0.25 + i * 0.09);
-    g.guts(bug.x, bug.y, 0xffd23c, 54); g.fx.pickup(bug.x, bug.y, 0xffd23c); g.fx.twinkles(bug.x, bug.y, 18, 0xfff3a8);
-    for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + rnd(0, 0.5), r = rnd(1.6, 4.6); setTimeout(() => { if (g.active && !g.result) { g.fx.thump(bug.x + Math.cos(a) * r, bug.y + Math.sin(a) * r, 0xffd23c, 1.5); g.fx.twinkles(bug.x + Math.cos(a) * r, bug.y + Math.sin(a) * r, 4, 0xfff3a8); } }, 120 + i * 45); }   // gold goo bursts out across the glass
     { const p = g.scr(new THREE.Vector3(bug.x, bug.y, this.GZ)), r = g.el.getBoundingClientRect(), e = document.createElement('div'); e.className = 'gburst'; e.style.left = `${p.x - r.left}px`; e.style.top = `${p.y - r.top}px`; e.innerHTML = '<i></i><b></b>'; g.el.appendChild(e); setTimeout(() => e.remove(), 1500); }
-    g.shout('GOLD TIME!', '#ffd23c', 'fv'); g.folk.react('cheer'); g.life.kick('tier', 1.4);
-    g.carSay?.(pick(['KIDS', 'KIDS', 'MOM']), pick(['GOLD! GOLD! GOLD!', 'Dad got the gold one!', 'GET THEM ALL, DAD!']), '', 2.2, true);
-    this.goldT = GOLD_TIME; this.goldUi(true);
+    g.fx.twinkles(bug.x, bug.y, 10, 0xfff3a8); g.folk.react('cheer');
+    if (Q.has('goldtime')) { g.shout('GOLD TIME!', '#ffd23c', 'fv'); this.goldT = GOLD_TIME; this.goldUi(true); }
   }
   private goldOk(o: any) { const g = this.g; return o.kind === 'small' && g.live(o) && !o.gold && !o.sp && o.boss === undefined && o.shiny === undefined && !o.rb && o.gait !== 'jack' && o.qf === undefined && !o.zb && !o.ss && o.swell === undefined && !o.mad && !o.hoodD && o.ci !== undefined; }
   private goldStep(dt: number, playing: boolean) {
