@@ -11,18 +11,18 @@ export const ROOMS = { kids: [-10.2, -4.2], living: [-4, 3], kitchen: [3.2, 8.6]
 export const XMIN = -10.2, XMAX = 24.5;
 const DOOR: [number, number] = [0.7, 2.5];   // the gap in the walls between rooms (z)
 
-type Prop = { file: string; x: number; z: number; h: number; yaw?: number; solid?: boolean; y?: number; pad?: number };
+type Prop = { level?: boolean; file: string; x: number; z: number; h: number; yaw?: number; solid?: boolean; y?: number; pad?: number };
 export const PROPS: Record<string, Prop> = {
-  bunk: { file: 'bunk', x: -9.0, z: -2.55, h: 1.95, yaw: 0 },
+  bunk: { file: 'bunk', x: -8.9, z: -2.45, h: 2.3, yaw: 0 },
   couch: { file: 'couch', x: -0.9, z: -2.6, h: 1.05, yaw: 0 },
-  tv: { file: 'tv', x: -3.35, z: -1.6, h: 1.25, yaw: Math.PI / 2 },
-  fridge: { file: 'fridge', x: 7.85, z: -2.8, h: 2.0, yaw: 0 },
-  table: { file: 'table', x: 5.6, z: 0.9, h: 0.95, yaw: 0 },
-  freezer: { file: 'freezer', x: 10.3, z: -2.65, h: 1.05, yaw: 0 },
-  bench: { file: 'bench', x: 13.5, z: -2.75, h: 1.7, yaw: 0 },
-  bikes: { file: 'bikes', x: 13.9, z: 2.5, h: 0.95, yaw: 0 },
-  truck: { file: 'truck', x: 20.0, z: -0.9, h: 2.1, yaw: Math.PI / 2 },
-  gary: { file: 'gary', x: 11.9, z: -2.75, h: 0.78, yaw: 0.9, solid: false, y: 0.16 },
+  tv: { file: 'tv', x: -3.3, z: -1.5, h: 1.45, yaw: Math.PI / 2 },
+  fridge: { level: true, file: 'fridge', x: 7.8, z: -2.75, h: 2.25, yaw: 0 },
+  table: { file: 'table', x: 5.6, z: 0.9, h: 1.3, yaw: 0 },
+  freezer: { file: 'freezer', x: 10.3, z: -2.6, h: 1.25, yaw: 0 },
+  bench: { file: 'bench', x: 13.4, z: -2.7, h: 1.95, yaw: 0 },
+  bikes: { file: 'bikes', x: 13.8, z: 2.4, h: 1.1, yaw: 0 },
+  truck: { file: 'truck', x: 20.0, z: -1.0, h: 2.4, yaw: Math.PI / 2 },
+  gary: { file: 'gary', x: 11.9, z: -2.75, h: 0.95, yaw: 0.5 + Math.PI, solid: false, y: 0.16 },
 };
 
 const load = (u: string) => new Promise<any>((ok) => gltfLoader().load(u, ok, undefined, () => ok(null)));
@@ -111,7 +111,14 @@ export async function buildHouse(scene: THREE.Scene) {
   const props: Record<string, THREE.Object3D> = {};
   await Promise.all(Object.entries(PROPS).map(async ([id, p]) => {
     const g = await load(`story/props/${p.file}.glb`); if (!g) return;
-    const o: THREE.Object3D = g.scene, piv = new THREE.Group(); o.rotation.y = p.yaw ?? 0; o.updateMatrixWorld(true);
+    const o: THREE.Object3D = g.scene, piv = new THREE.Group();
+    if (p.level) {   // a sculpt that came out leaning: stand it up by finding the small tilt that makes its box smallest
+      const pts: THREE.Vector3[] = []; o.updateMatrixWorld(true); o.traverse((m: any) => { if (m.isMesh) { const a = m.geometry.attributes.position, st = Math.max(1, Math.floor(a.count / 1500)); for (let i = 0; i < a.count; i += st) pts.push(new THREE.Vector3().fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld)); } });
+      let best = [0, 0, 0], bv = 1e9; const e = new THREE.Euler(), q = new THREE.Quaternion(), v = new THREE.Vector3(), bb = new THREE.Box3();
+      for (let ry = -0.5; ry <= 0.5; ry += 0.1) for (let rx = -0.3; rx <= 0.3; rx += 0.05) for (let rz = -0.3; rz <= 0.3; rz += 0.05) { q.setFromEuler(e.set(rx, ry, rz, 'YXZ')); bb.makeEmpty(); for (const pt of pts) bb.expandByPoint(v.copy(pt).applyQuaternion(q)); const vol = (bb.max.x - bb.min.x) * (bb.max.y - bb.min.y) * (bb.max.z - bb.min.z); if (vol < bv) { bv = vol; best = [rx, ry, rz]; } }
+      const inner = new THREE.Group(); inner.rotation.set(best[0], best[1], best[2], 'YXZ'); inner.add(...o.children.slice()); o.add(inner);
+    }
+    o.rotation.y = p.yaw ?? 0; o.updateMatrixWorld(true);
     let b = new THREE.Box3().setFromObject(o); const s = p.h / (b.max.y - b.min.y); o.scale.setScalar(s); o.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(o);
     o.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); piv.add(o); piv.position.set(p.x, p.y ?? 0, p.z); house.add(piv); props[id] = piv;
     o.traverse((m: any) => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; if (m.material) { m.material.metalness = 0; m.material.roughness = 0.36; } } });

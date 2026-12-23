@@ -81,6 +81,10 @@ const SECRETS = ['raisin', 'coins', 'letter', 'phone', 'tv', 'gold', 'goo'];
   const bugSrc = (await Promise.all(['fly3', 'dot', 'hop'].map((n) => loadG(`plunge/bob/${n}.glb`)))).filter(Boolean).map((g) => { const o = g.scene as THREE.Object3D, b = new THREE.Box3().setFromObject(o), s = 1 / Math.max(b.max.x - b.min.x, b.max.y - b.min.y); o.scale.setScalar(s); o.position.set(-((b.min.x + b.max.x) / 2) * s, -((b.min.y + b.max.y) / 2) * s, -b.max.z * s); const p = new THREE.Group(); p.add(o); return p; });
   const bugs: { o: THREE.Object3D; x: number; y: number; ph: number; w: number; h: number; cx: number; cy: number }[] = [];
   if (bugSrc.length) H.windows.forEach(([x, y, w, h], wi) => { const n = wi === 3 ? 2 : 4; for (let i = 0; i < n; i++) { const o = bugSrc[(wi + i) % bugSrc.length].clone(true); const s = 0.26 + ((i * 7 + wi * 3) % 5) * 0.03; o.scale.setScalar(s); o.rotation.z = (i - 1.5) * 0.5; scene.add(o); bugs.push({ o, x: 0, y: 0, ph: i * 1.7 + wi, w: w / 2 - 0.2, h: h / 2 - 0.18, cx: x, cy: y + h / 2 }); } });
+  // more of them out on the driveway and all over the truck (Luke: "bugs all over the windows ... on the driveway as you make your way to the car")
+  const hoppers: { o: THREE.Object3D; x: number; z: number; ph: number; y: number }[] = [];
+  if (bugSrc.length) { const spots: [number, number, number][] = [[16.3, -2.6, 0], [17.0, 2.3, 0], [22.9, 0.4, 0], [23.6, -0.9, 0], [16.2, 0.9, 0], [22.6, 2.6, 0], [19.2, -1.0, 1.52], [20.6, -1.25, 2.38], [21.4, -0.8, 1.5], [18.3, -0.9, 1.35]];
+    spots.forEach(([x, z, y], i) => { const o = bugSrc[i % bugSrc.length].clone(true), h = new THREE.Group(); o.rotation.x = -Math.PI / 2; o.position.z = 0; h.add(o); h.scale.setScalar(0.3 + (i % 3) * 0.05); h.rotation.y = i * 1.3; scene.add(h); hoppers.push({ o: h, x, z, y, ph: i * 2.1 }); }); }
   const gold = new THREE.Group(); if (bugSrc[1]) { const o = bugSrc[1].clone(true); o.traverse((m: any) => { if (m.isMesh) m.material = new THREE.MeshPhysicalMaterial({ color: 0xffc928, metalness: 1, roughness: 0.18, emissive: 0x7a5200, emissiveIntensity: 0.5 }); }); o.scale.setScalar(0.24); gold.add(o); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffe27a, blending: THREE.AdditiveBlending, depthWrite: false })); sp.scale.setScalar(0.7); gold.add(sp); gold.position.set(2.55, 1.32, -2.62); scene.add(gold); }
 
   // ---------- where you can and can't walk ----------
@@ -150,7 +154,7 @@ const SECRETS = ['raisin', 'coins', 'letter', 'phone', 'tv', 'gold', 'goo'];
 
   // ---------- the people ----------
   const couchSeat: [number, number] = [PROPS.couch.x + 0.75, PROPS.couch.z + 0.12], truckSide = (): [number, number] => [PROPS.truck.x - half('truck')[0] - 0.55, 0.6];
-  const kidSpot = (i: number): [number, number] => [truckSide()[0] - 0.3 - i * 0.8, 1.9 - i * 0.3];
+  const kidSpot = (i: number): [number, number] => [truckSide()[0] - 1.0 - i * 0.8, 2.2 - i * 0.35];
   const sendKid = (a: Actor, i: number) => { const [x, z] = kidSpot(i); a.y = 0; a.bounce = 0; if (a === bro) a.place(couchSeat[0], PROPS.couch.z + half('couch')[1] + 0.4); regrid(); a.play('run'); a.go(findPath(a.x, a.z, x, z), () => { a.play('idle'); a.face(PROPS.truck.x, 0); refresh(); }); };
   const placeAll = () => {
     dad.place(S.x, S.z, 0);
@@ -209,7 +213,7 @@ const SECRETS = ['raisin', 'coins', 'letter', 'phone', 'tv', 'gold', 'goo'];
     if (F.s_letter) return say([D('Cereal for supper again. No complaints.')]);
     say([D('Mail.'), D("'CLEARWATER WASTE SOLUTIONS. Re: Tank 4. URGENT.'"), D('Coupons.')], () => { secret('letter'); give('letter'); });
   }, { hot: () => !F.s_letter });
-  add('gary', P.gary.x, P.gary.z, 0.7, 0.6, [P.gary.x + 0.1, -1.95], () => (has('puffs') ? 'TRADE' : 'TALK'), () => {
+  add('gary', P.gary.x, P.gary.z, 0.7, 0.6, [P.gary.x + 1.0, -2.0], () => (has('puffs') ? 'TRADE' : 'TALK'), () => {
     if (has('puffs')) return say([D('Trade you.'), ['gary', 'SQUEAK!']], () => { take('puffs'); F.keys = 1; save(); give('keys', () => give('shoe', () => say([D('Pleasure doing business.'), ['gary', '*burp*', () => { F.gooOut = 1; refresh(); tone(140, 0.4, 0.09, 'sawtooth', 0, 60); }], D("...That's new."), D('Nobody touch that.')]))); });
     if (F.keys) return say([['gary', 'Squeak.'], D("You're welcome.")]);
     say([D("That's a mouse."), D("That's... most of a mouse."), ['gary', 'Squeak.'], D('Those are my keys.'), ['gary', 'Squeak.'], D("Okay. He's sitting on them harder.")], () => { F.gary1 = 1; save(); });
@@ -276,7 +280,8 @@ const SECRETS = ['raisin', 'coins', 'letter', 'phone', 'tv', 'gold', 'goo'];
     });
   };
   $('#loading').style.opacity = '0'; setTimeout(() => $('#loading').remove(), 600);
-  if (!F.intro) setTimeout(intro, 500); else if (F.done) endCard();
+  if (Q.get('at') === 'gas') { $('#end h2').textContent = 'NEXT STOP: THE GAS STATION'; $('#end p').textContent = 'You made it out of the driveway. The gas station is being built right now.'; $('#end .go').textContent = 'DRIVE AGAIN'; endEl.classList.add('on'); busy = true; }
+  else if (!F.intro) setTimeout(intro, 500); else if (F.done) endCard();
 
   // ---------- every frame ----------
   let last = performance.now(), tAll = 0; const camT = new THREE.Vector3(dad.x, 0, 0);
@@ -295,6 +300,7 @@ const SECRETS = ['raisin', 'coins', 'letter', 'phone', 'tv', 'gold', 'goo'];
     const pulse = 0.85 + Math.sin(tAll * 5) * 0.15; for (const s of shoeGlow) (s.material as THREE.SpriteMaterial).opacity = pulse;
     // the bugs on the windows crawl about; Gary breathes; the gold bug glints
     for (const b of bugs) { b.x = Math.sin(tAll * 0.23 + b.ph) * b.w; b.y = Math.cos(tAll * 0.31 + b.ph * 1.7) * b.h; b.o.position.set(b.cx + b.x, b.cy + b.y, Z0 + 0.03); b.o.rotation.z = Math.sin(tAll * 0.4 + b.ph) * 0.8; }
+    for (const h of hoppers) { const k = (tAll * 0.9 + h.ph) % 3.2, hop = k < 0.5 ? Math.sin((k / 0.5) * Math.PI) : 0; h.o.position.set(h.x, h.y + 0.12 + hop * 0.28, h.z); if (hop > 0) h.o.rotation.y += dt * 2.5; }
     const gp = H.props.gary; if (gp) { const s = 1 + Math.sin(tAll * 3.1) * 0.035; gp.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s)); }
     if (gold.visible) { gold.rotation.y = Math.sin(tAll * 1.3) * 0.5; gold.position.y = 1.32 + Math.sin(tAll * 2.2) * 0.03; (gold.children[1] as THREE.Sprite).material.opacity = 0.55 + Math.sin(tAll * 6) * 0.35; }
     if (goo.visible) goo.scale.set(1 + Math.sin(tAll * 2.4) * 0.05, 1 + Math.cos(tAll * 2.4) * 0.1, 1 + Math.sin(tAll * 2.4) * 0.05);
@@ -306,9 +312,9 @@ const SECRETS = ['raisin', 'coins', 'letter', 'phone', 'tv', 'gold', 'goo'];
     sun.target.position.set(camT.x, 0, 0); sun.position.set(camT.x + 5, 11, 7);
     // the use chip and the little dots
     near = null; let nd = 1.9; if (!talking && !busy && !shrink && F.intro) for (const it of its) { if (it.on && !it.on()) continue; const d = Math.min(Math.hypot(dad.x - it.stand[0], dad.z - it.stand[1]), Math.hypot(dad.x - it.x, dad.z - it.z) - it.r * 0.5); if (d < nd) { nd = d; near = it; } }
-    if (near) { const [x, y] = toScreen(near.x, near.y + 0.35, near.z); chipEl.style.display = 'block'; chipEl.textContent = near.label(); chipEl.style.transform = `translate(calc(${x}px - 50%), calc(${y}px - 100%))`; } else chipEl.style.display = 'none';
+    if (near) { const [x, y] = toScreen(near.x, near.y + 0.35, near.z); chipEl.style.display = 'block'; chipEl.textContent = near.label(); chipEl.style.transform = `translate(calc(${Math.max(64, Math.min(window.innerWidth - 64, x))}px - 50%), calc(${Math.max(110, y)}px - 100%))`; } else chipEl.style.display = 'none';
     its.forEach((it, i) => { const d = dots[i]; if (talking || busy || shrink || !F.intro || it === near || (it.on && !it.on()) || (it.seen && !(it.hot?.()))) { d.style.display = 'none'; return; } const [x, y, z] = toScreen(it.x, it.y + 0.2, it.z); if (z > 1 || x < -20 || x > window.innerWidth + 20) { d.style.display = 'none'; return; } d.style.display = 'block'; d.className = 'dot' + (it.hot?.() ? ' hot' : ''); d.style.transform = `translate(${x}px,${y}px)`; });
-    const ringing = !!F.intro && !F.s_phone && !talking && !shrink && Math.sin(tAll * 1.1) > 0.2; if (ringing) { const [x, y] = toScreen(7.05, 1.95, Z0); ringEl.style.display = 'block'; ringEl.style.transform = `translate(calc(${x}px - 50%), ${y}px)`; if (Math.abs(dad.x - 6) < 3.5 && Math.floor(tAll * 9) % 9 === 0 && Math.floor((tAll - dt) * 9) !== Math.floor(tAll * 9)) tone(1900, 0.05, 0.02, 'square'); } else ringEl.style.display = 'none';
+    const ringing = !!F.intro && !F.s_phone && !talking && !shrink && near?.id !== 'phone' && Math.sin(tAll * 1.1) > 0.2; if (ringing) { const [x, y] = toScreen(7.05, 1.95, Z0); ringEl.style.display = 'block'; ringEl.style.transform = `translate(calc(${x}px - 50%), ${y}px)`; if (Math.abs(dad.x - 6) < 3.5 && Math.floor(tAll * 9) % 9 === 0 && Math.floor((tAll - dt) * 9) !== Math.floor(tAll * 9)) tone(1900, 0.05, 0.02, 'square'); } else ringEl.style.display = 'none';
     if (talking && typing < full.length) { const n0 = Math.floor(typing); typing = Math.min(full.length, typing + dt * 48); if (Math.floor(typing) !== n0) { txEl.textContent = full.slice(0, Math.floor(typing)); if (Math.floor(typing) % 3 === 0) tone(queue[0]?.[0] === 'dad' ? 190 : queue[0]?.[0] === 'gary' ? 1500 : 420, 0.03, 0.018, 'square'); } }
     if (!talking && !busy && tAll % 2 < dt) { S.x = dad.x; S.z = dad.z; save(); }
     if (lookAt) { cam.position.set(lookAt[0], lookAt[1], lookAt[2]); cam.lookAt(lookAt[3], lookAt[4], lookAt[5]); }
