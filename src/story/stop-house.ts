@@ -3,7 +3,7 @@
 // bug-sized on the windshield in the drive that follows.
 import * as THREE from 'three';
 import { Actor } from './actor';
-import { buildHouse, XMIN, XMAX, Z0, Z1, ROOMS, PROPS } from './house';
+import { buildHouse, XMIN, XMAX, Z0, Z1, ROOMS, PROPS, COUCH_F, COUCH_L } from './house';
 import { Engine, Def, Hooks, Line, Todo, Box, D, $, phys, loadG } from './engine';
 
 export const HOUSE: Def = {
@@ -40,33 +40,34 @@ export async function house(E: Engine): Promise<Hooks> {
 
   const kidsIn = () => (F.broGone ? 1 : 0) + (F.sisGone ? 1 : 0);
   // ---------- the people ----------
-  const couchSeat: [number, number] = [PROPS.couch.x + 0.75, PROPS.couch.z + 0.12], truckSide = (): [number, number] => [PROPS.truck.x - half('truck')[0] - 0.55, 0.6];
+  const onCouch = (along: number, out: number): [number, number] => [PROPS.couch.x + COUCH_L[0] * along + COUCH_F[0] * out, PROPS.couch.z + COUCH_L[1] * along + COUCH_F[1] * out];   // a spot along the seat, and out in front of it
+  const couchSeat = onCouch(0.55, 0.08), truckSide = (): [number, number] => [PROPS.truck.x - half('truck')[0] - 0.55, 0.6];
   const kidSpot = (i: number): [number, number] => [truckSide()[0] - 1.0 - i * 0.8, 2.2 - i * 0.35];
-  const sendKid = (a: Actor, i: number) => { const [x, z] = kidSpot(i); a.y = 0; a.bounce = 0; if (a === bro) a.place(couchSeat[0], PROPS.couch.z + half('couch')[1] + 0.4); regrid(); a.play('run'); a.go(findPath(a.x, a.z, x, z), () => { a.play('idle'); a.face(PROPS.truck.x, 0); refresh(); }); };
+  const sendKid = (a: Actor, i: number) => { const [x, z] = kidSpot(i); a.y = 0; a.bounce = 0; if (a === bro) a.place(...onCouch(0.55, 0.95)); regrid(); a.play('run'); a.go(findPath(a.x, a.z, x, z), () => { a.play('idle'); a.face(PROPS.truck.x, 0); refresh(); }); };
   const placeAll = () => {
     dad.place(S.x, S.z, 0);
     if (F.sisGone) sis.place(...kidSpot(1), 1.2); else if (F.intro) sis.place(-5.6, 0.7, -1.3); else sis.place(-2.3, 0.6, 0.9);
-    if (F.broGone) { bro.place(...kidSpot(0), 1.2); bro.y = 0; bro.bounce = 0; } else { bro.place(couchSeat[0], couchSeat[1], 0.2); bro.y = PROPS.couch.h * 0.44; bro.bounce = 0.16; }
+    if (F.broGone) { bro.place(...kidSpot(0), 1.2); bro.y = 0; bro.bounce = 0; } else { bro.place(couchSeat[0], couchSeat[1], -1.2); bro.y = PROPS.couch.h * 0.44; bro.bounce = 0.16; }
   };
   placeAll();
   if (H.props.gary) { goo.visible = false; E.snap('gary', H.props.gary, 0, PROPS.gary.h, PROPS.gary.h * 1.25); }
 
   // ---------- the things you can use ----------
   const P = PROPS;
-  add('bro', couchSeat[0], couchSeat[1], 1.0, 0.5, [couchSeat[0], P.couch.z + half('couch')[1] + 0.45], 'TALK', () => {
+  add('bro', couchSeat[0], couchSeat[1], 1.0, 0.5, onCouch(0.55, 1.0), 'TALK', () => {
     if (has('shoe')) return say([D('One shoe.'), ['bro', "It's wet."], D("It's been through a lot. We all have."), ['bro', 'TRUCK!']], () => { take('shoe'); F.broGone = 1; save(); sendKid(bro, 0); refresh(); });
     if (!F.bro1) return say([D('Have you seen my keys?'), ['bro', 'I gave them to Gary.'], D("Who's Gary?"), ['bro', 'He lives behind the freezer. He likes shiny stuff.'], D("We don't have a Gary."), ['bro', 'We do now. He pays rent in buttons.'], ['bro', "He's got my other shoe too."]], () => { F.bro1 = 1; save(); });
     say(F.keys ? [['bro', "I can't go on vacation with one shoe."], D("People do it all the time.")] : [['bro', 'Gary only trades for cheese puffs. Everybody knows that.']]);
   }, { on: () => !F.broGone, hot: () => !F.bro1 || has('shoe') });
-  add('couch', P.couch.x - 0.6, P.couch.z, 0.6, 0.7, front('couch', -0.6, 0.45), 'SEARCH', () => {
+  add('couch', ...onCouch(-0.5, 0.1), 0.6, 0.7, onCouch(-0.5, 1.0), 'SEARCH', () => {
     const n = (F.couch = (F.couch || 0) + 1); save();
     if (n === 1) say([D('...'), D('I found a raisin.')], () => { secret('raisin'); give('raisin'); });
     else if (n === 2) say([D('Thirty-five cents.'), D("That's the vacation fund.")], () => { secret('coins'); give('coins'); });
     else if (n === 3) say([D("A phone charger. And it's warm."), D('Why is it warm.')], () => give('charger'));
     else say([D('Just couch now.')]);
   }, { hot: () => !!F.sis1 && (F.couch || 0) < 3 });
-  add('tv', P.tv.x, P.tv.z, 0.9, 0.6, [P.tv.x + half('tv')[0] + 0.5, P.tv.z + 0.1], 'WATCH', () => say([['tv', "...officials say the smell is 'within normal limits'..."], ['tv', "...and remind residents that the deer have 'always looked like that'."], D('Nothing good on.')], () => secret('tv')));
-  add('window', -0.9, Z0, 2.2, 0.8, front('couch', 1.3, 0.45), 'LOOK', () => say([D('More than this morning.'), D("They're just looking.")]));
+  add('tv', P.tv.x, P.tv.z, 0.9, 0.6, [P.tv.x + 0.35, P.tv.z + 1.05], 'WATCH', () => say([['tv', "...officials say the smell is 'within normal limits'..."], ['tv', "...and remind residents that the deer have 'always looked like that'."], D('Nothing good on.')], () => secret('tv')));
+  add('window', -0.9, Z0, 2.2, 0.8, [-0.9, -2.55], 'LOOK', () => say([D('More than this morning.'), D("They're just looking.")]));
   add('door', 2.0, Z0, 1.2, 0.6, [2.0, -2.5], 'LOOK', () => say([D('Bugs on the porch. Big ones.'), D("We'll go out through the garage.")]));
   add('plant', 2.55, -2.9, 1.2, 0.5, [2.3, -2.25], () => (F.s_gold ? 'LOOK' : 'GRAB'), () => { if (F.s_gold) return say([D("Your mother's fern."), D('It was doing better before I started helping.')]); say([D('Huh. A gold one.')], () => { secret('gold'); give('gold'); }); }, { hot: () => !F.s_gold });
   add('sis', -5.6, 0.7, 0.9, 0.5, [-4.9, 1.3], 'TALK', () => {
@@ -120,7 +121,7 @@ export async function house(E: Engine): Promise<Hooks> {
   const endCard = () => E.endCard('THE KIDS ARE DRIVING', "Dad's the size of a bug, so somebody has to keep the windshield clear. Next: the driveway.", 'HIT THE ROAD', 'plunger.html?story=1');
   const ringEl = $('#ring');
   const intro = () => {
-    E.busy = true; dad.place(1.95, -2.7, 0); dad.go(findPath(dad.x, dad.z, 0.9, -0.2), () => { E.busy = false; dad.face(-1, -1);
+    E.busy = true; dad.place(1.95, -2.7, 0); dad.go(findPath(dad.x, dad.z, -1.3, 0.1), () => { E.busy = false; dad.face(-1, -1);
       say([D("Shoes on. We're going on vacation."), ['sis', "It's Tuesday."], D('Best day for it. No lineups.'), ['bro', 'Dad, why are your shoes glowing?'], D("They're new."), ['sis', "Where's Mom?"], D("We're picking her up on the way."), ['sis', 'Does she know that?'], D('She will.'), D('...Keys. I had keys eleven seconds ago.')],
         () => { F.intro = 1; save(); refresh(); sis.play('run'); sis.go(findPath(sis.x, sis.z, -5.6, 0.7), () => { sis.play('idle'); sis.face(-6.6, 0.3); refresh(); }); });
     });
@@ -140,6 +141,7 @@ export async function house(E: Engine): Promise<Hooks> {
     dyn: () => { const d: Box[] = [npcBox(sis)]; if (F.broGone) d.push(npcBox(bro)); if (stool.visible) d.push(npcBox(stool.position, 0.2)); return d; },
     start: () => { if (!F.intro) setTimeout(intro, 500); else if (F.done) endCard(); },
     frame: (dt, tAll) => {
+      if (((tAll * 12) | 0) !== (((tAll - dt) * 12) | 0)) H.tvDraw(tAll);   // the news, 12 pictures a second
     for (const b of bugs) { b.x = Math.sin(tAll * 0.23 + b.ph) * b.w; b.y = Math.cos(tAll * 0.31 + b.ph * 1.7) * b.h; b.o.position.set(b.cx + b.x, b.cy + b.y, Z0 + 0.03); b.o.rotation.z = Math.sin(tAll * 0.4 + b.ph) * 0.8; }
     for (const h of hoppers) { const k = (tAll * 0.9 + h.ph) % 3.2, hop = k < 0.5 ? Math.sin((k / 0.5) * Math.PI) : 0; h.o.position.set(h.x, h.y + 0.12 + hop * 0.28, h.z); if (hop > 0) h.o.rotation.y += dt * 2.5; }
     const gp = H.props.gary; if (gp) { const s = 1 + Math.sin(tAll * 3.1) * 0.035; gp.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s)); }

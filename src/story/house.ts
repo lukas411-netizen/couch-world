@@ -13,18 +13,20 @@ export const XMIN = -10.2, XMAX = 24.5;
 const DOOR: [number, number] = [0.7, 2.5];   // the gap in the walls between rooms (z)
 
 export const PROPS: Record<string, Prop> = {
-  bunk: { file: 'bunk', x: -8.9, z: -2.45, h: 2.3, yaw: 0 },
-  couch: { rough: 0.9, file: 'couch', x: -0.9, z: -2.6, h: 1.05, yaw: -Math.PI / 2 },
-  tv: { file: 'tv', x: -3.3, z: -1.5, h: 1.45, yaw: Math.PI / 2 },
-  fridge: { level: true, file: 'fridge', x: 7.8, z: -2.75, h: 2.25, yaw: 0 },
+  bunk: { file: 'bunk', x: -8.85, z: -2.75, h: 2.3, yaw: -Math.PI / 2 },   // long side and ladder face the room
+  // Luke 2026-12-23: the TV is on the back wall where the player can see the picture, and the couch is turned to watch it (COUCH_F = the way it faces)
+  couch: { rough: 0.9, file: 'couch', x: 0.75, z: -1.2, h: 1.05, yaw: Math.PI },
+  tv: { file: 'tv', x: -2.95, z: -2.65, h: 1.45, yaw: -Math.PI / 2 + 0.5 },
+  fridge: { file: 'fridge', x: 7.85, z: -2.8, h: 2.35, yaw: -Math.PI / 2 },   // door faces the room, hinge by the wall
   table: { file: 'table', x: 5.6, z: 0.9, h: 1.3, yaw: 0 },
   freezer: { file: 'freezer', x: 10.3, z: -2.6, h: 1.25, yaw: 0 },
-  bench: { file: 'bench', x: 13.4, z: -2.7, h: 1.95, yaw: 0 },
+  bench: { file: 'bench', x: 13.4, z: -2.75, h: 1.95, yaw: -Math.PI / 2 },   // pegboard against the wall
   bikes: { file: 'bikes', x: 13.8, z: 2.4, h: 1.1, yaw: 0 },
   truck: { rough: 0.45, file: 'truck', x: 20.0, z: -1.0, h: 2.4, yaw: Math.PI / 2 },
   gary: { file: 'gary', x: 11.9, z: -2.75, h: 0.95, yaw: 0.5 + Math.PI, solid: false, y: 0.16 },
 };
-
+const TVS = [-0.1, 0.95, 0.3, 0.5, 0.38];   // the TV picture: across, up, out from the middle of the set, then its width and height
+export const COUCH_F: [number, number] = [-1, 0], COUCH_L: [number, number] = [0, -1];   // the way the couch faces, and along its seat
 
 export async function buildHouse(scene: THREE.Scene) {
   const house = new THREE.Group(); scene.add(house);
@@ -76,7 +78,7 @@ export async function buildHouse(scene: THREE.Scene) {
   k.box(0.45, 0.4, 0.04, 2.0, 1.45, Z0 + 0.11, 0xbfe6ff, 0.03); k.ball(0.06, 2.36, 1.05, Z0 + 0.14, 0xffd23f); k.box(1.0, 0.03, 0.6, 2.0, 0, Z0 + 0.5, 0x8a5a3a, 0.02);
   k.box(0.5, 0.12, 0.05, 1.0, 1.55, Z0 + 0.03, 0x8a5a3a, 0.02); for (let i = 0; i < 3; i++) k.cyl(0.02, 0.1, 0.84 + i * 0.16, 1.48, Z0 + 0.09, 0xd9dbe4, 0.02, Math.PI / 2);
   k.cyl(0.24, 0.42, 2.55, 0, -2.9, 0xe8804a, 0.3); for (let i = 0; i < 6; i++) { const a = i * 1.05; k.ball(0.2, 2.55 + Math.cos(a) * 0.2, 0.75 + (i % 2) * 0.22, -2.9 + Math.sin(a) * 0.16, i % 2 ? 0x3fae5a : 0x58c76a, 1.5); } block(2.25, 2.85, -3.2, -2.6);
-  k.cyl(0.2, 0.04, -3.4, 0, -2.95, 0x3b4252); k.cyl(0.025, 1.45, -3.4, 0.04, -2.95, 0x3b4252); k.cyl(0.28, 0.32, -3.4, 1.45, -2.95, 0xffe7a3, 0.17); block(-3.65, -3.15, -3.2, -2.7);
+  k.cyl(0.2, 0.04, 1.35, 0, -2.95, 0x3b4252); k.cyl(0.025, 1.45, 1.35, 0.04, -2.95, 0x3b4252); k.cyl(0.28, 0.32, 1.35, 1.45, -2.95, 0xffe7a3, 0.17); block(1.1, 1.6, -3.2, -2.7);   // reading lamp behind the couch
   for (let i = 0; i < 2; i++) k.box(0.42, 0.5, 0.04, 0.35 + i * 0.0, 1.5, Z0 + 0.03, 0xffd84d, 0.02);
   // --- kitchen: cabinets along the back wall, sink under the window, the wall phone ---
   k.box(3.6, 0.86, 0.62, 5.2, 0, Z0 + 0.31, 0x35b6a8, 0.04); k.box(3.7, 0.08, 0.7, 5.2, 0.86, Z0 + 0.33, 0xfff6e0, 0.03); block(3.35, 7.05, Z0, Z0 + 0.72);
@@ -108,5 +110,18 @@ export async function buildHouse(scene: THREE.Scene) {
 
   // --- the sculpted hero pieces ---
   const props = await loadProps(PROPS, house, block);
-  return { house, blockers, props, windows, glass };
+  // --- what's on TV (Luke 2026-12-23: the player should be able to see it): the local news, drawn on a little canvas stuck to the screen ---
+  const tvC = document.createElement('canvas'); tvC.width = 256; tvC.height = 200; const tvTex = new THREE.CanvasTexture(tvC); tvTex.colorSpace = THREE.SRGBColorSpace;
+  const tvDraw = (t: number) => { const g = tvC.getContext('2d')!; g.fillStyle = '#7fc4ee'; g.fillRect(0, 0, 256, 200); g.fillStyle = '#5aa84f'; g.fillRect(0, 118, 256, 82);
+    // a deer with wings, standing in a field, live
+    g.fillStyle = '#8a5a3a'; g.fillRect(96, 78, 62, 30); g.fillRect(100, 104, 8, 32); g.fillRect(146, 104, 8, 32); g.fillRect(150, 56, 16, 30); g.fillRect(148, 46, 30, 18);
+    g.strokeStyle = '#3b2a1c'; g.lineWidth = 3; g.beginPath(); g.moveTo(156, 46); g.lineTo(148, 22 + Math.sin(t * 3) * 3); g.moveTo(170, 46); g.lineTo(180, 22 - Math.sin(t * 3) * 3); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.75)'; const f = Math.sin(t * 9) * 10; g.beginPath(); g.ellipse(112, 66, 30, 12 + f * 0.4, -0.5, 0, 7); g.fill(); g.beginPath(); g.ellipse(92, 80, 24, 9 + f * 0.3, -0.2, 0, 7); g.fill();
+    g.fillStyle = '#d6332b'; g.fillRect(0, 0, 256, 34); g.fillStyle = '#fff'; g.font = '900 24px system-ui, sans-serif'; g.fillText('LOCAL NEWS', 10, 26); g.fillStyle = '#ffd23f'; g.fillRect(196, 8, 50, 18); g.fillStyle = '#d6332b'; g.font = '900 14px system-ui, sans-serif'; g.fillText('LIVE', 205, 22);
+    g.fillStyle = '#1d2a4d'; g.fillRect(0, 160, 256, 40); g.fillStyle = '#fff'; g.font = '800 22px system-ui, sans-serif'; const msg = "SMELL 'WITHIN NORMAL LIMITS'  \u2022  DEER HAVE 'ALWAYS LOOKED LIKE THAT'  \u2022  "; const w = g.measureText(msg).width, x = -((t * 55) % w); g.fillText(msg, x, 188); g.fillText(msg, x + w, 188);
+    g.fillStyle = 'rgba(0,0,0,.08)'; for (let y = (t * 40) % 6; y < 200; y += 6) g.fillRect(0, y, 256, 2); tvTex.needsUpdate = true; };
+  tvDraw(0);
+  { const T = PROPS.tv, m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tvTex, toneMapped: false })), piv = new THREE.Group();
+    piv.position.set(T.x, 0, T.z); piv.rotation.y = (T.yaw ?? 0) + Math.PI / 2; m.position.set(TVS[0], TVS[1], TVS[2]); m.scale.set(TVS[3], TVS[4], 1); piv.add(m); house.add(piv); }
+  return { house, blockers, props, windows, glass, tvDraw };
 }
