@@ -17,6 +17,7 @@ export async function house(E: Engine): Promise<Hooks> {
   const { scene, F, S, dad, say, give, take, has, secret, save, tone, add, findPath, npcBox, regrid, refresh, glowTex } = E;
   const H = await buildHouse(scene); E.blockers.push(...H.blockers);
   const [sis, bro] = await Promise.all([Actor.make('sis', ['idle', 'run', 'talk', 'win'], 0.72, 0.85), Actor.make('bro', ['idle', 'run', 'talk', 'win'], 0.66, 0.85)]);
+  await sis.wear('story/props/sis-glasses.glb', 'Head', [-0.0283, 18.644, 25.348], [-0.02748, 0.01867, 0.01867, 0.99927], 41.25);   // Luke's pick 2026-12-23: Sis 2 with glasses (fit numbers from story/kids3/README.md)
   for (const a of [sis, bro]) scene.add(a.root); E.cast.sis = sis; E.cast.bro = bro;
   sis.walkClip = bro.walkClip = 'run'; sis.speed = 3.0; bro.speed = 3.2;
   const half = (id: string): [number, number] => (H.props[id] as any)?.half ?? [0.5, 0.4];

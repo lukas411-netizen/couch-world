@@ -11,6 +11,9 @@ export class Actor {
   root = new THREE.Group(); body!: THREE.Object3D; mixer!: THREE.AnimationMixer; acts: Record<string, THREE.AnimationAction> = {}; cur = '';
   bones: Record<string, THREE.Object3D> = {}; height = 1.5; yaw = 0; wantYaw = 0; x = 0; z = 0; y = 0; bounce = 0; private t = Math.random() * 9;
   arm = 1; head = 1; path: [number, number][] = []; speed = 2.2; moving = false; walkClip = 'walk'; onArrive: (() => void) | null = null;
+  // a separate piece worn on a bone (Sis's glasses): position, turn and size are in the bone's own space, measured in the rest pose
+  async wear(file: string, bone: string, pos: number[], quat: number[], scale: number) { const b = this.bones[bone]; if (!b) return; const g: any = await load(file); if (!g) return;
+    g.scene.position.fromArray(pos); g.scene.quaternion.fromArray(quat); g.scene.scale.setScalar(scale); g.scene.traverse((o: any) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); b.add(g.scene); }
   static async make(name: string, moves: string[], scale = 1, arm = 1, head = 1) {
     const a = new Actor(); const [g, ...cl] = await Promise.all([load(`story/cast/${name}.glb`), ...moves.map((m) => load(`story/cast/${name}-${m}.glb`))]);
     a.body = g.scene; a.root.add(g.scene); a.root.scale.setScalar(scale); a.height = 1.5 * scale;
