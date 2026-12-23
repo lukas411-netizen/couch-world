@@ -11,12 +11,24 @@ export interface FaceCfg {
   s?: number;            // size of the brows against the first Dad's (1)
   sink?: number;         // how far the eyeballs sit into the face, in eye radii (0.58)
   base?: Partial<Look>;  // the resting face, over BASE
+  iris?: number[]; pupilK?: number;   // a coloured, bigger pupil (Mom's brown eyes)
   puck?: number;         // the plunge is a pucker (Luke and Mom: "that's their pucker face"), this strong
 }
 export const DAD_FACE: FaceCfg = {
   head0: [0.0062, 1.28286, -0.0189], eyes: [[-0.1246, 1.5757, 0.3311], [0.1349, 1.5757, 0.3316]], eyeR: 0.072,
   brows: [[-0.1299, 1.6553, 0.3461], [0.1402, 1.6574, 0.3466]],   // the middle of each; inner end 0.071 toward his nose and 0.045 back, outer end 0.071 out and 0.1 back
   mouth: [0.0062, 1.425, 0.372], mw: 0.086, mh: 0.074, lip: 0.0095, skin: [0.992, 0.812, 0.71], hair: [0.286, 0.176, 0.133], lipC: [0.84, 0.58, 0.5], k: 0.8,
+};
+/** the ONE LOOK cast (art/pipeline/one): sculpted with no brows and no mouth, so these are their only ones */
+export const ONE_FACES: Record<string, FaceCfg> = {
+  dad: { head0: [0.0061, 1.2798, -0.0355], eyes: [[-0.1305, 1.5537, 0.2633], [0.1426, 1.5537, 0.2637]], eyeR: 0.056, brows: [[-0.1336, 1.6003, 0.257], [0.1457, 1.6003, 0.257]], s: 0.8,
+    mouth: [0.0061, 1.3913, 0.2956], mw: 0.07, mh: 0.05, lip: 0.017, skin: [0.81, 0.6, 0.56], hair: [0.3, 0.18, 0.17], lipC: [0.83, 0.43, 0.43], k: 1, base: { lid: 0.38, curve: 0.5 } },
+  luke: { head0: [0.0085, 1.2725, -0.0499], eyes: [[-0.1222, 1.563, 0.2503], [0.1393, 1.563, 0.2503]], eyeR: 0.056, brows: [[-0.1222, 1.6415, 0.2599], [0.1393, 1.6415, 0.2587]], s: 0.9,
+    mouth: [0.0085, 1.401, 0.2976], mw: 0.076, mh: 0.05, lip: 0.019, skin: [0.86, 0.66, 0.49], hair: [0.45, 0.38, 0.36], lipC: [0.82, 0.42, 0.42], k: 1, base: { lid: 0.02, curve: 0.12, bt: 0 }, puck: 1 },
+  mullet: { head0: [0.006, 1.2992, -0.024], eyes: [], eyeR: 0.05, brows: [[-0.1249, 1.6647, 0.2545], [0.137, 1.6647, 0.2584]], s: 0.85,
+    mouth: [0.006, 1.385, 0.262], mw: 0.066, mh: 0.045, lip: 0.016, skin: [0.92, 0.65, 0.5], hair: [0.45, 0.24, 0.16], lipC: [0.82, 0.4, 0.38], k: 1, base: { curve: 0.4, bt: -0.1 } },
+  lips: { head0: [0.0086, 1.0024, -0.0452], eyes: [[-0.1707, 1.3076, 0.3236], [0.1806, 1.3076, 0.3238]], eyeR: 0.088, brows: [[-0.1707, 1.4036, 0.2874], [0.1835, 1.4036, 0.2772]], s: 1.05,
+    mouth: [0.0086, 1.1427, 0.3522], mw: 0.082, mh: 0.06, lip: 0.025, skin: [0.93, 0.73, 0.7], hair: [0.45, 0.2, 0.14], lipC: [0.86, 0.1, 0.16], k: 1, iris: [0.3, 0.14, 0.08], pupilK: 1.35, base: { lid: 0, curve: -0.3, bt: 0 }, puck: 1 },
 };
 const SEG = 28;
 
@@ -61,13 +73,14 @@ export class DadFace {
   constructor(head: THREE.Object3D, private c: FaceCfg = DAD_FACE) {
     const EYES = c.eyes, EYE_R = c.eyeR, BROWS = c.brows, MOUTH = c.mouth, S = c.s ?? 1, SINK = c.sink ?? 0.58;
     const skinM = new THREE.MeshStandardMaterial({ color: srgb(c.skin, c.k), roughness: 0.42 }), hairM = new THREE.MeshStandardMaterial({ color: srgb(c.hair, c.k), roughness: 0.5 }), lipM = new THREE.MeshStandardMaterial({ color: srgb(c.lipC, c.k), roughness: 0.3 });
+    const irisM = c.iris ? new THREE.MeshPhysicalMaterial({ color: srgb(c.iris, 1), roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 }) : null;
     this.base = { ...BASE, ...(c.base || {}) }; this.cur = { ...this.base };
     const g = this.group; g.name = 'dadface'; g.position.set(-c.head0[0], -c.head0[1], -c.head0[2]); head.add(g);
     EYES.forEach((e, i) => {
       const side = i ? 1 : -1, R = EYE_R, eye = new THREE.Group(); eye.position.set(e[0], e[1], e[2] - R * SINK); eye.rotation.y = side * 0.16;   // sunk into his face, turned out a touch with its curve
       const w = new THREE.Mesh(sphG, scleraM); w.scale.setScalar(R); eye.add(w);
       const look = new THREE.Group(); eye.add(look);
-      const p = new THREE.Mesh(sphG, pupilM); p.position.z = R * 0.74; p.scale.set(R * 0.42, R * 0.42, R * 0.28); look.add(p);
+      const p = new THREE.Mesh(sphG, c.iris ? irisM! : pupilM); p.position.z = R * 0.74; p.scale.set(R * 0.42 * (c.pupilK ?? 1), R * 0.42 * (c.pupilK ?? 1), R * 0.28); look.add(p);
       const g1 = new THREE.Mesh(sphG, glintM); g1.position.set(-R * 0.34, R * 0.4, R * 0.87); g1.scale.setScalar(R * 0.13); eye.add(g1);
       const g2 = new THREE.Mesh(sphG, glintM); g2.position.set(R * 0.28, -R * 0.2, R * 0.94); g2.scale.setScalar(R * 0.06); eye.add(g2);
       const tilt = new THREE.Group(); eye.add(tilt);
@@ -143,7 +156,7 @@ export class DadFace {
       const side = i ? 1 : -1; let lx = q.lx, ly = q.ly;
       if (this.dz) { const a = T * 11 * side; lx = Math.cos(a) * 0.5; ly = Math.sin(a) * 0.5; }   // round and round, each its own way
       e.look.rotation.set(-THREE.MathUtils.clamp(ly, -0.7, 0.7), THREE.MathUtils.clamp(lx, -0.7, 0.7), 0);
-      e.pupil.scale.set(this.c.eyeR * 0.42 * q.pupil, this.c.eyeR * 0.42 * q.pupil, this.c.eyeR * 0.28);
+      e.pupil.scale.set(this.c.eyeR * 0.42 * q.pupil * (this.c.pupilK ?? 1), this.c.eyeR * 0.42 * q.pupil * (this.c.pupilK ?? 1), this.c.eyeR * 0.28);
       e.up.rotation.x = -1.25 + q.lid * 2.75; e.lo.rotation.x = 0.25 - q.lo * 0.8;
       e.tilt.rotation.z = side * -0.35 * Math.min(0, q.bt);   // cross brows push the lids into a glare
     });
