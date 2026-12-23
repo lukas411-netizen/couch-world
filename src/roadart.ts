@@ -31,6 +31,10 @@ const THIN = QS.get('haze') !== 'old';
 export const CRISP = QS.has('crisp') || QS.has('tt');
 // ?tt (Luke 2026-12-14 11:16 PM: "Chunky toy town looks awesome"): first test of the chunky toy-town Driveway, one new house + one new tree, the toy sky and street
 export const TT = QS.has('tt');
+// THE DIORAMA DRIVEWAY (Luke 2026-12-22: "It's gotta be way different ... the hybrid diorama and 3d approach", "I don't want it blurred or softened anymore.
+// Vibrant", picked look A "painted ride boards"): stop 1 is a set of flat painted plywood boards standing in rows, like an old theme-park car ride.
+// Dad, the bugs and the truck stay 3D. ?olddrive = the clay street it replaces
+export const DIO = !TT && WQ === '' && !QS.has('olddrive');
 // the stops whose street and sky have been repainted in the finish (public/plunge/world/street<w>-<finish>.jpg, sky<w>-<finish>.jpg, art/pipeline/world/restyle.py):
 // their grass colour, haze and light. The other stops only get the re-coloured paint
 const WS_ART: Record<string, Record<number, { grass: number; fog: number; veil: number; bgc: number; key: [number, number]; hemi: [number, number, number] }>> = {
@@ -65,6 +69,7 @@ export interface Street {
   sky: THREE.Mesh; fog: [number, number, number]; bgc: number; // the painted sky, the haze, the colour behind the sky
   veil: [number, number];                                      // the world sits back behind Dad and the bugs: the colour of its haze, and how much of it (road.ts softens and washes the picture)
   key: [number, number, number, number, number]; hemi: [number, number, number];   // the sun (colour, strength, where from) and the sky light
+  sharp?: boolean;                                             // drawn full size, no blur, no wash (the diorama)
   soft?: [number, number];                                     // this stop's own blur and colour for the world (road.ts SOFT otherwise)
   arrival(): THREE.Object3D;                                   // what the car pulls up to at the end of the stop
   flash(k: number): void;                                      // lightning lights the clouds
@@ -118,7 +123,7 @@ function words(lines: string[], bg: string, fg: string): Model {
 // where the blank panel sits on the billboard model (board.glb), as parts of its width W: [panel wide, panel tall, middle height, how far forward]
 const PANEL: [number, number, number, number] = [0.84, 0.44, 0.685, 0.105];
 
-interface Item { u: number; m: THREE.Matrix4; sway?: number; swayK?: number; c?: number; g?: [number, number, number] }   // g = a shuffle spot [spot id, this one's place, how many]: each time round, the spot shows one of its models   // c = a tint, so one model can come in a few colours
+interface Item { u: number; m: THREE.Matrix4; rise?: boolean; sway?: number; swayK?: number; c?: number; g?: [number, number, number] }   // g = a shuffle spot [spot id, this one's place, how many]: each time round, the spot shows one of its models   // c = a tint, so one model can come in a few colours
 /** stands things along the road: every kind becomes one instanced mesh (one draw call a kind, however many there are) */
 class Lot {
   group = new THREE.Group(); puts = new Map<Model, Item[]>(); extras: { o: THREE.Object3D; u: number; spin?: THREE.Object3D }[] = []; fx: ((odo: number, t: number) => void)[] = [];
@@ -152,7 +157,8 @@ class Lot {
   step(odo: number, t: number) {
     const z = (u: number) => 20 - ((((u - odo) % LOOP) + LOOP) % LOOP);
     for (const k of this.kinds) {
-      k.list.forEach((it, i) => { if (it.g) { const lap = Math.floor((odo - it.u) / LOOP); if (Math.floor(h01(it.g[0] * 7.31 + lap * 3.17) * it.g[2]) !== it.g[1]) { k.mesh.setMatrixAt(i, ZERO); return; } } let m = it.m; if (it.sway !== undefined) { m = M2.multiplyMatrices(it.m, M1.makeRotationZ((Math.sin(t * 2.1 + it.sway) * 0.03 + Math.sin(t * 5.3 + it.sway * 3) * 0.008) * (it.swayK ?? 1))); } m.elements[14] = z(it.u); k.mesh.setMatrixAt(i, m); });
+      k.list.forEach((it, i) => { if (it.g) { const lap = Math.floor((odo - it.u) / LOOP); if (Math.floor(h01(it.g[0] * 7.31 + lap * 3.17) * it.g[2]) !== it.g[1]) { k.mesh.setMatrixAt(i, ZERO); return; } } let m = it.m; if (it.sway !== undefined) { m = M2.multiplyMatrices(it.m, M1.makeRotationZ((Math.sin(t * 2.1 + it.sway) * 0.03 + Math.sin(t * 5.3 + it.sway * 3) * 0.008) * (it.swayK ?? 1))); } const zz = z(it.u); if (it.rise && zz < -250) { const r = Math.max(0, (zz + LOOP - 20) / 50), e = r * r * (3 - 2 * r); if (m === it.m) m = M2.copy(it.m); m.elements[4] *= e; m.elements[5] *= e; m.elements[6] *= e; }   // a ride board swings up as it comes into view, far down the road
+        m.elements[14] = zz; k.mesh.setMatrixAt(i, m); });
       k.mesh.instanceMatrix.needsUpdate = true;
     }
     for (const e of this.extras) { e.o.position.z = z(e.u); if (e.spin) e.spin.rotation.z = t * 1.6 + e.u; }
@@ -200,14 +206,15 @@ const dotTex = () => canvas(32, 32, (g) => { const r = g.createRadialGradient(16
 export async function loadStreet(renderer: THREE.WebGLRenderer, GY: number, w: number): Promise<Street> {
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const fin = finishOf(w), WS = WSS[fin], own = WS ? WS_ART[fin][w] : undefined, sfx = own ? '-' + fin : '';
-  const [streetT, groundT, skyT] = await Promise.all([tex(TT && !w ? 'street0-tt.jpg' : `street${w === 1 && CITY ? '1city' : w}${sfx}.jpg`, aniso), own ? flatTex(own.grass) : tex(w ? `ground${w}.jpg` : 'grass0.jpg', aniso), tex(TT && !w ? 'sky0-tt.jpg' : `sky${w === 1 && CITY ? '1city' : w}${sfx}.jpg`, 1)]);
+  const dio = DIO && w === 0;
+  const [streetT, groundT, skyT] = dio ? [dioStreetTex(aniso), flatTex(0x56c93f), dioSkyTex()] : await Promise.all([tex(TT && !w ? 'street0-tt.jpg' : `street${w === 1 && CITY ? '1city' : w}${sfx}.jpg`, aniso), own ? flatTex(own.grass) : tex(w ? `ground${w}.jpg` : 'grass0.jpg', aniso), tex(TT && !w ? 'sky0-tt.jpg' : `sky${w === 1 && CITY ? '1city' : w}${sfx}.jpg`, 1)]);
   skyT.wrapS = skyT.wrapT = THREE.ClampToEdgeWrapping;
   const lot = new Lot(GY, WS), group = lot.group;
   // the street itself: 64 wide (x from -38 to 26), the same art over and over down the road. Shadows of what always stands
   // in the same place are in the paint
   streetT.repeat.set(1, 700 / TILE);
   const street = new THREE.Mesh(new THREE.PlaneGeometry(64, 700), new THREE.MeshStandardMaterial({ map: streetT, roughness: own ? (fin === 'toy' ? 0.3 : 1) : 0.92 })); if (WS && !own) finish(street.material, WS, WS.street); street.rotation.x = -Math.PI / 2; street.position.set(-6, GY + 0.03, -352); street.receiveShadow = TT && !w; group.add(street);
-  const arrive = await [TT ? toyStreet : driveway, CITY ? city : mainStreet, farm, storm][w](lot);
+  const arrive = await [dio ? dioStreet : TT ? toyStreet : driveway, CITY ? city : mainStreet, farm, storm][w](lot);
   lot.done(); lot.step(0, 0);
   // the sky: one painting, far away, never fogged. road.ts sizes it to the screen
   const skyM = new THREE.MeshBasicMaterial({ map: skyT, fog: false, toneMapped: false, depthWrite: false });
@@ -224,8 +231,9 @@ export async function loadStreet(renderer: THREE.WebGLRenderer, GY: number, w: n
   const haze = THIN && fin ? HAZE[w] : undefined;
   if (haze) { look.fog = [look.fog[0], haze.fog[0], haze.fog[1]]; look.veil = [look.veil[0], look.veil[1] * haze.veil]; (look as Street).soft = haze.soft; }
   if (TT && !w) { look.fog = [0xf4dcc4, 140, 560]; look.veil = [0xfbe6d2, 0.08]; look.key = [0xffe2b4, 2.5, -14, 11, -9]; look.hemi = [0xdfe8ff, 0xc4b08a, 1.15]; (look as Street).soft = [0, 1]; }   // the mock-up's light: warm low sun from the left, a pale warm distance, hardly any haze
+  if (dio) { look.fog = [0x4fd0e6, 900, 3000]; look.veil = [0xffffff, 0]; look.bgc = 0x35c4e4; look.key = [0xffffff, 0.9, -10, 14, 12]; look.hemi = [0xffffff, 0xf2ffe8, 1.3]; (look as Street).soft = [0, 1]; (look as Street).sharp = true; }   // flat bright show light, no haze at all
   const maps = new Set<THREE.Texture>([streetT, groundT, skyT]); for (const src of lot.puts.keys()) { const mp = (src.mat as THREE.MeshStandardMaterial).map; if (mp) maps.add(mp); }
-  return { group, step: (odo, t) => lot.step(odo, t), streetT, groundT, sky, ...look, soft: (look as Street).soft, arrival: arrive, flash: (k) => { skyM.color.setScalar(1 + k * 1.6); }, sleep: () => { for (const t of maps) t.dispose(); } };
+  return { group, step: (odo, t) => lot.step(odo, t), streetT, groundT, sky, ...look, soft: (look as Street).soft, sharp: (look as Street).sharp, arrival: arrive, flash: (k) => { skyM.color.setScalar(1 + k * 1.6); }, sleep: () => { for (const t of maps) t.dispose(); } };
 }
 
 // which way each car model has to be turned so that it points down the road at us (the sculpts all come out lying across it)
@@ -268,6 +276,97 @@ async function toyStreet(lot: Lot) {
   // the landmark: one big retro sign far down the road, always there (it doesn't come round, it is where we're headed)
   if (sign) { const m = new THREE.Mesh(sign.geo, sign.mat); m.position.set(12, lot.GY, -400); m.rotation.y = -0.2; lot.group.add(m); }
   return () => { const g = new THREE.Group(); if (shed) { const m = new THREE.Mesh(shed.geo, shed.mat); g.add(m); } g.position.set(8.0, lot.GY, -36); return g; };
+}
+// ---- the diorama Driveway ----
+/** the painted floor of the ride: a matte grey road (no centre line), cream curbs and sidewalks, mown stripes on bright lawns, a few floorboard seams */
+function dioStreetTex(aniso: number) {
+  const t = canvas(1024, 1024, (g) => {
+    const X = (x: number) => ((x + 38) / 64) * 1024; /* the street plane runs from x -38 to 26; the ride's road is narrow, -7 to 7, so the boards stand close in */ let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    g.fillStyle = '#56c93f'; g.fillRect(0, 0, 1024, 1024);
+    for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,140,.10)' : 'rgba(0,70,30,.10)'; g.fillRect(0, i * 128, 1024, 128); }                       // mown stripes
+    const strip = (a: number, b: number, c: string) => { g.fillStyle = c; g.fillRect(X(a), 0, X(b) - X(a), 1024); };
+    strip(-10, 10, '#f3e3bd');                                                                                                                              // sidewalks
+    for (let i = 0; i < 12; i++) { g.fillStyle = 'rgba(150,110,60,.35)'; g.fillRect(X(-10), i * 85.33, X(-7.4) - X(-10), 3); g.fillRect(X(7.4), i * 85.33 + 30, X(10) - X(7.4), 3); }
+    strip(-7.4, 7.4, '#d9c79c'); strip(-7, 7, '#5f6380');                                                                                                  // the curb's edge, then the road
+    for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(${rnd() < 0.5 ? '255,255,255' : '20,20,50'},${0.03 + rnd() * 0.04})`; g.fillRect(X(-7 + rnd() * 12), rnd() * 1024, 40 + rnd() * 160, 3 + rnd() * 5); }   // brush marks down the paint
+    g.fillStyle = 'rgba(30,30,60,.16)'; for (let i = 0; i < 4; i++) g.fillRect(X(-7), i * 256 + 40, X(7) - X(-7), 3);                                    // floorboard seams
+    g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(X(-6.6), 0, 4, 1024); g.fillRect(X(6.6) - 4, 0, 4, 1024);                                                // a painted white edge line each side
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; return t;
+}
+/** the painted sky wall at the back of the set: flat turquoise, a little lighter low down, faint seams between its panels */
+function dioSkyTex() {
+  return canvas(688, 384, (g) => { const gr = g.createLinearGradient(0, 0, 0, 384); gr.addColorStop(0, '#22b6e2'); gr.addColorStop(0.75, '#5fd8ea'); gr.addColorStop(1, '#8ae6ee'); g.fillStyle = gr; g.fillRect(0, 0, 688, 384);
+    g.fillStyle = 'rgba(255,255,255,.07)'; for (let i = 1; i < 8; i++) g.fillRect(i * 86, 0, 2, 384); });
+}
+interface Bd { b: Model; s: Model; w: number; h: number }
+/** one painted board: a flat cut-out standing on the ground, `size` tall (or wide), and the hard shadow it throws */
+async function bd(name: string, size: number, by: 'h' | 'w' = 'h', aniso = 4): Promise<Bd> {
+  const t = await new THREE.TextureLoader().loadAsync(DIR + 'dio/' + name + '.webp'); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso;
+  const im = t.image as { width: number; height: number }, k = size / (by === 'h' ? im.height : im.width), w = im.width * k, h = im.height * k;
+  const geo = new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0);
+  const mat = new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide, fog: false, toneMapped: false });
+  const sm = new THREE.MeshBasicMaterial({ map: t, color: 0x000000, alphaTest: 0.5, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  return { b: { geo, mat, d: new THREE.Vector3(w, h, 0) }, s: { geo, mat: sm, d: new THREE.Vector3(w, h, 0) }, w, h };
+}
+/** stop 1 as a dark-ride set (Luke 2026-12-22 picked "A painted ride boards"): rows of flat painted boards either side of the road, each row
+ *  further back than the last, so they slide past one another as we drive; every spot re-picks its board each time round, so the street never
+ *  repeats; far hills slide sideways at two speeds, clouds hang on wires in front of a painted sky wall. No haze, no blur */
+async function dioStreet(lot: Lot) {
+  const [h1, h2, h3, h4, h5, h6, t1, t2, t3, t4, t5, t6, t7, t8, T1, T2, T3, T4, T5, T6, T7, fence, bush, hedge, flam, mail, gnome, shed, hyd, lemon, bins, hoop, rv, c1, c2, c3, sun, hill1, hill2] = await Promise.all([
+    bd('h1', 15, 'w'), bd('h2', 17, 'w'), bd('h3', 10.5, 'w'), bd('h4', 18, 'w'), bd('h5', 15, 'w'), bd('h6', 14, 'w'),
+    ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => bd('t' + i, 8.5)), ...[1, 2, 3, 4, 5, 6, 7].map((i) => bd('t' + i, 22)),
+    bd('fence', 3.6, 'w'), bd('bush', 2.3), bd('hedge', 5, 'w'), bd('flamingo', 2.5), bd('mailbox', 2.6), bd('gnome', 1.9), bd('shed', 5.6), bd('hydrant', 1.8), bd('lemon', 4.2), bd('bins', 3.4, 'w'), bd('hoop', 6.5), bd('rv', 8.5, 'w'),
+    bd('cloud1', 1, 'w'), bd('cloud2', 1, 'w'), bd('cloud3', 1, 'w'), bd('sun', 1, 'w'), bd('hill1', 1, 'w'), bd('hill2', 1, 'w'),
+  ]), stop = await model('stop', 9.5);
+  let ids = 1000;
+  /** stand a board at `u` down the road, `x` across; its shadow lies on the ground toward us and to the right (the show light is up behind on the left) */
+  const stand = (B: Bd, u: number, x: number, o: { g?: [number, number, number]; sway?: number; swayK?: number; ry?: number; sc?: number } = {}) => {
+    const sc = o.sc ?? 1, it = lot.put(B.b, u, x, o.ry ?? 0, sc); it.rise = true; it.g = o.g; if (o.sway !== undefined) { it.sway = o.sway; it.swayK = o.swayK ?? 0.5; }
+    const sh = lot.add(B.s, u - 0.05, x, lot.GY + 0.07, 0, 1, 1, 1); sh.m.set(sc, 0.5 * sc, 0, x, 0, 0, 1, lot.GY + 0.07, 0, 0.42 * sc, 0, 0, 0, 0, 0, 1); sh.rise = true; sh.g = o.g;
+  };
+  /** a shuffle spot: one of `pick` shows here, a different one each time the spot comes round. null = nothing this time */
+  const spot = (pick: (Bd | null)[], u: number, x: (B: Bd) => number, o: { sway?: boolean; sc?: number } = {}) => { const id = ++ids; pick.forEach((B, k) => { if (B) stand(B, u, x(B), { g: [id, k, pick.length], sc: o.sc, sway: o.sway ? h01(id * 3.3 + k) * 6.283 : undefined }); }); };
+  const HS = [h1, h2, h3, h4, h5, h6], ST = [t1, t2, t3, t4, t5, t6, t7, t8], BT = [T1, T2, T3, T4, T5, T6, T7];
+  const YARD: (Bd | null)[] = [shed, rv, lemon, hoop, hedge, t8, t2, null], LAWN: (Bd | null)[] = [flam, gnome, bush, flam, bush, null], KERB: (Bd | null)[] = [hyd, bins, null, null];
+  for (let k = 0; k < LOOP / TILE; k++) {
+    const u0 = k * TILE;
+    [16, 48].forEach((a, j) => {   // the right side of the street, front row to back row
+      spot(HS, u0 + a, (B) => 11 + B.w / 2);
+      spot(BT, u0 + a + 7, () => 21 + h01(k * 3 + j) * 10, { sway: true });
+      stand(fence, u0 + a - 5, 12.4); stand(fence, u0 + a - 5, 16); stand(mail, u0 + a - 7, 8.4, { sway: k + j, swayK: 0.35 });
+      spot(LAWN, u0 + a - 8, () => 11 + h01(k * 7 + j) * 2.5, { sway: true });
+      spot(YARD, u0 + a + 16, (B) => 11.5 + B.w / 2);
+      spot(KERB, u0 + a + 21, () => 8.3);
+    });
+    [0, 32].forEach((a, j) => {    // the left side
+      spot(HS, u0 + a, (B) => -11 - B.w / 2);
+      spot(BT, u0 + a + 7, () => -21 - h01(k * 5 + j) * 10, { sway: true });
+      stand(fence, u0 + a - 5, -12.4); stand(fence, u0 + a - 5, -16); stand(mail, u0 + a - 7, -8.4, { sway: k + j + 3, swayK: 0.35 });
+      spot(LAWN, u0 + a - 8, () => -11 - h01(k * 11 + j) * 2.5, { sway: true });
+      spot(YARD, u0 + a + 16, (B) => -11.5 - B.w / 2);
+      spot(ST, u0 + a + 23, () => -8.7, { sway: true });   // a young tree on the far grass strip
+    });
+  }
+  // the back of the set: these never come past, they only slide sideways (the far ones slower), the way a ride's painted layers do
+  const far = (B: Bd, wide: number, x: number, y: number, z: number, order: number) => { const m = new THREE.Mesh(B.b.geo, B.b.mat); m.scale.setScalar(wide); m.position.set(x, lot.GY + y, z); m.renderOrder = order; m.frustumCulled = false; lot.group.add(m); return m; };
+  const row = (B: Bd, n: number, wide: number, gap: number, y: number, z: number, speed: number, order: number, flip = false) => {
+    const ms = Array.from({ length: n }, (_, i) => { const m = far(B, wide * (0.85 + h01(i * 3.7 + z) * 0.3), 0, y - h01(i * 9.1 + z) * wide * 0.05, z - i * 0.4, order); if (flip && i % 2) m.scale.x *= -1; return m; }), span = n * gap;
+    lot.fx.push((odo) => ms.forEach((m, i) => { m.position.x = ((((i * gap + odo * speed) % span) + span) % span) - span / 2; }));
+  };
+  row(hill2, 6, 120, 105, -6, -470, 0.05, -6, true); row(hill1, 6, 100, 95, -10, -440, 0.11, -5, true);
+  { const s = far(sun, 46, 40, 118, -500, -8); lot.fx.push((_o, t) => { s.rotation.z = Math.sin(t * 0.5) * 0.12; }); }
+  // clouds on wires: each bobs a little on its wire and drifts across, its flat shadow on the sky wall behind it
+  const wire = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, fog: false, toneMapped: false, depthWrite: false });
+  const CL: [Bd, number, number, number][] = [[c1, 44, -40, 120], [c2, 52, 44, 92], [c3, 32, 4, 150], [c1, 36, 110, 134], [c3, 30, -110, 100]];
+  CL.forEach(([B, wide, x, y], i) => {
+    const g = new THREE.Group(), m = new THREE.Mesh(B.b.geo, B.b.mat), sh = new THREE.Mesh(B.s.geo, new THREE.MeshBasicMaterial({ map: (B.b.mat as THREE.MeshBasicMaterial).map, color: 0x0a4a8a, alphaTest: 0.5, transparent: true, opacity: 0.35, depthWrite: false, fog: false, toneMapped: false }));
+    m.scale.setScalar(wide); sh.scale.setScalar(wide); sh.position.set(wide * 0.1, -wide * 0.1, -6); m.renderOrder = -7; sh.renderOrder = -9;
+    for (const dx of [-0.25, 0.25]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 200), wire); w.position.set(dx * wide, B.h * wide * 0.8 + 100, -0.5); w.renderOrder = -8; g.add(w); }
+    g.add(sh, m); g.traverse((o) => { o.frustumCulled = false; }); lot.group.add(g);
+    lot.fx.push((odo, t) => { const span = 320; g.position.set(((((x + odo * 0.02 + 160) % span) + span) % span) - 160, lot.GY + y + Math.sin(t * 0.8 + i * 1.7) * 2.2, -480); g.rotation.z = Math.sin(t * 0.6 + i) * 0.03; });
+  });
+  return () => { const g = new THREE.Group(), m = new THREE.Mesh(stop.geo, stop.mat), sh = new THREE.Mesh(lot.blob.geo, lot.blob.mat); sh.scale.set(3, 1, 3); sh.position.set(0.8, 0.08, 0); g.add(m, sh); g.rotation.y = -0.25; g.position.set(7.9, lot.GY, -36); return g; };
 }
 /** stop 1, our own street in the morning */
 async function driveway(lot: Lot) {
