@@ -650,7 +650,7 @@ const TRUCKS: Record<string, { sub: string; dog: number[] }> = {
   old: { sub: '', dog: [0.0997, 0.6821, 0.0785, 0.2364, 0.52, 0.184] },
   a: { sub: 'trucka/', dog: [0.1094, 0.4829, 0.0974, 0.3988, 0.437, 0] },
   b: { sub: 'truckb/', dog: [0.1094, 0.5154, 0.125, 0.4313, 0.503, 0] },
-  one: { sub: 'truckone/', dog: [0.1094, 0.5154, 0.125, 0.4313, 0.503, 0] },   // ONE LOOK: truck b with the grime painted out, a clean toy finish
+  one: { sub: 'truckone/', dog: [0.1094, 0.5154, 0.125, 0.4313, 0.503, 0] },   // ONE LOOK: hood + dash re-rendered as a glossy toy (art/pipeline/one/truckfit.py)
 };
 const NOSEK = ONELOOK && !new URLSearchParams(location.search).has('truck') ? TRUCKS.one : TRUCKS[TRUCK] || TRUCKS.b;
 const DOG = NOSEK.dog;   // the bobblehead's head on the dash picture: neck x, y; head wide, tall; the neck across and up the head picture (art/pipeline/world/dog.py prints these)
