@@ -30,6 +30,7 @@ jobs:
           cp dist/mix.html site/mix.html   # Road Trip sound mix listen page
           cp dist/selfie.html site/selfie.html   # big lips bobblehead photo test (2026-12-22)
           cp dist/suckers.html site/suckers.html   # Glass Suckers jungle test (2026-12-22)
+          cp dist/story.html site/story.html   # STORY MODE walk-around stops (2026-12-23)
           find dist/assets -type f ! -name 'workshop-*' -exec cp {} site/assets/ \;
           # the public/ folder (minis, boss2, cast...): flat enemy and boss pictures load from here at run time
           for d in dist/*/; do n=$(basename "$d"); [ "$n" = assets ] || cp -r "$d" "site/$n"; done

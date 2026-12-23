@@ -11,19 +11,19 @@ const DOOR: [number, number] = [0.7, 2.5];
 
 export const PROPS: Record<string, Prop> = {
   truck: { file: 'truck', x: -6.3, z: 1.0, h: 2.4, yaw: Math.PI / 2 },
-  pump1: { file: 'pump', x: -7.7, z: -1.6, h: 2.3, yaw: 0, pad: 0.12 },
-  pump2: { file: 'pump', x: -4.9, z: -1.6, h: 2.3, yaw: 0, pad: 0.12 },
+  pump1: { file: 'pump', x: -7.7, z: -1.6, h: 2.3, yaw: -Math.PI / 2, pad: 0.12 },
+  pump2: { file: 'pump', x: -4.9, z: -1.6, h: 2.3, yaw: -Math.PI / 2, pad: 0.12 },
   sign: { file: 'sign', x: -10.5, z: -2.7, h: 4.3, yaw: 0, pad: 0.5 },
-  ice: { file: 'ice', x: -2.0, z: -2.8, h: 1.2, yaw: 0 },
+  ice: { level: true, file: 'ice', x: -2.0, z: -2.8, h: 1.2, yaw: -Math.PI / 2 },
   payphone: { file: 'payphone', x: -3.6, z: -2.9, h: 2.05, yaw: 0, pad: 0.15 },
-  counter: { file: 'counter', x: 4.3, z: -1.75, h: 1.3, yaw: 0 },
-  slush: { file: 'slush', x: 0.1, z: -2.85, h: 1.75, yaw: 0 },
-  capsule: { file: 'capsule', x: 5.75, z: -2.9, h: 1.4, yaw: 0, pad: 0.1 },
+  counter: { file: 'counter', x: 4.3, z: -1.75, h: 1.3, yaw: -Math.PI / 2 },
+  slush: { file: 'slush', x: 0.0, z: -2.8, h: 1.75, yaw: -Math.PI / 2 },
+  capsule: { file: 'capsule', x: 5.75, z: -2.9, h: 1.4, yaw: -Math.PI / 2, pad: 0.1 },
   shelf: { file: 'shelf', x: 2.0, z: 1.0, h: 1.45, yaw: 0 },
-  tanker: { file: 'tanker', x: 11.0, z: -1.5, h: 2.5, yaw: 0 },
+  tanker: { file: 'tanker', x: 11.0, z: -1.5, h: 2.5, yaw: -Math.PI / 2 },
   picnic: { file: 'picnic', x: 8.4, z: 2.3, h: 1.05, yaw: 0 },
-  dumpster: { file: 'dumpster', x: 13.6, z: 2.3, h: 1.6, yaw: 0 },
-  coon: { file: 'coon', x: 12.45, z: 2.55, h: 0.95, yaw: 0, solid: false },
+  dumpster: { file: 'dumpster', x: 13.6, z: 2.3, h: 1.6, yaw: Math.PI },
+  coon: { file: 'coon', x: 12.45, z: 2.55, h: 0.95, yaw: -Math.PI / 2 - 0.4, solid: false },
   deer: { file: 'deer', x: 8.1, z: -0.6, h: 1.35, yaw: 0, solid: false },
 };
 
@@ -73,7 +73,7 @@ export async function buildGas(scene: THREE.Scene) {
   k.box(1.25, 0.9, 0.06, 3.35, 1.3, Z0 + 0.03, 0xb9763c, 0.04); k.box(1.1, 0.75, 0.04, 3.35, 1.375, Z0 + 0.06, 0xd9a066, 0.02);
   { const cols = [0xffffff, 0xffe066, 0xff8fb3, 0xffffff, 0x9be8ff]; [[-0.32, 0.38, 0.1], [0.05, 0.42, -0.08], [0.36, 0.36, 0.06], [-0.18, 0.05, -0.05], [0.28, 0.03, 0.12]].forEach(([dx, dy, r], i) => { k.box(0.3, 0.3, 0.02, 3.35 + dx, 1.42 + dy, Z0 + 0.09, cols[i], 0.01, 0, 0, r); k.ball(0.025, 3.35 + dx, 1.42 + dy + 0.27, Z0 + 0.11, 0xe2553f); }); }
   k.box(0.95, 2.0, 0.6, 1.15, 0, Z0 + 0.32, 0x3d6fd9, 0.06); k.box(0.8, 1.6, 0.04, 1.15, 0.25, Z0 + 0.63, 0xbfe6ff, 0.03); for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) k.cyl(0.07, 0.24, 0.86 + c * 0.19, 0.32 + r * 0.38, Z0 + 0.52, [0xe2553f, 0x58c76a, 0xffd23f, 0xf2a93b][(r + c) % 4]); block(0.65, 1.65, Z0, Z0 + 0.66);
-  k.cyl(0.26, 0.05, 5.0, 2.2, Z0 + 0.03, 0xf6eedb, 0.26, Math.PI / 2); k.cyl(0.21, 0.06, 5.0, 2.2, Z0 + 0.04, 0x1d2a4d, 0.21, Math.PI / 2);
+  k.cyl(0.26, 0.05, 5.0, 2.2, Z0 + 0.03, 0x1d2a4d, 0.26, Math.PI / 2); k.cyl(0.21, 0.06, 5.0, 2.2, Z0 + 0.04, 0xfff6e0, 0.21, Math.PI / 2); k.box(0.03, 0.15, 0.02, 5.0, 2.42, Z0 + 0.08, 0x1d2a4d, 0.01); k.box(0.12, 0.03, 0.02, 5.05, 2.4, Z0 + 0.08, 0xe2553f, 0.01);
   // a bit of back wall on the back lot with the restroom door in it
   k.box(2.3, WH, WT, 7.55, 0, Z0 - WT / 2, 0xffe7a8, 0.04); k.box(2.36, 0.1, WT + 0.08, 7.55, WH, Z0 - WT / 2, 0xe2553f, 0.04);
   k.box(0.95, 2.1, 0.1, 7.5, 0, Z0 + 0.05, 0x35b6a8, 0.04); for (const sx of [-0.52, 0.52]) k.box(0.1, 2.15, 0.14, 7.5 + sx, 0, Z0 + 0.05, 0xf6eedb, 0.03); k.box(1.14, 0.1, 0.14, 7.5, 2.1, Z0 + 0.05, 0xf6eedb, 0.03); k.ball(0.06, 7.84, 1.0, Z0 + 0.14, 0xffd23f);
@@ -89,7 +89,7 @@ export async function buildGas(scene: THREE.Scene) {
   { const o = new Kit(); for (let i = 0; i < 8; i++) { const x = XMIN - 2 + i * 4.4; o.ball(3.3 + (i % 3) * 0.8, x, -1.2, Z0 - 5.5 - (i % 2) * 1.5, i % 2 ? 0xe6c77a : 0xd9b566, 0.8); }
     for (let i = 0; i < 8; i++) { const x = XMIN + i * 3.9 + (i % 2), z = Z0 - 2.6 - (i % 3) * 0.6; o.cyl(0.16, 1.5, x, 0, z, 0x8a5a3a, 0.12); o.ball(0.95, x, 2.2, z, [0x3fae5a, 0x58c76a, 0x6fd97c][i % 3]); o.ball(0.65, x + 0.5, 2.75, z + 0.1, [0x58c76a, 0x6fd97c, 0x3fae5a][i % 3]); }
     for (let i = 0; i < 7; i++) { const x = XMIN + i * 4.6 + (i % 2) * 1.5, y = 5.6 + (i % 3) * 0.9, z = Z0 - 6; o.ball(0.9, x, y, z, 0xffffff, 0.7); o.ball(0.65, x + 0.9, y - 0.1, z, 0xffffff, 0.7); o.ball(0.6, x - 0.85, y - 0.12, z, 0xffffff, 0.7); }
-    o.box(XMAX - XMIN + 14, 0.2, 9, (XMIN + XMAX) / 2, -0.6, Z0 - 4.6, 0xe9d8b4, 0.05); set.add(o.mesh(false)); }
+    o.box(XMAX - XMIN + 14, 0.2, 9, (XMIN + XMAX) / 2, -0.6, Z0 - 4.6, 0xe9d8b4, 0.05); o.box(XMAX - XMIN + 60, 0.2, 40, (XMIN + XMAX) / 2, -0.9, 2, 0xe9d8b4, 0.05); set.add(o.mesh(false)); }
 
   const props = await loadProps(PROPS, set, block);
   return { set, blockers, props, windows };

@@ -45,7 +45,7 @@ export async function gas(E: Engine): Promise<Hooks> {
   const deer = G.props.deer, coon = G.props.coon; let deerFly = 0; const deerFrom = new THREE.Vector3();
   const run = (a: Actor, to: [number, number], look: [number, number]) => { a.play('run'); a.go(findPath(a.x, a.z, to[0], to[1]), () => { a.play('idle'); a.face(look[0], look[1]); refresh(); }); };
   const placeAll = () => {
-    dot.place(P.counter.x, P.counter.z - half('counter')[1] - 0.5, 0); dale.place(10.2, 2.2, -1.2);
+    dot.place(P.counter.x, P.counter.z - half('counter')[1] - 0.5, 0); dale.place(9.9, 2.3, 0.6);
     if (F.full) { bro.place(...kidSpot(0), 1.2); sis.place(...kidSpot(1), 1.2); }
     else if (F.intro) { bro.place(...(F.deerGone ? BUD2 : BUD1), F.deerGone ? 1.2 : 2.6); sis.place(...(F.wc ? SIS2 : SIS1), F.wc ? 0.6 : 3.6); }
     else { bro.place(-10.4, 2.5, 0.8); sis.place(-9.3, 2.9, 0.3); }
@@ -114,7 +114,7 @@ export async function gas(E: Engine): Promise<Hooks> {
     say([['sis', 'Somebody wrote on the wall in there.'], ['sis', "'TANK 4 LEAKS. TELL NO ONE. - D.'"], D('Could be any D.'), ['sis', 'Your name starts with D.'], D("So does Dale's."), ['sis', "Who's Dale?"], D('Nobody. Wash your hands.')], () => secret('wc'));
   }, { on: () => !!F.wc && !F.full && !sis.path.length, hot: () => !F.s_wc });
   add('wc', 7.5, Z0, 1.2, 0.5, [7.5, -2.3], 'LOOK', () => say(F.wc ? [D('Occupied. Or haunted.')] : [D('Locked.'), D("'Key at the counter. No exceptions. Yes, you.'")]), { on: () => !F.wc || !!F.full });
-  add('dale', 10.2, 2.2, 1.5, 0.6, [10.2, 1.25], 'TALK', () => {
+  add('dale', 9.9, 2.3, 1.5, 0.6, [11.0, 2.35], 'TALK', () => {
     dale.face(dad.x, dad.z);
     if (!F.dale1) return say([['dale', "Hey! It's you! Tank 4!"], D('Never heard of it.'), ['dale', 'We carpool.'], D('Not in front of the kids, Dale.'), D('You owe me twenty bucks. Playoff pool.'), ['dale', "Sure, sure. Wallet's in my cab."], ['dale', "And I am not going near my cab."], D('Why not?'), ['dale', "There's a deer on it."], ['dale', "It has wings. It's been looking at me since nine."]], () => { F.dale1 = 1; save(); });
     if (F.deerGone && !F.ticket) return say([['dale', "It moved? It moved. Okay. Okay."], ['dale', "...All I've got is this."], ['dale', "It's a winner. I can feel it."]], () => { F.ticket = 1; save(); give('ticket'); });
