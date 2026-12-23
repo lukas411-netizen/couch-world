@@ -125,5 +125,13 @@ export async function buildHouse(scene: THREE.Scene) {
     const w = (b.max.x - b.min.x) / 2 - (p.pad ?? 0.06), d = (b.max.z - b.min.z) / 2 - (p.pad ?? 0.06); (piv as any).half = [w, d];
     if (p.solid !== false) block(p.x - w, p.x + w, p.z - d, p.z + d);
   }));
+  if (!props.couch) {   // the sculpted couch isn't in yet: a kit-built plaid one stands in
+    const c = new Kit(), P = PROPS.couch, cols = [0xe8742c, 0xf2b632, 0x9a4f22];
+    c.box(2.9, 0.34, 1.1, 0, 0.14, 0, 0xb5571f, 0.12); c.box(2.9, 0.75, 0.32, 0, 0.3, -0.42, 0xe8742c, 0.14);
+    for (const sx of [-1, 1]) c.box(0.36, 0.52, 1.1, sx * 1.36, 0.2, 0, 0xd9642a, 0.14);
+    for (let i = 0; i < 3; i++) { c.box(0.7, 0.22, 0.72, -0.72 + i * 0.72, 0.44, 0.1, cols[i], 0.1); c.box(0.7, 0.5, 0.26, -0.72 + i * 0.72, 0.6, -0.3, cols[(i + 1) % 3], 0.12, 0, -0.15); }
+    for (const sx of [-1.25, 1.25]) for (const sz of [-0.42, 0.42]) c.cyl(0.07, 0.14, sx, 0, sz, 0x6b3a1c);
+    const m = c.mesh(), piv = new THREE.Group(); piv.add(m); piv.position.set(P.x, 0, P.z); (piv as any).half = [1.5, 0.52]; house.add(piv); props.couch = piv; block(P.x - 1.5, P.x + 1.5, P.z - 0.52, P.z + 0.52);
+  }
   return { house, blockers, props, windows, glass };
 }
