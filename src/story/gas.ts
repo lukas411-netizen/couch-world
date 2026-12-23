@@ -10,17 +10,17 @@ export const ZONES = { lot: [-11.5, -1.0], shop: [-0.8, 6.2], back: [6.4, 14.5] 
 const DOOR: [number, number] = [0.7, 2.5];
 
 export const PROPS: Record<string, Prop> = {
-  truck: { file: 'truck', x: -6.3, z: 1.0, h: 2.4, yaw: Math.PI / 2 },
-  pump1: { file: 'pump', x: -7.7, z: -1.6, h: 2.3, yaw: -Math.PI / 2, pad: 0.12 },
-  pump2: { file: 'pump', x: -4.9, z: -1.6, h: 2.3, yaw: -Math.PI / 2, pad: 0.12 },
+  truck: { rough: 0.45, file: 'truck', x: -6.3, z: 1.0, h: 2.4, yaw: Math.PI / 2 },
+  pump1: { rough: 0.42, file: 'pump', x: -7.7, z: -1.6, h: 2.3, yaw: -Math.PI / 2, pad: 0.12 },
+  pump2: { rough: 0.42, file: 'pump', x: -4.9, z: -1.6, h: 2.3, yaw: -Math.PI / 2, pad: 0.12 },
   sign: { file: 'sign', x: -10.5, z: -2.7, h: 4.3, yaw: -Math.PI / 2, pad: 0.5 },
   ice: { level: true, file: 'ice', x: -2.0, z: -2.8, h: 1.2, yaw: -Math.PI / 2 },
   payphone: { file: 'payphone', x: -3.6, z: -2.9, h: 2.05, yaw: -Math.PI / 2, pad: 0.15 },
   counter: { file: 'counter', x: 4.3, z: -1.75, h: 1.3, yaw: -Math.PI / 2 },
-  slush: { file: 'slush', x: 0.0, z: -2.8, h: 1.75, yaw: -Math.PI / 2 },
-  capsule: { file: 'capsule', x: 5.75, z: -2.9, h: 1.4, yaw: -Math.PI / 2, pad: 0.1 },
+  slush: { rough: 0.3, file: 'slush', x: 0.0, z: -2.8, h: 1.75, yaw: -Math.PI / 2 },
+  capsule: { rough: 0.3, file: 'capsule', x: 5.75, z: -2.9, h: 1.4, yaw: -Math.PI / 2, pad: 0.1 },
   shelf: { file: 'shelf', x: 2.0, z: 1.0, h: 1.45, yaw: -Math.PI / 2 },
-  tanker: { file: 'tanker', x: 11.0, z: -1.5, h: 2.5, yaw: -Math.PI / 2 },
+  tanker: { rough: 0.22, file: 'tanker', x: 11.0, z: -1.5, h: 2.5, yaw: -Math.PI / 2 },
   picnic: { file: 'picnic', x: 8.4, z: 2.3, h: 1.05, yaw: 0 },
   dumpster: { file: 'dumpster', x: 13.6, z: 2.3, h: 1.6, yaw: Math.PI },
   coon: { file: 'coon', x: 12.45, z: 2.55, h: 0.95, yaw: -Math.PI / 2 - 0.4, solid: false },

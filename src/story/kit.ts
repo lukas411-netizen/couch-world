@@ -5,14 +5,15 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 let shared: THREE.MeshPhysicalMaterial | null = null;
-export const toyMat = () => (shared ??= new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.38, metalness: 0, clearcoat: 0.55, clearcoatRoughness: 0.3 }));
+export const toyMat = () => (shared ??= new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.72, metalness: 0, clearcoat: 0.1, clearcoatRoughness: 0.5 }));
 
 export class Kit {
   private parts: THREE.BufferGeometry[] = [];
   private put(g: THREE.BufferGeometry, col: number, x: number, y: number, z: number, ry = 0, rx = 0, rz = 0) {
     const geo = g.index ? g.toNonIndexed() : g; if (geo !== g) g.dispose();
     geo.deleteAttribute('uv'); if (rx) geo.rotateX(rx); if (rz) geo.rotateZ(rz); if (ry) geo.rotateY(ry); geo.translate(x, y, z);
-    const c = new THREE.Color(col), n = geo.attributes.position.count, a = new Float32Array(n * 3);
+    const c = new THREE.Color(col); { const h = { h: 0, s: 0, l: 0 }; c.getHSL(h); c.setHSL(h.h, h.s * 0.74, h.l * 0.95); }   // calmer than candy: the set sits back so the people, the goo and the bugs carry the colour
+    const n = geo.attributes.position.count, a = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
     geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); this.parts.push(geo); return this;
   }

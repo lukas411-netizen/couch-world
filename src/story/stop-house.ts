@@ -54,23 +54,23 @@ export async function house(E: Engine): Promise<Hooks> {
   // ---------- the things you can use ----------
   const P = PROPS;
   add('bro', couchSeat[0], couchSeat[1], 1.0, 0.5, [couchSeat[0], P.couch.z + half('couch')[1] + 0.45], 'TALK', () => {
-    if (has('shoe')) return say([D('One shoe.'), ['bro', "It's wet."], D("Don't worry about it."), ['bro', 'TRUCK!']], () => { take('shoe'); F.broGone = 1; save(); sendKid(bro, 0); refresh(); });
-    if (!F.bro1) return say([D('Have you seen my keys?'), ['bro', 'I gave them to Gary.'], D("Who's Gary?"), ['bro', 'He lives behind the freezer. He likes shiny stuff.'], D("We don't have a Gary."), ['bro', 'We do now.'], ['bro', "He's got my other shoe too."]], () => { F.bro1 = 1; save(); });
+    if (has('shoe')) return say([D('One shoe.'), ['bro', "It's wet."], D("It's been through a lot. We all have."), ['bro', 'TRUCK!']], () => { take('shoe'); F.broGone = 1; save(); sendKid(bro, 0); refresh(); });
+    if (!F.bro1) return say([D('Have you seen my keys?'), ['bro', 'I gave them to Gary.'], D("Who's Gary?"), ['bro', 'He lives behind the freezer. He likes shiny stuff.'], D("We don't have a Gary."), ['bro', 'We do now. He pays rent in buttons.'], ['bro', "He's got my other shoe too."]], () => { F.bro1 = 1; save(); });
     say(F.keys ? [['bro', "I can't go on vacation with one shoe."], D("People do it all the time.")] : [['bro', 'Gary only trades for cheese puffs. Everybody knows that.']]);
   }, { on: () => !F.broGone, hot: () => !F.bro1 || has('shoe') });
   add('couch', P.couch.x - 0.6, P.couch.z, 0.6, 0.7, front('couch', -0.6, 0.45), 'SEARCH', () => {
     const n = (F.couch = (F.couch || 0) + 1); save();
     if (n === 1) say([D('...'), D('I found a raisin.')], () => { secret('raisin'); give('raisin'); });
-    else if (n === 2) say([D("Thirty-five cents. Vacation's back on.")], () => { secret('coins'); give('coins'); });
+    else if (n === 2) say([D('Thirty-five cents.'), D("That's the vacation fund.")], () => { secret('coins'); give('coins'); });
     else if (n === 3) say([D("A phone charger. And it's warm."), D('Why is it warm.')], () => give('charger'));
     else say([D('Just couch now.')]);
   }, { hot: () => !!F.sis1 && (F.couch || 0) < 3 });
   add('tv', P.tv.x, P.tv.z, 0.9, 0.6, [P.tv.x + half('tv')[0] + 0.5, P.tv.z + 0.1], 'WATCH', () => say([['tv', "...officials say the smell is 'within normal limits'..."], ['tv', "...and remind residents that the deer have 'always looked like that'."], D('Nothing good on.')], () => secret('tv')));
   add('window', -0.9, Z0, 2.2, 0.8, front('couch', 1.3, 0.45), 'LOOK', () => say([D('More than this morning.'), D("They're just looking.")]));
   add('door', 2.0, Z0, 1.2, 0.6, [2.0, -2.5], 'LOOK', () => say([D('Bugs on the porch. Big ones.'), D("We'll go out through the garage.")]));
-  add('plant', 2.55, -2.9, 1.2, 0.5, [2.3, -2.25], () => (F.s_gold ? 'LOOK' : 'GRAB'), () => { if (F.s_gold) return say([D("It's a plant. Your mother's. Don't tell her I watered it.")]); say([D('Huh. A gold one.')], () => { secret('gold'); give('gold'); }); }, { hot: () => !F.s_gold });
+  add('plant', 2.55, -2.9, 1.2, 0.5, [2.3, -2.25], () => (F.s_gold ? 'LOOK' : 'GRAB'), () => { if (F.s_gold) return say([D("Your mother's fern."), D('It was doing better before I started helping.')]); say([D('Huh. A gold one.')], () => { secret('gold'); give('gold'); }); }, { hot: () => !F.s_gold });
   add('sis', -5.6, 0.7, 0.9, 0.5, [-4.9, 1.3], 'TALK', () => {
-    if (F.keys) return say([D('Truck. Now.'), ['sis', "Is there Wi-Fi where we're going?"], D('Sure.'), ['sis', 'You hesitated.']], () => { F.sisGone = 1; save(); sendKid(sis, 1); refresh(); });
+    if (F.keys) return say([D('Truck. Now.'), ['sis', "Is there Wi-Fi where we're going?"], D('...'), D('Sure.'), ['sis', "That's the longest you've ever thought about anything."]], () => { F.sisGone = 1; save(); sendKid(sis, 1); refresh(); });
     if (has('charger')) return say([D('One charger.'), ['sis', 'Took you long enough.'], ['sis', "The stool's yours. Don't make it weird."]], () => { take('charger'); F.sisDone = F.stool = 1; save(); give('stool'); });
     if (F.sisDone) return say([['sis', "I'm at four percent. Thanks for nothing."]]);
     say([D('I need the step stool.'), ['sis', "I'm using it."], D('For what?'), ['sis', 'Content.'], ['sis', "Find my charger and it's yours. I'm at three percent."]], () => { F.sis1 = 1; save(); });
@@ -84,7 +84,7 @@ export async function house(E: Engine): Promise<Hooks> {
   add('jar', 5.95, Z0 + 0.34, 1.15, 0.4, [5.95, -2.2], 'TAKE', () => say([D('One pickle left.'), D('...'), D('Empty jar.')], () => { F.jar = 1; save(); give('jar'); }), { on: () => !F.jar });
   add('phone', 7.05, Z0, 1.5, 0.45, [6.85, -2.2], () => (F.s_phone ? 'LOOK' : 'ANSWER?'), () => {
     if (F.s_phone) return say([D('Not yet.')]);
-    say([['phone', 'MOM calling.'], D('...'), D('Not yet.'), ['mom', "Hi, it's me. Quick question."], ['mom', 'Why does the raccoon at my work have antennae?'], ['mom', 'Call me.'], D("Don't tell your mother.")], () => secret('phone'));
+    say([['phone', 'MOM calling.'], D('...'), D('Not yet.'), ['mom', "Hi, it's me. Quick question."], ['mom', 'Why does the raccoon at my work have antennae?'], ['mom', 'Call me.'], D('...'), D('Could be a lot of things.')], () => secret('phone'));
   }, { hot: () => !F.s_phone });
   add('table', P.table.x, P.table.z, 1.0, 0.7, [P.table.x - half('table')[0] - 0.45, P.table.z], 'LOOK', () => {
     if (F.s_letter) return say([D('Cereal for supper again. No complaints.')]);
@@ -95,10 +95,10 @@ export async function house(E: Engine): Promise<Hooks> {
     if (F.keys) return say([['gary', 'Squeak.'], D("You're welcome.")]);
     say([D("That's a mouse."), D("That's... most of a mouse."), ['gary', 'Squeak.'], D('Those are my keys.'), ['gary', 'Squeak.'], D("Okay. He's sitting on them harder.")], () => { F.gary1 = 1; save(); });
   }, { hot: () => !F.keys });
-  add('goo', 12.75, -1.9, 0.3, 0.45, [12.75, -1.25], 'SCOOP', () => { if (!has('jar')) return say([D("I'm not touching that with my hands."), D('Not again.')]); say([D('For science.')], () => { take('jar'); F.goo = 1; save(); secret('goo'); give('goo'); }); }, { on: () => !!F.gooOut && !F.goo, hot: () => true });
-  add('freezer', P.freezer.x, P.freezer.z, 1.0, 0.7, front('freezer', 0, 0.45), 'LOOK', () => say([D('Fish sticks from two summers ago.'), D('Still good.')]));
+  add('goo', 12.75, -1.9, 0.3, 0.45, [12.75, -1.25], 'SCOOP', () => { if (!has('jar')) return say([D("I'm not touching that with my hands."), D('Not again.')]); say([D("I've handled worse."), D('This morning, for example.')], () => { take('jar'); F.goo = 1; save(); secret('goo'); give('goo'); }); }, { on: () => !!F.gooOut && !F.goo, hot: () => true });
+  add('freezer', P.freezer.x, P.freezer.z, 1.0, 0.7, front('freezer', 0, 0.45), 'LOOK', () => say([D('Fish sticks from two summers ago.'), D("That's not a best-before date. That's a suggestion.")]));
   add('bench', P.bench.x, P.bench.z, 1.2, 0.8, front('bench', 0, 0.45), () => (F.plunger ? 'LOOK' : 'TAKE'), () => {
-    if (F.plunger) return say([D("I'll fix that shelf when we get back."), D("Don't tell your mother I said that.")]);
+    if (F.plunger) return say([D("I'll fix that shelf when we get back."), D("I've been saying that since the Olympics."), D('Not the last ones.')]);
     say([D('Not leaving without this.'), D("It's a plumbing tool. I know that now.")], () => { F.plunger = 1; save(); give('plunger'); });
   }, { hot: () => !!F.keys && !F.plunger });
   add('bikes', P.bikes.x, P.bikes.z, 0.8, 0.6, [P.bikes.x - half('bikes')[0] - 0.45, P.bikes.z - 0.5], 'LOOK', () => say([D('Flat. Both of them.'), D("That's on me.")]));
@@ -121,7 +121,7 @@ export async function house(E: Engine): Promise<Hooks> {
   const ringEl = $('#ring');
   const intro = () => {
     E.busy = true; dad.place(1.95, -2.7, 0); dad.go(findPath(dad.x, dad.z, 0.9, -0.2), () => { E.busy = false; dad.face(-1, -1);
-      say([D("Shoes on. We're going on vacation."), ['sis', "It's Tuesday."], D('Best day for it.'), ['bro', 'Dad, why are your shoes glowing?'], D("They're new."), ['sis', "Where's Mom?"], D("We're picking her up on the way."), D("Don't tell your mother."), ['sis', 'Tell her WHAT?'], D('Exactly.'), D('...Keys. I had keys eleven seconds ago.')],
+      say([D("Shoes on. We're going on vacation."), ['sis', "It's Tuesday."], D('Best day for it. No lineups.'), ['bro', 'Dad, why are your shoes glowing?'], D("They're new."), ['sis', "Where's Mom?"], D("We're picking her up on the way."), ['sis', 'Does she know that?'], D('She will.'), D('...Keys. I had keys eleven seconds ago.')],
         () => { F.intro = 1; save(); refresh(); sis.play('run'); sis.go(findPath(sis.x, sis.z, -5.6, 0.7), () => { sis.play('idle'); sis.face(-6.6, 0.3); refresh(); }); });
     });
   };

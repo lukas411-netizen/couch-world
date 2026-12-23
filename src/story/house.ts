@@ -14,14 +14,14 @@ const DOOR: [number, number] = [0.7, 2.5];   // the gap in the walls between roo
 
 export const PROPS: Record<string, Prop> = {
   bunk: { file: 'bunk', x: -8.9, z: -2.45, h: 2.3, yaw: 0 },
-  couch: { file: 'couch', x: -0.9, z: -2.6, h: 1.05, yaw: -Math.PI / 2 },
+  couch: { rough: 0.9, file: 'couch', x: -0.9, z: -2.6, h: 1.05, yaw: -Math.PI / 2 },
   tv: { file: 'tv', x: -3.3, z: -1.5, h: 1.45, yaw: Math.PI / 2 },
   fridge: { level: true, file: 'fridge', x: 7.8, z: -2.75, h: 2.25, yaw: 0 },
   table: { file: 'table', x: 5.6, z: 0.9, h: 1.3, yaw: 0 },
   freezer: { file: 'freezer', x: 10.3, z: -2.6, h: 1.25, yaw: 0 },
   bench: { file: 'bench', x: 13.4, z: -2.7, h: 1.95, yaw: 0 },
   bikes: { file: 'bikes', x: 13.8, z: 2.4, h: 1.1, yaw: 0 },
-  truck: { file: 'truck', x: 20.0, z: -1.0, h: 2.4, yaw: Math.PI / 2 },
+  truck: { rough: 0.45, file: 'truck', x: 20.0, z: -1.0, h: 2.4, yaw: Math.PI / 2 },
   gary: { file: 'gary', x: 11.9, z: -2.75, h: 0.95, yaw: 0.5 + Math.PI, solid: false, y: 0.16 },
 };
 

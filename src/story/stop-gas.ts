@@ -61,7 +61,7 @@ export async function gas(E: Engine): Promise<Hooks> {
   add('pump1', P.pump1.x, P.pump1.z, 1.6, 0.6, front('pump1', 0, 0.6), () => (!F.pump1 || F.full ? 'LOOK' : !F.patched && goo() ? 'FIX HOSE' : F.paid && F.patched ? 'PUMP GAS' : 'LOOK'), () => {
     if (F.full) return say([D('Full. First time since March.')]);
     if (!F.pump1) return say([D('Prepay. Of course.'), D('And something chewed right through the hose.'), D("Those aren't raccoon teeth."), D("That's more teeth than that.")], () => { F.pump1 = 1; save(); });
-    if (!F.patched && goo()) return say([D('Green stuff sticks to everything.'), D('Ask my shoes.', () => { take(goo()); F.patched = 1; tone(160, 0.35, 0.08, 'sawtooth', 0, 90); refresh(); }), D("It holds. Don't tell the fire marshal.")], () => { save(); });
+    if (!F.patched && goo()) return say([D('Green stuff sticks to everything.'), D('Ask my shoes.', () => { take(goo()); F.patched = 1; tone(160, 0.35, 0.08, 'sawtooth', 0, 90); refresh(); }), D('It holds.'), D("That's not up to code. Nothing I've done today is.")], () => { save(); });
     if (F.paid && F.patched) return say([D('Twenty dollars of regular.'), D('...'), D("That's it? That's twenty?")], () => { F.full = 1; save(); for (let i = 0; i < 5; i++) tone(300 + i * 90, 0.1, 0.05, 'triangle', i * 0.09); run(bro, kidSpot(0), [P.truck.x, P.truck.z]); run(sis, kidSpot(1), [P.truck.x, P.truck.z]); refresh(); });
     say(F.patched ? [D('Hose holds. Dot still wants her twenty.')] : [D('Still a hole in the hose.'), D('Need something sticky. Real sticky.')]);
   }, { hot: () => !F.pump1 || (!F.full && ((!F.patched && !!goo()) || (!!F.paid && !!F.patched))) });
@@ -73,7 +73,7 @@ export async function gas(E: Engine): Promise<Hooks> {
   }, { hot: () => kidsBack() });
   add('ice', P.ice.x, P.ice.z, 1.0, 0.7, front('ice', 0, 0.45), () => (F.s_gold2 ? 'LOOK' : 'OPEN'), () => { if (F.s_gold2) return say([D('Ice. Six dollars a bag.'), D("It's frozen water, Dot.")]); say([D('Ice, ice, ice...'), D('And one gold bug. Chilled.')], () => { secret('gold2'); give('gold2'); }); }, { hot: () => !F.s_gold2 });
   add('payphone', P.payphone.x, P.payphone.z, 1.5, 0.5, front('payphone', 0, 0.5), () => (!has('coins') && !F.cap ? 'COIN RETURN' : F.s_call ? 'LOOK' : 'ANSWER?'), () => {
-    if (!has('coins') && !F.cap) return say([D('Always check the coin return.'), D("Thirty-five cents. Vacation's back on.")], () => give('coins'));
+    if (!has('coins') && !F.cap) return say([D('Always check the coin return.'), D('Thirty-five cents.'), D('This is the most I have ever made off a phone call.')], () => give('coins'));
     if (F.s_call) return say([D('Wrong number.')]);
     say([['phone', 'RING. RING.'], D('...Hello?'), ['phone', 'This is Clearwater Waste Solutions with a message for... ALL... employees.'], ['phone', 'Do not... return... to work.'], D('Wrong number.')], () => secret('call'));
   }, { hot: () => (!has('coins') && !F.cap && !!F.deer1) || !F.s_call });
@@ -98,7 +98,7 @@ export async function gas(E: Engine): Promise<Hooks> {
   add('capsule', P.capsule.x, P.capsule.z, 1.2, 0.5, front('capsule', -0.1, 0.55), () => (F.cap ? 'LOOK' : 'TURN'), () => {
     if (F.cap) return say([D('Out of quarters.'), D('The grand prize was the flashlight. I peaked.')]);
     if (!has('coins')) return say([D("'25 cents. Grand prize: a tiny flashlight.'"), D(has('raisin') ? 'I have a raisin.' : 'I have pocket lint.')]);
-    say([D('One quarter.', () => tone(220, 0.12, 0.07, 'square')), D('...', () => tone(140, 0.2, 0.07, 'square'))], () => { take('coins'); F.cap = 1; save(); give('light', () => give('dime', () => say([D('A flashlight. Batteries included.'), D('What a time to be alive.')]))); });
+    say([D('One quarter.', () => tone(220, 0.12, 0.07, 'square')), D('...', () => tone(140, 0.2, 0.07, 'square'))], () => { take('coins'); F.cap = 1; save(); give('light', () => give('dime', () => say([D('A flashlight. Batteries included.'), D('Best thing to happen to me today. By a lot.')]))); });
   }, { hot: () => !F.cap && has('coins') && !!F.deer1 });
   add('shelf', P.shelf.x, P.shelf.z, 1.2, 0.8, front('shelf', 0, 0.45), 'LOOK', () => say([D('Jerky, nine dollars. Jerky, nine dollars.'), D("'Mystery jerky', two dollars."), D('No.')]));
   add('sis', SIS1[0], SIS1[1], 0.9, 0.5, [SIS1[0] + 0.7, SIS1[1] + 0.7], 'TALK', () => {
@@ -119,7 +119,7 @@ export async function gas(E: Engine): Promise<Hooks> {
     if (!F.dale1) return say([['dale', "Hey! It's you! Tank 4!"], D('Never heard of it.'), ['dale', 'We carpool.'], D('Not in front of the kids, Dale.'), D('You owe me twenty bucks. Playoff pool.'), ['dale', "Sure, sure. Wallet's in my cab."], ['dale', "And I am not going near my cab."], D('Why not?'), ['dale', "There's a deer on it."], ['dale', "It has wings. It's been looking at me since nine."]], () => { F.dale1 = 1; save(); });
     if (F.deerGone && !F.ticket) return say([['dale', "It moved? It moved. Okay. Okay."], ['dale', "...All I've got is this."], ['dale', "It's a winner. I can feel it."]], () => { F.ticket = 1; save(); give('ticket'); });
     if (!F.deerGone) return say([['dale', "It likes the headlights. I left them on. That's on me."], D('It wants a light. Got it.')]);
-    if (!F.s_tank4) return say([['dale', 'Hey. Between us. Tank 4.'], D('...'), ['dale', "The pipe said DO NOT PLUNGE."], D('It said it in very small letters.'), ['dale', 'It was a sign. A big one. With a light on it.'], D("Don't tell their mother."), ['dale', "I don't know their mother."], D('Keep it that way.')], () => secret('tank4'));
+    if (!F.s_tank4) return say([['dale', 'Hey. Between us. Tank 4.'], D('...'), ['dale', "The pipe said DO NOT PLUNGE."], D('It said it in very small letters.'), ['dale', 'It was a sign. A big one. With a light on it.'], ['dale', 'You plunged it anyway.'], D("I'm a maintenance man, Dale. I saw a clog."), ['dale', 'It was a valve.'], D('I know that now.')], () => secret('tank4'));
     say([['dale', "They want me to haul this load to the lake. I'm not doing that."], D('Good.'), ['dale', "I'm on lunch."]]);
   }, { hot: () => !F.dale1 || (!!F.deerGone && !F.ticket) || (!!F.ticket && !F.s_tank4) });
   add('deer', P.deer.x, P.deer.z, 1.1, 0.6, [P.deer.x - 1.0, P.deer.z + 0.85], () => (has('light') ? 'FLASHLIGHT' : 'LOOK'), () => {
@@ -131,7 +131,7 @@ export async function gas(E: Engine): Promise<Hooks> {
   add('bro2', BUD2[0], BUD2[1], 0.8, 0.45, [BUD2[0] - 0.8, BUD2[1] + 0.6], 'TALK', () => say([['bro', 'Kevin blinked.'], ['bro', 'I think. He has no eyelids.']]), { on: () => !!F.deerGone && !F.full && !bro.path.length });
   add('tanker', P.tanker.x + 1.2, P.tanker.z, 1.6, 1.2, [P.tanker.x + 1.4, P.tanker.z + half('tanker')[1] + 0.6], 'LOOK', () => say([D("Clearwater. That's one of ours."), D("That's one of theirs. I'm on vacation.")]));
   add('orange', ORG[0], ORG[1], 0.3, 0.45, [ORG[0] - 0.1, ORG[1] + 0.75], () => (F.s_orange && has('cup') ? 'SCOOP' : F.s_orange ? 'LOOK' : 'POKE'), () => {
-    if (has('orange')) return say([D('Orange pops. Green sticks.'), D("I'm basically a scientist.")]);
+    if (has('orange')) return say([D('Orange pops. Green sticks.'), D("That's more than they told us at orientation.")]);
     if (F.s_orange && has('cup')) return say([D('Gently.'), D('Gently...')], () => { take('cup'); give('orange'); });
     if (F.s_orange) return say([D("I'd take some if I had a cup."), D("I can't believe I just said that.")]);
     say([D("Dale's truck is dripping."), D('Orange. Nobody touch th-', () => { E.flash(); tone(90, 0.5, 0.12, 'sawtooth', 0, 40); tone(1200, 0.15, 0.08, 'square'); }), D('...'), D('Orange pops. Good to know.')], () => secret('orange'));
@@ -142,7 +142,7 @@ export async function gas(E: Engine): Promise<Hooks> {
     say([D('Antennae.'), D("She wasn't kidding."), ['coon', 'Chrrk.'], D("That's my hubcap."), ['coon', 'Chrrk.'], D('Keep it. It suits you.')], () => secret('coon'));
   }, { hot: () => !F.s_coon });
   add('green', GOO[0], GOO[1], 0.3, 0.45, [GOO[0] - 0.1, GOO[1] - 0.7], () => (has('cup') && !goo() && !F.patched ? 'SCOOP' : 'LOOK'), () => {
-    if (has('cup') && !goo() && !F.patched) return say([D('Raccoon drool. Sticky.'), D('For science. Again.')], () => { take('cup'); give('cupgoo'); });
+    if (has('cup') && !goo() && !F.patched) return say([D('Raccoon drool. Sticky.'), D('I used to have a desk.')], () => { take('cup'); give('cupgoo'); });
     say(goo() || F.patched ? [D('Same stuff as the garage.'), D('It gets around.')] : [D('Green. Sticky. Glowing.'), D("I'm not scooping that with my hands. Not again.")]);
   }, { hot: () => !goo() && !F.patched && !!F.pump1 });
 
@@ -150,14 +150,14 @@ export async function gas(E: Engine): Promise<Hooks> {
   const endCard = () => E.endCard('BACK ON THE ROAD', "Dad's bug-sized again and Main Street is crawling. Mom's shift ends at five.", 'HIT THE ROAD', 'plunger.html?story=2');
   const finale = () => {
     E.busy = true; sis.root.visible = bro.root.visible = false; tone(180, 0.12, 0.06, 'square'); tone(170, 0.12, 0.06, 'square', 0.25);
-    say([['sis', "You're big again. So you're driving."], D("I'm driving."), ['bro', 'Aww.'], D('Seatbelts.'), D('And nobody tells your mother about the deer.')], () => {
+    say([['sis', "You're big again. So you're driving."], D("I'm driving."), ['bro', 'Aww.'], D('Seatbelts.'), ['bro', 'Can Kevin come?'], D('Kevin has a job here.')], () => {
       E.busy = true; E.resize(-1);
-      setTimeout(() => say([D('...'), ['sis', "It's the shoes. It's definitely the shoes."], D('They were on sale.'), ['bro', 'I CALL THE WHEEL!'], D("Don't tell your mother.")], () => { F.done = 1; save(); refresh(); endCard(); }), 1700);
+      setTimeout(() => say([D('...'), ['sis', "It's the shoes. It's definitely the shoes."], D('They were on sale.'), ['bro', 'I CALL THE WHEEL!'], ['sis', 'I call not explaining this to Mom.'], D('Signal your turns. That is all I ask.')], () => { F.done = 1; save(); refresh(); endCard(); }), 1700);
     });
   };
   const intro = () => {
     E.busy = true;
-    say([['bro', 'I DROVE!'], ['sis', 'I did the pedals. He did the screaming.'], D('Nobody tells your mother who drove.')], () => {
+    say([['bro', 'I DROVE!'], ['sis', 'I did the pedals. He did the screaming.'], D("We'll call that a learning experience."), ['sis', 'For who?'], D('The mailbox, mostly.')], () => {
       E.busy = true; E.resize(1);
       setTimeout(() => say([D('...Oh good. It wears off.'), ['bro', 'Aww.'], D("Tank's empty. Nobody wander off.", () => { run(bro, BUD1, [P.deer.x, P.deer.z]); run(sis, SIS1, [P.slush.x, P.slush.z]); }), D('...'), D('Great talk.')], () => { F.intro = 1; save(); E.busy = false; refresh(); }), 1500);
     });

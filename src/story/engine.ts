@@ -43,9 +43,9 @@ async function engine(def: Def) {
   renderer.shadowMap.enabled = !Q.has('noshadow'); renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene();
   { const c = document.createElement('canvas'); c.width = 4; c.height = 256; const g = c.getContext('2d')!, gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#3f9be8'); gr.addColorStop(0.42, '#a9dcff'); gr.addColorStop(0.5, '#2b6fc2'); gr.addColorStop(1, '#1f4f96'); g.fillStyle = gr; g.fillRect(0, 0, 4, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t; }
-  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.4;
-  scene.add(new THREE.HemisphereLight(0xfff6e6, 0x9aa6d8, 1.0));
-  const sun = new THREE.DirectionalLight(0xfff0d6, 2.1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.32;
+  scene.add(new THREE.HemisphereLight(0xfff1dc, 0x7f89b8, 0.82));
+  const sun = new THREE.DirectionalLight(0xffdcae, 2.55); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
   { const c = sun.shadow.camera; c.left = -9; c.right = 9; c.top = 7; c.bottom = -7; c.near = 1; c.far = 40; } scene.add(sun, sun.target);
   const cam = new THREE.PerspectiveCamera(36, 1, 0.5, 80);
   const TILT = (40 * Math.PI) / 180; let camDist = 14;
@@ -68,7 +68,7 @@ async function engine(def: Def) {
   const F = S.f, ITEM = def.items;
 
   // ---------- Dad, his glowing shoes and the footprints he leaves ----------
-  const dad = await Actor.make('dad', ['idle', 'walk', 'quick', 'talk', 'shrug', 'scratch', 'pick', 'door'], 1, 0.82); scene.add(dad.root);
+  const dad = await Actor.make('dad', ['idle', 'walk', 'quick', 'talk', 'shrug', 'scratch', 'pick', 'door'], 1, 0.74, 0.88); scene.add(dad.root);
   const cast: Record<string, Actor> = { dad };
   const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!, r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(190,255,150,1)'); r.addColorStop(0.4, 'rgba(110,255,90,.55)'); r.addColorStop(1, 'rgba(60,255,60,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
   const shoeGlow: THREE.Sprite[] = [];

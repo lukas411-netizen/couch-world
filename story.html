@@ -46,6 +46,8 @@
   #got .card { text-align: center; animation: pop .45s cubic-bezier(.3,1.8,.5,1); }
   #got .big { width: 150px; height: 150px; margin: 0 auto; border-radius: 36px; background: #fff url(story/icons.webp) 0 0 / 400% 300% no-repeat; border: 5px solid var(--navy); box-shadow: 0 8px 0 rgba(29,42,77,.45), 0 0 60px #fff6a8; display: grid; place-items: center; font-size: 90px; }
   #got b { display: inline-block; margin-top: 12px; background: var(--navy); color: #ffe66b; font: 400 20px var(--slab); letter-spacing: .06em; padding: 8px 18px; border-radius: 99px; border: 3px solid var(--cream); }
+  /* a soft dark edge so the room reads like a lit set, not a toy catalogue (Luke 2026-12-23: a little more mature) */
+  #vig { position: absolute; inset: 0; background: radial-gradient(ellipse 85% 70% at 50% 46%, rgba(20,16,40,0) 55%, rgba(20,16,40,.34) 100%); }
   #flash { position: absolute; inset: 0; background: #7dff6a; opacity: 0; transition: opacity .25s; }
   #end { position: absolute; inset: 0; display: none; place-items: center; background: rgba(29,42,77,.72); pointer-events: auto; }
   #end.on { display: grid; }
@@ -60,6 +62,7 @@
 <body>
 <canvas id="c"></canvas>
 <div id="ui">
+  <div id="vig"></div>
   <div id="todo"></div><div id="stars"></div>
   <div id="pocket"></div>
   <div id="ring">RING RING</div>

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { loadG } from './engine';
 
-export type Prop = { level?: boolean; file: string; x: number; z: number; h: number; yaw?: number; solid?: boolean; y?: number; pad?: number };
+export type Prop = { level?: boolean; file: string; x: number; z: number; h: number; yaw?: number; solid?: boolean; y?: number; pad?: number; rough?: number };   // rough: how matte (default 0.66; lower = shinier, for the few things that should pop)
 
 export async function loadProps(PROPS: Record<string, Prop>, into: THREE.Object3D, block: (x0: number, x1: number, z0: number, z1: number) => void) {
   const props: Record<string, THREE.Object3D> = {};
@@ -19,7 +19,7 @@ export async function loadProps(PROPS: Record<string, Prop>, into: THREE.Object3
     o.rotation.y = p.yaw ?? 0; o.updateMatrixWorld(true);
     let b = new THREE.Box3().setFromObject(o); const s = p.h / (b.max.y - b.min.y); o.scale.setScalar(s); o.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(o);
     o.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); piv.add(o); piv.position.set(p.x, p.y ?? 0, p.z); into.add(piv); props[id] = piv;
-    o.traverse((m: any) => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; if (m.material) { m.material.metalness = 0; m.material.roughness = 0.36; } } });
+    o.traverse((m: any) => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; if (m.material) { m.material.metalness = 0; m.material.roughness = p.rough ?? 0.66; } } });
     const w = (b.max.x - b.min.x) / 2 - (p.pad ?? 0.06), d = (b.max.z - b.min.z) / 2 - (p.pad ?? 0.06); (piv as any).half = [w, d];
     if (p.solid !== false) block(p.x - w, p.x + w, p.z - d, p.z + d);
   }));
