@@ -84,7 +84,7 @@ export function heart(p: number) {
 }
 
 /** goes into the bug skins next to the face code: cysts that swell in turn, the whole body throbbing with each beat */
-export const GOO_UNI = 'uniform vec4 uCy[3]; uniform float uBeat; uniform float uLump; uniform float uGR; uniform float uGT; uniform float uLegT; uniform vec3 uLegY; uniform vec2 uSacZ; uniform float uSlosh; uniform float uCore; uniform vec3 uWing; attribute float aSac; varying float vGoo; varying vec3 vOP; varying float vWing; varying float vSacA;\n';
+export const GOO_UNI = 'uniform vec4 uCy[3]; uniform float uBeat; uniform float uLump; uniform float uGR; uniform float uGT; uniform float uLegT; uniform float uWalk; uniform vec3 uLegY; uniform vec2 uSacZ; uniform float uSlosh; uniform float uCore; uniform vec3 uWing; attribute float aSac; varying float vGoo; varying vec3 vOP; varying float vWing; varying float vSacA;\n';
 export const GOO_V = `
 { vec3 gp = transformed / uGR * 3.2;
   float gl = sin(gp.x * 1.7 + uGT * 2.3 + uCy[0].w) * sin(gp.y * 1.9 - uGT * 1.7) * sin(gp.z * 1.5 + uGT * 1.3 + uCy[1].w);
@@ -93,8 +93,10 @@ export const GOO_V = `
 // legs that move (Luke 2026-12-18: "the legs/arms and wings dont move at all"): the bit of the sculpt below uLegY.x..y (mesh units,
 // down) and within uLegY.z of the middle paddles a little. Off for every bug without a NEWBUG entry (uLegY far away)
 { float lw = smoothstep(uLegY.x, uLegY.y, -position.y) * smoothstep(uLegY.z, uLegY.z * 0.8, abs(position.x)) * (1.0 - smoothstep(0.2, 0.6, aSac));   /* never the sac: the bottom of the belly hangs as low as the feet and the leg wiggle sent waves across it (Luke 2026-12-21 'tummy still rippling') */
-  transformed.x += sin(uLegT * 11.0 + position.x * 13.0 + position.z * 7.0) * 0.035 * lw * uGR;
-  transformed.y += max(0.0, cos(uLegT * 11.0 + position.x * 13.0 + position.z * 7.0)) * 0.03 * lw * uGR; }
+  float lp = uLegT * 11.0 + position.x * 13.0 + position.z * 7.0 + sign(position.x) * 1.57 * uWalk, la = 1.0 + 1.6 * uWalk;   /* walking (uWalk): bigger, quicker, left and right legs out of step, and they reach forward and pull back */
+  transformed.x += sin(lp) * 0.035 * la * lw * uGR;
+  transformed.y += max(0.0, cos(lp)) * 0.03 * la * lw * uGR;
+  transformed.z += sin(lp) * 0.11 * uWalk * lw * uGR; }
 // the sac breathes and wobbles like a full water balloon (Luke 2026-12-18 "a bloated, fluid-filled sack"): the back of the sculpt behind
 // uSacZ swells slowly and leans after every jolt on the slosh spring. Off unless NEWBUG gives sacZ
 { // wings (Luke 2026-12-18 "legs/arms and wings dont move at all"): behind uWing.x and above uWing.y they lift slowly and now and then buzz, hinged at the root
