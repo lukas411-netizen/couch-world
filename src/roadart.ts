@@ -213,7 +213,7 @@ export async function loadStreet(renderer: THREE.WebGLRenderer, GY: number, w: n
   // the street itself: 64 wide (x from -38 to 26), the same art over and over down the road. Shadows of what always stands
   // in the same place are in the paint
   streetT.repeat.set(1, 700 / TILE);
-  const street = new THREE.Mesh(new THREE.PlaneGeometry(64, 700), new THREE.MeshStandardMaterial({ map: streetT, roughness: own ? (fin === 'toy' ? 0.3 : 1) : 0.92 })); if (WS && !own) finish(street.material, WS, WS.street); street.rotation.x = -Math.PI / 2; street.position.set(-6, GY + 0.03, -352); street.receiveShadow = TT && !w; group.add(street);
+  const street = new THREE.Mesh(new THREE.PlaneGeometry(64, 700), new THREE.MeshStandardMaterial({ map: streetT, roughness: own ? (fin === 'toy' ? 0.3 : 1) : 0.92 })); if (WS && !own) finish(street.material, WS, WS.street); street.rotation.x = -Math.PI / 2; street.position.set(-6, GY + 0.03, -352); street.receiveShadow = TT && !w; if (dio) street.position.z += 26;   /* the diorama's camera rides low: the painted floor has to run right up under the hood */ group.add(street);
   const arrive = await [dio ? dioStreet : TT ? toyStreet : driveway, CITY ? city : mainStreet, farm, storm][w](lot);
   lot.done(); lot.step(0, 0);
   // the sky: one painting, far away, never fogged. road.ts sizes it to the screen
@@ -314,8 +314,8 @@ async function bd(name: string, size: number, by: 'h' | 'w' = 'h', aniso = 4): P
  *  repeats; far hills slide sideways at two speeds, clouds hang on wires in front of a painted sky wall. No haze, no blur */
 async function dioStreet(lot: Lot) {
   const [h1, h2, h3, h4, h5, h6, t1, t2, t3, t4, t5, t6, t7, t8, T1, T2, T3, T4, T5, T6, T7, fence, bush, hedge, flam, mail, gnome, shed, hyd, lemon, bins, hoop, rv, c1, c2, c3, sun, hill1, hill2] = await Promise.all([
-    bd('h1', 15, 'w'), bd('h2', 17, 'w'), bd('h3', 10.5, 'w'), bd('h4', 18, 'w'), bd('h5', 15, 'w'), bd('h6', 14, 'w'),
-    ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => bd('t' + i, 8.5)), ...[1, 2, 3, 4, 5, 6, 7].map((i) => bd('t' + i, 22)),
+    bd('h1', 19, 'w'), bd('h2', 21, 'w'), bd('h3', 13, 'w'), bd('h4', 22, 'w'), bd('h5', 19, 'w'), bd('h6', 17.5, 'w'),
+    ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => bd('t' + i, 11)), ...[1, 2, 3, 4, 5, 6, 7].map((i) => bd('t' + i, 30)),
     bd('fence', 3.6, 'w'), bd('bush', 2.3), bd('hedge', 5, 'w'), bd('flamingo', 2.5), bd('mailbox', 2.6), bd('gnome', 1.9), bd('shed', 5.6), bd('hydrant', 1.8), bd('lemon', 4.2), bd('bins', 3.4, 'w'), bd('hoop', 6.5), bd('rv', 8.5, 'w'),
     bd('cloud1', 1, 'w'), bd('cloud2', 1, 'w'), bd('cloud3', 1, 'w'), bd('sun', 1, 'w'), bd('hill1', 1, 'w'), bd('hill2', 1, 'w'),
   ]), stop = await model('stop', 9.5);
@@ -333,7 +333,7 @@ async function dioStreet(lot: Lot) {
     const u0 = k * TILE;
     [16, 48].forEach((a, j) => {   // the right side of the street, front row to back row
       spot(HS, u0 + a, (B) => 11 + B.w / 2);
-      spot(BT, u0 + a + 7, () => 21 + h01(k * 3 + j) * 10, { sway: true });
+      spot(BT, u0 + a + 7, () => 24 + h01(k * 3 + j) * 10, { sway: true });
       stand(fence, u0 + a - 5, 12.4); stand(fence, u0 + a - 5, 16); stand(mail, u0 + a - 7, 8.4, { sway: k + j, swayK: 0.35 });
       spot(LAWN, u0 + a - 8, () => 11 + h01(k * 7 + j) * 2.5, { sway: true });
       spot(YARD, u0 + a + 16, (B) => 11.5 + B.w / 2);
@@ -341,7 +341,7 @@ async function dioStreet(lot: Lot) {
     });
     [0, 32].forEach((a, j) => {    // the left side
       spot(HS, u0 + a, (B) => -11 - B.w / 2);
-      spot(BT, u0 + a + 7, () => -21 - h01(k * 5 + j) * 10, { sway: true });
+      spot(BT, u0 + a + 7, () => -24 - h01(k * 5 + j) * 10, { sway: true });
       stand(fence, u0 + a - 5, -12.4); stand(fence, u0 + a - 5, -16); stand(mail, u0 + a - 7, -8.4, { sway: k + j + 3, swayK: 0.35 });
       spot(LAWN, u0 + a - 8, () => -11 - h01(k * 11 + j) * 2.5, { sway: true });
       spot(YARD, u0 + a + 16, (B) => -11.5 - B.w / 2);

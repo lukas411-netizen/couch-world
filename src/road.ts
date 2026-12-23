@@ -8,7 +8,7 @@
 import { gltfLoader } from './gltf';
 import { shrinkTextures } from './gltex';
 import { loadStreet, loadNose, Street, TILE, NOSE, glassArt, CRISP, TT } from './roadart';
-const DIOCAM = ((q) => [+(q.get('lift') ?? 9), THREE.MathUtils.degToRad(+(q.get('tilt') ?? 4.5))])(new URLSearchParams(location.search));   // the diorama Driveway's world camera
+const DIOCAM = ((q) => [+(q.get('lift') ?? -3), THREE.MathUtils.degToRad(+(q.get('tilt') ?? 0))])(new URLSearchParams(location.search));   // the diorama Driveway's world camera: down at car height, looking straight ahead (Luke 2026-12-22: "looks like im flying ... closer to the ground", driving through the town)
 const BIRD = ((q) => [+(q.get('lift') ?? 10), THREE.MathUtils.degToRad(+(q.get('tilt') ?? 8))])(new URLSearchParams(location.search));   // toy town's world camera: how much higher, how far it looks down
 import * as THREE from 'three';
 import type { CastHero } from './cast';
@@ -2117,7 +2117,7 @@ export class RoadTrip {
     // the world's own camera: in toy town (?tt, Luke 2026-12-15 "closer to that birds eye perspective while still being able to drive")
     // it rides higher and looks down on the street; Dad, the bugs, the glass and the hood keep the flat camera
     this.bgCam.copy(this.cam); const dioV = !!this.art?.sharp && this.artOn, lift = dioV ? DIOCAM[0] : TT && this.wld === 0 ? BIRD[0] : 0;   // the diorama too: from higher up you see row behind row
-    if (lift) { this.bgCam.position.y += lift; this.bgCam.rotateX(-(dioV ? DIOCAM[1] : BIRD[1])); this.bgCam.updateMatrixWorld(); }
+    if (lift || dioV) { this.bgCam.position.y += lift; this.bgCam.rotateX(-(dioV ? DIOCAM[1] : BIRD[1])); this.bgCam.updateMatrixWorld(); }
     if (this.art) { const z = -430, hh = (dist - z) * Math.tan(vf / 2), hs = Math.max(hh * 1.16, hh * a * 2.3 / (1376 / 768)); this.art.sky.scale.setScalar(hs); this.art.sky.position.set(Math.sin(this.time * 0.013) * hs * 0.1, lift - hh * (lift ? 0.11 : 0.055) + hs / 2, z); this.art.sky.rotation.z = this.world.rotation.z; }
     // the hood and dashboard along the bottom of the glass, and the wiper's pivot on it
     const dw = this.gw * 2 * 1.04;
