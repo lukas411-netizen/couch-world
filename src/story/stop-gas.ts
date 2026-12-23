@@ -11,7 +11,7 @@ import { Engine, Def, Hooks, Todo, Box, D, Q, loadG } from './engine';
 
 const CARRY = ['goo', 'gold', 'coins', 'raisin', 'letter'];   // what comes along from the house
 export const GAS: Def = {
-  key: 'cw.story.gas.v1', x: -9.9, z: 1.3, x0: XMIN, x1: XMAX, z0: Z0, z1: Z1, cam: [XMIN + 2.2, XMAX - 2.6], tiny: true, again: 'START THE GAS STATION OVER',
+  key: 'cw.story.gas.v1', x: -9.45, z: 1.5, x0: XMIN, x1: XMAX, z0: Z0, z1: Z1, cam: [XMIN + 2.2, XMAX - 2.6], tiny: true, again: 'START THE GAS STATION OVER',
   items: { plunger: ['🪠', 'THE PLUNGER'], goo: [7, 'GREEN GOO'], gold: [8, 'GOLDEN BUG'], coins: [10, '35 CENTS'], raisin: [4, 'A RAISIN'], letter: [9, 'COUPONS'], gold2: [8, 'ANOTHER GOLDEN BUG'],
     light: [0, 'TINY FLASHLIGHT', 2], dime: [1, 'TEN CENTS', 2], ticket: [2, 'SCRATCH TICKET', 2], twenty: [3, 'TWENTY BUCKS', 2], cup: [4, 'PAPER CUP', 2], cupgoo: [5, 'GREEN GOO', 2], wckey: [6, 'RESTROOM KEY', 2], orange: [7, 'ORANGE GOO', 2] },
   secrets: ['board', 'radio', 'coon', 'slush', 'gold2', 'call', 'tank4', 'orange', 'wc'],
@@ -41,14 +41,14 @@ export async function gas(E: Engine): Promise<Hooks> {
   // ---------- the people ----------
   const truckEnd = (): [number, number] => [P.truck.x - half('truck')[0] - 0.6, P.truck.z + 0.2];
   const kidSpot = (i: number): [number, number] => [truckEnd()[0] - 0.3 - i * 0.75, P.truck.z + 1.3 + i * 0.3];
-  const BUD1: [number, number] = [7.3, 0.55], BUD2: [number, number] = [12.5, 0.95], DEER2: [number, number] = [13.3, 0.25], SIS1: [number, number] = [1.0, -1.7], SIS2: [number, number] = [8.5, -2.2];
+  const BUD1: [number, number] = [7.5, 1.35], BUD2: [number, number] = [12.5, 0.95], DEER2: [number, number] = [13.3, 0.25], SIS1: [number, number] = [1.0, -1.7], SIS2: [number, number] = [8.5, -2.2];
   const deer = G.props.deer, coon = G.props.coon; let deerFly = 0; const deerFrom = new THREE.Vector3();
   const run = (a: Actor, to: [number, number], look: [number, number]) => { a.play('run'); a.go(findPath(a.x, a.z, to[0], to[1]), () => { a.play('idle'); a.face(look[0], look[1]); refresh(); }); };
   const placeAll = () => {
     dot.place(P.counter.x, P.counter.z - half('counter')[1] - 0.5, 0); dale.place(9.9, 2.3, 0.6);
     if (F.full) { bro.place(...kidSpot(0), 1.2); sis.place(...kidSpot(1), 1.2); }
     else if (F.intro) { bro.place(...(F.deerGone ? BUD2 : BUD1), F.deerGone ? 1.2 : 2.6); sis.place(...(F.wc ? SIS2 : SIS1), F.wc ? 0.6 : 3.6); }
-    else { bro.place(-10.4, 2.5, 0.8); sis.place(-9.3, 2.9, 0.3); }
+    else { bro.place(-10.3, 0.75, 1.2); sis.place(-10.2, 2.05, 1.9); }
     if (deer && F.deerGone) deer.position.set(DEER2[0], 0, DEER2[1]);
   };
   placeAll();
@@ -122,7 +122,7 @@ export async function gas(E: Engine): Promise<Hooks> {
     if (!F.s_tank4) return say([['dale', 'Hey. Between us. Tank 4.'], D('...'), ['dale', "The pipe said DO NOT PLUNGE."], D('It said it in very small letters.'), ['dale', 'It was a sign. A big one. With a light on it.'], D("Don't tell their mother."), ['dale', "I don't know their mother."], D('Keep it that way.')], () => secret('tank4'));
     say([['dale', "They want me to haul this load to the lake. I'm not doing that."], D('Good.'), ['dale', "I'm on lunch."]]);
   }, { hot: () => !F.dale1 || (!!F.deerGone && !F.ticket) || (!!F.ticket && !F.s_tank4) });
-  add('deer', P.deer.x, P.deer.z, 1.1, 0.6, [P.deer.x - 0.2, P.deer.z + 1.15], () => (has('light') ? 'FLASHLIGHT' : 'LOOK'), () => {
+  add('deer', P.deer.x, P.deer.z, 1.1, 0.6, [P.deer.x - 1.0, P.deer.z + 0.85], () => (has('light') ? 'FLASHLIGHT' : 'LOOK'), () => {
     if (has('light')) return say([D('Hey. Kevin. Look at this.', () => { F.deerGone = 1; save(); deerFly = 0.001; deerFrom.copy(deer!.position); run(bro, BUD2, DEER2); tone(700, 0.3, 0.05, 'sine', 0, 1400); }), D('Bud. Hold this. Point it at the fence. Do not move.'), ['bro', 'FOREVER?'], D('Till I say.'), ['bro', 'Best vacation EVER.']], () => { take('light'); refresh(); });
     if (!F.deer1) return say([D("That's a deer."), D("That's a deer with a lot going on."), ['bro', 'His name is Kevin.'], D("We're not naming it."), ['bro', 'Kevin likes the headlights.']], () => { F.deer1 = 1; save(); });
     say([D('He wants a light.'), D('I have a plunger.')]);
