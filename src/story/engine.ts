@@ -35,7 +35,7 @@ export const D = (t: string, f?: () => void): Line => ['dad', t, f];
 export async function boot(def: Def, make: (E: Engine) => Promise<Hooks>) { const E = await engine(def); E.run(await make(E)); }
 export type Engine = Awaited<ReturnType<typeof engine>>;
 
-const HAT = { w: 0.52, x: 0, y: 0.185, z: 0.04, brim: 0.86, flat: 0.12, tilt: 0.12, yaw: -Math.PI / 2 };   // the hat on Dad's head bone: its width in metres, where it sits above the bone, tilt, and which way the sculpt faces
+const HAT = { on: 'none', w: 0.55, x: 0, y: 0.2, z: 0.04, brim: 0.84, flat: 0.45, tuck: 0.16, tilt: 0.1, yaw: -Math.PI / 2 };   // the hat on Dad's head bone: its width in metres, where it sits above the bone, tilt, and which way the sculpt faces
 async function engine(def: Def) {
   const canvas = $<HTMLCanvasElement>('#c');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -50,8 +50,12 @@ async function engine(def: Def) {
   { const c = sun.shadow.camera; c.left = -9; c.right = 9; c.top = 7; c.bottom = -7; c.near = 1; c.far = 40; } scene.add(sun, sun.target);
   const cam = new THREE.PerspectiveCamera(36, 1, 0.5, 80);
   const TILT = (40 * Math.PI) / 180; let camDist = 14;
-  const size = () => { const w = window.innerWidth, h = window.innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
-    const hf = Math.atan(Math.tan((cam.fov * Math.PI) / 360) * cam.aspect); camDist = Math.min(19, Math.max(9.5, (w < h ? 2.15 : 4.4) / Math.tan(hf))); };
+  // the picture is measured from the canvas itself, not the window: on an iPhone the two differ while Safari's bars slide, and the dots drifted off their things
+  let VW = 1, VH = 1, camZ = 0;
+  const size = () => { const w = canvas.clientWidth || window.innerWidth, h = canvas.clientHeight || window.innerHeight; VW = w; VH = h; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+    // pulled well back on a phone (Luke 2026-12-23: "hard to see anything"): upright he sees most of a room, sideways the whole depth of it
+    const hf = Math.atan(Math.tan((cam.fov * Math.PI) / 360) * cam.aspect); camDist = Math.min(26, Math.max(w < h ? 9.5 : 13, (w < h ? +(Q.get('pw') || 3.3) : 5.2) / Math.tan(hf))); camZ = w < h ? +(Q.get('pz') || 1.5) : 0.5; };   // camZ: aim a little behind him so the room sits mid-screen, clear of the cards on top
+  window.addEventListener('orientationchange', () => setTimeout(size, 250)); window.visualViewport?.addEventListener('resize', size); if ('ResizeObserver' in window) new ResizeObserver(size).observe(canvas);
   window.addEventListener('resize', size); size();
 
   // ---------- sound: tiny synth blips (real sounds come in a later pass) ----------
@@ -75,11 +79,13 @@ async function engine(def: Def) {
   const shoeGlow: THREE.Sprite[] = [];
   for (const n of ['LeftToeBase', 'RightToeBase', 'LeftFoot', 'RightFoot']) { const b = dad.bones[n]; if (!b) continue; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); s.scale.setScalar(n.includes('Toe') ? 26 : 22); b.add(s); shoeGlow.push(s); }
   // under a hat the tuft of hair on top is pressed down, so the hat can sit on his head instead of on his hair
-  if ((Q.get('hat') || 'hatA') !== 'none') dad.root.traverse((o: any) => { if (!o.isSkinnedMesh) return; const p = o.geometry.attributes.position; o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox, H = bb.max.y - bb.min.y, y0 = bb.max.y - H * 0.19;
-    for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > y0) p.setY(i, y0 + (y - y0) * HAT.flat); } p.needsUpdate = true; });
+  if ((Q.get('hat') || HAT.on) !== 'none') dad.root.traverse((o: any) => { if (!o.isSkinnedMesh) return; const p = o.geometry.attributes.position; o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox, H = bb.max.y - bb.min.y, y0 = bb.max.y - H * 0.2, cx = (bb.min.x + bb.max.x) / 2;
+    let cz = 0, n = 0; for (let i = 0; i < p.count; i++) if (p.getY(i) > y0) { cz += p.getZ(i); n++; } cz /= n || 1;
+    // eased, not a hard squash: a hard one folded the hair into thin ridges round his head ("weird lines", Luke 2026-12-23)
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y <= y0) continue; const t = Math.min(1, (y - y0) / (bb.max.y - y0)), e = t * t * (3 - 2 * t), r = 1 - HAT.tuck * e; p.setXYZ(i, cx + (p.getX(i) - cx) * r, y0 + (y - y0) * (1 - (1 - HAT.flat) * e), cz + (p.getZ(i) - cz) * r); } p.needsUpdate = true; o.geometry.computeVertexNormals(); });
   const bootMats: THREE.MeshStandardMaterial[] = []; dad.root.traverse((o: any) => { if (o.isMesh && o.material?.emissiveMap) { o.material.emissive = new THREE.Color(0xffffff); bootMats.push(o.material); } });
-  // Dad's hat is its own piece on his head bone, so it can be swapped (Luke likes four: grey work cap, toque, olive cap, orange hunting cap; ?hat=<file> tries one)
-  { const hat = Q.get('hat') || 'hatA', hb = dad.bones.Head, g = hat === 'none' ? null : await loadG(`story/props/${hat}.glb`); if (g && hb) { const o = g.scene, piv = new THREE.Group(); o.rotation.y = HAT.yaw; o.updateMatrixWorld(true); let b = new THREE.Box3().setFromObject(o); { const k = HAT.w / (b.max.x - b.min.x); o.scale.set(k, k, k); } o.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(o);
+  // Dad's hat is its own piece on his head bone, so it can be swapped (Luke likes four: grey work cap, toque, olive cap, orange hunting cap). He is BARE-HEADED by default (Luke 2026-12-23 liked him without the hat); ?hat=hatA puts the cap on
+  { const hat = Q.get('hat') || HAT.on, hb = dad.bones.Head, g = hat === 'none' ? null : await loadG(`story/props/${hat}.glb`); if (g && hb) { const o = g.scene, piv = new THREE.Group(); o.rotation.y = HAT.yaw; o.updateMatrixWorld(true); let b = new THREE.Box3().setFromObject(o); { const k = HAT.w / (b.max.x - b.min.x); o.scale.set(k, k, k); } o.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(o);
       o.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); piv.add(o); hb.updateWorldMatrix(true, false); const ws = new THREE.Vector3(); hb.getWorldScale(ws); piv.scale.set(1 / ws.x, 1 / ws.x, HAT.brim / ws.x); piv.position.set(HAT.x / ws.x, HAT.y / ws.x, HAT.z / ws.x); piv.rotation.x = HAT.tilt; hb.add(piv);
       o.traverse((m: any) => { if (m.isMesh) { m.castShadow = true; if (m.material) { m.material.metalness = 0; m.material.roughness = 0.8; } } }); (dad as any).hat = piv; } }
   const shoeLight = new THREE.PointLight(0x6dff5a, 0.5, 0.75, 2); shoeLight.position.y = 0.15; dad.root.add(shoeLight);
@@ -171,14 +177,14 @@ async function engine(def: Def) {
   // ---------- input ----------
   const stickEl = $('#stick'), knob = stickEl.querySelector('i') as HTMLElement, chipEl = $<HTMLButtonElement>('#chip');
   let ptr: { id: number; x0: number; y0: number; x: number; y: number; drag: boolean } | null = null; let jx = 0, jz = 0; const keys = new Set<string>();
-  const proj = new THREE.Vector3(); const toScreen = (x: number, y: number, z: number): [number, number, number] => { proj.set(x, y, z).project(cam); return [(proj.x * 0.5 + 0.5) * window.innerWidth, (-proj.y * 0.5 + 0.5) * window.innerHeight, proj.z]; };
+  const proj = new THREE.Vector3(); const toScreen = (x: number, y: number, z: number): [number, number, number] => { proj.set(x, y, z).project(cam); return [(proj.x * 0.5 + 0.5) * VW, (-proj.y * 0.5 + 0.5) * VH, proj.z]; };
   const ray = new THREE.Raycaster(), floorP = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), v3 = new THREE.Vector3();
   const useIt = (it: It) => { if (talking || busy) return; const [sx, sz] = it.stand, go = () => { dad.face(it.x, it.z); it.seen = true; tone(520, 0.06, 0.04); it.use(); }; if (Math.hypot(dad.x - sx, dad.z - sz) < 0.35) return go(); const p = findPath(dad.x, dad.z, sx, sz); if (!p.length) return go(); dad.go(p, go); };
   const tap = (x: number, y: number) => {
     if (talking) return advance(); if (busy || morph) return;
     let best: It | null = null, bd = 1e9; for (const it of its) { if (it.on && !it.on()) continue; const [sx, sy] = toScreen(it.x, it.y * 0.6, it.z), [ex] = toScreen(it.x + it.r, it.y * 0.6, it.z), rr = Math.max(34, Math.abs(ex - sx) * 1.1), d = Math.hypot(sx - x, sy - y); if (d < rr && d < bd) { bd = d; best = it; } }
     if (best) return useIt(best);
-    ray.setFromCamera(new THREE.Vector2((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1), cam); if (!ray.ray.intersectPlane(floorP, v3)) return;
+    ray.setFromCamera(new THREE.Vector2((x / VW) * 2 - 1, -(y / VH) * 2 + 1), cam); if (!ray.ray.intersectPlane(floorP, v3)) return;
     const p = findPath(dad.x, dad.z, Math.max(XMIN + 0.3, Math.min(XMAX - 0.3, v3.x)), Math.max(Z0 + 0.3, Math.min(Z1 - 0.45, v3.z))); if (p.length) { dad.go(p); tone(440, 0.04, 0.025); }
   };
   canvas.addEventListener('pointerdown', (e) => { if (talking) return advance(); ptr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, drag: false }; try { canvas.setPointerCapture(e.pointerId); } catch { /* fine */ } });
@@ -213,13 +219,13 @@ async function engine(def: Def) {
     // camera: never turns, follows him, looks a little ahead; it leans in when he is tiny
     const lookX = Math.max(def.cam[0], Math.min(def.cam[1], dad.x + Math.sin(dad.yaw) * (sp > 0 ? 0.5 : 0)));
     camT.x += (lookX - camT.x) * Math.min(1, dt * 4); camT.z += (dad.z * 0.55 - camT.z) * Math.min(1, dt * 4);
-    const cd = camDist * (1 - small * 0.45), tx = camT.x + (dad.x - camT.x) * small, tz = camT.z + (dad.z - camT.z) * small * 0.6;
-    cam.position.set(tx, 0.9 + Math.sin(TILT) * cd, tz + Math.cos(TILT) * cd); cam.lookAt(tx, 0.9, tz);
+    const cd = camDist * (1 - small * 0.45), tx = camT.x + (dad.x - camT.x) * small, tz = camT.z + (dad.z - camT.z) * small * 0.6 - camZ * (1 - small);
+    cam.position.set(tx, 0.9 + Math.sin(TILT) * cd, tz + Math.cos(TILT) * cd); cam.lookAt(tx, 0.9, tz); cam.updateMatrixWorld();   // so the dots are placed with THIS frame's camera, not the last one's
     sun.target.position.set(camT.x, 0, 0); sun.position.set(camT.x + 5, 11, 7);
     // the use chip and the little dots
     near = null; let nd = 1.9; if (!talking && !busy && !morph && F.intro) for (const it of its) { if (it.on && !it.on()) continue; const d = Math.min(Math.hypot(dad.x - it.stand[0], dad.z - it.stand[1]), Math.hypot(dad.x - it.x, dad.z - it.z) - it.r * 0.5); if (d < nd) { nd = d; near = it; } }
-    if (near) { const [x, y] = toScreen(near.x, near.y + 0.35, near.z); chipEl.style.display = 'block'; chipEl.textContent = near.label(); chipEl.style.transform = `translate(calc(${Math.max(64, Math.min(window.innerWidth - 64, x))}px - 50%), calc(${Math.max(110, y)}px - 100%))`; } else chipEl.style.display = 'none';
-    its.forEach((it, i) => { const d = dots[i]; if (!d) return; if (talking || busy || morph || !F.intro || it === near || (it.on && !it.on()) || (it.seen && !(it.hot?.()))) { d.style.display = 'none'; return; } const [x, y, z] = toScreen(it.x, it.y + 0.2, it.z); if (z > 1 || x < -20 || x > window.innerWidth + 20) { d.style.display = 'none'; return; } d.style.display = 'block'; d.className = 'dot' + (it.hot?.() ? ' hot' : ''); d.style.transform = `translate(${x}px,${y}px)`; });
+    if (near) { const [x, y] = toScreen(near.x, near.y + 0.35, near.z); chipEl.style.display = 'block'; chipEl.textContent = near.label(); chipEl.style.transform = `translate(calc(${Math.max(64, Math.min(VW - 64, x))}px - 50%), calc(${Math.max(110, y)}px - 100%))`; } else chipEl.style.display = 'none';
+    its.forEach((it, i) => { const d = dots[i]; if (!d) return; if (talking || busy || morph || !F.intro || it === near || (it.on && !it.on()) || (it.seen && !(it.hot?.()))) { d.style.display = 'none'; return; } const [x, y, z] = toScreen(it.x, it.y + 0.2, it.z); if (z > 1 || x < -20 || x > VW + 20) { d.style.display = 'none'; return; } d.style.display = 'block'; d.className = 'dot' + (it.hot?.() ? ' hot' : ''); d.style.transform = `translate(${x}px,${y}px)`; });
     if (talking && typing < full.length) { const n0 = Math.floor(typing); typing = Math.min(full.length, typing + dt * 48); if (Math.floor(typing) !== n0) { txEl.textContent = full.slice(0, Math.floor(typing)); if (Math.floor(typing) % 3 === 0) tone(queue[0]?.[0] === 'dad' ? 190 : cast[queue[0]?.[0] ?? ''] ? 420 : 1500, 0.03, 0.018, 'square'); } }
     if (!talking && !busy && tAll % 2 < dt) { S.x = dad.x; S.z = dad.z; save(); }
     if (lookAt) { cam.position.set(lookAt[0], lookAt[1], lookAt[2]); cam.lookAt(lookAt[3], lookAt[4], lookAt[5]); }
