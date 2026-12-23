@@ -15,7 +15,7 @@ Luke handed over every look decision ("pick the background, bugs, ui, player, al
 `?oldlook` = everything as it was before.
 
 ## Make a new player
-1. Outside the glass = glossy 3D vinyl toy set pieces (same material as the bugs: no ink outlines, no cream sticker rim), still flat boards in the game, sharp + vibrant, paler with distance. Luke rejected the flat ink-outline painted boards 2026-12-23 ("bugs vs background looks bad"). Sheets are re-rendered with nano-banana and cut by art/pipeline/world/dio/cut3.py (stops) and cut3d.py (Driveway).
+1. `art/pipeline/one/<name>/tpose.jpg`: front T-pose picture, glossy vivid vinyl toy finish (nano-banana edit with a toy sheet as the style picture; Luke 2026-12-23: outfits not dull, lips only a little exaggerated, never blow-up-doll).
 2. `tools/who/char.sh <name>`: back/left/right views -> Tripo multiview on fal -> glb.
 3. `tools/who/rig2.sh <name>`: turn the Tripo model to face +Z (it comes out facing +X; rigging it unturned gives garbage), Meshy rigging on fal.
 4. `MESH=/art/pipeline/one/<name>/rig.glb node tools/plunge/bobrig14.cjs art/pipeline/one/<name>/bob.glb '{"hip":H,"rough":0.42}'` (vite on 5174);
