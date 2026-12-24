@@ -102,7 +102,7 @@ export async function house(E: Engine): Promise<Hooks> {
   add('freezer', P.freezer.x, P.freezer.z, 1.0, 0.7, front('freezer', 0, 0.45), 'LOOK', () => say([D('Fish sticks from two summers ago.'), D("That's not a best-before date. That's a suggestion.")]));
   add('bench', P.bench.x, P.bench.z, 1.2, 0.8, front('bench', 0, 0.45), () => (F.plunger ? 'LOOK' : 'TAKE'), () => {
     if (F.plunger) return say([D("I'll fix that shelf when we get back."), D("I've been saying that since the Olympics."), D('Not the last ones.')]);
-    say([D('Not leaving without this.'), D("It's a plumbing tool. I know that now.")], () => { F.plunger = 1; save(); give('plunger'); });
+    say([D('Not leaving without this.'), D("It's a plumbing tool, not a hat. I know that now.")], () => { F.plunger = 1; save(); give('plunger'); });
   }, { hot: () => !!F.keys && !F.plunger });
   add('bikes', P.bikes.x, P.bikes.z, 0.8, 0.6, [P.bikes.x - half('bikes')[0] - 0.45, P.bikes.z - 0.5], 'LOOK', () => say([D('Flat. Both of them.'), D("That's on me.")]));
   add('truck', P.truck.x, P.truck.z, 1.4, 1.6, truckSide(), () => (F.keys && kidsIn() === 2 && F.plunger ? 'GET IN' : 'LOOK'), () => {
