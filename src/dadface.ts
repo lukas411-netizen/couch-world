@@ -21,8 +21,8 @@ export const DAD_FACE: FaceCfg = {
 };
 /** the ONE LOOK cast (art/pipeline/one): sculpted with no brows and no mouth, so these are their only ones */
 export const ONE_FACES: Record<string, FaceCfg> = {
-  dad: { head0: [0.006, 1.2795, -0.0262], eyes: [[-0.1328, 1.5569, 0.2754], [0.1531, 1.5569, 0.277]], eyeR: 0.056, brows: [[-0.1328, 1.6025, 0.2631], [0.1531, 1.6025, 0.265]], s: 0.8,
-    mouth: [0.0101, 1.3912, 0.3009], mw: 0.07, mh: 0.05, lip: 0.017, skin: [0.81, 0.6, 0.56], hair: [0.3, 0.18, 0.17], lipC: [0.83, 0.43, 0.43], k: 1, base: { lid: 0.38, curve: 0.5 } },
+  dad: { head0: [0.0085, 1.3007, -0.0309], eyes: [[-0.112, 1.5597, 0.2168], [0.1291, 1.5597, 0.2161]], eyeR: 0.058, brows: [[-0.112, 1.625, 0.2197], [0.1291, 1.625, 0.2178]], s: 0.85,   // the one Dad of both games (story/dad3), sculpted again with no brows, no mouth and fists
+    mouth: [0.0085, 1.3939, 0.2917], mw: 0.074, mh: 0.05, lip: 0.02, skin: [0.93, 0.74, 0.7], hair: [0.42, 0.25, 0.2], lipC: [0.9, 0.52, 0.5], k: 1, iris: [0.3, 0.12, 0.04], pupilK: 1.35, base: { lid: 0.24, curve: -0.2, bt: 0 } },
   luke: { head0: [0.0085, 1.2725, -0.0499], eyes: [[-0.1222, 1.563, 0.2503], [0.1393, 1.563, 0.2503]], eyeR: 0.056, brows: [[-0.1222, 1.6415, 0.2599], [0.1393, 1.6415, 0.2587]], s: 0.9,
     mouth: [0.0085, 1.401, 0.2976], mw: 0.076, mh: 0.05, lip: 0.019, skin: [0.86, 0.66, 0.49], hair: [0.45, 0.38, 0.36], lipC: [0.82, 0.42, 0.42], k: 1, base: { lid: 0.02, curve: 0.12, bt: 0 }, puck: 1 },
   mullet: { head0: [0.006, 1.2992, -0.024], eyes: [], eyeR: 0.05, brows: [[-0.1249, 1.6647, 0.2545], [0.137, 1.6647, 0.2584]], s: 0.85,
