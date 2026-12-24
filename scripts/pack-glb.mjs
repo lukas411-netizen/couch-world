@@ -21,7 +21,9 @@ const RULES = [
   { dir: 'plunge', px: 1024, only: /^dadbob2\.glb$/ },
   { dir: 'plunge/bob', px: 512 },
   { dir: 'plunge/world', px: 512 },
-  { dir: 'plunge/raw', px: 1024 },   // Luke's own Rodin bugs, shown as he imported them (road.ts RAW): a bigger skin
+  { dir: 'plunge/raw', px: 1024 },
+  { dir: 'story/props', px: 1024 },   // STORY MODE furniture and the truck
+  { dir: 'story/cast', px: 1024, skip: /-/ },   // STORY MODE people (the bones-only move files have nothing to pack)   // Luke's own Rodin bugs, shown as he imported them (road.ts RAW): a bigger skin
 ];
 const VERSION = 'v1-d14-512';
 const CACHE = 'node_modules/.cache/pack-glb';

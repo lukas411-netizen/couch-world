@@ -7,7 +7,8 @@
 // Same play as phone.ts (the phone-screen test), new setting.
 import { gltfLoader } from './gltf';
 import { shrinkTextures } from './gltex';
-import { loadStreet, loadNose, Street, TILE, NOSE, glassArt, CRISP, TT } from './roadart';
+import { loadStreet, loadNose, Street, TILE, NOSE, glassArt, CRISP, TT, ONELOOK } from './roadart';
+const DIOCAM = ((q) => [+(q.get('lift') ?? -3), THREE.MathUtils.degToRad(+(q.get('tilt') ?? 0))])(new URLSearchParams(location.search));   // the diorama Driveway's world camera: down at car height, looking straight ahead (Luke 2026-12-22: "looks like im flying ... closer to the ground", driving through the town)
 const BIRD = ((q) => [+(q.get('lift') ?? 10), THREE.MathUtils.degToRad(+(q.get('tilt') ?? 8))])(new URLSearchParams(location.search));   // toy town's world camera: how much higher, how far it looks down
 import * as THREE from 'three';
 import type { CastHero } from './cast';
@@ -27,9 +28,11 @@ import { BELLIES } from './bellies';
 import { GooCover } from './boomgoo';
 import { BELLY_CSS, BELLY_KEYS, bellyZip, bellyChip, bellySprite, glovebox } from './bellyui';
 import { BELLY_BY, type BellyKey } from './bellies';
+import { Hazards, HAZ_CSS, HAZ_SVG, HAZ_TIPS, HAZ_WHY, HAZ_AFTER, HAZ_FAIL } from './hazards';
 import { hasEyes, addEyes, driveEyes, newEyes, goldEyes, BOB, type EyeState } from './bugeyes';
 import { DadFace } from './dadface';
-import { makeCup, makeCup2, makeHandle2, DADBOB, HANG, SLAM, PUSH, FLY, STAB, canvasTex, ringTex, fogTex, type Ov } from './plunge';
+import { WHO_CSS, whoButton, whoPicker } from './whoui';
+import { makeCup, makeCup2, makeHandle2, DADBOB, TINY, HANG, SLAM, PUSH, FLY, STAB, canvasTex, ringTex, fogTex, type Ov } from './plunge';
 
 export interface RoadHost {
   renderer: THREE.WebGLRenderer;
@@ -50,6 +53,7 @@ const JUMP_Z = 3.6;          // how far off the glass he goes in a jump
 const STEP = 1 / 120;
 const GY = -7.2;             // the road, far enough down that its near edge hides behind the dashboard
 const CUP = 0.68;            // the cup's size
+const TINY_UP = +(new URLSearchParams(location.search).get('tup') || 0);
 const BOB_DROP = +(new URLSearchParams(location.search).get('bobdrop') || 0.16);
 const HD_Q = new URLSearchParams(location.search).get('hd'), HD_SKIN = HD_Q !== '0', HD_DIR = HD_Q === 'simple' ? 'bobsimple' : 'bobhd';   // ?hd=simple: the flatter, less-detail test skins   // ?hd=0: the manual close-up uses the small in-game skin (before 2026-12-15)
 const SWAY_A = 0.3, SWAY_W = 2.3, STORY_BUG_X = 2.0;   // the start card: how far Dad sways on the plunger and how fast; the Driveway's first bug sits clear of him on the right
@@ -94,6 +98,10 @@ const PORC_FORCE = /[?&]porc\b/.test(location.search), PORC = !/[?&]noporc\b/.te
 // Bert the jackhammer weevil (Luke's pick C, drill-bit snout) comes too: he walks, rears up and hammers the glass. Three hammerings crack the windshield and the run is over
 // Luke 2026-12-13 12:23 PM PT: "make them part of the game": moving bugs from the Gas Station (stop 2), Bert from the Highway (stop 3). ?move still turns both on everywhere, the driveway too
 const PRESS_T = 0.2, PRESS_D = 1.1, FLIP_D = 1.9;   // a bug that takes more than one hit: how long it stays pressed under the cup, how far back the cup sits, how far Bert flips (2026-12-15)
+const STICK = /[?&]belly\b/.test(location.search), GRIP_ALL = !/[?&]grip=two\b/.test(location.search),   /* Luke 2026-12-23 11:06 AM PT: 'i like that behaviour. lets make it default for all the bugs from now on' (?grip=two = only the tick + go beetle) */ GRIP_OFF = /[?&]hover\b/.test(location.search), GRIP_CI = [7, 57];   // Luke 2026-12-23 (second go): belly-to-the-glass hid what the bugs look like ("they look best from face on or the side"), so it is only ?belly now. GRIP = they face you and the GLASS shows they are stuck to it: tick + go beetle first (?grip=all = every bug, ?hover = off)
+const STICK_OLD = !/[?&]hover\b/.test(location.search);   // Luke 2026-12-23: bugs never just hover. On the glass they are planted on their feet and crawl with their legs; in the air the winged ones beat their wings (?hover = before)
+const STORY = new URLSearchParams(location.search).has('story') ? Math.max(1, Math.min(2, +(new URLSearchParams(location.search).get('story') || 1) || 1)) : 0;   // came from STORY MODE (story.html): straight into the Driveway, and a win goes back to the story
+const WINGED = new Set(['moth', 'skeeter', 'firefly', 'stink', 'dot', 'fly3', 'june', 'batbug', 'hopper', 'stalk', 'rainbow', 'tenline', 'gobeetle', 'beetle', 'stalk2', 'stalk3', 'skeeter2', 'gob2', 'herc', 'prionus', 'mantis', 'leaf', 'rosy']);
 const MOVE = /[?&]move\b/.test(location.search) && !SKM, MOVE_LV = 0, JACK_LV = 2, JACK_CI = 25, JACK_WALK = 0.35, JACK_REAR = 0.35, JACK_DRILL = 0.7, JACK_HP = 3, JACK_KB = 0.75;   // Luke 2026-12-13: quicker (all three goes inside ~5 s) and three stomps to squash him
 /** ?zap (Luke 2026-12-13): Rod, a rare hopping bug full of electricity, once a stop. Plunge him (a small pickup) and a solid blue ZAP button is yours
  *  until you use it: press it and lightning hits every bug on the glass, each bursts like a star. The big moment is the button, not Rod */
@@ -249,10 +257,10 @@ interface Level { name: string; nu: string[]; to?: string; need: number; puff?: 
 const TUNNEL_CRIT: number[] = [17, 18, 19, 20, 21, 22, 9, 9, 0, 33];   // the tunnel's own six (cave cricket, roach, bat bug, angler, pill bug, mole cricket), then glowy visitors: firefly, honeypot, Doug
 // soft: the swarms are one bug smaller, start one bug later and come a little slower (Luke 2026-12-13 8 PM PT could not pass the Gas Station)
 const LEVELS: Level[] = [
-  { name: 'THE DRIVEWAY', nu: ['flick', 'tap'], to: 'YOU GOT OUT OF', need: 24, puff: 9, pop: 4, wiper: false, story: true, gold: true, crit: [7, 53, 54, 45, 40, 0, 1, 3], boss: { ci: 2, name: 'BIG LAVA BEETLE', hp: 3, sc: 2.15, intro: ['', '', ''], slam: ['', '', ''], bye: 'SORRY, BIG GUY' }, sp: [1.5, 0.88], hint: 'FLICK DAD ONTO A BUG<br>POP THE PUFFER WHEN IT’S CROWDED', who: '', q: '', a: '', done: ['', '', ''] },
-  { name: 'GAS STATION', nu: ['wiper', 'hot', 'bee'], need: 28, puff: 4, pop: 5, gold: true, crit: [3, 45, 0, 1, 5, 6, 11, 36, 36], boss: { sp: 'bee', move: 'track', tip: 'MOVE LATE', name: 'QUEEN BEE', hp: 4, sc: 2.0, intro: ['', '', ''], slam: ['', '', ''], bye: 'BYE, YOUR MAJESTY' }, wiper: true, swerve: true, tox: 0.18, bee: 0.14, soft: true, sp: [1.35, 0.85], aim: 0.18, wg: [11, 7], hint: 'SPIKY ONES GET MAD. PLUNGE THEM FIRST<br>SPLATS DON’T HOLD. THE WIPER CLEANS THEM', who: '', q: '', a: 'I’m on the windshield.', done: ['', '', ''], tool: 'SQUEEGEE', secret: 'WORLD’S BIGGEST FORK' },
-  { name: 'THE HIGHWAY', nu: ['spider', 'frog', 'jack'], to: 'YOU GOT THROUGH', need: 32, puff: 4, pop: 6, gate: 3, gold: true, crit: [7, 12, 37, 37, 3, 0, 1, 6, 11, 36, 5], boss: { sp: 'frog', move: 'quake', tip: 'TAP WHEN HE LANDS', name: 'BULLFROG', hp: 4, sc: 2.1, intro: ['', '', ''], slam: ['', '', ''], bye: 'LATER, FROG' }, wiper: true, swerve: true, tox: 0.16, bee: 0.14, spider: 0.14, frog: true, wipe2: true, soft: true, stain: 6, sp: [1.3, 0.86], aim: 0.2, wg: [8.5, 5.5], hint: 'SPIDERS WEB YOU. FROGS GRAB YOU.<br>PLUNGE THEM FIRST', who: '', q: '', a: '', done: ['', '', ''] },
-  { name: 'HAILSTORM', nu: ['hail'], to: 'YOU GOT THROUGH THE', need: 26, puff: 4, pop: 4, gate: 5, wiper: false, hail: true, crit: [33, 16, 38, 39, 33, 7, 12, 3, 0, 37, 6], swerve: true, swg: [18, 17, 6], bee: 0.14, sp: [1.2, 0.8], aim: 0.32, hint: 'PLUNGE THE BUGS<br>RED DOTS = HAIL. DON’T BE UNDER ONE', who: '', q: '', a: 'It’s fine. It’s small.', done: ['', '', ''] },
+  { name: 'THE DRIVEWAY', nu: ['flick', 'tap'], to: 'YOU GOT OUT OF', need: 24, puff: 9, pop: 4, wiper: false, story: true, gold: true, crit: ONELOOK ? [7, 53, 54, 55, 56, 57] : [7, 53, 54, 45, 40, 0, 1, 3], boss: { ci: ONELOOK ? 57 : 2, name: ONELOOK ? 'BIG GO BEETLE' : 'BIG LAVA BEETLE', hp: 3, sc: 2.15, intro: ['', '', ''], slam: ['', '', ''], bye: 'SORRY, BIG GUY' }, sp: [1.5, 0.88], hint: 'FLICK DAD ONTO A BUG<br>POP THE PUFFER WHEN IT’S CROWDED', who: '', q: '', a: '', done: ['', '', ''] },
+  { name: 'GAS STATION', nu: ['wiper', 'hot', 'bee'], need: 28, puff: 4, pop: 5, gold: true, crit: ONELOOK ? [55, 56, 57, 10, 11, 36, 5, 12] : [3, 45, 0, 1, 5, 6, 11, 36, 36], boss: { sp: 'bee', move: 'track', tip: 'MOVE LATE', name: 'QUEEN BEE', hp: 4, sc: 2.0, intro: ['', '', ''], slam: ['', '', ''], bye: 'BYE, YOUR MAJESTY' }, wiper: true, swerve: true, tox: 0.18, bee: 0.14, soft: true, sp: [1.35, 0.85], aim: 0.18, wg: [11, 7], hint: 'SPIKY ONES GET MAD. PLUNGE THEM FIRST<br>SPLATS DON’T HOLD. THE WIPER CLEANS THEM', who: '', q: '', a: 'I’m on the windshield.', done: ['', '', ''], tool: 'SQUEEGEE', secret: 'WORLD’S BIGGEST FORK' },
+  { name: 'THE HIGHWAY', nu: ['spider', 'frog', 'jack'], to: 'YOU GOT THROUGH', need: 32, puff: 4, pop: 6, gate: 3, gold: true, crit: ONELOOK ? [7, 12, 38, 22, 53, 54, 11, 36, 10, 28] : [7, 12, 37, 37, 3, 0, 1, 6, 11, 36, 5], boss: { sp: 'frog', move: 'quake', tip: 'TAP WHEN HE LANDS', name: 'BULLFROG', hp: 4, sc: 2.1, intro: ['', '', ''], slam: ['', '', ''], bye: 'LATER, FROG' }, wiper: true, swerve: true, tox: 0.16, bee: 0.14, spider: 0.14, frog: true, wipe2: true, soft: true, stain: 6, sp: [1.3, 0.86], aim: 0.2, wg: [8.5, 5.5], hint: 'SPIDERS WEB YOU. FROGS GRAB YOU.<br>PLUNGE THEM FIRST', who: '', q: '', a: '', done: ['', '', ''] },
+  { name: 'HAILSTORM', nu: ['hail'], to: 'YOU GOT THROUGH THE', need: 26, puff: 4, pop: 4, gate: 5, wiper: false, hail: true, crit: ONELOOK ? [38, 22, 28, 7, 12, 55, 56, 10, 57, 36] : [33, 16, 38, 39, 33, 7, 12, 3, 0, 37, 6], swerve: true, swg: [18, 17, 6], bee: 0.14, sp: [1.2, 0.8], aim: 0.32, hint: 'PLUNGE THE BUGS<br>RED DOTS = HAIL. DON’T BE UNDER ONE', who: '', q: '', a: 'It’s fine. It’s small.', done: ['', '', ''] },
   // THE TUNNEL (Luke 2026-12-13, change-up stop: LIGHTS OUT). 2026-12-14 polish: the breather after the Hailstorm (sawtooth): soft swarms, a little slower, fewer aimed bugs, the wiper a bit rarer (sweep timing untouched). TUNNEL_CRIT = the bug kinds that live in the tunnel: the bug thread adds the new tunnel bugs' CRIT indexes there
   { name: 'THE TUNNEL', nu: ['dark'], to: 'YOU GOT THROUGH', need: 30, puff: 5, pop: 5, gate: 6, gold: true, dark: true, crit: TUNNEL_CRIT, wiper: true, swerve: true, tox: 0.14, soft: true, sp: [1.3, 0.86], aim: 0.16, wg: [11, 7], hint: 'THE LAMPS LIGHT THE GLASS<br>FLICK WHEN YOU CAN SEE', who: 'KIDS', q: 'Is it night now?', a: '', done: ['', '', ''] },
 ];
@@ -263,9 +271,10 @@ const HR = 0.8;
  *  Bugs run to hide under Dad when the ice is coming: stay put, jump off LATE, and the hail ICES the lot for you (they count).
  *  Jump off early and they see you go. From swarm 2 a big ice rock lands, stays and slides down the glass: hop it, or flick onto it and SMASH it.
  *  Ice scrubs the goo it lands on, so the glass stays grippy. Default since Luke's pick 2026-12-14 */
-const HAIL2 = !/[?&]hail1\b/.test(location.search);   // Luke 2026-12-14: the new storm is the game (?hail1 = the old one)
+const HAIL2 = !/[?&]hail1\b/.test(location.search);
+const BELLY_ON = /[?&]belly\b/.test(location.search);   // Luke 2026-12-23: goo belly collecting is out (the jar of bug goo stays). ?belly = the old collecting, to look at   // Luke 2026-12-14: the new storm is the game (?hail1 = the old one)
 const H2_LATE = 1.0, H2_ROCK = 0.95;   // leave his dot in the last H2_LATE s and they stay; rock size
-if (HAIL2) Object.assign(LEVELS[3], { need: 30, gold: true, hint: 'BUGS HIDE UNDER DAD FROM THE HAIL<br>WAIT FOR IT… JUMP OFF LATE' });
+if (HAIL2) Object.assign(LEVELS[3], { need: 30, gold: true, hint: 'RED CIRCLE = ICE IS COMING<br>GET OUT BEFORE IT LANDS' });
 const CRIT = ['grub', 'moth', 'fuzz', 'beetle', 'puff', 'spike', 'bean', 'tick', 'skeeter', 'firefly', 'stink', 'dot', 'fly3', 'aphid', 'honey', 'maggot', 'june', 'cricket', 'roach', 'batbug', 'angler', 'pillbug', 'molecricket', 'porc', 'thorn', 'jack', 'zap', 'storm', 'hopper', 'stalk', 'devil', 'peanut', 'herc', 'rosy', 'leaf', 'rainbow', 'hop', 'prionus', 'tenline', 'mantis', 'gobeetle', 'ghchrome', 'ghemerald', 'ghcopper', 'ghlava', 'doug', 'dougsprite', 'honeysprite', 'battsprite', 'spidersprite', 'doug2', 'tick2', 'stalk2', 'stalk3', 'cricket2', 'skeeter2', 'pill2', 'gob2'];   // 45: Luke's own Rodin bugs start here (RAW below)   // 28-34: the weird bugs (Luke 2026-12-13 picked 3,4,5,6,7,9,10 off sheet 66); 7-16: goo bugs (Luke 2026-12-12); 17-22: tunnel bugs
 /** who each kind is, and how it takes it when the one next to it gets plunged */
 type Mood = 'gasp' | 'mad' | 'laugh' | 'cower' | 'ooh' | 'slimed';
@@ -378,7 +387,7 @@ const RATE_BEATS: [number, string][] = [[2.2, 'ooh'], [4, 'near'], [6.4, 'laugh'
 // where the eyes [x, y, z, size] and the mouth [x, y, z, half width, half height] are on each sculpt, so the faces can move
 interface FaceLm { eyes: number[][]; mouth: number[] }
 const FACE: Record<string, FaceLm> = {"grub": {"eyes": [[-0.118, 0.563, 0.564, 0.093], [0.115, 0.563, 0.564, 0.093]], "mouth": [-0.001, 0.38, 0.524, 0.166, 0.05]}, "moth": {"eyes": [[-0.243, 0.347, 0.402, 0.093], [0.235, 0.347, 0.403, 0.093], [-0.004, 0.47, 0.419, 0.06]], "mouth": [-0.004, 0.138, 0.442, 0.199, 0.033]}, "fuzz": {"eyes": [[-0.127, 0.565, 0.543, 0.083], [0.116, 0.565, 0.545, 0.083]], "mouth": [0, 0.382, 0.504, 0.15, 0.05]}, "beetle": {"eyes": [[-0.152, 0.746, 0.44, 0.073], [0.147, 0.746, 0.441, 0.073]], "mouth": [-0.003, 0.447, 0.549, 0.15, 0.04]}, "bee3": {"eyes": [[-0.248, 0.282, 0.454, 0.091], [0.229, 0.282, 0.462, 0.091]], "mouth": [-0.011, 0.141, 0.522, 0.114, 0.03]}, "spider3": {"eyes": [[-0.148, 0.016, 0.785, 0.079], [0.066, 0.049, 0.785, 0.079]], "mouth": [-0.099, -0.166, 0.846, 0.148, 0.04]}, "puff": {"eyes": [[-0.009, 0.675, 0.352, 0.15]], "mouth": [-0.003, 0.399, 0.312, 0.133, 0.04]}, "spike": {"eyes": [[-0.121, 0.564, 0.611, 0.083], [0.112, 0.564, 0.611, 0.083]], "mouth": [-0.004, 0.381, 0.571, 0.15, 0.05]}, "bean": {"eyes": [[-0.229, 0.679, 0.692, 0.083], [0.223, 0.679, 0.692, 0.083]], "mouth": [-0.003, 0.479, 0.737, 0.116, 0.04]}, "frog3": {"eyes": [[-0.183, 0.458, 0.221, 0.084], [0.189, 0.458, 0.22, 0.084]], "mouth": [-0.008, 0.329, 0.381, 0.266, 0.038]}, "tick": {"eyes": [[-0.066, -0.137, 0.888, 0.056], [0.075, -0.137, 0.893, 0.056]], "mouth": [-0.002, -0.265, 0.902, 0.102, 0.026]}, "skeeter": {"eyes": [[-0.125, 0.191, 0.877, 0.11], [0.163, 0.191, 0.819, 0.11]], "mouth": [0.04, 0.032, 0.906, 0.096, 0.027]}, "firefly": {"eyes": [[-0.142, 0.318, 0.878, 0.093], [0.279, 0.311, 0.874, 0.093]], "mouth": [-0.017, 0.196, 0.945, 0.14, 0.031]}, "stink": {"eyes": [[-0.151, 0.547, 0.505, 0.083], [0.148, 0.547, 0.505, 0.083]], "mouth": [-0.018, 0.397, 0.591, 0.133, 0.04]}, "dot": {"eyes": [[-0.184, 0.563, 0.742, 0.15], [0.165, 0.563, 0.738, 0.15]], "mouth": [-0.002, 0.38, 0.703, 0.073, 0.033]}, "fly3": {"eyes": [[-0.202, 0.595, 0.684, 0.199], [0.197, 0.595, 0.685, 0.199]], "mouth": [-0.003, 0.263, 0.581, 0.116, 0.05]}, "aphid": {"eyes": [[-0.184, 0.513, 0.386, 0.1], [0.165, 0.513, 0.39, 0.1]], "mouth": [-0.018, 0.314, 0.507, 0.083, 0.027]}, "honey": {"eyes": [[-0.155, -0.002, 0.795, 0.09], [0.144, -0.002, 0.797, 0.09]], "mouth": [-0.002, -0.115, 0.833, 0.079, 0.018]}, "maggot": {"eyes": [[-0.161, 0.513, 0.725, 0.074], [0.146, 0.525, 0.723, 0.074]], "mouth": [-0.001, 0.378, 0.693, 0.098, 0.044]}, "june": {"eyes": [[-0.219, 0.647, 0.668, 0.116], [0.213, 0.647, 0.669, 0.116]], "mouth": [-0.003, 0.448, 0.704, 0.15, 0.05]}, "cricket": {"eyes": [[-0.108, 0.254, 0.648, 0.083], [0.115, 0.254, 0.645, 0.083]], "mouth": [-0.002, 0.101, 0.654, 0.066, 0.027]}, "roach": {"eyes": [[-0.126, 0.518, 0.514, 0.073], [0.132, 0.518, 0.509, 0.073]], "mouth": [0, 0.369, 0.515, 0.133, 0.033]}, "batbug": {"eyes": [[-0.106, 0.25, 0.606, 0.066], [0.101, 0.25, 0.61, 0.066]], "mouth": [0.001, 0.127, 0.629, 0.083, 0.027]}, "angler": {"eyes": [[-0.156, 0.285, 0.312, 0.034], [0.139, 0.285, 0.314, 0.034]], "mouth": [-0.001, -0.095, 0.273, 0.197, 0.113]}, "pillbug": {"eyes": [[-0.237, -0.321, 0.889, 0.082], [0.243, -0.321, 0.888, 0.082]], "mouth": [-0.003, -0.449, 0.921, 0.07, 0.019]}, "molecricket": {"eyes": [[-0.169, 0.589, 0.474, 0.06], [0.163, 0.589, 0.475, 0.06]], "mouth": [-0.003, 0.446, 0.501, 0.1, 0.033]}, "porc": {"eyes": [[-0.117, 0.173, 0.626, 0.046], [0.108, 0.173, 0.626, 0.046]], "mouth": [-0.007, 0.046, 0.644, 0.077, 0.026]}, "thorn": {"eyes": [[-0.186, 0.17, 0.649, 0.076], [0.178, 0.17, 0.651, 0.076]], "mouth": [-0.004, 0.036, 0.707, 0.136, 0.027]}, "jack": {"eyes": [[-0.128, 0.271, 0.372, 0.05], [0.123, 0.28, 0.374, 0.05]], "mouth": [0.0, 0.16, 0.42, 0.09, 0.025]}, "zap": {"eyes": [[-0.2, 0.465, 0.83, 0.08], [0.176, 0.474, 0.837, 0.08]], "mouth": [-0.007, 0.32, 0.861, 0.14, 0.035]}};
-interface FaceU { uLegT?: { value: number }; uBlink: { value: THREE.Vector3 }; uBulge: { value: number }; uJaw: { value: number }; uBeat: { value: number }; uGT: { value: number }; uGlow: { value: number }; uWet: { value: number }; uLump: { value: number }; uGoo: { value: THREE.Color }; uGT2: { value: number }; uSlosh: { value: number } }
+interface FaceU { uLegT?: { value: number }; uWalk?: { value: number }; uBlink: { value: THREE.Vector3 }; uBulge: { value: number }; uJaw: { value: number }; uBeat: { value: number }; uGT: { value: number }; uGlow: { value: number }; uWet: { value: number }; uLump: { value: number }; uGoo: { value: THREE.Color }; uGT2: { value: number }; uSlosh: { value: number } }
 const FACE_BOB: Record<string, FaceLm> = { hopper: { eyes: [[-0.187, 0.183, 0.826, 0.1], [0.159, 0.183, 0.825, 0.1]], mouth: [-0.001, -0.03, 0.825, 0.11, 0.03] }, stalk: { eyes: [[-0.524, 0.721, 0.926, 0.108], [0.475, 0.721, 0.936, 0.108]], mouth: [-0.028, 0.029, 0.717, 0.08, 0.025] }, devil: { eyes: [[-0.161, 0.246, 0.793, 0.09], [0.228, 0.246, 0.774, 0.09]], mouth: [0.048, 0.087, 0.841, 0.13, 0.03] }, peanut: { eyes: [[-0.125, 0.48, 0.511, 0.075], [0.124, 0.48, 0.512, 0.075]], mouth: [-0.009, 0.363, 0.445, 0.08, 0.025] }, herc: { eyes: [[-0.208, 0.346, 0.228, 0.085], [0.191, 0.346, 0.23, 0.085]], mouth: [-0.012, 0.247, 0.31, 0.12, 0.03] }, rosy: { eyes: [[-0.162, 0.174, 0.828, 0.1], [0.157, 0.174, 0.825, 0.1]], mouth: [-0.003, -0.025, 0.87, 0.12, 0.03] }, leaf: { eyes: [[-0.211, 0.553, 0.268, 0.1], [0.197, 0.553, 0.268, 0.1]], mouth: [-0.002, 0.378, 0.324, 0.08, 0.025] }, spike: { eyes: [[-0.116, 0.564, 0.606, 0.083], [0.117, 0.564, 0.606, 0.083]], mouth: [0.001, 0.381, 0.501, 0.15, 0.05] }, puff: { eyes: [[-0.008, 0.673, 0.315, 0.15]], mouth: [-0.002, 0.398, 0.231, 0.133, 0.04] }, firefly: { eyes: [[-0.51, 0.42, 0.888, 0.084], [-0.233, 0.42, 0.882, 0.084]], mouth: [-0.369, 0.289, 0.947, 0.09, 0.03] }, skeeter: { eyes: [[-0.151, 0.231, 0.743, 0.133], [0.198, 0.231, 0.687, 0.133]], mouth: [0.049, 0.038, 0.713, 0.116, 0.033] }, aphid: { eyes: [[-0.185, 0.513, 0.335, 0.1], [0.164, 0.513, 0.344, 0.1]], mouth: [-0.019, 0.314, 0.458, 0.083, 0.027] }, honey: { eyes: [[-0.228, -0.002, 0.856, 0.133], [0.214, -0.002, 0.86, 0.133]], mouth: [-0.002, -0.169, 0.921, 0.117, 0.027] }, maggot: { eyes: [[-0.218, 0.695, 0.401, 0.1], [0.198, 0.712, 0.404, 0.1]], mouth: [-0.001, 0.513, 0.486, 0.133, 0.06] }, june: { eyes: [[-0.218, 0.648, 0.529, 0.116], [0.214, 0.648, 0.527, 0.116]], mouth: [-0.002, 0.449, 0.593, 0.15, 0.05] }, cricket: { eyes: [[-0.184, 0.37, 0.654, 0.08], [0.139, 0.37, 0.658, 0.08]], mouth: [-0.001, 0.247, 0.709, 0.09, 0.025] }, angler: { eyes: [[-0.185, 0.346, 0.354, 0.04], [0.163, 0.346, 0.36, 0.04]], mouth: [-0.002, -0.103, 0.365, 0.233, 0.133] }, batbug: { eyes: [[-0.109, 0.249, 0.383, 0.066], [0.098, 0.249, 0.384, 0.066]], mouth: [-0.002, 0.126, 0.396, 0.083, 0.027] }, pillbug: { eyes: [[-0.307, -0.415, 0.752, 0.107], [0.318, -0.415, 0.744, 0.107]], mouth: [-0.002, -0.581, 0.777, 0.091, 0.025] }, molecricket: { eyes: [[-0.167, 0.591, 0.534, 0.06], [0.165, 0.591, 0.534, 0.06]], mouth: [-0.001, 0.448, 0.522, 0.1, 0.033] }, thorn: { eyes: [[-0.198, 0.187, 0.667, 0.083], [0.201, 0.187, 0.66, 0.083]], mouth: [0.002, 0.04, 0.777, 0.149, 0.03] }, porc: { eyes: [[-0.154, 0.224, 0.837, 0.06], [0.139, 0.224, 0.845, 0.06]], mouth: [-0.011, 0.058, 0.862, 0.1, 0.034] }, jack: { eyes: [[-0.201, 0.423, 0.687, 0.078], [0.192, 0.437, 0.701, 0.078]], mouth: [-0.001, 0.249, 0.782, 0.141, 0.039] }, zap: { eyes: [[-0.208, 0.481, 0.528, 0.083], [0.18, 0.49, 0.543, 0.083]], mouth: [-0.009, 0.331, 0.596, 0.145, 0.036] }, bee3: { eyes: [[-0.084, 0.438, 0.598, 0.073], [0.173, 0.438, 0.594, 0.073]], mouth: [0.04, 0.258, 0.632, 0.12, 0.03] }, frog3: { eyes: [[-0.181, 0.458, 0.223, 0.084], [0.191, 0.458, 0.222, 0.084]], mouth: [-0.006, 0.329, 0.369, 0.266, 0.038] }, spider3: { eyes: [[-0.174, 0.02, 0.832, 0.091], [0.073, 0.058, 0.836, 0.091]], mouth: [-0.117, -0.19, 0.861, 0.171, 0.046] }, storm: { eyes: [[-0.119, 0.203, 0.614, 0.1], [0.107, 0.203, 0.614, 0.1]], mouth: [-0.003, -0.097, 0.571, 0.12, 0.03] }, grub: { eyes: [[-0.136, 0.564, 0.522, 0.093], [0.097, 0.564, 0.527, 0.093]], mouth: [-0.016, 0.384, 0.5, 0.13, 0.05] }, moth: { eyes: [[-0.184, 0.371, 0.376, 0.08], [0.131, 0.371, 0.378, 0.08]], mouth: [-0.028, 0.281, 0.376, 0.08, 0.025] }, fuzz: { eyes: [[-0.101, 0.562, 0.546, 0.08], [0.118, 0.562, 0.544, 0.08]], mouth: [0.012, 0.383, 0.505, 0.15, 0.05] }, beetle: { eyes: [[-0.148, 0.75, 0.44, 0.08], [0.144, 0.75, 0.441, 0.08]], mouth: [-0.002, 0.437, 0.388, 0.14, 0.04] }, bean: { eyes: [[-0.203, 0.565, 0.627, 0.08], [0.23, 0.565, 0.618, 0.08]], mouth: [-0.003, 0.365, 0.695, 0.116, 0.04] }, tick: { eyes: [[-0.113, -0.254, 0.921, 0.075], [0.112, -0.254, 0.922, 0.075]], mouth: [-0.001, -0.441, 0.885, 0.1, 0.026] }, tick2: { eyes: [[-0.147, -0.069, 0.898, 0.152], [0.149, -0.069, 0.897, 0.152]], mouth: [0, -0.277, 0.775, 0.1, 0.026] }, stalk2: { eyes: [[-0.358, 0.495, 0.9, 0.14], [0.358, 0.495, 0.9, 0.14]], mouth: [0, 0.06, 0.8, 0.06, 0.02] }, cricket2: { eyes: [[-0.29, 0.17, 0.86, 0.15], [0.29, 0.17, 0.86, 0.15]], mouth: [0, -0.02, 0.8, 0.06, 0.02] }, skeeter2: { eyes: [[-0.2, 0.26, 0.84, 0.11], [0.2, 0.26, 0.84, 0.11]], mouth: [0, 0.05, 0.7, 0.05, 0.02] }, pill2: { eyes: [[-0.36, -0.27, 0.865, 0.12], [0.385, -0.29, 0.865, 0.12]], mouth: [0, -0.4, 0.6, 0.05, 0.02] }, gob2: { eyes: [[-0.224, 0.79, 0.555, 0.135], [0.197, 0.793, 0.555, 0.135]], mouth: [0, 0.55, 0.45, 0.05, 0.02] }, stalk3: { eyes: [[-0.408, 0.475, 0.9, 0.14], [0.356, 0.579, 0.9, 0.14]], mouth: [0, 0.06, 0.8, 0.06, 0.02] }, dot: { eyes: [[-0.189, 0.563, 0.771, 0.106], [0.184, 0.563, 0.771, 0.106]], mouth: [-0.002, 0.33, 0.759, 0.073, 0.033] }, fly3: { eyes: [[-0.201, 0.629, 0.705, 0.166], [0.198, 0.629, 0.705, 0.166]], mouth: [-0.002, 0.277, 0.643, 0.116, 0.05] }, stink: { eyes: [[-0.207, 0.53, 0.54, 0.083], [0.166, 0.53, 0.546, 0.083]], mouth: [-0.001, 0.364, 0.596, 0.15, 0.04] }, roach: { eyes: [[-0.128, 0.531, 0.516, 0.073], [0.131, 0.531, 0.518, 0.073]], mouth: [-0.002, 0.388, 0.526, 0.15, 0.035] }, rainbow: { eyes: [[-0.123, 0.75, 0.432, 0.08], [0.157, 0.75, 0.434, 0.08]], mouth: [-0.003, 0.478, 0.571, 0.12, 0.03] }, hop: { eyes: [[-0.206, 0.361, 0.713, 0.092], [0.176, 0.361, 0.72, 0.092]], mouth: [-0.021, 0.018, 0.713, 0.1, 0.03] }, prionus: { eyes: [[-0.161, 0.278, 0.501, 0.063], [0.158, 0.278, 0.501, 0.063]], mouth: [-0.001, 0.038, 0.406, 0.12, 0.03] }, tenline: { eyes: [[-0.202, 0.324, 0.485, 0.113], [0.26, 0.324, 0.469, 0.113]], mouth: [0.038, 0.098, 0.473, 0.1, 0.03] }, mantis: { eyes: [[-0.441, 0.516, 0.543, 0.126], [0.071, 0.516, 0.541, 0.126]], mouth: [-0.181, 0.31, 0.576, 0.12, 0.03] }, gobeetle: { eyes: [[-0.181, 0.789, 0.498, 0.15], [0.174, 0.789, 0.499, 0.15]], mouth: [-0.002, 0.53, 0.474, 0.15, 0.04] }, ghchrome: { eyes: [[-0.171, 0.318, 0.722, 0.076], [0.166, 0.318, 0.721, 0.076]], mouth: [-0.003, 0.109, 0.745, 0.1, 0.03] }, ghemerald: { eyes: [[-0.183, 0.359, 0.733, 0.086], [0.181, 0.359, 0.734, 0.086]], mouth: [-0.001, 0.097, 0.743, 0.1, 0.03] }, ghcopper: { eyes: [[-0.167, 0.332, 0.719, 0.075], [0.166, 0.332, 0.718, 0.075]], mouth: [-0.001, 0.104, 0.753, 0.1, 0.03] }, ghlava: { eyes: [[-0.195, 0.368, 0.712, 0.086], [0.188, 0.368, 0.712, 0.086]], mouth: [-0.004, 0.091, 0.737, 0.1, 0.03] } };   // ?bob remakes (filled once the models exist)
 /** NEW BUG RULES (Luke 2026-12-18 after rating every bug): no goo ball; head with the eyes sculpted in (the game draws pupils and
  *  lids on them, bugeyes KIND sculpt), chest with legs and wings that move, the abdomen a bloated gummy sac in an accent colour.
@@ -408,7 +417,7 @@ function sacAttr(me: THREE.Mesh, map: THREE.Texture | null, gr: number, candy: b
 }
 const NEWBUG: Record<string, { legs?: [number, number, number]; sac?: number; look?: number; sacZ?: [number, number]; tone?: number; shift?: boolean; wing?: [number, number]; body?: [number, number, number]; wingC?: number; ball?: boolean; cases?: boolean; size?: number }>   /* size: Luke 2026-12-21 'scale the bugs slightly down. the cricket takes up alot of screen' */ = { skeeter2: { size: 0.9, legs: [0.35, 0.65, 0.9], sac: 0xf05a10, look: 21, sacZ: [-3, -2.9], shift: true, body: [0.34, 0.2, 0.2], ball: true }, pill2: { size: 0.9, legs: [0.6, 0.78, 0.9], body: [0.62, 0.68, 0.8], sac: 0x28c4f0, look: 21, sacZ: [-3, -2.9], shift: true }, gob2: { size: 0.9, legs: [0.55, 0.8, 0.9], body: [0.6, 0.78, 0.6], cases: true, sac: 0xb4f028, look: 21, sacZ: [-3, -2.9], shift: true }, tick2: { legs: [0.48, 0.6, 0.47], sac: 0xf07a10, look: 4, sacZ: [-0.15, 0.35] }, stalk2: { legs: [0.36, 0.48, 0.62], sac: 0x9ce860, look: 13, sacZ: [-0.25, 0.1], tone: 0.74 }, stalk3: { size: 0.9, legs: [0.5, 0.62, 0.62], sac: 0xa8c88c, look: 18, sacZ: [-0.3, 0.05], tone: 0.7, shift: true, wing: [0.15, 0.03] }, cricket2: { size: 0.78, legs: [0.3, 0.55, 0.85], sac: 0xd81828, look: 19, sacZ: [-3, -2.9], tone: 1, shift: true } }   /* cricket2 = cave cricket B (Luke 2026-12-21: 'a juicy glowing belly that looks like candy', cherry); look 20 = more of the body candy */;   // stalk2 = the stalk-eye fly redone (Luke 2026-12-21: B's big sac, try light green / orange / blue)   // sacZ: the sac is the back of the sculpt, behind z -0.15..0.35 (it breathes and wobbles)   // look = SAC_LOOKS entry (Luke 9:50 AM PT: gummy, a little darker)
 const NOFACE: FaceLm = { eyes: [], mouth: [0, 0, -99, 0.01, 0.01] };   // no moving face on this sculpt (yet)
-const DROP = 0.38;   // drop shadow strength behind every bug
+const DROP = ONELOOK ? 0.5 : 0.38;   // drop shadow strength behind every bug
 const PAINTED = new Set(['grub', 'moth', 'fuzz', 'beetle', 'puff', 'spike', 'bean', 'tick', 'skeeter', 'firefly', 'stink', 'dot', 'fly3', 'aphid', 'honey', 'maggot', 'june', 'cricket', 'roach', 'batbug', 'angler', 'pillbug', 'molecricket', 'porc', 'thorn', 'jack', 'zap', 'storm', 'hopper', 'stalk', 'devil', 'peanut', 'herc', 'rosy', 'leaf', 'rainbow', 'hop', 'prionus', 'tenline', 'mantis', 'bee3', 'gobeetle', 'ghchrome', 'ghemerald', 'ghcopper', 'ghlava', 'tick2', 'stalk2', 'stalk3', 'cricket2', 'skeeter2', 'pill2', 'gob2']);   // every goo bug: goo and cracks painted into the sculpt
 const FACE_GLSL = `
 for (int i = 0; i < 3; i++) { vec4 e = uE[i]; if (e.w > 0.0) { vec3 d = transformed - e.xyz; float w = exp(-dot(d.xy, d.xy) / (e.w * e.w)) * smoothstep(-e.w * 2.4, -e.w * 0.5, d.z);
@@ -489,7 +498,7 @@ const HELP: Record<string, Help> = {
   spider: { ic: 'spider', t: 'SPIDER', s: 'Sticky web. Land right on her' },
   frog: { ic: 'frog', t: 'FROG', s: 'Stay out of his row' },
   sq: { ic: 'sq', t: 'SQUEEGEE', s: 'Grab it, then tap SWIPE. Wipes the glass' },
-  hail: { ic: 'hail', t: 'RED DOTS', s: HAIL2 ? 'Bugs hide under Dad. Jump off late' : 'Ice lands there. Move' },
+  hail: { ic: 'hail', t: 'RED DOTS', s: 'Ice lands there. Get out in time' },
   dark: { ic: 'g0', t: 'LIGHTS OUT', s: 'Flick when a lamp lights the glass' },
   blind: { ic: 'blind', t: 'TOO MANY BUGS', s: `${MAXB} on the glass and Mom can’t see` },
   boss: { ic: 'red', t: 'THE BIG ONE', s: 'Stay out of the red ring, then plunge' },
@@ -514,7 +523,7 @@ const WHY: Record<string, [string, string, string]> = {
   ball: ['ball', 'THE BALL GOT YOU', 'Red ring on you = move'],
   wiper: ['wiper', 'THE WIPER GOT YOU', 'Tap as it reaches you'],
   web: ['wiper', 'WEBBED, THEN WIPED', 'Blue ring = her web. Move before it lands'],
-  hail: ['hail', 'THE HAIL GOT YOU', 'Stay off the red dots'],
+  hail: ['hail', 'THE HAIL GOT YOU', 'Get out of the red circle before the ice lands'],
   blind: ['blind', 'TOO MANY BUGS', `Mom can’t see past ${MAXB}. Plunge faster`],
   quill: ['c23', 'GUS GOT YOU', 'Plunge him before he puffs up, or get clear'],
   crack: ['c25', 'BERT CRACKED THE GLASS', 'Plunge the driller before his third go'],
@@ -607,6 +616,7 @@ SVG.streak = `<path d="M6 34 L14 26 L20 31 L30 16 L36 21 L44 8" fill="none" stro
 SVG.blast = `<g stroke="${INK}" stroke-width="3"><circle cx="11" cy="36" r="7" fill="#a35cf0"/><circle cx="24" cy="36" r="7" fill="#a35cf0"/><circle cx="37" cy="36" r="7" fill="#a35cf0"/></g><path d="M24 4 L27 13 L36 9 L31 17 L40 20 L30 22 L24 26 L18 22 L8 20 L17 17 L12 9 L21 13Z" fill="#ffd23c" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>`;
 SVG.points = `<circle cx="24" cy="24" r="19" fill="#ffd23c" stroke="${INK}" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-family="Alfa Slab One, serif" font-size="13" fill="${INK}">PTS</text>`;
 SVG.web = `<g fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.6"><path d="M24 2 V46 M2 24 H46 M8 8 L40 40 M40 8 L8 40"/><path d="M24 9 L34 14 L39 24 L34 34 L24 39 L14 34 L9 24 L14 14Z"/><path d="M24 16 L30 18 L32 24 L30 30 L24 32 L18 30 L16 24 L18 18Z"/></g>`;
+Object.assign(SVG, HAZ_SVG); Object.assign(HELP, HAZ_TIPS); Object.assign(WHY, HAZ_WHY); Object.assign(AFTER, HAZ_AFTER); Object.assign(FAIL_TITLE, HAZ_FAIL);   // the 2026-12-23 hazards bring their own words and pictures (hazards.ts)
 const svg = (k: string) => `<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">${SVG[k] ?? ''}</svg>`;
 
 // plunger.html?new plays as a first-time player on a clean slate of its own (the real save is not touched)
@@ -614,7 +624,7 @@ const FRESH = /[?&]new\b/.test(location.search);
 const SAVE = RATE_ON() ? 'cw.road.rate' : /[?&]tap\b/.test(location.search) ? 'cw.road.tap' : FRESH ? 'cw.road.new' : 'cw.road.v1';   // ?rate keeps its own save, so rating bugs never touches the real game's
 function RATE_ON() { return /[?&]rate\b/.test(location.search); }
 if (FRESH) try { localStorage.removeItem(SAVE); } catch { /* blocked */ }
-interface PSave { dd?: string; dn?: number; sg2?: number[]; clean?: number[]; escB?: number[]; best: number; plays: number; bugs: number; spare: number; spSeen?: number; beaten: number[]; tools: string[]; secrets: string[]; stars: number[]; chains: number[]; seen: number[]; chat: number; at: number; taught: Record<string, number>; sg: number[]; belly?: Record<string, number>; bellyNew?: boolean; named?: number[]; named2?: number[]; sq?: Record<number, number>; met?: Record<number, number> }
+interface PSave { ggoo?: number; dd?: string; dn?: number; sg2?: number[]; clean?: number[]; escB?: number[]; best: number; plays: number; bugs: number; spare: number; spSeen?: number; beaten: number[]; tools: string[]; secrets: string[]; stars: number[]; chains: number[]; seen: number[]; chat: number; at: number; taught: Record<string, number>; sg: number[]; belly?: Record<string, number>; bellyNew?: boolean; named?: number[]; named2?: number[]; sq?: Record<number, number>; met?: Record<number, number> }
 function load(): PSave { let s: PSave = { best: 0, plays: 0, bugs: 0, spare: 0, beaten: [], tools: [], secrets: [], stars: [], chains: [], seen: [], chat: 0, at: 0, taught: {}, sg: [] }; try { s = { ...s, ...JSON.parse(localStorage.getItem(SAVE) || '{}') }; } catch { /* blocked */ }
   if (!s.clean) s.clean = [...s.beaten];   // saves from before the clean-sweep rule keep every stop they had opened
   s.stars.forEach((n, i) => { if (s.sg[i] === undefined && n) s.sg[i] = [0, 1, 3, 7][Math.min(3, n)]; });   // saves from before each star was remembered on its own
@@ -647,8 +657,9 @@ const TRUCKS: Record<string, { sub: string; dog: number[] }> = {
   old: { sub: '', dog: [0.0997, 0.6821, 0.0785, 0.2364, 0.52, 0.184] },
   a: { sub: 'trucka/', dog: [0.1094, 0.4829, 0.0974, 0.3988, 0.437, 0] },
   b: { sub: 'truckb/', dog: [0.1094, 0.5154, 0.125, 0.4313, 0.503, 0] },
+  one: { sub: 'truckone/', dog: [0.1094, 0.5154, 0.125, 0.4313, 0.503, 0] },   // ONE LOOK: hood + dash re-rendered as a glossy toy (art/pipeline/one/truckfit.py)
 };
-const NOSEK = TRUCKS[TRUCK] || TRUCKS.b;
+const NOSEK = ONELOOK && !new URLSearchParams(location.search).has('truck') ? TRUCKS.one : TRUCKS[TRUCK] || TRUCKS.b;
 const DOG = NOSEK.dog;   // the bobblehead's head on the dash picture: neck x, y; head wide, tall; the neck across and up the head picture (art/pipeline/world/dog.py prints these)
 const RIMS: [number, number, number][] = [[0xffe8c0, 1.1, -0.6], [0xff8a3c, 2.0, 0.6], [0xffffff, 0.9, -0.3], [0x8fd8c8, 1.1, 0.5], [0xffc070, 2.4, 0.3]];
 const RIM = { c: { value: new THREE.Color(0, 0, 0) }, d: { value: new THREE.Vector3(-0.6, 0.75, -0.15).normalize() } };
@@ -1469,9 +1480,11 @@ const CSS7 = `
 #rd .over .t { display:none !important; }
 ${goCss('#rd .gobig', 'absolute')}
 ${HOWTO_CSS}
-#rd.hk1 .hud, #rd.hk1 .score, #rd.hk1 .pts, #rd.hk1 .goal, #rd.hk1 .pw, #rd.hk1 .mus, #rd.hk1 .chain { display:none !important; }
+/* Luke 2026-12-23: he missed the progress bar on the first Driveway, so the top bar stays on in the first minute too (the hook had hidden it) */
+#rd.hk1 .score, #rd.hk1 .pts, #rd.hk1 .goal, #rd.hk1 .pw, #rd.hk1 .mus, #rd.hk1 .chain { display:none !important; }
 ${BUGCARD_CSS}
 ${BELLY_CSS}
+${WHO_CSS}
 #rd.go-up .hint { bottom:calc(min(44vw,184px) + 30px + env(safe-area-inset-bottom)); }
 /* with GO up, the stop's new things sit in one row of picture tiles over it (fewer words, Dad stays in view) */
 #rd.go-up .hint .nu, #rd.go-up .hint .goals { flex-direction:row; flex-wrap:wrap; justify-content:center; width:min(94vw,380px); gap:8px; }
@@ -1546,13 +1559,13 @@ const CSS8 = `
 @keyframes gWave { 0%,64%,100% { transform:none; } 70% { transform:translateY(-4px) scale(.96,1.05); } 78% { transform:translateY(1px) scale(1.04,.96); } }
 @keyframes gWaveB { 0%,60%,100% { transform:none; } 67% { transform:translateY(-7px) scale(.92,1.1); } 75% { transform:translateY(2px) scale(1.1,.9); } 84% { transform:scale(.98,1.02); } }
 `;
-function ensureCss() { if (document.getElementById('roadCss')) return; const st = document.createElement('style'); st.id = 'roadCss'; st.textContent = CSS + CSS2 + CSS3 + CSS5 + CSS6 + CSS7 + CSS8; document.head.appendChild(st); }
+function ensureCss() { if (document.getElementById('roadCss')) return; const st = document.createElement('style'); st.id = 'roadCss'; st.textContent = CSS + CSS2 + CSS3 + CSS5 + CSS6 + CSS7 + CSS8 + HAZ_CSS; document.head.appendChild(st); }
 
 type Phase = 'ready' | 'hang' | 'jump' | 'fall' | 'wiped' | 'over' | 'out';
 /** Gail on her silk: drop in, hang, aim (the ring locks on), shoot, a few times, then back up the line */
 interface Storm { ph: 'drop' | 'hang' | 'aim' | 'up'; t: number; y1: number; shots: number; tx: number; ty: number; ring?: THREE.Mesh; life: number }
 interface Shot { m: THREE.Mesh; strand: THREE.Mesh; x0: number; y0: number; x1: number; y1: number; t: number; mark: boolean }
-interface Thing { hoodD?: { ph: 'fall' | 'sit' | 'up'; t: number; y0: number; v: number }; stain?: boolean; kb?: number; kbf?: { x0: number; y0: number; x1: number; y1: number }; pips?: THREE.Mesh; dr?: { m: THREE.Mesh; u: Record<string, { value: number }>; h0: number; H: number; d: number }[]; esc?: number; gone?: number; m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; sl?: number; slv?: number; id?: BugId; beatP?: number; press?: number; evT?: number; evS?: number; seal?: THREE.Mesh; trailT?: number; belly?: THREE.Mesh; boils?: THREE.Mesh[]; ioff?: number[]; fp?: number[]; col?: number; aim?: boolean; thud?: boolean; nw?: number; cring?: THREE.Mesh; bt?: number; bt0?: number; bglow?: THREE.Mesh; qf?: number; gait?: 'crawl' | 'hop' | 'flee' | 'jack' | 'zoom'; hd?: number; zb?: { n: number; h: number; d: number; x0: number; y0: number; x1: number; y1: number; dj?: number; out?: boolean; ck: number; dg?: number }; gT?: number; gPh?: number; hop?: { x0: number; y0: number; x1: number; y1: number; t: number; spin: boolean; zoom?: boolean }; spT?: number; spin?: number; mvo?: number[]; mvy?: number; mvx?: number; jk?: { ph: 'walk' | 'rear' | 'drill'; t: number; tick: number }; jhp?: number; daze?: number; eyes?: EyeState; eblT?: number; erollT?: number; glr?: number; ss?: Storm; shiny?: number; rb?: boolean; spr?: { dzg?: number; nx?: string; dzT?: number; sd?: number; act?: string; a0?: number; fg?: number; bl?: [number, number]; st8?: string; want?: string; mv?: { c: SprClip; to: string; t: number }; lt?: number; key: string; f: number; ev: string; evS: number; evT: number; spT?: number; clip: string; xf: number; fx: number; lean: number; st: number; px: number; py: number; dz?: boolean } }
+interface Thing { gr?: boolean; bird?: boolean; gs?: { ph: 'hold' | 'slip' | 'climb'; t: number; d: number; v: number; sq: number; hop: boolean }; sto?: number; stp?: number; stz?: number; wga?: number; wfx?: THREE.Group; hoodD?: { ph: 'fall' | 'sit' | 'up'; t: number; y0: number; v: number }; stain?: boolean; kb?: number; kbf?: { x0: number; y0: number; x1: number; y1: number }; pips?: THREE.Mesh; dr?: { m: THREE.Mesh; u: Record<string, { value: number }>; h0: number; H: number; d: number }[]; esc?: number; gone?: number; m: THREE.Mesh; x: number; y: number; w: number; h: number; v: number; counted: boolean; kind: 'wide' | 'small' | 'tool' | 'sign' | 'tox' | 'cup'; fling?: number; born: number; pop?: number; fly?: number; walk?: number; body?: THREE.Object3D; jx?: number; jv?: number; sp?: 'bee' | 'spider' | 'frog'; tm?: number; dart?: { x: number; y: number }; tongue?: THREE.Mesh; side?: number; gold?: boolean; boss?: number; sc?: number; off?: boolean; halo?: THREE.Mesh; sh?: THREE.Mesh; face?: FaceU; ci?: number; mood?: Mood; moodT?: number; lx?: number; ly?: number; scx?: number; scy?: number; swell?: number; ring?: THREE.Mesh; mats?: THREE.MeshStandardMaterial[]; fuse?: number; flat?: number; wsw?: number; mad?: boolean; emo?: number; tag?: HTMLElement; blT?: number; talkT?: number; sl?: number; slv?: number; id?: BugId; beatP?: number; press?: number; evT?: number; evS?: number; seal?: THREE.Mesh; trailT?: number; belly?: THREE.Mesh; boils?: THREE.Mesh[]; ioff?: number[]; fp?: number[]; col?: number; aim?: boolean; thud?: boolean; nw?: number; cring?: THREE.Mesh; bt?: number; bt0?: number; bglow?: THREE.Mesh; qf?: number; gait?: 'crawl' | 'hop' | 'flee' | 'jack' | 'zoom'; hd?: number; zb?: { n: number; h: number; d: number; x0: number; y0: number; x1: number; y1: number; dj?: number; out?: boolean; ck: number; dg?: number }; gT?: number; gPh?: number; hop?: { x0: number; y0: number; x1: number; y1: number; t: number; spin: boolean; zoom?: boolean }; spT?: number; spin?: number; mvo?: number[]; mvy?: number; mvx?: number; jk?: { ph: 'walk' | 'rear' | 'drill'; t: number; tick: number }; jhp?: number; daze?: number; eyes?: EyeState; eblT?: number; erollT?: number; glr?: number; ss?: Storm; shiny?: number; rb?: boolean; spr?: { dzg?: number; nx?: string; dzT?: number; sd?: number; act?: string; a0?: number; fg?: number; bl?: [number, number]; st8?: string; want?: string; mv?: { c: SprClip; to: string; t: number }; lt?: number; key: string; f: number; ev: string; evS: number; evT: number; spT?: number; clip: string; xf: number; fx: number; lean: number; st: number; px: number; py: number; dz?: boolean } }
 interface Mark { m: THREE.Mesh; t: number; life: number; kind: 'ring' | 'fog' | 'wave' | 'smear' | 'crack' | 'pow' | 'slime' | 'drip'; s?: number }
 
 export class RoadTrip {
@@ -1608,6 +1621,7 @@ export class RoadTrip {
   private lv = 0; private lives = 3; private result: '' | 'win' | 'lose' = ''; private onMap = false; private toolOut = false; private signOut = false; private toolT: THREE.Texture | null = null;
   private joe = 0; private cupT: THREE.Texture | null = null;   // coffee: for a few seconds the cup never slips
   private press = 0;
+  private hz = new Hazards(this, GZ, L); private noSave = false; private wiperOn() { return !!LEVELS[this.lv].wiper; } private keep() { store(this.save); }
   private slow = 0; private snap = ''; private snapAt = -1; private snapNow = false;
   private cause = ''; private moment: [string, string, string] | null = null; private notes = new Set<string>();
   private zapT = 0; private zapNext = 8; private zapCk = 0; private zapGot = 0; private goo: GooCover | null = null; private boomTick = 0; private porcNext = 6; private jackNext = 5; private cracks = 0; private mvN = 0; private quills: { m: THREE.Object3D; x: number; y: number; vx: number; vy: number; t: number; hit?: boolean }[] = [];
@@ -1723,7 +1737,7 @@ export class RoadTrip {
       const away = () => { if (document.hidden) { this.pauseOn(true); this.host.audio.sleep(); this.host.audio.ctx?.suspend().catch(() => 0); } };
       document.addEventListener('visibilitychange', away); window.addEventListener('pagehide', () => { this.pauseOn(true); this.host.audio.sleep(); this.host.audio.ctx?.suspend().catch(() => 0); });
     }
-    this.ui.map.addEventListener('click', (e) => { const t = e.target as HTMLElement, b = t.closest('.pin.go, .pin.ok') as HTMLElement | null; this.host.audio.unlock(); this.sx.init(); this.mu.init(); if (t.closest('.gbx')) { this.snd('click', () => this.host.audio.click()); this.openGlovebox(); return; } if (t.closest('.mm')) { this.musPanel(); return; } if (b) { this.snd('click', () => this.host.audio.click()); this.startLevel(+b.dataset.i!); return; } const no = t.closest('.pin.no') as HTMLElement | null; if (no) { this.whyLocked(+no.dataset.i!, no); return; } if (t.closest('.ms')) { this.snd('click', () => this.host.audio.click()); this.showGuide(); } });
+    this.ui.map.addEventListener('click', (e) => { const t = e.target as HTMLElement, b = t.closest('.pin.go, .pin.ok') as HTMLElement | null; this.host.audio.unlock(); this.sx.init(); this.mu.init(); if (t.closest('.who')) { this.snd('click', () => this.host.audio.click()); whoPicker(this.el, () => this.snd('click', () => this.host.audio.click())); return; } if (t.closest('.gbx')) { this.snd('click', () => this.host.audio.click()); this.openGlovebox(); return; } if (t.closest('.mm')) { this.musPanel(); return; } if (b) { this.snd('click', () => this.host.audio.click()); this.startLevel(+b.dataset.i!); return; } const no = t.closest('.pin.no') as HTMLElement | null; if (no) { this.whyLocked(+no.dataset.i!, no); return; } if (t.closest('.ms')) { this.snd('click', () => this.host.audio.click()); this.showGuide(); } });
     this.ui.guide.addEventListener('pointerdown', (e) => e.stopPropagation()); this.ui.guide.addEventListener('click', () => { this.snd('click', () => this.host.audio.click()); this.ui.guide.classList.remove('on'); });
     this.ui.map.addEventListener('pointerdown', (e) => e.stopPropagation());
     // one thumb: a flick sends him that way (a longer flick = farther, up to MAXD), a plain tap pops him straight out of the glass and back
@@ -1748,7 +1762,7 @@ export class RoadTrip {
     if (!this.wideT.length) { for (let i = 0; i < WIDE; i++) this.wideT.push(wideTex(i)); for (let i = 0; i < SMALL; i++) this.smallT.push(pic(BUGS[i])); for (const n of ['bee', 'spider', 'frog']) this.spT[n] = pic(n); this.toxV = [0, 1, 2].map((i) => pic('goo' + i)); this.toxT = this.toxV[0]; this.dripPic = pic('drip'); this.webT = webTex(); }
     this.measure();
     this.lv = Math.min(LEVELS.length - 1, this.save.beaten.length ? Math.max(...this.save.beaten) + 1 : 0);
-    if (RATE) { this.save.taught.flick = 1; this.save.taught.howto = 1; this.lv = 0; this.reset(); this.rateBar(); setTimeout(() => { if (this.phase === 'ready') { this.begin(); this.act({ pop: true, x: 0, y: 0 }); } }, 700); } else if (STORM) { this.lv = 4; this.reset(); } else if (!this.save.plays && !this.save.beaten.length) { this.lv = 0; this.reset(); } else { this.reset(); this.showMap(); }
+    if (RATE) { this.save.taught.flick = 1; this.save.taught.howto = 1; this.lv = 0; this.reset(); this.rateBar(); setTimeout(() => { if (this.phase === 'ready') { this.begin(); this.act({ pop: true, x: 0, y: 0 }); } }, 700); } else if (STORM) { this.lv = 4; this.reset(); } else if (STORY || (!this.save.plays && !this.save.beaten.length)) { this.lv = STORY ? STORY - 1 : 0; this.reset(); } else { this.reset(); this.showMap(); }
   }
   private finish() {
     if (!this.active) return;
@@ -1769,7 +1783,7 @@ export class RoadTrip {
     this.ui.hud.classList.remove('on'); this.ui.stop.classList.remove('on'); this.ui.goal?.classList.remove('on'); this.ui.quit.style.display = '';
     this.stormReset();
     this.zapT = 0; this.zapNext = 8 + Math.random() * 6; this.zapGot = 0; this.sqHave = false; this.ui.sqb?.classList.remove('on'); this.zip = null; this.jitT = 0; this.el.classList.remove('joe'); this.el.classList.remove('zap'); this.ui.zap?.classList.remove('on', 'end'); this.ui.zpb?.classList.remove('on', 'end'); if (this.zs) { for (const m of this.zs.xr) this.layer.remove(m); for (const k of this.zs.ks) k.m.visible = true; this.zs = null; } this.goo?.clear(); for (const q of this.quills) this.layer.remove(q.m); this.quills = []; this.porcNext = 6 + Math.random() * 10; this.jackNext = 5; this.cracks = 0; this.mvN = 0;
-    this.cause = ''; this.moment = null; this.halfSaid = false; this.quipT = -99; this.quipN = 0; this.quipQ = null; this.failLine = null; clearTimeout(this.failTm); this.notes.clear(); this.slow = 0; this.snapAt = -1; this.snapNow = false; this.fhEnd(); this.fhSaid = false;
+    this.hz.reset(); this.noSave = false; this.cause = ''; this.moment = null; this.halfSaid = false; this.quipT = -99; this.quipN = 0; this.quipQ = null; this.failLine = null; clearTimeout(this.failTm); this.notes.clear(); this.slow = 0; this.snapAt = -1; this.snapNow = false; this.fhEnd(); this.fhSaid = false;
     this.pts = 0; this.ptsShown = -1; this.fev = 0; this.el?.classList.remove('fever'); this.colN = 0; this.colC = -1; this.cq = []; this.chainWas = 0; this.chainKey = ''; this.ptsDraw(); this.ui.pts?.classList.remove('on');
     this.chain = 0; this.got = 0; this.gripMax = GRIP; this.blind = false; this.chatT = 7; this.ui.car?.classList.remove('on'); this.ui.chain?.classList.remove('on');
     this.score = 0; this.time = 0; this.wpEndT = -99; this.spawnT = 0.8; this.next = null; this.hitStop = 0; this.runBelly = []; this.shake = 0; this.smooshT = -1; this.squash = 0; this.squashV = 0;
@@ -1849,6 +1863,7 @@ export class RoadTrip {
   }
   /** the big green GO (Luke 2026-12-13): on the ready card, the end card and the map. Never waits on the lines */
   private mapAt = 0;
+  private tinyK = 0;
   private goShow(on: boolean, ic?: GoIcon, stop = this.lv) { this.ui.gobig?.classList.toggle('on', on); if (on && this.ui.gobig) { goSkin(this.ui.gobig, stop); if (ic) goIcon(this.ui.gobig, ic); } this.el?.classList.toggle('go-up', on); }
   private goPress() {
     if (!this.active) return;
@@ -1894,7 +1909,7 @@ export class RoadTrip {
     const bl = this.save.belly ?? {}, bn = BELLIES.filter((b) => (bl[b.key] || 0) > 0).length;
     const p6 = `<h4>GOO BELLIES <small>${bn} of ${BELLIES.length}</small></h4><div class="shelf">${BELLIES.map((b) => { const h = (bl[b.key] || 0) > 0; return `<div class="${h ? '' : 'no'}">${bellySprite(b.key, 74, h ? '' : 'sil')}<b>${h ? b.name : '???'}</b><small>${h ? b.about : b.hint}</small></div>`; }).join('')}</div>`
       + note('Special bugs carry a glowing belly. Catch one and it’s yours.');
-    return [p1, p2, p3, p4, p5, p6];
+    return BELLY_ON ? [p1, p2, p3, p4, p5, p6] : [p1, p2, p3, p4, p5];
   }
   private lessonDue() { return this.lv === 0 && !!LEVELS[0].story && !this.save.beaten.includes(0) && !this.save.taught.flick && !SKM && !this.onMap; }
   private lessonBug() { return this.things.find((k) => k.kind === 'small' && this.live(k)); }
@@ -1928,10 +1943,11 @@ export class RoadTrip {
     const win = this.result === 'win';
     if (this.t < (btn ? 0.2 : win ? 0.45 : 0.35)) return;
     if (!btn) this.snd('click', () => this.host.audio.click());
+    if (win && STORY) { location.href = STORY === 1 ? 'story.html?at=gas' : 'story.html?at=town'; return; }   // STORY MODE: a won drive goes on to the next walk-around stop, not the map
     if (win) { this.showMap(this.lv); return; }
     this.reset(); if (!this.lessonDue()) { this.begin(); this.act({ pop: true, x: 0, y: 0 }); }   // straight into another run, no stop card in between (Luke 2026-12-13: "a bit too many steps")
   }
-  private go(p: Phase) { this.phase = p; this.t = 0; if ((p === 'fall' || p === 'wiped') && this.active) { this.life.kick('fall'); this.folk.react('wince'); } if ((p === 'wiped' || p === 'fall') && !this.result && this.lives <= 1 && this.save.spare <= 0 && this.active) this.rp = { t: 0, i: 0, imgs: [] }; }
+  private go(p: Phase) { this.phase = p; this.t = 0; if (p !== 'fall') this.noSave = false; if ((p === 'fall' || p === 'wiped') && this.active) { this.life.kick('fall'); this.folk.react('wince'); } if ((p === 'wiped' || p === 'fall') && !this.result && this.lives <= 1 && this.save.spare <= 0 && this.active) this.rp = { t: 0, i: 0, imgs: [] }; }
   /** INSTANT REPLAY: four little frames of Dad going, grabbed as it happens, shown flicking on the lose card */
   private rp: { t: number; i: number; imgs: string[] } | null = null; lastRp: string[] = []; private rpNow = false; private rpTm = 0;
   private rpStep(dt: number) { const r = this.rp; if (!r || r.i >= RP_AT.length) return; r.t += dt; if (r.t >= RP_AT[r.i]) { r.i++; this.rpNow = true; } }
@@ -1968,7 +1984,7 @@ export class RoadTrip {
     if (this.webStick > 0 && this.phase === 'hang') { this.webTug(); return; }   // Gail's web: nothing gets him off for 2 s
     if (this.stuckT > 0 && this.phase === 'hang') { this.shake = 0.12; this.snd('peel', () => this.host.audio.rubberSqueak(0.3), { rate: 0.8, vol: 1.6 }); this.stuckT -= 0.25; return; }   // caught in the web: every tap pulls him a bit freer
     if (TAP && !act.pop) this.beatCheck();
-    if ((this.phase === 'hang' && this.t > 0.05) || (this.phase === 'fall' && !SKB)) { this.act(act); return; }
+    if ((this.phase === 'hang' && this.t > 0.05) || (this.phase === 'fall' && !SKB && !this.noSave)) { this.act(act); return; }
     if (this.phase === 'hang' || this.phase === 'jump') this.next = act;   // a flick a moment early still counts
   }
   private act(a: { pop: boolean; x: number; y: number }) {
@@ -1992,7 +2008,7 @@ export class RoadTrip {
       this.jumpTo(p.x, p.y); return;
     }
     if (this.webStick > 0 && this.phase === 'hang') { this.webTug(); return; }
-    if ((this.phase === 'hang' && this.t > 0.05) || (this.phase === 'fall' && !SKB)) { this.jumpTo(p.x, p.y); return; }
+    if ((this.phase === 'hang' && this.t > 0.05) || (this.phase === 'fall' && !SKB && !this.noSave)) { this.jumpTo(p.x, p.y); return; }
     if (this.phase === 'hang' || this.phase === 'jump') this.next = { pop: false, ...p };
   }
   /** shove off the glass, fly (off it), and bring the cup down on that spot */
@@ -2037,8 +2053,12 @@ export class RoadTrip {
     if (bug && bug.kind === 'tox' && !this.sq() && !this.popJ) {
       // goo: the cup will not hold on that. He slides off
       this.snd('slip', () => this.host.audio.smoosh(), { pan: this.panX(j.cx) }); this.host.vibrate(40); this.shake = 0.2; this.chain = 0; this.setChain();
-      this.x = j.x1; this.y = j.y1; this.vy = 1; this.vx = (j.x1 - j.x0) * 0.4; this.target = FLY; this.poseK = 10; this.go('fall'); this.cause = 'splat'; this.teach('splat', j.cx, j.cy); return;
+      this.x = j.x1; this.y = j.y1; this.vy = 1; this.vx = (j.x1 - j.x0) * 0.4; this.target = FLY; this.poseK = 10; this.go('fall'); this.cause = bug.bird ? 'bird' : 'splat'; this.teach('splat', j.cx, j.cy); return;
     }
+    { const sl = !bug && !this.popJ && !this.hk() ? this.hz.slick(j.cx, j.cy) : ''; if (sl) {   // frost, or glass the hail cracked: the cup will not hold on it
+      this.snd('slip', () => this.host.audio.smoosh(), { pan: this.panX(j.cx), rate: 1.3 }); this.host.vibrate(40); this.shake = 0.2; this.chain = 0; this.setChain(); this.pop(j.cx, j.cy + 0.7, 'NO GRIP!', 'e r');
+      this.x = j.x1; this.y = j.y1; this.vy = 1; this.vx = (j.x1 - j.x0) * 0.4; this.target = FLY; this.poseK = 10; this.go('fall'); this.cause = sl === 'crack' ? 'crackslip' : 'frost'; return;
+    } }
     let grade = 0;
     if (SKA && bug && bug.kind === 'small' && !bug.boss) {
       const d = Math.hypot(bug.x - j.cx, bug.y - j.cy); grade = d < A_PERF ? 2 : d < A_GOOD ? 1 : 0;
@@ -2048,12 +2068,12 @@ export class RoadTrip {
       // got one: the cup sucks it off the glass, the grip is fresh, and the chain goes up
       const bs = LEVELS[this.lv].boss, story = !!bs, bossOn = story && this.sy.bossPh !== 'none';
       if (!bug.boss && !this.jackStomp(bug)) bug.pop = 0; this.chain++; this.score++;
-      if (bug.pop === 0 && !bug.boss) { const bk = this.bellyKey(bug); if (bk) this.bellyGet(bk, bug); }   // a special one: you keep his goo belly
-      if (bug.kind === 'small' && !bug.boss) { if (!bossOn) this.got++; this.addBugCoin(bug.x, bug.y, bug.gold ? 5 : 1); this.pwAdd(); }
-      if (bug.gold) { this.sy.gold++; if (!bossOn) this.got++; this.starCheck(); this.snd('gold', () => this.host.audio.magic()); this.fx.pickup(bug.x, bug.y, 0xffd23c); this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); if (!this.el.querySelector('.gbm')) this.say(['Shiny.', 'Going in the glovebox.', ''][Math.min(2, this.sy.gold - 1)], 1.6); }
+      if (BELLY_ON && bug.pop === 0 && !bug.boss) { const bk = this.bellyKey(bug); if (bk) this.bellyGet(bk, bug); }   // a special one: you keep his goo belly
+      if (bug.kind === 'small' && !bug.boss) { if (!bossOn) this.got++; this.addBugCoin(bug.x, bug.y, bug.gr ? 2 : bug.gold ? 5 : 1); this.pwAdd(); }
+      if (bug.gold && !bug.gr) { this.hz.gold(bug); this.sy.gold++; if (!bossOn) this.got++; this.starCheck(); this.snd('gold', () => this.host.audio.magic()); this.fx.pickup(bug.x, bug.y, 0xffd23c); this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); if (!this.el.querySelector('.gbm')) this.say(['Shiny.', 'That one’s a keeper.', ''][Math.min(2, this.sy.gold - 1)], 1.6); }
       if (bug.shiny !== undefined || bug.rb) this.shinyGet(bug);
       if (bs && !bossOn) this.got = Math.min(this.got, LEVELS[this.lv].need - bs.hp);
-      if (bug.kind === 'small') { if (bug.gold || bug.boss) this.pop(bug.x, bug.y + 0.5, bug.gold ? (this.hk() ? 'JACKPOT!' : 'GOLD!') : 'OOF!', 'g'); this.combo(bug, !bug.gold && !bug.boss); }
+      if (bug.kind === 'small') { if (bug.gold || bug.boss) this.pop(bug.x, bug.y + 0.5, bug.gr ? '×2' : bug.gold ? (this.hk() ? 'JACKPOT!' : 'GOLD!') : 'OOF!', 'g'); this.combo(bug, !bug.gold && !bug.boss); }
       if (bug.kind === 'tox') { this.snd('squeegee', () => this.host.audio.rubberSqueak(1)); }
       if (bug.sp) { this.got += 2; if (bug.sp === 'frog') this.say('Frog legs.', 1.5); }
       this.gripMax = GRIP; this.hitStop = bug.gold ? 0.16 : 0.05; this.camPunch = 1.5; this.shake = 0.1 + Math.min(0.14, this.chain * 0.02);
@@ -2111,8 +2131,8 @@ export class RoadTrip {
     fit(this.glass, GZ, 1.0);
     // the world's own camera: in toy town (?tt, Luke 2026-12-15 "closer to that birds eye perspective while still being able to drive")
     // it rides higher and looks down on the street; Dad, the bugs, the glass and the hood keep the flat camera
-    this.bgCam.copy(this.cam); const lift = TT && this.wld === 0 ? BIRD[0] : 0;
-    if (lift) { this.bgCam.position.y += lift; this.bgCam.rotateX(-BIRD[1]); this.bgCam.updateMatrixWorld(); }
+    this.bgCam.copy(this.cam); const dioV = !!this.art?.sharp && this.artOn, lift = dioV ? DIOCAM[0] : TT && this.wld === 0 ? BIRD[0] : 0;   // the diorama too: from higher up you see row behind row
+    if (lift || dioV) { this.bgCam.position.y += lift; this.bgCam.rotateX(-(dioV ? DIOCAM[1] : BIRD[1])); this.bgCam.updateMatrixWorld(); }
     if (this.art) { const z = -430, hh = (dist - z) * Math.tan(vf / 2), hs = Math.max(hh * 1.16, hh * a * 2.3 / (1376 / 768)); this.art.sky.scale.setScalar(hs); this.art.sky.position.set(Math.sin(this.time * 0.013) * hs * 0.1, lift - hh * (lift ? 0.11 : 0.055) + hs / 2, z); this.art.sky.rotation.z = this.world.rotation.z; }
     // the hood and dashboard along the bottom of the glass, and the wiper's pivot on it
     const dw = this.gw * 2 * 1.04;
@@ -2145,7 +2165,7 @@ export class RoadTrip {
     const r = this.host.renderer, s = this.soft; r.autoClear = true;
     if (RATE && !/[?&]world\b/.test(location.search)) { r.setClearColor(/[?&]dark\b/.test(location.search) ? 0x0b1121 : RATE_BG, 1); r.clear(); }   // bug test view: a plain backdrop so the bugs are easy to see (Luke 2026-12-18); ?world = the street
     else if (s && s.on) {   // the world, small and soft; then the car's hood over it, sharp
-      const b = r.getDrawingBufferSize(V2), dv = CRISP ? 1 : 2, w = Math.max(2, Math.ceil(b.x / dv)), h = Math.max(2, Math.ceil(b.y / dv));
+      const b = r.getDrawingBufferSize(V2), dv = CRISP || this.art?.sharp ? 1 : 2, w = Math.max(2, Math.ceil(b.x / dv)), h = Math.max(2, Math.ceil(b.y / dv));
       if (s.rt.width !== w || s.rt.height !== h) { s.rt.setSize(w, h); ((s.quad.material as THREE.ShaderMaterial).uniforms.px.value as THREE.Vector2).set(1 / w, 1 / h); }
       r.setRenderTarget(s.rt); r.render(this.bg, this.bgCam); r.setRenderTarget(null); r.render(s.scene, s.cam);
       r.autoClear = false; r.clearDepth(); r.render(s.mid, this.cam);
@@ -2181,6 +2201,7 @@ export class RoadTrip {
     { // the dashboard dog nods: the hum of the road, every thump on the glass, every swerve
       const k = this.shake - this.dogS; this.dogS = this.shake; if (k > 0.02) this.dogV += (this.dogA > 0 ? -1 : 1) * Math.min(2.4, 1.1 + k * 3);
       const e = Math.min(dt, 0.033); this.dogV += (-90 * this.dogA - 2.2 * this.dogV + Math.sin(this.t * 9.1) * 0.75 + Math.sin(this.t * 13.7) * 0.4 - this.swG() * 18) * e; this.dogA = THREE.MathUtils.clamp(this.dogA + this.dogV * e, -0.3, 0.3); }
+    if (this.hz.rv) { if (this.hz.reviveStep(dt)) this.rejoin(true); else { this.place(0); return; } }   // the spare plunger's show: the game stands still for it
     if (this.slow > 0) { this.slow -= dt; dt *= 0.25; }   // the plunge that makes the stop plays in slow motion
     this.hush = 0;   // no slow motion on a first-time tag: Luke 2026-12-11 felt it as lag
     this.measure(); this.darkDraw();
@@ -2202,7 +2223,7 @@ export class RoadTrip {
     const playing = this.phase === 'hang' || this.phase === 'jump' || this.phase === 'fall';
     if (playing) { this.time += dt; this.spawnStep(dt); this.chatStep(dt); this.beatStep(); if (!this.halfSaid && this.got >= LEVELS[this.lv].need / 2) { this.halfSaid = true; this.beat('half', 0.8); } if (this.joe > 0) { this.joe -= dt; this.joeDraw(); if (this.joe <= 0) { this.joe = 0; this.host.audio.tone('sine', 660, 330, 0.3, 0.12); this.say('Wearing off.', 1); } if (Math.floor(this.joe) !== Math.floor(this.joe + dt)) this.goalText(); } }
     this.wvStep(dt, playing);
-    this.worldStep(dt); this.sqStep(dt); this.zipStep(dt); this.wiperStep(dt, playing); this.swerveStep(dt, playing); this.hailStep(dt, playing); this.sprStep(dt, playing); this.ballStep(dt, playing);
+    this.worldStep(dt); this.sqStep(dt); this.zipStep(dt); this.wiperStep(dt, playing); this.swerveStep(dt, playing); this.hailStep(dt, playing); this.sprStep(dt, playing); this.ballStep(dt, playing); this.hz.step(dt, playing);
     // everything on the glass slides down
     for (let i = this.things.length - 1; i >= 0; i--) {
       const k = this.things[i]; if (this.phase !== 'ready') k.y -= k.v * dt;
@@ -2236,7 +2257,8 @@ export class RoadTrip {
           if (k.kind === 'small' && k.pop === undefined) { this.scootStep(k, dt); if (k.swell !== undefined) this.puffStep(k, dt); if (k.mad && this.hotStep(k, dt)) { this.bye(k); this.things.splice(i, 1); continue; } }
           if (k.kind === 'cup') { k.m.scale.setScalar(1 + 0.12 * Math.sin(k.born * 8)); k.m.rotation.z = 0.2 * Math.sin(k.born * 4); if (Math.floor(k.born * 6) !== Math.floor((k.born - dt) * 6)) this.twinkle(k.x + (Math.random() - 0.5) * 1.4, k.y + (Math.random() - 0.5) * 1.4); }
           if (k.kind === 'tool' && u >= 1) { k.m.scale.setScalar(1 + 0.1 * Math.sin(k.born * 7)); k.m.rotation.z = 0.15 * Math.sin(k.born * 3); }
-          if (k.kind === 'tox' && this.phase !== 'ready' && !OLDSPLAT && !SKM) { k.tm = (k.tm ?? SPL_LIFE) - dt; if (k.tm <= 0) k.pop = 0; const age = SPL_LIFE - k.tm; if (age > SPL_SAFE) k.stain = true; (k.m.material as THREE.MeshBasicMaterial).opacity = age < SPL_HOLD ? 1 : Math.max(0, 1 - (age - SPL_HOLD) / (SPL_LIFE - SPL_HOLD)) ** 0.8; }   // Luke 2026-12-15: too busy, splats start fading almost as soon as they hit; faint ones are safe to land on
+          if (k.kind === 'tox' && k.bird) { if (this.phase !== 'ready') { k.tm = (k.tm ?? 12) - dt; if (k.tm <= 0) k.pop = 0; (k.m.material as THREE.MeshBasicMaterial).opacity = Math.min(1, k.tm / 1.2); } }   // the bird's gift stays slippery till it goes
+          else if (k.kind === 'tox' && this.phase !== 'ready' && !OLDSPLAT && !SKM) { k.tm = (k.tm ?? SPL_LIFE) - dt; if (k.tm <= 0) k.pop = 0; const age = SPL_LIFE - k.tm; if (age > SPL_SAFE) k.stain = true; (k.m.material as THREE.MeshBasicMaterial).opacity = age < SPL_HOLD ? 1 : Math.max(0, 1 - (age - SPL_HOLD) / (SPL_LIFE - SPL_HOLD)) ** 0.8; }   // Luke 2026-12-15: too busy, splats start fading almost as soon as they hit; faint ones are safe to land on
           else if (k.kind === 'tox' && this.phase !== 'ready') { k.tm = (k.tm ?? 14) - dt; if (k.tm <= 0) k.pop = 0; const st = LEVELS[this.lv].stain, age = 14 - k.tm; if (st && age > st && !SKM) k.stain = true; (k.m.material as THREE.MeshBasicMaterial).opacity = Math.min(1, k.tm / 1.5, st && !SKM ? Math.max(0.3, 1 - (age - st) * 0.8) : 1); }   // stain: an old splat fades to a faint stain you can land on (Luke 2026-12-14: the Highway got too busy to read)
           if (k.kind === 'tox') { const b = 1 + 0.9 * (1 - u) * Math.cos(u * 4), w = 0.11 * Math.sin(k.born * 6); k.m.scale.set(b * (1 + w), b * (1 - w) * (1 + 0.04 * Math.sin(k.born * 2.3)), 1); k.m.rotation.z = 0.08 * Math.sin(k.born * 3.1); }
           if (k.dr) this.dripStep(k);
@@ -2314,7 +2336,7 @@ export class RoadTrip {
     const br = (s.phase !== 'rest') && (this.bracing() || (this.webStick > 0 && this.phase === 'hang')); if (br && this.drag) this.drag.br = true;
     s.lock += ((br ? 1 : 0) - s.lock) * Math.min(1, dt * 14);
     if (s.phase === 'rest') {
-      if (playing && LEVELS[this.lv].swerve && this.time > s.next && this.wp.phase === 'rest' && (!LEVELS[this.lv].wiper || this.wp.next - this.time > 4.2) && !this.bossOn() && this.hl.phase === 'calm') {
+      if (playing && LEVELS[this.lv].swerve && this.time > s.next && this.wp.phase === 'rest' && (!LEVELS[this.lv].wiper || this.wp.next - this.time > 4.2) && !this.bossOn() && this.hl.phase === 'calm' && !this.hz.busy()) {
         s.phase = 'warn'; s.t = 0; s.dir = Math.random() < 0.5 ? -1 : 1; s.held = 0; s.slid = false;
         this.save.taught.swerve ??= 1; this.ui.warn.innerHTML = `<span><small>HOP OFF THE GLASS!</small>${s.dir > 0 ? 'CURVE ⮕' : '⬅ CURVE'}</span>`; this.ui.warn.classList.add('on', 'curve'); this.host.vibrate(40);
         this.snd('horn', () => { this.host.audio.tone('square', 392, 392, 0.16, 0.07); this.host.audio.tone('square', 466, 466, 0.16, 0.06); this.host.audio.tone('square', 392, 392, 0.3, 0.07, 0.24); this.host.audio.tone('square', 466, 466, 0.3, 0.06, 0.24); });   // the horn
@@ -2370,6 +2392,12 @@ export class RoadTrip {
     else if (h.ph === 'sit') { k.y = hy; if (h.t > 2.8) { h.ph = 'up'; h.t = 0; } }
     else { const u = Math.min(1, h.t / 0.9), e = u * u * (3 - 2 * u), top = Math.max(h.y0, hy + 1.2); k.y = hy + (top - hy) * e; if (u >= 1) k.hoodD = undefined; }
   }
+  private birdTx: THREE.Texture | null = null;
+  /** the bird's gift (hazards.ts): a white splat that stays slippery till it fades or the wiper takes it */
+  private birdSplat(x: number, y: number) {
+    if (!this.birdTx) { this.birdTx = new THREE.TextureLoader().load('plunge/haz/birdsplat.webp'); this.birdTx.colorSpace = THREE.SRGBColorSpace; }
+    this.addThing('tox', x, 2.5, 2.5 * 302 / 420, this.birdTx); const k = this.things[this.things.length - 1]; k.y = y; k.v = 0; k.born = 0; k.fly = 0; k.bird = true; k.tm = 12; k.m.position.set(x, y, GZ - 0.03);
+  }
   private bugs() { let n = 0; for (const k of this.things) if (k.kind === 'small' && k.pop === undefined) n++; return n; }
   /** a bug that lands on him takes him off the glass. Off the glass (a tap) is safe */
   private bugHit(k: Thing) {
@@ -2385,7 +2413,7 @@ export class RoadTrip {
   private knock(line: string, vx = 0, cause = 'bug') {
     if (this.pwr || this.hk()) return;   // nothing touches him in the middle of the power plunge, or in his first minute
     this.cause = cause; this.host.audio.yelp?.('dad'); this.host.vibrate(50); this.shake = 0.3; this.say(line, 1.2); this.chain = 0; this.setChain(); this.addMark('ring', this.ax, this.ay);
-    this.vy = 2; this.vx = vx; this.target = FLY; this.poseK = 10; this.smooshT = -1; this.stuckT = 0; this.next = null; this.go('fall');
+    this.vy = 2; this.vx = vx; this.target = FLY; this.poseK = 10; this.smooshT = -1; this.stuckT = 0; this.next = null; this.go('fall'); this.noSave = cause === 'hail';   // the hail is final: no flick saves him (Luke 2026-12-23)
     this.laugh();
   }
   /** the ones with attitude. Returns true when it is gone */
@@ -2664,7 +2692,7 @@ export class RoadTrip {
     const lm = c.calm.userData.face as FaceLm | undefined; const idv = ID[c.calm.userData.key as string] ?? ID0; k.id = idv; k.beatP = Math.random(); k.press = 0;
     if (lm && !gold) {   // this one's own copy of the skin, with eyes and a mouth that move
       const eyed = !!c.calm.userData.eyes; if (eyed) k.eyes = newEyes(c.calm.userData.key as string);
-      const u = { uE: { value: [0, 1, 2].map((i) => new THREE.Vector4(...(eyed ? [0, 0, 0, 0] : lm.eyes[i] || [0, 0, 0, 0]) as [number, number, number, number])) }, uM: { value: new THREE.Vector3(lm.mouth[0], lm.mouth[1], lm.mouth[2]) }, uMR: { value: new THREE.Vector2(lm.mouth[3], lm.mouth[4]) }, uBlink: { value: new THREE.Vector3() }, uBulge: { value: 0 }, uJaw: { value: 0 }, uCy: { value: cysts(Math.floor(Math.random() * 1e5)) }, uBeat: { value: 0 }, uLump: { value: idv.lump }, uLegT: { value: Math.random() * 9 }, uLegY: { value: new THREE.Vector3(...(NEWBUG[c.calm.userData.key as string]?.legs ?? [99, 100, 9])) }, uWing: { value: new THREE.Vector3(...(NEWBUG[c.calm.userData.key as string]?.wing ?? [0, 0]), NEWBUG[c.calm.userData.key as string]?.wing ? 1 : 0) }, uEW: { value: [0, 1].map((i) => new THREE.Vector4(...((NEWBUG[a.userData.key as string] ? lm.eyes[i] : undefined) || [0, 0, 0, 0]) as [number, number, number, number])) }, uCases: { value: NEWBUG[a.userData.key as string]?.cases ? 1 : 0 }, uBodyT: { value: new THREE.Vector3(...(NEWBUG[c.calm.userData.key as string]?.body ?? [1, 1, 1])) }, uWingC: { value: new THREE.Color(NEWBUG[c.calm.userData.key as string]?.wingC ?? 0x888888) }, uSac: { value: NEWBUG[c.calm.userData.key as string]?.sac !== undefined ? 1 : 0 }, uSacZ: { value: new THREE.Vector2(...(NEWBUG[c.calm.userData.key as string]?.sacZ ?? [-99, -98])) }, uSacS: { value: SAC_NOW || (SAC_CYCLE.length && NEWBUG[c.calm.userData.key as string] ? SAC_CYCLE[sacN++ % SAC_CYCLE.length] : 0) || NEWBUG[c.calm.userData.key as string]?.look || 0 }, uSacC: { value: new THREE.Color(SAC_LOOKS[SAC_NOW]?.c ?? NEWBUG[c.calm.userData.key as string]?.sac ?? 0xffffff) }, uGR: { value: 1 }, uGT: { value: Math.random() * 9 }, uGoo: { value: new THREE.Color(k.col ?? GOO[0]) }, uGlow: { value: idv.glow }, uWet: { value: 1 }, uGT2: { value: Math.random() * 9 }, uSlosh: { value: 0 }, uLevel: { value: PAINTED.has(c.calm.userData.key) ? -0.12 : -0.02 }, uCrack: { value: PAINTED.has(c.calm.userData.key) ? 0 : 1 }, uMarble: { value: (c.calm.userData.marble as THREE.Color | null | undefined)?.clone() ?? new THREE.Color(0) }, uMarbleOn: { value: c.calm.userData.marble ? (MARBLE === 'mask' ? 2 : 1) : 0 } };
+      const u = { uE: { value: [0, 1, 2].map((i) => new THREE.Vector4(...(eyed ? [0, 0, 0, 0] : lm.eyes[i] || [0, 0, 0, 0]) as [number, number, number, number])) }, uM: { value: new THREE.Vector3(lm.mouth[0], lm.mouth[1], lm.mouth[2]) }, uMR: { value: new THREE.Vector2(lm.mouth[3], lm.mouth[4]) }, uBlink: { value: new THREE.Vector3() }, uBulge: { value: 0 }, uJaw: { value: 0 }, uCy: { value: cysts(Math.floor(Math.random() * 1e5)) }, uBeat: { value: 0 }, uLump: { value: idv.lump }, uLegT: { value: Math.random() * 9 }, uWalk: { value: 0 }, uLegY: { value: new THREE.Vector3(...(NEWBUG[c.calm.userData.key as string]?.legs ?? [99, 100, 9])) }, uWing: { value: new THREE.Vector3(...(NEWBUG[c.calm.userData.key as string]?.wing ?? [0, 0]), NEWBUG[c.calm.userData.key as string]?.wing ? 1 : 0) }, uEW: { value: [0, 1].map((i) => new THREE.Vector4(...((NEWBUG[a.userData.key as string] ? lm.eyes[i] : undefined) || [0, 0, 0, 0]) as [number, number, number, number])) }, uCases: { value: NEWBUG[a.userData.key as string]?.cases ? 1 : 0 }, uBodyT: { value: new THREE.Vector3(...(NEWBUG[c.calm.userData.key as string]?.body ?? [1, 1, 1])) }, uWingC: { value: new THREE.Color(NEWBUG[c.calm.userData.key as string]?.wingC ?? 0x888888) }, uSac: { value: NEWBUG[c.calm.userData.key as string]?.sac !== undefined ? 1 : 0 }, uSacZ: { value: new THREE.Vector2(...(NEWBUG[c.calm.userData.key as string]?.sacZ ?? [-99, -98])) }, uSacS: { value: SAC_NOW || (SAC_CYCLE.length && NEWBUG[c.calm.userData.key as string] ? SAC_CYCLE[sacN++ % SAC_CYCLE.length] : 0) || NEWBUG[c.calm.userData.key as string]?.look || 0 }, uSacC: { value: new THREE.Color(SAC_LOOKS[SAC_NOW]?.c ?? NEWBUG[c.calm.userData.key as string]?.sac ?? 0xffffff) }, uGR: { value: 1 }, uGT: { value: Math.random() * 9 }, uGoo: { value: new THREE.Color(k.col ?? GOO[0]) }, uGlow: { value: idv.glow }, uWet: { value: 1 }, uGT2: { value: Math.random() * 9 }, uSlosh: { value: 0 }, uLevel: { value: PAINTED.has(c.calm.userData.key) ? -0.12 : -0.02 }, uCrack: { value: PAINTED.has(c.calm.userData.key) ? 0 : 1 }, uMarble: { value: (c.calm.userData.marble as THREE.Color | null | undefined)?.clone() ?? new THREE.Color(0) }, uMarbleOn: { value: c.calm.userData.marble ? (MARBLE === 'mask' ? 2 : 1) : 0 } };
       a.traverse((m) => { const me = m as THREE.Mesh; if (!me.isMesh || me.userData.eye || me.name === 'sacCore') return; const mm = (me.material as THREE.Material).clone(); me.geometry.computeBoundingSphere(); const gr = me.geometry.boundingSphere?.radius || 1; const ob = (core: number) => (sh: Parameters<THREE.Material['onBeforeCompile']>[0]) => { Object.assign(sh.uniforms, u, { uGR: { value: gr }, uCore: { value: core } }); const mb = !!MARBLE; sh.vertexShader = 'uniform vec4 uE[3]; uniform vec3 uM; uniform vec2 uMR; uniform vec3 uBlink; uniform float uBulge; uniform float uJaw;\n' + GOO_UNI + (mb ? MARBLE_V_DECL : '') + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + FACE_GLSL + GOO_V + (mb ? MARBLE_V : '')); sh.fragmentShader = GOO_FU + (mb ? MARBLE_F_DECL : '') + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + GOO_COL + (mb ? MARBLE_COL : '')).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (mb ? MARBLE_ROUGH : '')).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + GOO_EM + (mb ? MARBLE_EM : '')).replace('#include <opaque_fragment>', GOO_WET + (mb ? MARBLE_WET : '') + '#include <opaque_fragment>'); rimLit(sh); }; mm.onBeforeCompile = ob(0); mm.customProgramCacheKey = () => 'face-goo'; if ((u.uSacS.value as number) > 16.5) sacAttr(me, (mm as THREE.MeshStandardMaterial).map, gr, (u.uSacS.value as number) > 18.5, (u.uSacS.value as number) > 20.5 ? lm.eyes : undefined, a.userData.key as string); if ((u.uSacS.value as number) > 3.5 && (u.uSacS.value as number) < 16.5) { const tm = mm as THREE.MeshStandardMaterial; tm.transparent = true; tm.blending = THREE.CustomBlending; tm.blendSrc = THREE.SrcAlphaFactor; tm.blendDst = THREE.OneMinusSrcAlphaFactor; tm.blendSrcAlpha = THREE.ZeroFactor; tm.blendDstAlpha = THREE.OneFactor; /* see-through sac: blend the colour only, never punch holes in the canvas's own alpha (that let the white page through and washed it out) */ } me.material = mm; (k.mats ??= []).push(mm as THREE.MeshStandardMaterial);
         if ((u.uSacS.value as number) > 15.5) {   // two-layer sac (Luke 2026-12-21: "a core which is solid green then an outer more transparent layer"): the same sculpt again, its sac pulled in a little and glowing; the skin outside stays the size it was
           const cm = mm.clone() as THREE.MeshStandardMaterial; cm.transparent = false; cm.blending = THREE.NormalBlending; cm.onBeforeCompile = ob(1); cm.customProgramCacheKey = () => 'face-goo-core';
@@ -2722,10 +2750,12 @@ export class RoadTrip {
       else if (hitE === 'stab') { f.uBulge.value = 1.35; f.uJaw.value = 0.06 + 0.1 * Math.abs(Math.sin(k.born * 44)); f.uBlink.value.setScalar(0); }   // teeth gritted, eyes out on stalks
       else if (hitE === 'boing' && t0 > lid.hitT) { f.uJaw.value = 0.9; f.uBulge.value = 0.9; }
     }
-    if (flying) { b.rotation.set(-0.85 + Math.sin(k.born * 19) * 0.07, 0, Math.sin(k.born * 13) * 0.12); b.scale.set(sc * 0.92, sc * 1.12, sc); face(false); if (raw) { pose('calm'); b.rotation.set(-0.2 + Math.sin(k.born * 19) * 0.06, Math.sin(k.born * 7) * 0.15, Math.sin(k.born * 13) * 0.12); b.scale.setScalar(sc); } if (k.spr) this.sprStepB(k, b, calm, dt, true, 0); return; }   // feet first, legs out in front (his own flying pose comes straight at you)
+    if (flying) { k.sto = undefined; if (this.plain(k)) this.wingFx(k, b, 1, dt);
+      b.rotation.set(-0.85 + Math.sin(k.born * 19) * 0.07, 0, Math.sin(k.born * 13) * 0.12); b.scale.set(sc * 0.92, sc * 1.12, sc); face(false); if (raw) { pose('calm'); b.rotation.set(-0.2 + Math.sin(k.born * 19) * 0.06, Math.sin(k.born * 7) * 0.15, Math.sin(k.born * 13) * 0.12); b.scale.setScalar(sc); } if (k.spr) this.sprStepB(k, b, calm, dt, true, 0); return; }   // feet first, legs out in front (his own flying pose comes straight at you)
     const t = k.born - (k.fly || 0), id = k.id ?? ID0, LD = LAND[id.land];
     if (k.ioff) { b.rotation.x -= k.ioff[0]; b.rotation.y -= k.ioff[1]; k.ioff = undefined; }   // last frame's idle turn comes off before anything else moves it
     if (k.mvo) { b.rotation.x -= k.mvo[0]; b.rotation.y -= k.mvo[1]; k.mvo = undefined; }   // and last frame's walking turn (?move)
+    if (k.sto !== undefined) { b.rotation.x -= k.sto; k.sto = undefined; }   // and the tip back onto its feet (STICK)
     if (t - dt <= 0) {
       // WHAM. Everything stops for a beat, the glass rings, stars fly. How hard depends on who it is
       k.thud = false; k.jx = 0; k.jv = (Math.random() - 0.5) * 10 * LD.jig; this.hitStop = Math.max(this.hitStop, id.land === 'thunk' ? 0.11 : 0.07); this.shake = Math.max(this.shake, 0.22 * LD.hit); this.camPunch = Math.max(this.camPunch, 0.8 * LD.hit);
@@ -2761,7 +2791,7 @@ export class RoadTrip {
       if (k.belly) { const u = (k.belly.material as THREE.ShaderMaterial).uniforms, r = k.belly.userData.r as number; u.uT.value += dt * (scared ? 2.5 : 1); u.uBeat.value = Math.min(1.5, hb); k.belly.scale.set(r * (1 + 0.12 * hb), r * 0.88 * (1 + 0.1 * hb), r * 0.75 * (1 + 0.15 * hb)); }
       if (k.boils) k.boils.forEach((m, i) => { const r = m.userData.r as number, q = heart(k.beatP! - i * 0.11) * (0.6 + 0.8 * p), w = 0.08 * Math.sin(k.born * (1.7 + i * 0.6) + i * 2); m.scale.set(r * (0.62 + 0.4 * p + 0.28 * q + w), r * (0.62 + 0.4 * p + 0.28 * q - w), r * (0.6 + 0.4 * p + 0.32 * q)); (m.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.2 + 0.3 * Math.max(p, q * 0.7); });
       if (k.face) { const tg = -(k.jx || 0) * 1.6 - this.swG() * 0.7 + b.rotation.z * 0.9; k.slv = ((k.slv ?? 0) + ((tg - (k.sl ?? 0)) * 70 - (k.slv ?? 0) * 3.5) * dt); k.sl = THREE.MathUtils.clamp((k.sl ?? 0) + k.slv * dt, -0.9, 0.9); k.face.uSlosh.value = k.sl; k.face.uGT2.value += dt * (scared ? 2.2 : 1); }   // the goo inside sloshes about
-      if (k.face) { const f = k.face; f.uBeat.value = hb; if (f.uLegT) f.uLegT.value += dt * (scared ? 1.8 : 1); f.uGT.value += dt * (1 + p * 1.5); f.uGlow.value = id.glow * (0.4 + 0.5 * p); f.uLump.value = 0.4 + 0.9 * p; }
+      if (k.face) { const f = k.face; f.uBeat.value = hb; if (f.uLegT) f.uLegT.value += dt * (scared ? 1.8 : 1) * (1 + 1.6 * (f.uWalk?.value ?? 0)); f.uGT.value += dt * (1 + p * 1.5); f.uGlow.value = id.glow * (0.4 + 0.5 * p); f.uLump.value = 0.4 + 0.9 * p; }
     }
     if (raw) {   // hits the glass squashed, sees stars for a bit, then he is himself again
       const sq = Math.max(LD.flat, 0.2) + 0.4, dzT = sq + Math.max(1.1, LD.dizzy * 0.7);
@@ -2772,6 +2802,8 @@ export class RoadTrip {
     if (k.sp === 'frog') { b.rotation.y *= 0.3; b.rotation.x *= 0.3; }   // flat on the glass: he only turns his head a little
     this.sealStep(k, b, sc, dt, t);
     if (k.gait) this.movePose(k, b, sc, t);
+    if (!raw && this.stuck(k)) this.stickPose(k, b, sc, dt, t, LD.feet);
+    else if (!raw && this.plain(k)) { this.wingFx(k, b, k.hop || k.gone !== undefined ? 1 : 0, dt); if (this.gripOn(k)) this.gripStep(k, b, sc, dt, t); }
     if (k.spr) this.sprStepB(k, b, calm, dt, false, t);
   }
   /** ?bug=dougsprite: which of Luke's drawings this one shows right now. The card always faces you flat; turns, squashes and
@@ -3396,7 +3428,7 @@ export class RoadTrip {
     if (k.spin === undefined && !k.hop && !(k.jk && k.jk.ph !== 'walk')) { k.spT! -= dt; if (k.spT! <= 0) { k.spin = 0; k.spT = (this.lv === 0 ? 3 : 4.5) + Math.random() * 4; } }
     if (k.spin !== undefined) { k.spin += dt / 1.3; if (k.spin >= 1) k.spin = undefined; }
     k.gT! -= dt;
-    if (k.gait === 'crawl') { if (k.gPh) walk(0.75 * this.mvK()); if (k.gT! <= 0) { k.gPh = k.gPh ? 0 : 1; k.gT = k.gPh ? 2 + Math.random() * 2.2 : 0.6 + Math.random() * 0.9; } }
+    if (k.gait === 'crawl') { if (k.gPh) walk(0.75 * this.mvK()); if (k.gT! <= 0) { k.gPh = k.gPh ? 0 : 1; k.gT = k.gPh ? 2 + Math.random() * 2.2 : (STICK ? 1.1 : 0.6) + Math.random() * (STICK ? 1.4 : 0.9); } }
     else if (k.gait === 'flee') { if (k.gPh && !k.scx && !k.scy) k.gPh = 0; if (!k.gPh) walk(0.22); }
     else if (k.gait === 'hop' || k.gait === 'zoom') {
       const h = k.hop, zm = k.gait === 'zoom', K = this.mvK();
@@ -3421,19 +3453,94 @@ export class RoadTrip {
     const fast = k.gait === 'flee' && !!k.gPh, going = (k.gait === 'crawl' && !!k.gPh) || k.gait === 'flee' || (k.gait === 'jack' && k.jk?.ph === 'walk') || !!k.hop;
     const hx = Math.cos(k.hd ?? 0), hy = Math.sin(k.hd ?? 0);
     // face the way it is going: a turn to the side, a tip up or down
-    const ty = going ? hx * (fast ? 1.25 : 0.95) : 0, tx = going ? -hy * 0.55 : 0, e = Math.min(1, this.dtNow * (fast ? 12 : 5));
+    const st = this.stuck(k), ty = going && !st ? hx * (fast ? 1.25 : 0.95) : 0, tx = going && !st ? -hy * 0.55 : 0, e = Math.min(1, this.dtNow * (fast ? 12 : 5));
     k.mvy = (k.mvy ?? 0) + (ty - (k.mvy ?? 0)) * e; k.mvx = (k.mvx ?? 0) + (tx - (k.mvx ?? 0)) * e;
     let ry = k.mvy, rx = k.mvx;
     if (k.spin !== undefined) { const u = k.spin, s = u * u * (3 - 2 * u); ry += s * 6.283; b.position.z += 0.35 * Math.sin(u * Math.PI); }
     if (k.hop) { const u = Math.min(1, k.hop.t); b.position.z += (k.hop.zoom ? 1.3 : 0.7) * Math.sin(u * Math.PI) * sc; if (k.hop.zoom) { b.rotation.z += Math.sin(k.born * 60) * 0.06; b.position.y += 0.25 * Math.sin(u * Math.PI * 2) * sc; } b.scale.y *= 1 + 0.18 * Math.sin(u * Math.PI); if (k.hop.spin) ry += 6.283 * u; rx -= 0.5 * Math.sin(u * Math.PI); }
     else if ((k.gait === 'hop' || k.gait === 'zoom') && (k.gT ?? 1) < 0.22) { const q = 1 - Math.max(0, k.gT!) / 0.22; b.scale.y *= 1 - 0.22 * q; b.scale.x *= 1 + 0.12 * q; }   // crouch before the hop
-    if (going && !k.hop && (k.gait !== 'flee' || fast)) { const f = fast ? 34 : 15; b.rotation.z += Math.sin(k.born * f) * (fast ? 0.14 : 0.09); b.position.y += Math.abs(Math.sin(k.born * f)) * 0.05 * sc; }   // the little legs going
+    if (going && !k.hop && (k.gait !== 'flee' || fast)) { const f = fast ? 34 : 15; b.rotation.z += Math.sin(k.born * f) * (fast ? 0.14 : 0.09) * (st ? 0.6 : 1); if (!st) b.position.y += Math.abs(Math.sin(k.born * f)) * 0.05 * sc; }   // the little legs going
     if (k.jk) {
       const j = k.jk;
       if (j.ph === 'rear') { const u = Math.min(1, 1 - j.t / JACK_REAR); rx -= 0.6 * u; b.position.y += 0.25 * u * sc; ry *= 1 - u; }   // rears back, snout up
       else if (j.ph === 'drill') { rx += 0.7; ry = 0; b.position.x += Math.sin(k.born * 140) * 0.06; b.position.y += Math.sin(k.born * 97) * 0.07 - 0.1; b.scale.y *= 1 + 0.07 * Math.sin(k.born * 120); b.rotation.z += Math.sin(k.born * 77) * 0.08; }   // snout down, hammering
     }
     b.rotation.x += rx; b.rotation.y += ry; k.mvo = [rx, ry];
+  }
+  /** which bugs get planted on the glass: the ordinary 3D ones. Not the specials with their own acts, the boss, Luke's own models or the drawn ones */
+  private stuck(k: Thing) { return STICK && this.plain(k); }
+  private gripOn(k: Thing) { return !GRIP_OFF && !STICK && (GRIP_ALL || GRIP_CI.includes(k.ci ?? -1)) && this.plain(k); }
+  private plain(k: Thing) { return STICK_OLD && k.kind === 'small' && !k.sp && k.boss === undefined && !k.spr && !k.zb && !k.ss && k.qf === undefined && k.ci !== PUFF && k.ci !== PORC_CI && k.ci !== ZAP_CI && k.swell === undefined; }
+  /** Luke 2026-12-23: "they cant just hover. they either crawl around on the glass with their legs or they need to fly with wings".
+   *  We look out through the glass, so a bug on it is tipped back with its feet and belly to us: nearly flat while it walks (head leading,
+   *  legs going), head lifted to look in at us when it stops. Off the glass (a hop, flying off) it faces us again, wings beating if it has any */
+  private stickPose(k: Thing, b: THREE.Object3D, sc: number, dt: number, t: number, feet: number) {
+    const air = !!k.hop || k.gone !== undefined || (k.kb ?? 0) > 0, wing = WINGED.has(CRIT[k.ci ?? -1]);
+    const going = !air && ((k.gait === 'crawl' && !!k.gPh) || (k.gait === 'flee' && (!k.gPh || !!k.scx || !!k.scy)) || (k.gait === 'jack' && k.jk?.ph === 'walk')) && k.pop === undefined && !k.off && !(k.daze ?? 0);
+    if (t < feet) { k.stp = 0.35; this.wingFx(k, b, wing ? 1 : 0, dt); return; }
+    const want = air ? 0.2 : going ? 1 : k.off || (k.daze ?? 0) > 0 ? 0.45 : 0.72;
+    k.stp = (k.stp ?? 0.35) + (want - (k.stp ?? 0.35)) * Math.min(1, dt * (air ? 9 : 6));
+    // head leads the way; standing still it turns head-up (or near enough) so its face is the right way up
+    let hz = k.stz ?? 0; const wz = going || (air && k.hop) ? (k.hd ?? Math.PI / 2) - Math.PI / 2 : THREE.MathUtils.clamp(Math.atan2(Math.sin(hz), Math.cos(hz)), -0.7, 0.7);
+    hz += Math.atan2(Math.sin(wz - hz), Math.cos(wz - hz)) * Math.min(1, dt * (going ? 7 : 3.5)); k.stz = hz;
+    const q = k.stp, th = -1.25 * q;
+    b.rotation.order = 'ZXY'; b.rotation.x += th; k.sto = th; b.rotation.z += hz * Math.min(1, q * 1.6);
+    { const sy = b.scale.y, sz = b.scale.z, u = Math.min(1, q * 1.25); b.scale.y = sy + (sz - sy) * u; b.scale.z = sz + (sy - sz) * u; }   // pressed to the glass belly first now, not face first
+    b.position.z += 0.5 * q * sc;
+    if (k.face?.uWalk) k.face.uWalk.value += ((going ? 1 : 0) - k.face.uWalk.value) * Math.min(1, dt * 8);
+    // wings: flat out in the air, a quick buzz now and then on the glass
+    const buzz = !air && wing && Math.sin(k.born * 0.9 + (k.ci ?? 0) * 2.1 + k.x) > 0.965 ? 0.7 : 0;
+    this.wingFx(k, b, wing && air ? 1 : buzz, dt);
+  }
+  /** GRIP (Luke 2026-12-23): the bug faces you, and the glass proves it is stuck on: it squashes flat on every landing, its grip gives now and
+   *  then and it slips down the glass, squeaking, and scrambles back up, it skids sideways in a curve, and its shadow sits tight under it */
+  private gripStep(k: Thing, b: THREE.Object3D, sc: number, dt: number, t: number) {
+    const g = (k.gs ??= { ph: 'hold', t: 2 + Math.random() * 2, d: 0, v: 0, sq: 0, hop: false });
+    const busy = !!k.hop || (k.kb ?? 0) > 0 || (k.daze ?? 0) > 0 || k.pop !== undefined || !!k.off || k.gone !== undefined || t < 1.2;
+    const play = this.phase !== 'ready' && this.phase !== 'over' && !this.result && !this.pwr;
+    if (g.hop && !k.hop) g.sq = 1; g.hop = !!k.hop;   // every hop ends in a splat against the glass
+    if (g.sq > 0) { const q = g.sq * g.sq; b.scale.z *= 1 - 0.55 * q; b.scale.x *= 1 + 0.26 * q; b.scale.y *= 1 + 0.2 * q; g.sq = Math.max(0, g.sq - dt * 3.2); }
+    const yLo = -this.gh + L + 0.9 + this.dashH;
+    if (busy || !play) { if (g.ph !== 'hold') { g.ph = 'hold'; g.t = 1.5 + Math.random() * 2; g.d = 0; g.v = 0; } }
+    else if (g.ph === 'hold') { g.t -= dt; if (g.t <= 0 && k.y > yLo + 0.8) { g.ph = 'slip'; g.t = 0.75 + Math.random() * 0.45; g.v = 0; this.feel(k, 'gasp', 0.6, k.x, k.y - 2); this.snd('peel', () => this.host.audio.rubberSqueak(0.1), { vol: 0.5, rate: 0.8, pan: this.panX(k.x) }); } }
+    else if (g.ph === 'slip') {   // the grip gives: down it goes, stretched long, leaving a wet streak
+      g.t -= dt; g.v = Math.min(1.5, g.v + dt * 3.2); const dy = Math.min(g.v * dt, Math.max(0, k.y - yLo)); k.y -= dy; g.d += dy;
+      const q = Math.min(1, g.v / 1.2); b.scale.y *= 1 + 0.16 * q; b.scale.x *= 1 - 0.08 * q; b.position.y += 0.1 * q * sc; b.rotation.z += Math.sin(k.born * 38) * 0.05 * q;
+      k.trailT = (k.trailT ?? 0) - dt; if (k.trailT <= 0) { k.trailT = 0.09; this.slime(k.x, k.y + 0.3 * sc, k.col ?? GOO[0]); }
+      if (Math.floor(k.born * 9) !== Math.floor((k.born - dt) * 9)) this.snd('peel', () => this.host.audio.rubberSqueak(0.3), { vol: 0.35, rate: 1.1 + 0.3 * q, pan: this.panX(k.x) });
+      if (g.t <= 0 || dy <= 0) { g.ph = 'climb'; g.t = 0; g.sq = 0.7; }
+    } else {   // caught itself: scrambles back up, legs going
+      g.t += dt; const dy = Math.min(g.d, 1.7 * dt * (0.5 + 0.5 * Math.abs(Math.sin(g.t * 16)))); k.y += dy; g.d -= dy;
+      b.rotation.z += Math.sin(g.t * 32) * 0.16; b.position.y += Math.abs(Math.sin(g.t * 32)) * 0.07 * sc; b.scale.y *= 1 - 0.06 * Math.abs(Math.cos(g.t * 32));
+      if (g.d <= 0.001) { g.ph = 'hold'; g.t = 2.2 + Math.random() * 3; g.d = 0; }
+    }
+    if (k.face?.uWalk) k.face.uWalk.value += ((g.ph === 'climb' ? 1 : 0) - k.face.uWalk.value) * Math.min(1, dt * 10);
+    // a curve throws it sideways across the glass, leaning into it
+    const sw = this.swG(); if (sw && !busy && play) { const x0 = this.gw - 0.9; k.x = THREE.MathUtils.clamp(k.x - sw * 1.1 * dt, -x0, x0); b.rotation.z += sw * 0.22; b.scale.x *= 1 + 0.08 * Math.abs(sw); }
+    k.m.position.x = k.x; k.m.position.y = k.y;
+    // its shadow sits tight under it and touches it: a gap there is what reads as floating
+    const dp = k.m.getObjectByName('drop'), ct = k.m.getObjectByName('contact');
+    if (dp) { dp.position.x = b.position.x + 0.02 * sc; dp.position.y = b.position.y - 0.05 * sc; dp.scale.multiplyScalar(0.86); }
+    if (ct) { ct.scale.multiplyScalar(1.12); ((ct as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.5; }
+  }
+  private wingT: THREE.CanvasTexture | null = null;
+
+  /** the blur of beating wings behind a bug (two soft fans), faded in and out */
+  private wingFx(k: Thing, b: THREE.Object3D, want: number, dt: number) {
+    if (!WINGED.has(CRIT[k.ci ?? -1])) return;
+    k.wga = (k.wga ?? 0) + (want - (k.wga ?? 0)) * Math.min(1, dt * 12);
+    if (!k.wfx) {
+      if (k.wga < 0.02) return;
+      if (!this.wingT) { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!;
+        for (let i = 0; i < 9; i++) { const a = -0.95 + i * 0.24; g.save(); g.translate(8, 64); g.rotate(a); const gr = g.createLinearGradient(0, 0, 116, 0); gr.addColorStop(0, 'rgba(255,255,255,0.8)'); gr.addColorStop(0.75, 'rgba(240,248,255,0.55)'); gr.addColorStop(1, 'rgba(240,248,255,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(58, 0, 58, 17, 0, 0, 6.283); g.fill(); if (i % 2 === 0) { g.strokeStyle = 'rgba(60,80,110,0.28)'; g.lineWidth = 1.5; g.stroke(); } g.restore(); }
+        this.wingT = new THREE.CanvasTexture(c); this.wingT.colorSpace = THREE.SRGBColorSpace; }
+      const grp = new THREE.Group(); grp.name = 'wfx';
+      for (const sd of [-1, 1]) { const geo = new THREE.PlaneGeometry(1, 1); geo.translate(0.5, 0, 0); const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: this.wingT, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, opacity: 0 })); m.userData.sd = sd; m.renderOrder = 4; grp.add(m); }
+      b.add(grp); k.wfx = grp;
+    }
+    k.wfx.visible = k.wga > 0.02; if (!k.wfx.visible) return;
+    const T = k.born;
+    for (const m of k.wfx.children as THREE.Mesh[]) { const sd = m.userData.sd as number; m.position.set(sd * 0.22, 0.42, -0.06); m.scale.set(sd * 1.55, 1.35 + 0.12 * Math.sin(T * 61 + sd), 1); m.rotation.set(0.25, sd * -0.35, sd * (0.5 + 0.1 * Math.sin(T * 83))); (m.material as THREE.MeshBasicMaterial).opacity = k.wga * (0.85 + 0.15 * Math.sin(T * 97 + sd * 2)); }
   }
   private dtNow = 0.016;
   /** Bert: walks to a spot, rears up, hammers the glass for a second and a half. Each go leaves a crack. The third go breaks the windshield */
@@ -3476,7 +3583,7 @@ export class RoadTrip {
     const ks = [...new Set(this.runBelly.map((b) => b.key))], nw = this.runBelly.some((b) => b.first), d = BELLY_BY[ks[0]];
     return `<div class="gbr">${ks.map((k) => bellySprite(k, 74)).join('')}<span><small>${nw ? 'NEW GOO BELLY' : 'GOO BELLY'}</small><b>${ks.length > 1 ? `${ks.length} BELLIES` : d.name}</b><i>IN THE GLOVEBOX</i></span></div>`;
   }
-  private gbxHtml() { const got = this.save.belly ?? {}, n = BELLY_KEYS.filter((b) => got[b]).length; return `<span class="gbx${this.save.bellyNew ? ' nw' : ''}">${n ? `<b>${n}</b>` : ''}</span>`; }
+  private gbxHtml() { if (!BELLY_ON) return ''; const got = this.save.belly ?? {}, n = BELLY_KEYS.filter((b) => got[b]).length; return `<span class="gbx${this.save.bellyNew ? ' nw' : ''}">${n ? `<b>${n}</b>` : ''}</span>`; }
   private openGlovebox() { this.save.bellyNew = false; store(this.save); this.ui.map.querySelector('.gbx')?.classList.remove('nw'); glovebox(this.el, this.save.belly ?? {}, () => {}, () => this.snd('click', () => this.host.audio.click())); }
   /** where Bert lands after a hit: up the glass and to one side, clear of Dad's cup */
   private flipTo(k: Thing) {
@@ -3726,7 +3833,7 @@ export class RoadTrip {
     { const add = PTS * this.mult() * (o.gold ? 5 : 1); this.gain(add); if (pw || cb) this.pop(o.x, o.y + 0.5, '+' + add, `pt t${tier(this.chain)}`); }
     if (o.sp) this.got += 2;
     if (o.mad) this.got++;
-    if (o.gold) { this.sy.gold++; this.starCheck(); this.pop(o.x, o.y + 1.2, 'GOLD!', 'g'); }
+    if (o.gold && !o.gr) { this.sy.gold++; this.starCheck(); this.pop(o.x, o.y + 1.2, 'GOLD!', 'g'); }
     if (v.boss && !bossOn) this.got = Math.min(this.got, v.need - v.boss.hp);
     if (pw || cb) {   // the power plunge (and a colour blast) leaves the glass clean: a burst, no splat, and a puffer just goes
       if (o.swell !== undefined) { o.swell = undefined; if (o.ring) o.ring.visible = false; this.puffTag(o, false); this.puffNext = this.time + 4 + Math.random() * 3; }
@@ -3836,7 +3943,7 @@ export class RoadTrip {
     (this.ui.hud.querySelector('.cr') as HTMLElement).style.left = `${pc}%`; { const bz = this.ui.hud.querySelector('.bz') as HTMLElement; bz.style.width = v.boss ? `${v.boss.hp / v.need * 100}%` : '0'; bz.classList.toggle('on', this.sy.bossPh !== 'none'); }
     this.sgDraw();
     { const seen = Math.min(this.save.spSeen ?? this.save.spare, this.save.spare), sh = Math.min(3, this.save.spare);
-      (this.ui.hud.querySelector('.lives') as HTMLElement).innerHTML = `<span class="pl${this.lives > 0 ? '' : ' gone'}">${svg('spare')}</span>` + Array.from({ length: sh }, (_, i) => `<span class="pl sp${i >= seen ? ' in' : ''}" style="--d:${Math.max(0, i - seen) * 0.35 + 0.5}s">${svg('spare')}</span>`).join('') + (this.save.spare > 3 ? `<i class="pm">+${this.save.spare - 3}</i>` : '');
+      (this.ui.hud.querySelector('.lives') as HTMLElement).innerHTML = `<span class="pl${this.lives > 0 ? '' : ' gone'}">${svg('spare')}</span>` + Array.from({ length: sh }, (_, i) => `<span class="pl sp${i >= seen ? ' in' : ''}" style="--d:${Math.max(0, i - seen) * 0.35 + 0.5}s">${svg('spare')}</span>`).join('') + this.hz.usedHtml(svg('spare')) + (this.save.spare > 3 ? `<i class="pm">+${this.save.spare - 3}</i>` : '');
       if (seen < this.save.spare && this.ui.hud.classList.contains('on')) { this.save.spSeen = this.save.spare; store(this.save); for (let i = seen; i < sh; i++) this.snd('spare', () => this.host.audio.tone('triangle', 880, 1320, 0.14, 0.1, 0.5 + (i - seen) * 0.35), { at: 0.5 + (i - seen) * 0.35 }); } }
     { const jar = this.ui.hud.querySelector('.jar') as HTMLElement, lo = Math.floor(this.save.bugs / 100) * 100, f = (this.save.bugs - lo) / 100, a = Math.min(1 - f, this.run / 100);
       const key = `${Math.round(f * 200)}/${Math.round(a * 200)}`; if (key !== this.jarKey) { this.jarKey = key; (jar.querySelector('.gl') as HTMLElement).innerHTML = jarArt(f, a); }
@@ -4094,8 +4201,11 @@ export class RoadTrip {
     if (RATE) { this.x = 0; this.y = -0.5 - L; this.ax = 0; this.ay = -0.5; this.th = 0; this.w = 0; this.vx = 0; this.vy = 0; this.grip = 0; this.target = HANG; this.poseK = 10; this.swing(0); this.go('hang'); return; }   // rating bugs: he just pops back on the glass
     if (this.result === 'win') { this.end(); return; }
     if (this.result === 'lose') return;   // already going: the beat before the card
+    if (this.hz.rv) return;   // the spare plunger's show is on
     this.lives--; this.sy.lost = true;
-    if (this.lives <= 0 && this.save.spare > 0 && this.cause !== 'boom' && this.cause !== 'crack') { this.shout(FAIL_TITLE[this.cause] ?? 'LET GO!', '#ff5a3c', 'ft'); this.flySpare(); this.save.spare--; this.save.spSeen = this.save.spare; this.lives = 1; store(this.save); this.hudDraw(); }
+    if (this.lives <= 0 && this.save.spare > 0 && this.cause !== 'boom' && this.cause !== 'crack') {   // a spare saves him, and it makes a show of it so you know you fell and what it cost (Luke 2026-12-23)
+      this.hz.revive(FAIL_TITLE[this.cause] ?? 'LET GO!', svg('spare')); this.save.spare--; this.save.spSeen = this.save.spare; this.lives = 1; store(this.save); this.ui.say.classList.remove('on'); return;
+    }
     if (this.lives <= 0) {   // the glass goes quiet, somebody in the car says the obvious thing, then the card (Luke: "Should we stop the car?")
       // SELL THE FAILURE (Luke 2026-12-12): one card that plays in order: the big title slams in with the instant replay, a beat, the family's line, Dad's answer, then what got you and the try again
       this.result = 'lose'; store(this.save); this.failLine = next('a.' + (this.cause || 'grip'), AFTER[this.cause] ?? AFTER.grip);
@@ -4103,12 +4213,17 @@ export class RoadTrip {
       this.mu.sting('lose', 1.0); this.snd('lose', () => { this.host.audio.tone('sawtooth', 300, 70, 0.7, 0.12); this.host.audio.tone('square', 196, 196, 0.16, 0.06, 0.05); this.host.audio.tone('square', 185, 185, 0.16, 0.06, 0.22); this.host.audio.tone('square', 174, 160, 0.5, 0.06, 0.39); });   // the wah-wah
       const lv = this.lv; this.failTm = window.setTimeout(() => { if (this.active && this.result === 'lose' && this.lv === lv && this.phase !== 'over') this.end(); }, 250); return;
     }
+    this.rejoin();
+  }
+  /** back on the glass after a fall (the spare plunger's beam has just hit) */
+  private rejoin(lifted = false) {
+    if (LEVELS[this.lv].hail && !this.hl.fin) { this.hailClear(); this.hl.phase = 'calm'; this.hl.t = 0; this.hl.gap = Math.max(this.hl.gap, 2.6); }   // a breath before the next ice
     this.blind = false; this.chain = 0; this.setChain(); this.next = null; this.ui.warn.classList.remove('on');
     if (this.dad) { this.dad.eyeShut = null; this.dad.nodes.Head?.scale.setScalar(1); }
     let n = this.bugs(); for (const k of this.things) if (k.kind === 'small' && k.pop === undefined && n > 5) { k.pop = 0; n--; }
-    this.hold.rotation.set(0, 0, 0); this.x = 0; this.y = -this.gh - 1; this.z = 0; this.vx = 0; this.vy = 0; this.phase = 'fall';
+    this.hold.rotation.set(0, 0, 0); this.x = 0; this.y = lifted ? 0.5 - L - 0.7 : -this.gh - 1; this.z = 0; this.vx = 0; this.vy = 0; this.phase = 'fall';
     if (this.wp.phase !== 'rest') { this.wp.phase = 'rest'; this.wp.dir = -this.wp.dir; } this.wp.back = false; this.wp.next = this.time + 5; this.sw.phase = 'rest'; this.sw.next = Math.max(this.sw.next, this.time + 7);
-    this.gripMax = GRIP * 1.6; this.jumpTo(0, 0.5, 0.45);
+    this.gripMax = GRIP * 1.6; this.jumpTo(0, 0.5, lifted ? 0.16 : 0.45);   // the spare's light has already lifted him: he is slammed on from right there
     this.beat('back');
     this.ui.score.style.opacity = '1'; this.hudDraw();
   }
@@ -4118,12 +4233,12 @@ export class RoadTrip {
     this.reset(); this.onMap = true; this.ui.ready.classList.add('hide'); this.ui.hint.classList.add('hide'); this.ui.over.classList.remove('on', 'win'); this.ui.cele.classList.remove('on');
     const s = this.save, tot = s.stars.reduce((a, b) => a + (b || 0), 0), all = /[?&]all\b/.test(location.search), starsOk = (i: number) => (s.clean ?? []).includes(i - 1), open = (i: number) => i < LEVELS.length && (i === 0 || all || s.beaten.includes(i) || (s.beaten.includes(i - 1) && starsOk(i)));   // the next stop opens on a CLEAN SWEEP of this one (Luke 2026-12-13; was a star count)   // in order, one stop after the other
     const names = [...LEVELS.map((v) => v.name), ...LATER], N = names.length, W = 360, H = 640;
-    const P: [number, number][] = [[97, 548], [180, 444], [240, 344], [128, 268], [245, 232], [295, 208], [223, 189], [151, 173], [166, 144], [211, 128]];   // on the painted map (plunge/ui/map.webp): suburb, town, wheat, the pines under the cloud, then up into the mountains to Grandma's
+    const P: [number, number][] = ONELOOK ? [[97, 548], [180, 430], [238, 345], [128, 268], [250, 222], [300, 180], [228, 160], [150, 160], [168, 128], [223, 122]] : [[97, 548], [180, 444], [240, 344], [128, 268], [245, 232], [295, 208], [223, 189], [151, 173], [166, 144], [211, 128]];   // on the painted map (plunge/ui/map.webp): suburb, town, wheat, the pines under the cloud, then up into the mountains to Grandma's
     // a smooth road through the pins (Catmull-Rom as curves)
     let d = `M${P[0][0] + 6},${P[0][1] + 62} L${P[0][0]},${P[0][1]}`;
     for (let i = 0; i < N - 1; i++) { const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(N - 1, i + 2)]; d += ` C${p1[0] + (p2[0] - p0[0]) / 5},${p1[1] + (p2[1] - p0[1]) / 5} ${p2[0] - (p3[0] - p1[0]) / 5},${p2[1] - (p3[1] - p1[1]) / 5} ${p2[0]},${p2[1]}`; }
     const veil = (P[LEVELS.length][1] + P[LEVELS.length - 1][1]) / 2;   // past here the trip is still to come: the map fades
-    const deco = `<defs><linearGradient id="mpv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4ecd6" stop-opacity=".62"/><stop offset=".8" stop-color="#f4ecd6" stop-opacity=".5"/><stop offset="1" stop-color="#f4ecd6" stop-opacity="0"/></linearGradient></defs><image href="plunge/ui/map.webp" width="${W}" height="${H}" preserveAspectRatio="none"/>`;
+    const deco = `<defs><linearGradient id="mpv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4ecd6" stop-opacity=".62"/><stop offset=".8" stop-color="#f4ecd6" stop-opacity=".5"/><stop offset="1" stop-color="#f4ecd6" stop-opacity="0"/></linearGradient></defs><image href="plunge/ui/${ONELOOK ? 'map-one' : 'map'}.webp" width="${W}" height="${H}" preserveAspectRatio="none"/>`;
     let pins = '';
     names.forEach((nm, i) => {
       const [x, y] = P[i], lv = LEVELS[i], ok = s.beaten.includes(i), op = open(i), soon = i >= LEVELS.length, st = s.stars[i] || 0, left = x > W / 2 || i === 3;   // the hailstorm's label goes left: the tunnel's sits on its right
@@ -4141,7 +4256,7 @@ export class RoadTrip {
     const h = `<div class="mh"><h2>THE ROAD TRIP</h2><div class="ms"><span class="sb">${svg('star')}<b>${tot}</b></span>`
       + (s.bugs || s.beaten.length ? `<span class="mj">${jarSvg(jf)}<b>${s.bugs % 100}<i>/100</i></b><u>▸</u>${svg('spare')}</span>` : '')
       + (s.spare ? `<span class="sp">${svg('spare')}<b>×${s.spare}</b></span>` : '') + (s.tools.includes('SQUEEGEE') ? `<span class="tl">${this.ic('sq')}</span>` : '') + this.dayBadge() + this.gbxHtml() + `<span class="mm${this.mu.level > 0 ? '' : ' no'}">♪</span><span class="q">?</span></div></div>`
-      + `<div class="mb"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${deco}<path d="${d}" fill="none" stroke="#2a2118" stroke-opacity=".28" stroke-width="19" stroke-linecap="round" transform="translate(0,3)"/><path d="${d}" fill="none" stroke="#f6ecd2" stroke-width="16" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#4d4f5a" stroke-width="12" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#6b6e7a" stroke-width="12" stroke-linecap="round" stroke-dasharray="1 7" opacity=".35"/><path class="rd" d="${d}" fill="none" stroke="#ffd23c" stroke-width="2" stroke-dasharray="7 8"/>${LATER.length ? `<rect width="${W}" height="${veil + 22}" fill="url(#mpv)"/>` : ''}</svg>${pins}<div class="auto"><b></b></div></div>`;
+      + `<div class="mb"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${deco}<path d="${d}" fill="none" stroke="#2a2118" stroke-opacity=".28" stroke-width="19" stroke-linecap="round" transform="translate(0,3)"/><path d="${d}" fill="none" stroke="#f6ecd2" stroke-width="16" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#4d4f5a" stroke-width="12" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#6b6e7a" stroke-width="12" stroke-linecap="round" stroke-dasharray="1 7" opacity=".35"/><path class="rd" d="${d}" fill="none" stroke="#ffd23c" stroke-width="2" stroke-dasharray="7 8"/>${LATER.length ? `<rect width="${W}" height="${veil + 22}" fill="url(#mpv)"/>` : ''}</svg>${pins}<div class="auto"><b></b></div>${DADBOB ? whoButton() : ''}</div>`;
     this.ui.map.innerHTML = h; this.ui.map.classList.add('on'); this.ui.quit.style.display = 'none'; this.paintIcons();
     this.mapAt = at; void this.loadStop(at); this.goShow(true, s.beaten.includes(at) ? 'redo' : 'play', at);
     // the car: parked at the stop you are on, or driving there from the one you just made
@@ -4281,7 +4396,7 @@ export class RoadTrip {
     { const gm = this.ground.material as THREE.MeshStandardMaterial; gm.map = art ? art.groundT : null; gm.color.set(art ? 0xffffff : W.gnd); gm.needsUpdate = true; } this.roadM.color.set(W.road);
     this.bg.background = art ? (this.skyC ??= new THREE.Color()).set(art.bgc) : this.skies[w] || (this.skies[w] = skyTex(w));
     const f = this.scene.fog as THREE.Fog, fg = art ? art.fog : W.fog; f.color.set(fg[0]); f.near = fg[1]; f.far = fg[2];
-    if (this.soft) { const u = (this.soft.quad.material as THREE.ShaderMaterial).uniforms; this.soft.on = !!art && !/[?&]sharp\b/.test(location.search); if (art) { (u.haze.value as THREE.Color).set(art.veil[0]).convertLinearToSRGB(); u.amt.value = art.veil[1]; u.blur.value = CRISP ? 0 : art.soft?.[0] ?? SOFT[0]; u.sat.value = art.soft?.[1] ?? SOFT[1]; } }
+    if (this.soft) { const u = (this.soft.quad.material as THREE.ShaderMaterial).uniforms; this.soft.on = !!art && !/[?&]sharp\b/.test(location.search); if (art) { (u.haze.value as THREE.Color).set(art.veil[0]).convertLinearToSRGB(); u.amt.value = art.veil[1]; u.blur.value = CRISP || art.sharp ? 0 : art.soft?.[0] ?? SOFT[0]; u.sat.value = art.soft?.[1] ?? SOFT[1]; } }
     this.hemi.color.set(BUG_LIGHT.hemi[0]); this.hemi.groundColor.set(BUG_LIGHT.hemi[1]); this.hemi.intensity = BUG_LIGHT.hemi[2]; this.keyL.color.set(BUG_LIGHT.key[0]); this.keyL.intensity = BUG_LIGHT.key[1];   // the bugs (and Dad) get the same bright white light on every stop so they pop (Luke 2026-12-13); the world behind keeps its own
     this.bgHemi.color.set(W.hemi[0]); this.bgHemi.groundColor.set(W.hemi[1]); this.bgHemi.intensity = W.hemi[2]; this.bgKey.color.set(W.key[0]); this.bgKey.intensity = W.key[1]; this.bgKey.position.set(-4, 8, 10);
     if (art) { this.bgKey.position.set(art.key[2], art.key[3], art.key[4]); this.bgKey.color.set(art.key[0]); this.bgKey.intensity = art.key[1]; this.bgHemi.color.set(art.hemi[0]); this.bgHemi.groundColor.set(art.hemi[1]); this.bgHemi.intensity = art.hemi[2]; }   // morning sun from the left, the way the painted shadows fall
@@ -4292,6 +4407,7 @@ export class RoadTrip {
     }
     { const c = [0xffffff, /[?&]gas=city\b/.test(location.search) ? 0xffc7a2 : 0xffffff, 0xffffff, 0x8794a6][w]; (this.dash.material as THREE.MeshBasicMaterial).color.set(c); if (this.hood) (this.hood.material as THREE.MeshBasicMaterial).color.set(c); if (this.dog) (this.dog.material as THREE.MeshBasicMaterial).color.set(c); }   // the car's nose takes the light of the place
     { const k = RIMS[w]; RIM.c.value.set(k[0]).multiplyScalar(k[1]); RIM.d.value.set(k[2], 0.75, -0.15).normalize(); }
+    if (ONELOOK && art?.sharp) { RIM.d.value.set(0.6, 0.75, -0.15).normalize(); this.keyL.position.set(5, 8, 10); } else this.keyL.position.set(-4, 8, 10);   // ONE LOOK: the painted sun hangs top right, so the toys on the glass are lit from there too
     if (!this.hillT[w]) { this.hillT[w] = hillsTex(w); this.hillT[w].repeat.set(3, 1); } this.hillsM.map = this.hillT[w]; this.hillsM.needsUpdate = true;
     if (this.bolt) this.bolt.visible = false;
     this.tunnel(w === TUN_W);
@@ -4568,7 +4684,7 @@ export class RoadTrip {
   private pivot() { return { x: -this.gw * 0.12, y: -this.gh + this.dashH * 0.72 }; }
   private wiperStep(dt: number, playing: boolean) {
     const w = this.wp; w.t += dt;
-    if (w.phase === 'rest') { if (playing && LEVELS[this.lv].wiper && this.time > w.next && this.sw.phase === 'rest' && !this.bossOn()) { w.phase = 'warn'; w.t = 0; this.snd('wiper_warn', () => this.host.audio.rubberSqueak(0.2)); { const p = this.pivot(); for (const k of this.bodies()) this.feel(k, 'cower', 1.6, p.x, p.y + 2); } w.cue = (this.save.taught.wiper || 0) < 3; this.ui.warn.innerHTML = `${this.ic('wiper')}<span>WIPER!</span>`; this.ui.warn.classList.add('on'); this.host.vibrate(40); for (let i = 0; i < 4; i++) this.host.audio.tone('square', 880, 880, 0.09, 0.12, i * 0.32); } }
+    if (w.phase === 'rest') { if (playing && LEVELS[this.lv].wiper && this.time > w.next && this.sw.phase === 'rest' && !this.bossOn() && !this.hz.busy()) { w.phase = 'warn'; w.t = 0; this.snd('wiper_warn', () => this.host.audio.rubberSqueak(0.2)); { const p = this.pivot(); for (const k of this.bodies()) this.feel(k, 'cower', 1.6, p.x, p.y + 2); } w.cue = (this.save.taught.wiper || 0) < 3; this.ui.warn.innerHTML = `${this.ic('wiper')}<span>WIPER!</span>`; this.ui.warn.classList.add('on'); this.host.vibrate(40); for (let i = 0; i < 4; i++) this.host.audio.tone('square', 880, 880, 0.09, 0.12, i * 0.32); } }
     else if (w.phase === 'warn') {
       // it twitches and the glass in its way flashes: about a second to get off
       if (w.t > 0.45 && w.t - dt <= 0.45 && !this.sx.has('wiper_warn')) this.host.audio.rubberSqueak(0.6);
@@ -4948,14 +5064,14 @@ export class RoadTrip {
     for (const q of pts) {
       const m = new THREE.Mesh(new THREE.CircleGeometry(q.r, 36), new THREE.MeshBasicMaterial({ color: 0xff2a1c, transparent: true, opacity: 0.4, depthWrite: false, depthTest: false, toneMapped: false })); m.position.set(q.x, q.y, GZ + 0.008); m.renderOrder = 5; m.scale.setScalar(0.01);
       const ring = new THREE.Mesh(new THREE.RingGeometry(q.r * 0.9, q.r, 44), new THREE.MeshBasicMaterial({ color: 0xff5040, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, toneMapped: false })); ring.position.set(q.x, q.y, GZ + 0.009); ring.renderOrder = 5; ring.add(inkEdge(q.r, q.r * 1.08));
-      const st = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3 * q.r / HR, 1), this.iceM ??= new THREE.MeshStandardMaterial({ color: 0xe6f2fc, roughness: 0.18, emissive: 0x6d8aa6, emissiveIntensity: 0.45, flatShading: true })); st.visible = false;
+      const st = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55 * q.r / HR, 1), this.iceM ??= new THREE.MeshStandardMaterial({ color: 0xe6f2fc, roughness: 0.18, emissive: 0x6d8aa6, emissiveIntensity: 0.45, flatShading: true })); st.visible = false;
       this.layer.add(m, ring, st); const isRock = q === rp, isMe = HAIL2 && !fin && q === pts[0]; h.dots.push({ m, ring, st, x: q.x, y: q.y, r: q.r, at: warn + (fin || isMe ? 0 : Math.random() * 0.45) + (isRock ? 0.5 : 0), me: isMe, rock: isRock });
-      if (isRock) { st.scale.setScalar(H2_ROCK / 0.3 * 0.75); (ring.material as THREE.MeshBasicMaterial).color.set(0xffffff); }
+      if (isRock) { st.scale.setScalar(H2_ROCK / 0.55 * 0.75); (ring.material as THREE.MeshBasicMaterial).color.set(0xffffff); }
     }
     h.phase = 'warn'; h.t = 0; this.host.vibrate(30); if (!fin) this.teach('hail', pts[0].x, pts[0].y);
     this.snd('hail_warn', () => { for (let i = 0; i < 3; i++) this.host.audio.tone('square', 660, 660, 0.07, 0.1, i * 0.16); });
     if (big && !fin && !h.wave && !HAIL2) { h.wave = 1; this.banner('IT’S GETTING WORSE', 'GOLF BALL SIZE', 1.6); this.beat('hailw'); }
-    if (HAIL2 && !fin && h.told < 2) { h.told++; this.banner('BUGS HIDE UNDER DAD', 'JUMP OFF LATE!', 1.7); }
+    if (HAIL2 && !fin && h.told < 2) { h.told++; this.banner('RED CIRCLE = ICE', 'GET OUT!', 1.7); }
     if (rock && !h.cv) { h.cv = 1; this.say('Lawn ornament.', 1.8); }
   }
   /** hail comes in volleys the whole level, while he works the bugs. It squashes bugs too */
@@ -4964,13 +5080,13 @@ export class RoadTrip {
     if (!playing) { if (h.dots.length && this.phase !== 'ready' && this.phase !== 'wiped') this.hailClear(); return; }
     h.t += dt;
     if (HAIL2) this.h2Rocks(dt);
-    if (h.phase === 'calm') { if (h.t > h.gap && this.sw.phase === 'rest' && !(this.wv.on && this.wv.st !== 'swarm' && !(HAIL2 && this.wv.st === 'flow') && !h.fin)) this.hailVolley(); return; }   // ?hail2: a light shower between the swarms too, so the hiding trick is there all the way   // no hail during a curve
+    if (h.phase === 'calm') { if (h.t > h.gap && this.sw.phase === 'rest' && !this.hz.busy() && !(this.wv.on && this.wv.st !== 'swarm' && !(HAIL2 && this.wv.st === 'flow') && !h.fin)) this.hailVolley(); return; }   // ?hail2: a light shower between the swarms too, so the hiding trick is there all the way   // no hail during a curve
     if (HAIL2) this.h2Hide(dt);
     for (let i = h.dots.length - 1; i >= 0; i--) {
       const d = h.dots[i], left = d.at - h.t, u = Math.max(0, 1 - h.t / d.at);
       d.m.scale.setScalar(Math.min(1, h.t / 0.18)); (d.m.material as THREE.MeshBasicMaterial).opacity = 0.34 + 0.16 * Math.sin(h.t * (8 + 10 * (1 - u))) + 0.25 * (1 - u);
       d.ring.scale.setScalar(1 + u * 0.6);
-      if (left < 0.32) { const e = 1 - Math.max(0, left) / 0.32; d.st.visible = true; d.st.position.set(d.x * (0.4 + 0.6 * e), d.y + (1 - e) * 5, GZ - (1 - e) * 26); d.st.rotation.x += dt * 9; }
+      if (left < 0.55) { const e = 1 - Math.max(0, left) / 0.55; d.st.visible = true; d.st.position.set(d.x * (0.4 + 0.6 * e), d.y + (1 - e) * 5, GZ - (1 - e) * 26); d.st.rotation.x += dt * 9; }
       if (left > 0) continue;
       // it lands
       this.layer.remove(d.m); this.layer.remove(d.ring); this.layer.remove(d.st); h.dots.splice(i, 1);
@@ -4990,6 +5106,7 @@ export class RoadTrip {
         this.hitStop = Math.max(this.hitStop, 0.1); this.stars(this.x, this.y + L * 0.7);
         if (!hang) { this.ax = this.x; this.ay = this.y + L; }
         this.knock(['Ice. Sure. Why not.', ''][Math.floor(Math.random() * 2)], (Math.random() - 0.5) * 6, 'hail'); this.sy.hailHit = true;
+        if (this.phase === 'fall' && this.noSave) { this.hz.crack(d.x, d.y, this.crackT!); this.pop(this.ax, this.ay + 1.3, 'ICE!', 'e r'); this.hitStop = Math.max(this.hitStop, 0.22); this.shake = Math.max(this.shake, 0.7); this.fx.ice(this.ax, this.ay - 0.4, 1.8); this.ui.flash.classList.remove('on'); void this.ui.flash.offsetWidth; this.ui.flash.classList.add('on'); this.host.vibrate(120); }   // it got him: a big shatter right on him, and the glass there stays cracked
       } else if (finD) { h.fin = 2; this.win(); }
     }
     if (h.dots.length) return;
@@ -5022,7 +5139,6 @@ export class RoadTrip {
     if (me.seen || left < H2_LATE || h.t < 0.25) return;
     me.seen = true;   // he went too soon: they saw, and they run back out
     let n = 0; for (const k of this.things) { if (!this.h2Ok(k)) continue; const a = Math.atan2(k.y - me.y, k.x - me.x), d = Math.hypot(k.x - me.x, k.y - me.y); if (d > me.r + 0.6) continue; k.scx = Math.cos(a) * 12; k.scy = Math.sin(a) * 9; n++; if (n === 1) this.emote(k, '!'); }
-    if (n >= 2) this.pop(me.x, me.y + 1.4, 'TOO SOON!', 'e r');
   }
   /** a stone came down: every bug under it is iced, and the goo there is scrubbed off */
   private h2Land(d: Hail) {
@@ -5088,11 +5204,11 @@ export class RoadTrip {
       b.innerHTML = `<div class="stars">${[0, 1, 2].map((i) => `<b class="${m >> i & 1 ? 'y' : ''}${(m & ~had) >> i & 1 ? ' nu' : ''}">★</b>`).join('')}</div>`
         + `<div class="why">${g.map(([ic, t], i) => `<div class="${m >> i & 1 ? 'y' : ''}"><em>${m >> i & 1 ? '★' : '☆'}</em>${this.ic(ic)}<span>${t}${m >> i & 1 ? '' : ' <i>' + l[i][1] + '</i>'}</span></div>`).join('')}</div>`
         + this.sweepHTML() + this.dailyHTML()
-        + this.bellyRow() + this.jarHTML(this.save.bugs, this.run + this.sy.dly);
+        + this.bellyRow() + this.hz.ggRow() + this.jarHTML(this.save.bugs, this.run + this.sy.dly);
     } else {
       b.innerHTML = (this.cause === 'wiper' || this.cause === 'spr' ? '' : `<div class="got">${this.ic(why[0])}<span>${why[2]}</span></div>`)   // the wiper tip isn't needed on the card (Luke 2026-12-13)
         + `<div class="short">${this.sy.bossPh !== 'none' && v.boss ? `${v.boss.name} HAD ${this.sy.bossHp} LEFT` : `${Math.max(0, v.need - this.got - (v.boss?.hp ?? 0))} BUGS SHORT OF THE STOP`}</div>`
-        + this.bellyRow() + (this.run ? this.jarHTML(this.save.bugs, this.run, true) : '');
+        + this.bellyRow() + this.hz.ggRow() + (this.run ? this.jarHTML(this.save.bugs, this.run, true) : '');
     }
     (o.querySelector('.q') as HTMLElement).innerHTML = this.talk(tk[1] ? [tk[0], tk[1], ''] : tk); this.ui.car.classList.remove('on');
     (o.querySelector('.t') as HTMLElement).textContent = win ? 'TAP FOR THE MAP' : SKM ? 'GO' : 'TAP TO TRY AGAIN'; this.paintIcons();
@@ -5207,7 +5323,12 @@ export class RoadTrip {
     dad.ov = f; dad.ovW = 1;
     dad.update(dt);
     const hp = new THREE.Vector3();
-    if (dad.nodes.Hips) { dad.nodes.Hips.getWorldPosition(hp); this.hold.worldToLocal(hp); dad.root.position.sub(hp); if (DADBOB) dad.root.position.y -= BOB_DROP; }   // the toy Dad hangs a little lower, so the stick shows between the cup and his fists
+    if (dad.nodes.Hips) { dad.nodes.Hips.getWorldPosition(hp); this.hold.worldToLocal(hp); dad.root.position.sub(hp); if (DADBOB) dad.root.position.y -= BOB_DROP; }
+    if (TINY && dad.nodes.Hand_R) {   // the tiny-body bobblehead hangs by his right fist beside his big head: slide him over (and up) so that fist is under the cup
+      const hd = new THREE.Vector3(); dad.nodes.Hand_R.getWorldPosition(hd); this.hold.worldToLocal(hd);
+      const on = this.phase === 'hang' || this.phase === 'ready' || this.phase === 'wiped' || (this.phase === 'jump' && this.target === STAB);
+      this.tinyK += ((on ? 1 : 0) - this.tinyK) * Math.min(1, dt * 12);
+      dad.root.position.x -= hd.x * this.tinyK; dad.root.position.y += TINY_UP * this.tinyK; }   // the toy Dad hangs a little lower, so the stick shows between the cup and his fists
     this.hold.updateMatrixWorld(true);
     this.placePlunger();
     // while the thumb is dragging: a ghost ring where the cup would land
@@ -5357,7 +5478,7 @@ export class RoadTrip {
   /** one plunged bug: points (times the streak), a note that climbs with the streak, and the colour count */
   private combo(k: Thing, label = true) {
     if (SKM) { this.gain(PTS); return; }   // the one-skill tests: no multipliers, blasts or fever
-    const m = this.mult(), add = PTS * m * (k.gold ? 5 : 1) * (k.sp ? 3 : 1) * (k.boss !== undefined ? 3 : 1), t = tier(this.chain);
+    const m = this.mult(), add = PTS * m * (k.gr ? 2 : k.gold ? 5 : 1) * (k.sp ? 3 : 1) * (k.boss !== undefined ? 3 : 1), t = tier(this.chain);
     this.gain(add);
     if (label) this.pop(k.x, k.y + 0.55, '+' + add, `pt t${t}${this.fev > 0 ? ' fv' : ''}`);
     if (this.chain >= 2) { const f = 392 * Math.pow(2, Math.min(this.chain - 2, 16) / 12); if (this.sx.has('tick')) { const r = f / 523.25; this.sx.play('tick', { rate: r, at: 0.05 }); if (this.fev > 0) this.sx.play('tick', { rate: r * 2, at: 0.09, vol: 0.5 }); } else { this.host.audio.tone('triangle', f, f * 1.5, 0.1, 0.07, 0.03); if (this.fev > 0) this.host.audio.tone('sine', f * 2, f * 2, 0.12, 0.04, 0.06); } this.sx.play('coin', { at: 0.12, rate: 1 + Math.min(this.chain, 16) * 0.012 }); }

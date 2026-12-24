@@ -11,8 +11,8 @@ import { CastHero } from './cast';
 import { Audio } from './audio';
 import { RoadTrip } from './road';
 import { shrinkTextures } from './gltex';
-import { DADBOB } from './plunge';
-import { DadFace } from './dadface';
+import { DADBOB, WHO, CHARS, TINY, ONECAST } from './plunge';
+import { DadFace, DAD_FACE, ONE_FACES } from './dadface';
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -39,12 +39,14 @@ const vibrate = (ms: number) => { try { if (localStorage.getItem('cw.road.buzz')
   const fonts = Promise.race([Promise.all(["900 20px 'Nunito'", "800 20px 'Nunito'", "400 20px 'Alfa Slab One'", "400 20px 'Special Elite'"].map((f) => (document as any).fonts?.load(f).catch(() => 0))), new Promise((r) => setTimeout(r, 2500))]);
   // Luke 2026-12-13 "i agree with bobblehead dad": the toy Dad (big head, tired eyes, bold checks, long arms for hanging) the Dad of this game since 2026-12-13 (?dad=old = the first one).
   // The first Dad (6 MB) only downloads when he is the one asked for, or the toy can't be had (2026-12-14: every phone was pulling him for nothing)
-  const bobUrl = DADBOB ? fetch('./plunge/dadbob2.glb').then(async (r) => { if (!r.ok) throw new Error('dadbob2 ' + r.status); const u8 = new Uint8Array(await r.arrayBuffer()); let b = ''; for (let i = 0; i < u8.length; i += 0x8000) b += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return 'data:model/gltf-binary;base64,' + btoa(b); }).catch(() => null) : Promise.resolve(null);
+  const bobUrl = DADBOB ? fetch('./plunge/' + (CHARS.find((c) => c.id === WHO)?.file ?? 'dadbob2.glb')).then(async (r) => { if (!r.ok) throw new Error('dadbob2 ' + r.status); const u8 = new Uint8Array(await r.arrayBuffer()); let b = ''; for (let i = 0; i < u8.length; i += 0x8000) b += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return 'data:model/gltf-binary;base64,' + btoa(b); }).catch(() => null) : Promise.resolve(null);
   const [got] = await Promise.all([bobUrl, fonts]);
   const bob = !!got, dadUrl = got ?? (await import('./dad_glb')).DAD_GLB;
   const dad = await CastHero.load(dadUrl);
-  if (bob) { dad.limiter = null; dad.shoulders = null; dad.root.traverse((o: any) => { if (o.isMesh && o.material?.isMeshStandardMaterial) { o.material.color.setScalar(0.8); o.material.roughness = 0.42; o.material.metalness = 0; } }); }   // a toy: his arms arch round his big head, which a person's joints would not allow
-  const face = bob && dad.nodes.Head ? new DadFace(dad.nodes.Head) : null;   // his eyes, brows and mouth move (dadbob2.glb has the painted brows and mouth taken off)
+  if (bob) { dad.limiter = null; dad.shoulders = null; dad.root.traverse((o: any) => { if (o.isMesh && o.material?.isMeshStandardMaterial) { o.material.color.setScalar(ONECAST ? 1 : !TINY ? 0.8 : 0.92); o.material.roughness = ONECAST ? 0.3 : !TINY ? 0.42 : 0.6; o.material.metalness = 0; } }); }   // a toy: his arms arch round his big head, which a person's joints would not allow
+  if (bob && !TINY) { const k = +(new URLSearchParams(location.search).get('arm') || CHARS.find((c) => c.id === WHO)?.arm || 1); if (k !== 1) for (const n of ['UpperArm_L', 'UpperArm_R']) dad.nodes[n]?.scale.setScalar(k); }   // ONE LOOK cast: big heads need toy-long arms so both fists reach the stick above the head, like Dad's
+  if (bob && TINY) { const k = +(new URLSearchParams(location.search).get('arm') || 1.6); for (const n of ['UpperArm_L', 'UpperArm_R']) dad.nodes[n]?.scale.setScalar(k); }   // tiny-body bobbleheads: toy-long arms like Dad's, so both fists reach the stick over the big head
+  const face = bob && dad.nodes.Head && (ONECAST ? ONE_FACES[WHO] : WHO === 'dad') ? new DadFace(dad.nodes.Head, ONECAST ? ONE_FACES[WHO] : DAD_FACE) : null;   // his eyes, brows and mouth move (dadbob2.glb has the painted brows and mouth taken off)
   shrinkTextures(dad.root, 1024);   // Dad is a few hundred px tall on a phone: his 2048 skin was a big share of the graphics memory
   dad.showRockets = false; dad.root.remove(dad.flameLight);
   for (const [name, o] of Object.entries(dad.nodes)) if (/_(shades|lenses|nozzles|jets|flame_[LR])$/.test(name)) o.visible = false;
