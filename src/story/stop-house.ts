@@ -7,6 +7,7 @@ import { buildHouse, XMIN, XMAX, Z0, Z1, ROOMS, PROPS, COUCH_F, COUCH_L, PLANT_X
 import { Engine, Def, Hooks, Line, Todo, Box, D, $, phys, loadG } from './engine';
 
 export const HOUSE: Def = {
+  music: 'home',
   key: 'cw.story.house.v1', x: 1.9, z: -2.4, x0: XMIN, x1: XMAX, z0: Z0, z1: Z1, cam: [ROOMS.kids[0] + 2.2, XMAX - 2.6],
   items: { keys: [0, 'TRUCK KEYS'], charger: [1, 'PHONE CHARGER'], stool: [2, 'STEP STOOL'], puffs: [3, 'CHEESE PUFFS'], raisin: [4, 'A RAISIN'], shoe: [5, 'THE OTHER SHOE'], jar: [6, 'EMPTY JAR'], goo: [7, 'GREEN GOO'], gold: [8, 'GOLDEN BUG'], letter: [9, 'COUPONS'], coins: [10, '35 CENTS'], plunger: ['🪠', 'THE PLUNGER'] },
   secrets: ['raisin', 'coins', 'letter', 'phone', 'tv', 'gold', 'goo'],
@@ -93,7 +94,7 @@ export async function house(E: Engine): Promise<Hooks> {
     say([D('Mail.'), D("'CLEARWATER WASTE SOLUTIONS. Re: Tank 4. URGENT.'"), D('Coupons.')], () => { secret('letter'); give('letter'); });
   }, { hot: () => !F.s_letter });
   add('gary', P.gary.x, P.gary.z, 0.7, 0.6, [P.gary.x + 1.0, -2.0], () => (has('puffs') ? 'TRADE' : 'TALK'), () => {
-    if (has('puffs')) return say([D('Trade you.'), ['gary', 'SQUEAK!']], () => { take('puffs'); F.keys = 1; save(); give('keys', () => give('shoe', () => say([D('Pleasure doing business.'), ['gary', '*burp*', () => { F.gooOut = 1; refresh(); tone(140, 0.4, 0.09, 'sawtooth', 0, 60); }], D("...That's new."), D('Nobody touch that.')]))); });
+    if (has('puffs')) return say([D('Trade you.'), ['gary', 'SQUEAK!']], () => { take('puffs'); F.keys = 1; save(); give('keys', () => give('shoe', () => say([D('Pleasure doing business.'), ['gary', '*burp*', () => { F.gooOut = 1; refresh(); E.snd('frog_croak', () => tone(140, 0.4, 0.09, 'sawtooth', 0, 60)); E.snd('tox_splat', undefined, { at: 0.25, vol: 0.6 }); }], D("...That's new."), D('Nobody touch that.')]))); });
     if (F.keys) return say([['gary', 'Squeak.'], D("You're welcome.")]);
     say([D("That's a mouse."), D("That's... most of a mouse."), ['gary', 'Squeak.'], D('Those are my keys.'), ['gary', 'Squeak.'], D("Okay. He's sitting on them harder.")], () => { F.gary1 = 1; save(); });
   }, { hot: () => !F.keys });
@@ -113,7 +114,7 @@ export async function house(E: Engine): Promise<Hooks> {
 
   // ---------- the ending: Dad shrinks at the truck ----------
   const finale = () => {
-    E.busy = true; sis.root.visible = bro.root.visible = false; tone(180, 0.12, 0.06, 'square'); tone(170, 0.12, 0.06, 'square', 0.25);
+    E.busy = true; sis.root.visible = bro.root.visible = false; tone(180, 0.12, 0.06, 'square'); tone(170, 0.12, 0.06, 'square', 0.25); E.snd('horn', undefined, { at: 0.7, vol: 0.7 }); E.snd('tyres', undefined, { at: 1.3 });
     say([['bro', 'I call the steering wheel!'], ['sis', "You can't reach the pedals."], ['bro', 'YOU do the pedals.'], D('Nobody is driving but'), D('...')], () => {
       E.busy = true; E.resize(-1);
       setTimeout(() => say([D('...Huh.'), ['bro', "DAD'S TINY!"], ['sis', 'Can we keep him like this?'], D('Can either of you drive?'), ['sis', 'No.'], ['bro', 'No!'], D('Good enough.'), D("Don't tell your mother.")], () => { F.done = 1; save(); refresh(); endCard(); }), 1700);

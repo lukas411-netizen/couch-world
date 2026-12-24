@@ -7,7 +7,7 @@
 // read like a scene, and dips deeper and longer for a big moment (big(): the boss arriving, a power plunge's BAM, a zap).
 import type { Audio } from './audio';
 
-export type Track = 'driveway' | 'gas' | 'highway' | 'hail' | 'map';
+export type Track = 'driveway' | 'gas' | 'highway' | 'hail' | 'map' | 'home' | 'station';   // home + station: STORY MODE's house and gas station (story/engine.ts)
 interface Loop { b: AudioBuffer; start: number; len: number }
 const KEY = 'cw.road.music';
 const LIFT = 0.85;     // how loud the lift sits when it is on

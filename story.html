@@ -35,6 +35,8 @@
   /* use chip + dots */
   #chip { position: absolute; left: 0; top: 0; pointer-events: auto; background: #58d66a; color: #fff; border: 3px solid var(--navy); border-radius: 99px; padding: 7px 16px; font: 400 15px var(--slab); letter-spacing: .06em; box-shadow: 0 4px 0 rgba(29,42,77,.45); text-shadow: 0 2px 0 rgba(29,42,77,.5); white-space: nowrap; display: none; will-change: transform; }
   @media (max-height: 460px) { #todo { transform: rotate(-1.5deg) scale(.82); transform-origin: 0 0; } #stars { transform: scale(.85); transform-origin: 100% 0; } }
+  #mus { position: absolute; right: max(10px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 46px); width: 38px; height: 38px; border-radius: 50%; background: var(--navy); color: #ffe66b; border: 3px solid var(--cream); font: 900 17px var(--body); pointer-events: auto; padding: 0; }
+  #mus.off { opacity: .6; color: var(--cream); }
   .dot { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 3px solid var(--navy); opacity: .9; display: none; will-change: transform; }
   .dot::after { content: ''; position: absolute; inset: -7px; border-radius: 50%; border: 3px solid #fff; animation: ring 1.3s infinite; }
   .dot.hot { background: #ffe66b; }
