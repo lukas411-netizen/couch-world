@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ZAP sounds</title>
+<style>
+  * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+  body { margin: 0; background: #1b2a55; font: 600 17px system-ui, sans-serif; color: #14122a; padding-bottom: 40px; -webkit-user-select: none; user-select: none; }
+  h1 { margin: 18px 14px 4px; color: #fbf8f0; font-size: 24px; }
+  p.s { margin: 0 14px 6px; color: #e8f1ff; font-weight: 500; font-size: 15px; line-height: 1.35; }
+  h2 { margin: 22px 14px 4px; color: #fff; font-size: 16px; letter-spacing: .06em; text-transform: uppercase; }
+  h2 + p.s { margin-bottom: 10px; }
+  .g { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; padding: 0 12px; }
+  button { position: relative; min-height: 76px; border: 3px solid #14122a; border-radius: 14px; background: #fbf8f0; font: inherit; text-align: left; padding: 8px 10px 8px 46px; box-shadow: 0 4px 0 rgba(0,0,0,.35); color: #14122a; touch-action: manipulation; }
+  button b { position: absolute; left: 8px; top: 8px; width: 30px; height: 30px; border-radius: 50%; background: #14122a; color: #fbf8f0; font-size: 14px; display: grid; place-items: center; }
+  button small { display: block; font-weight: 500; color: #555; font-size: 13px; margin-top: 3px; line-height: 1.25; }
+  button:active, button.on { background: #ffd23c; transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.35); }
+  .now button { background: #ffe7c2; }
+  .old button { background: #e3d9ff; }
+  .one button { background: #fff6d6; }
+  .new button { background: #c8f59a; }
+  .bar { position: sticky; top: 0; z-index: 2; background: #1d4f82; padding: 10px 12px; display: flex; gap: 10px; align-items: center; color: #fff; font-size: 15px; }
+  .bar button { min-height: 48px; padding: 6px 14px; background: #ff6b5a; color: #fff; text-align: center; }
+</style>
+</head>
+<body>
+<div class="bar"><span style="flex:1">Tap to hear. Tell me the number.</span><button id="stop">Stop all</button></div>
+<h1>ZAP button sounds</h1>
+<p class="s">Turn the silent switch off on the iPhone. Each one plays like the game: the press, the bugs held in the bolts, then they all pop. Number 5 is in the game now. Try any one in the real game with the link under it.</p>
+<div id="b"></div>
+<script>
+const Z = (n, o = {}) => ({ zap: n, ...o }), R = (n, o = {}) => ({ road: n, ...o });
+const VOL = { zap: 1.1, zap_crackle: 0.55, zap_end: 0.6, zap_get: 0.8, zap_thunder: 1, zap_hop: 0.55, zap_press: 1.3 };
+// the press, then at 0.75 s the bugs pop (the game's 'zap' + a crackle), then the power winds down
+const press = (n) => [Z(n, { vol: 1.3 }), R('zap', { at: 0.75, rate: 0.9 }), R('zap_crackle', { at: 0.75, vol: 1.8 }), R('zap_end', { at: 1.25 })];
+const GROUPS = [
+  ['Press ZAP: pick one', 'new', 'The whole moment, as the game plays it.', [
+    ['Giant bug zapper', 'ZZZZZT, sputters, snaps', press('bug_zapper'), 'bug_zapper'],
+    ['Tesla coil', 'a singing, screaming arc', press('tesla_coil'), 'tesla_coil'],
+    ['Cartoon electrocution', 'BZZT-BZZT-BZZT', press('cartoon_bzzt'), 'cartoon_bzzt'],
+    ['Lightning crack', 'a bolt right beside you', press('lightning_crack'), 'lightning_crack'],
+    ['Power surge', 'whine, then KA-ZAP. In the game now', press('power_surge'), 'power_surge'],
+    ['Stun gun', 'tk-tk-tk-tk, mean and bright', press('taser'), 'taser'],
+  ]],
+  ['The press alone', 'one', 'Just the first part, no pop.', [
+    ['Giant bug zapper', '', [Z('bug_zapper')]], ['Tesla coil', '', [Z('tesla_coil')]], ['Cartoon electrocution', '', [Z('cartoon_bzzt')]],
+    ['Lightning crack', '', [Z('lightning_crack')]], ['Power surge', '', [Z('power_surge')]], ['Stun gun', '', [Z('taser')]],
+  ]],
+  ['Start and end', 'now', 'Plunge Rod: the power comes on and the button lights. After the pop: the power winds down.', [
+    ['Button lights up', 'you got the zapper', [R('zap_get'), R('zap_crackle', { vol: 0.7 })]],
+    ['Power winds down', 'after the pop', [R('zap_end')]],
+    ['Rod crackling', 'while he hops around', [R('zap_crackle')]], ['Rod hops', '', [R('zap_hop')]],
+  ]],
+  ['Before (never played)', 'old', 'The old button sound. It was never heard: a mix line was missing. It is mostly deep thunder, which a phone speaker can barely play.', [
+    ['Old thunder', 'headphones only', [R('zap_thunder'), R('zap', { at: 0.75, rate: 0.9 })]],
+  ]],
+];
+
+let ctx, man = null; const bufs = {}, last = {}, live = new Set();
+async function getBuf(p) {
+  if (p.zap) return bufs['z:' + p.zap] ??= decode(`zap/${p.zap}.mp3`);
+  man ??= fetch('road/manifest.json').then(r => r.json());
+  const n = (await man)[p.road] || 1;
+  bufs['r:' + p.road] ??= Promise.all(Array.from({ length: n }, (_, i) => decode(`road/${p.road}_${i}.mp3`)));
+  const list = await bufs['r:' + p.road];
+  let i = Math.floor(Math.random() * list.length); if (list.length > 1 && i === last[p.road]) i = (i + 1) % list.length; last[p.road] = i;
+  return list[i];
+}
+async function decode(url) { const ab = await (await fetch(url)).arrayBuffer(); return new Promise((ok, no) => ctx.decodeAudioData(ab, ok, no)); }
+let comp;
+function out(vol) {
+  if (!comp) { comp = ctx.createDynamicsCompressor(); const m = ctx.createGain(); m.gain.value = 0.9; m.connect(comp); comp.connect(ctx.destination); comp.m = m; }   // the game's master: a compressor
+  const g = ctx.createGain(); g.gain.value = vol; g.connect(comp.m); return g;
+}
+async function play(list, el) {
+  ctx ??= new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running') await ctx.resume();
+  el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 160);
+  const bs = await Promise.all(list.map(getBuf));
+  const now = ctx.currentTime + 0.02;
+  list.forEach((p, i) => {
+    const s = ctx.createBufferSource(); s.buffer = bs[i]; s.playbackRate.value = p.rate ?? 1;
+    s.connect(out((p.vol ?? 1) * (p.zap ? 1 : (VOL[p.road] ?? 0.6))));
+    s.start(now + (p.at || 0)); live.add(s); s.onended = () => live.delete(s);
+  });
+}
+document.getElementById('stop').onclick = () => { for (const s of live) try { s.stop(); } catch {} live.clear(); };
+const b = document.getElementById('b'); let num = 0;
+for (const [t, cls, sub, items] of GROUPS) {
+  const h = document.createElement('h2'); h.textContent = t; b.appendChild(h);
+  const p = document.createElement('p'); p.className = 's'; p.textContent = sub; b.appendChild(p);
+  const g = document.createElement('div'); g.className = 'g ' + cls; b.appendChild(g);
+  for (const [name, small, list, game] of items) {
+    const w = document.createElement('div');
+    const e = document.createElement('button'); e.style.width = '100%'; e.innerHTML = `<b>${++num}</b>${name}${small ? `<small>${small}</small>` : ''}`;
+    e.addEventListener('click', () => play(list, e)); w.appendChild(e);
+    if (game) { const a = document.createElement('a'); a.href = `../plunger.html?zap&zapsfx=${game}`; a.textContent = 'try it in the game'; a.style.cssText = 'display:block;color:#bfe6ff;font-size:14px;padding:6px 4px'; w.appendChild(a); }
+    g.appendChild(w);
+  }
+}
+</script>
+</body>
+</html>

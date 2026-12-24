@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#f3ead8">
+<title>Big Lips Bobblehead</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #f3ead8; font-family: 'Trebuchet MS', system-ui, sans-serif; color: #3a2a20; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #ui { position: fixed; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; padding: 0 10px; }
+  button, label.btn { font: 700 16px inherit; font-family: inherit; min-height: 46px; padding: 0 16px; border-radius: 23px; border: 0; background: #fffaf0; color: #3a2a20; box-shadow: 0 3px 0 #c9b58f; display: inline-flex; align-items: center; cursor: pointer; }
+  button.big, label.big { background: #ffd23f; box-shadow: 0 3px 0 #c99a10; font-size: 18px; }
+  #note { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 12px; right: 12px; text-align: center; font-size: 14px; line-height: 1.35; }
+  #note b { font-size: 20px; display: block; margin-bottom: 4px; }
+  #busy { position: fixed; inset: 0; display: none; place-items: center; background: rgba(243,234,216,.7); font-size: 20px; font-weight: 700; }
+  input[type=file] { display: none; }
+</style>
+  <script type="module" crossorigin src="./assets/selfie-BKU52bLV.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-B5Qt9EMX.js">
+  <link rel="modulepreload" crossorigin href="./assets/three.module-DQJgaOMf.js">
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="note"><b>Big Lips Bobblehead</b>Your photo stays on this phone. It is never uploaded, and it is thrown away as soon as your bobblehead is made.</div>
+<div id="ui">
+  <label class="btn big">📷 Take my picture<input id="cam" type="file" accept="image/*" capture="user"></label>
+  <label class="btn">🖼️ Pick a photo<input id="pick" type="file" accept="image/*"></label>
+  <button id="pose">Smooch the glass</button>
+  <button id="lips">Lips: big</button>
+</div>
+<div id="busy">Making your bobblehead…</div>
+</body>
+</html>

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Glass hits</title>
+<style>
+  * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+  body { margin: 0; background: #2b6fb3; font: 600 17px system-ui, sans-serif; color: #14122a; padding-bottom: 40px; -webkit-user-select: none; user-select: none; }
+  h1 { margin: 18px 14px 4px; color: #fbf8f0; font-size: 24px; }
+  p.s { margin: 0 14px 6px; color: #e8f1ff; font-weight: 500; font-size: 15px; line-height: 1.35; }
+  h2 { margin: 22px 14px 4px; color: #fff; font-size: 16px; letter-spacing: .06em; text-transform: uppercase; }
+  h2 + p.s { margin-bottom: 10px; }
+  .g { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; padding: 0 12px; }
+  button { position: relative; min-height: 76px; border: 3px solid #14122a; border-radius: 14px; background: #fbf8f0; font: inherit; text-align: left; padding: 8px 10px 8px 46px; box-shadow: 0 4px 0 rgba(0,0,0,.35); color: #14122a; touch-action: manipulation; }
+  button b { position: absolute; left: 8px; top: 8px; width: 30px; height: 30px; border-radius: 50%; background: #14122a; color: #fbf8f0; font-size: 14px; display: grid; place-items: center; }
+  button small { display: block; font-weight: 500; color: #555; font-size: 13px; margin-top: 3px; line-height: 1.25; }
+  button:active, button.on { background: #ffd23c; transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.35); }
+  .now button { background: #ffe7c2; }
+  .old button { background: #e3d9ff; }
+  .one button { background: #fff6d6; }
+  .new button { background: #c8f59a; }
+  .bar { position: sticky; top: 0; z-index: 2; background: #1d4f82; padding: 10px 12px; display: flex; gap: 10px; align-items: center; color: #fff; font-size: 15px; }
+  .bar button { min-height: 48px; padding: 6px 14px; background: #ff6b5a; color: #fff; text-align: center; }
+</style>
+</head>
+<body>
+<div class="bar"><span style="flex:1">Tap to hear. Tell me the number.</span><button id="stop">Stop all</button></div>
+<h1>Glass hits</h1>
+<p class="s">Hunting the funny ring you heard when a big bug hit the glass. The orange row is exactly what the game plays right now, so try those first. Turn the silent switch off on the iPhone.</p>
+<div id="b"></div>
+<script>
+// [label, sub, play-list]. A play is [file, {rate, vol, at}] from road/ (takes, like the game) or glass/ (one take), or a synth function.
+const R = (n, o = {}) => ({ road: n, ...o }), N = (n, o = {}) => ({ glass: n, ...o }), S = (fn, o = {}) => ({ synth: fn, ...o });
+// the game's own numbers (src/roadsfx.ts vol, src/bugfx.ts pitch, road.ts bugHit/splat)
+const VOL = { bug_splat: 0.42, bug_tap: 0.5, bug_thunk: 0.55, bug_boing: 0.5, bug_stab: 0.55, land_glass: 0.75, slam: 0.6, hail_big: 0.7, puff_pop: 0.95, power_bam: 1, plunge_l: 1, hail: 0.45 };
+const LAND = { splat: 1, tap: 0.5, face: 1, thunk: 1.5, boing: 0.8, stab: 0.9, roll: 0.8 };
+// a bug flying into the glass: its splat, its own landing sound pitched by size, then a thunk (heavy) or a tap
+function bugHit(land, pitch) {
+  const lnd = land === 'face' ? 'bug_splat' : 'bug_' + land, hit = LAND[land];
+  return [R('bug_splat', { vol: 0.8 }), R(lnd, { rate: Math.pow(pitch, 0.35) }), land === 'thunk' || hit > 1.1 ? R('bug_thunk', { vol: 0.6 * hit }) : R('bug_tap', { vol: 0.5, rate: Math.pow(pitch, 0.3) })];
+}
+const GROUPS = [
+  ['In the game now: a big one hits', 'now', 'What plays when each of these lands on the windshield, the same mix and pitch as the game.', [
+    ['Hercules beetle', 'biggest thunk', bugHit('thunk', 0.55)],
+    ['Beetle', 'thunk', bugHit('thunk', 0.6)],
+    ['June bug', 'thunk', bugHit('thunk', 0.65)],
+    ['Bert the drill bug', 'thunk', bugHit('thunk', 0.75)],
+    ['Grub', 'fat splat', bugHit('splat', 0.8)],
+    ['Frog', 'splat', bugHit('splat', 0.7)],
+    ['Puffer', 'boing', bugHit('boing', 1.2)],
+    ['Tick', 'boing, big and low', bugHit('boing', 0.8)],
+    ['Porcupine', 'boing', bugHit('boing', 1.2)],
+    ['Fuzz', 'face first', [...bugHit('face', 1), R('bug_splat', { vol: 0.7, at: 0.11 })]],
+    ['Boss lands', 'thunk + slam', [R('bug_thunk', { rate: 0.7 }), R('slam')]],
+    ['Wave: 4 big ones at once', 'rings stack up', [...bugHit('thunk', 0.6), ...bugHit('boing', 1.2).map(p => ({ ...p, at: 0.05 })), ...bugHit('thunk', 0.75).map(p => ({ ...p, at: 0.12 })), ...bugHit('boing', 0.8).map(p => ({ ...p, at: 0.16 }))]],
+    ['Dad lands on Bert', 'cup, pitched down', [R('land_glass', { rate: 0.6 })]],
+    ['Puffer bursts', '', [R('puff_pop', { rate: 0.5, vol: 0.9 })]],
+    ['Big hail', 'with the slam', [R('hail_big', { rate: 0.75 }), R('slam', { vol: 0.8 })]],
+    ['Power BAM', '', [R('power_bam'), R('plunge_l', { at: 0.03, vol: 0.7, rate: 0.85 })]],
+  ]],
+  ['In the game, one piece at a time', 'one', 'The parts the mixes above are built from.', [
+    ['Bug boing', 'the cartoon boing', [R('bug_boing')]], ['Bug boing, low', 'tick size', [R('bug_boing', { rate: 0.92 })]],
+    ['Bug thunk', '', [R('bug_thunk')]], ['Bug thunk, low', 'boss size', [R('bug_thunk', { rate: 0.7 })]],
+    ['Bug splat', '', [R('bug_splat')]], ['Bug tap', '', [R('bug_tap')]], ['Cup on glass', '', [R('land_glass')]], ['Card slam', '', [R('slam')]],
+  ]],
+  ['Old beeps (before the sounds load)', 'old', 'For the first second or two of a game, or on a slow connection, the game plays these little synth sounds instead. One of them might be it.', [
+    ['Big bug, old beep', 'beetle size', [S(a => { a.tone('sine', 150 * 0.6, 48 * 0.6, 0.16, 0.6); a.thonk(); })]],
+    ['Puffer, old beep', '', [S(a => { a.tone('sine', 150 * 1.2, 48 * 1.2, 0.16, 0.6); a.thonk(); a.smoosh(); })]],
+    ['Boss, old beep', 'with the rising "dwoing"', [S(a => { a.thonk(); a.tone('sine', 95 * 0.7, 32 * 0.7, 0.45, 0.9); a.clunk(); })]],
+    ['Clunk', 'the rising part alone', [S(a => a.clunk())]],
+    ['Thonk', '', [S(a => a.thonk())]],
+    ['Big hail, old beep', '', [S(a => a.clunk())]],
+  ]],
+  ['New: harmonic rings', 'new', 'Glass that rings a clear note.', [
+    ['Wine glass', 'clear note, rings long', [N('wine_glass')]], ['Harmonic bwong', 'low note, slow wah-wah', [N('harmonic_bwong')]],
+    ['Glass chord', 'rings a happy chord', [N('harmonic_chord')]], ['Singing bowl', 'two tones wobbling', [N('singing_bowl')]],
+    ['Tuning fork', 'pure "eeee"', [N('tuning_fork')]], ['Glass ping', 'tiny bright PING', [N('glass_ping')]],
+  ]],
+  ['New: windshield thunks', 'new', 'Thick car glass: a thump and a short ring.', [
+    ['Windshield thunk', 'fat bug at highway speed', [N('windshield_thunk')]], ['Windshield boom', 'the whole car hums', [N('windshield_boom')]],
+    ['Real knock, huge', 'a real window knock, slowed', [N('real_knock_big')]], ['Real knock + ring', 'real knock, glass rings on', [N('real_knock_ring')]],
+    ['Thunk hum', 'hum slides down', [N('thunk_hum')]], ['Fishbowl bonk', 'hollow, a bit watery', [N('fishbowl_bonk')]],
+  ]],
+  ['New: wobbly boings', 'new', 'The pitch swings after the hit.', [
+    ['Wobble board', '"wubba-wubba"', [N('wobble_board')]], ['Fast wobble', '"bwibibibing"', [N('wobble_fast')]],
+    ['Saw wobble', 'bent hand saw "wowowow"', [N('saw_wobble')]], ['Doorstop spring', '"dyoing-oing-oing"', [N('doorstop_spring')]],
+    ['Cartoon boing, big', 'the game boing, slowed', [N('cartoon_boing_low')]], ['Boing + glass note', 'boing with a ring under it', [N('boing_plus_ring')]],
+    ['Ruler twang', 'buzzy "brrrung"', [N('ruler_twang')]], ['Doink', 'note slides up', [N('doink_up')]],
+  ]],
+  ['New: big glass resonance', 'new', 'Big, ringing, a bit silly.', [
+    ['Glass gong', 'GONNNG with a shimmer', [N('gong_glass')]], ['Bell dong', 'church bell', [N('bell_dong')]],
+    ['Ring wah', 'rings then "wah"', [N('ring_wah')]], ['Doppler ring', 'drops as it flies past', [N('doppler_ring')]],
+    ['Bottle bonk', 'pop bottle "bonk"', [N('bottle_bonk')]], ['Slinky spring', '"tchwoom" round a coil', [N('slinky_spring')]],
+  ]],
+];
+
+let ctx, man = null, noiseB; const bufs = {}, last = {}, live = new Set();
+async function getBuf(p) {
+  if (p.glass) return bufs['g:' + p.glass] ??= decode(`glass/${p.glass}.mp3`);
+  man ??= fetch('road/manifest.json').then(r => r.json());
+  const n = (await man)[p.road] || 1;
+  bufs['r:' + p.road] ??= Promise.all(Array.from({ length: n }, (_, i) => decode(`road/${p.road}_${i}.mp3`)));
+  const list = await bufs['r:' + p.road];
+  let i = Math.floor(Math.random() * list.length); if (list.length > 1 && i === last[p.road]) i = (i + 1) % list.length; last[p.road] = i;
+  return list[i];
+}
+async function decode(url) { const ab = await (await fetch(url)).arrayBuffer(); return new Promise((ok, no) => ctx.decodeAudioData(ab, ok, no)); }
+function out(vol) { const g = ctx.createGain(); g.gain.value = vol; g.connect(ctx.destination); return g; }
+// the game's old synth voices (src/audio.ts tone / hiss / thonk / clunk / smoosh), so the old beeps sound the same
+const A = {
+  tone(type, f0, f1, dur, vol, when = 0) {
+    const t = ctx.currentTime + when, o = ctx.createOscillator(), g = ctx.createGain(); o.type = type;
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(out(0.9)); o.start(t); o.stop(t + dur + 0.02); live.add(o); o.onended = () => live.delete(o);
+  },
+  hiss(dur, vol, f0, f1, when = 0, q = 1.2, type = 'bandpass') {
+    if (!noiseB) { noiseB = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noiseB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const t = ctx.currentTime + when, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseB; f.type = type; f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(out(0.9)); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02); live.add(s); s.onended = () => live.delete(s);
+  },
+  thonk() { this.tone('triangle', 190, 120, 0.11, 0.5); this.tone('square', 95, 70, 0.06, 0.12); },
+  clunk() { this.tone('square', 140, 70, 0.09, 0.35); this.hiss(0.06, 0.4, 900, 300, 0, 1); this.tone('triangle', 300, 900, 0.3, 0.3, 0.05); },
+  smoosh() { this.tone('sawtooth', 520, 760, 0.22, 0.06); this.tone('sine', 140, 90, 0.12, 0.35); this.hiss(0.1, 0.2, 500, 250, 0, 1, 'lowpass'); },
+};
+async function play(list, el) {
+  ctx ??= new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running') await ctx.resume();
+  el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 160);
+  const bs = await Promise.all(list.map(p => p.synth ? null : getBuf(p)));
+  const now = ctx.currentTime + 0.02;
+  list.forEach((p, i) => {
+    if (p.synth) { setTimeout(() => p.synth(A), (p.at || 0) * 1000); return; }
+    const s = ctx.createBufferSource(); s.buffer = bs[i];
+    // road sounds get the game's little pitch nudge and level; new ones play as made
+    s.playbackRate.value = (p.rate ?? 1) * (p.road ? Math.pow(2, (Math.random() * 2 - 1) * 1 / 12) : 1);
+    s.connect(out((p.vol ?? 1) * (p.road ? (VOL[p.road] ?? 0.6) * 1.4 : 0.85)));
+    s.start(now + (p.at || 0)); live.add(s); s.onended = () => live.delete(s);
+  });
+}
+document.getElementById('stop').onclick = () => { for (const s of live) try { s.stop(); } catch {} live.clear(); };
+const b = document.getElementById('b'); let num = 0;
+for (const [t, cls, sub, items] of GROUPS) {
+  const h = document.createElement('h2'); h.textContent = t; b.appendChild(h);
+  const p = document.createElement('p'); p.className = 's'; p.textContent = sub; b.appendChild(p);
+  const g = document.createElement('div'); g.className = 'g ' + cls; b.appendChild(g);
+  for (const [name, small, list] of items) {
+    const e = document.createElement('button'); e.innerHTML = `<b>${++num}</b>${name}${small ? `<small>${small}</small>` : ''}`;
+    e.addEventListener('click', () => play(list, e)); g.appendChild(e);
+  }
+}
+</script>
+</body>
+</html>

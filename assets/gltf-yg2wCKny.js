@@ -1,0 +1,1 @@
+import{G as o}from"./RoomEnvironment-CQaWSIAO.js";import{D as t}from"./latin-400-Cf0EVe0E.js";let r=null;function d(){if(r)return r;const e=new t;return e.setDecoderPath("draco/"),e.setDecoderConfig({type:"wasm"}),e.setWorkerLimit(2),e.preload(),r=new o,r.setDRACOLoader(e),r}export{d as g};
