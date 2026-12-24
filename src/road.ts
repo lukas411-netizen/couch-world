@@ -624,7 +624,7 @@ const FRESH = /[?&]new\b/.test(location.search);
 const SAVE = RATE_ON() ? 'cw.road.rate' : /[?&]tap\b/.test(location.search) ? 'cw.road.tap' : FRESH ? 'cw.road.new' : 'cw.road.v1';   // ?rate keeps its own save, so rating bugs never touches the real game's
 function RATE_ON() { return /[?&]rate\b/.test(location.search); }
 if (FRESH) try { localStorage.removeItem(SAVE); } catch { /* blocked */ }
-interface PSave { dd?: string; dn?: number; sg2?: number[]; clean?: number[]; escB?: number[]; best: number; plays: number; bugs: number; spare: number; spSeen?: number; beaten: number[]; tools: string[]; secrets: string[]; stars: number[]; chains: number[]; seen: number[]; chat: number; at: number; taught: Record<string, number>; sg: number[]; belly?: Record<string, number>; bellyNew?: boolean; named?: number[]; named2?: number[]; sq?: Record<number, number>; met?: Record<number, number> }
+interface PSave { ggoo?: number; dd?: string; dn?: number; sg2?: number[]; clean?: number[]; escB?: number[]; best: number; plays: number; bugs: number; spare: number; spSeen?: number; beaten: number[]; tools: string[]; secrets: string[]; stars: number[]; chains: number[]; seen: number[]; chat: number; at: number; taught: Record<string, number>; sg: number[]; belly?: Record<string, number>; bellyNew?: boolean; named?: number[]; named2?: number[]; sq?: Record<number, number>; met?: Record<number, number> }
 function load(): PSave { let s: PSave = { best: 0, plays: 0, bugs: 0, spare: 0, beaten: [], tools: [], secrets: [], stars: [], chains: [], seen: [], chat: 0, at: 0, taught: {}, sg: [] }; try { s = { ...s, ...JSON.parse(localStorage.getItem(SAVE) || '{}') }; } catch { /* blocked */ }
   if (!s.clean) s.clean = [...s.beaten];   // saves from before the clean-sweep rule keep every stop they had opened
   s.stars.forEach((n, i) => { if (s.sg[i] === undefined && n) s.sg[i] = [0, 1, 3, 7][Math.min(3, n)]; });   // saves from before each star was remembered on its own
@@ -1620,7 +1620,7 @@ export class RoadTrip {
   private lv = 0; private lives = 3; private result: '' | 'win' | 'lose' = ''; private onMap = false; private toolOut = false; private signOut = false; private toolT: THREE.Texture | null = null;
   private joe = 0; private cupT: THREE.Texture | null = null;   // coffee: for a few seconds the cup never slips
   private press = 0;
-  private hz = new Hazards(this, GZ, L); private noSave = false; private wiperOn() { return !!LEVELS[this.lv].wiper; }
+  private hz = new Hazards(this, GZ, L); private noSave = false; private wiperOn() { return !!LEVELS[this.lv].wiper; } private keep() { store(this.save); }
   private slow = 0; private snap = ''; private snapAt = -1; private snapNow = false;
   private cause = ''; private moment: [string, string, string] | null = null; private notes = new Set<string>();
   private zapT = 0; private zapNext = 8; private zapCk = 0; private zapGot = 0; private goo: GooCover | null = null; private boomTick = 0; private porcNext = 6; private jackNext = 5; private cracks = 0; private mvN = 0; private quills: { m: THREE.Object3D; x: number; y: number; vx: number; vy: number; t: number; hit?: boolean }[] = [];
@@ -2200,7 +2200,7 @@ export class RoadTrip {
     { // the dashboard dog nods: the hum of the road, every thump on the glass, every swerve
       const k = this.shake - this.dogS; this.dogS = this.shake; if (k > 0.02) this.dogV += (this.dogA > 0 ? -1 : 1) * Math.min(2.4, 1.1 + k * 3);
       const e = Math.min(dt, 0.033); this.dogV += (-90 * this.dogA - 2.2 * this.dogV + Math.sin(this.t * 9.1) * 0.75 + Math.sin(this.t * 13.7) * 0.4 - this.swG() * 18) * e; this.dogA = THREE.MathUtils.clamp(this.dogA + this.dogV * e, -0.3, 0.3); }
-    if (this.hz.rv) { if (this.hz.reviveStep(dt)) this.rejoin(); else { this.place(0); return; } }   // the spare plunger's show: the game stands still for it
+    if (this.hz.rv) { if (this.hz.reviveStep(dt)) this.rejoin(true); else { this.place(0); return; } }   // the spare plunger's show: the game stands still for it
     if (this.slow > 0) { this.slow -= dt; dt *= 0.25; }   // the plunge that makes the stop plays in slow motion
     this.hush = 0;   // no slow motion on a first-time tag: Luke 2026-12-11 felt it as lag
     this.measure(); this.darkDraw();
@@ -4215,14 +4215,14 @@ export class RoadTrip {
     this.rejoin();
   }
   /** back on the glass after a fall (the spare plunger's beam has just hit) */
-  private rejoin() {
+  private rejoin(lifted = false) {
     if (LEVELS[this.lv].hail && !this.hl.fin) { this.hailClear(); this.hl.phase = 'calm'; this.hl.t = 0; this.hl.gap = Math.max(this.hl.gap, 2.6); }   // a breath before the next ice
     this.blind = false; this.chain = 0; this.setChain(); this.next = null; this.ui.warn.classList.remove('on');
     if (this.dad) { this.dad.eyeShut = null; this.dad.nodes.Head?.scale.setScalar(1); }
     let n = this.bugs(); for (const k of this.things) if (k.kind === 'small' && k.pop === undefined && n > 5) { k.pop = 0; n--; }
-    this.hold.rotation.set(0, 0, 0); this.x = 0; this.y = -this.gh - 1; this.z = 0; this.vx = 0; this.vy = 0; this.phase = 'fall';
+    this.hold.rotation.set(0, 0, 0); this.x = 0; this.y = lifted ? 0.5 - L - 0.7 : -this.gh - 1; this.z = 0; this.vx = 0; this.vy = 0; this.phase = 'fall';
     if (this.wp.phase !== 'rest') { this.wp.phase = 'rest'; this.wp.dir = -this.wp.dir; } this.wp.back = false; this.wp.next = this.time + 5; this.sw.phase = 'rest'; this.sw.next = Math.max(this.sw.next, this.time + 7);
-    this.gripMax = GRIP * 1.6; this.jumpTo(0, 0.5, 0.45);
+    this.gripMax = GRIP * 1.6; this.jumpTo(0, 0.5, lifted ? 0.16 : 0.45);   // the spare's light has already lifted him: he is slammed on from right there
     this.beat('back');
     this.ui.score.style.opacity = '1'; this.hudDraw();
   }
@@ -5203,11 +5203,11 @@ export class RoadTrip {
       b.innerHTML = `<div class="stars">${[0, 1, 2].map((i) => `<b class="${m >> i & 1 ? 'y' : ''}${(m & ~had) >> i & 1 ? ' nu' : ''}">★</b>`).join('')}</div>`
         + `<div class="why">${g.map(([ic, t], i) => `<div class="${m >> i & 1 ? 'y' : ''}"><em>${m >> i & 1 ? '★' : '☆'}</em>${this.ic(ic)}<span>${t}${m >> i & 1 ? '' : ' <i>' + l[i][1] + '</i>'}</span></div>`).join('')}</div>`
         + this.sweepHTML() + this.dailyHTML()
-        + this.bellyRow() + this.jarHTML(this.save.bugs, this.run + this.sy.dly);
+        + this.bellyRow() + this.hz.ggRow() + this.jarHTML(this.save.bugs, this.run + this.sy.dly);
     } else {
       b.innerHTML = (this.cause === 'wiper' || this.cause === 'spr' ? '' : `<div class="got">${this.ic(why[0])}<span>${why[2]}</span></div>`)   // the wiper tip isn't needed on the card (Luke 2026-12-13)
         + `<div class="short">${this.sy.bossPh !== 'none' && v.boss ? `${v.boss.name} HAD ${this.sy.bossHp} LEFT` : `${Math.max(0, v.need - this.got - (v.boss?.hp ?? 0))} BUGS SHORT OF THE STOP`}</div>`
-        + this.bellyRow() + (this.run ? this.jarHTML(this.save.bugs, this.run, true) : '');
+        + this.bellyRow() + this.hz.ggRow() + (this.run ? this.jarHTML(this.save.bugs, this.run, true) : '');
     }
     (o.querySelector('.q') as HTMLElement).innerHTML = this.talk(tk[1] ? [tk[0], tk[1], ''] : tk); this.ui.car.classList.remove('on');
     (o.querySelector('.t') as HTMLElement).textContent = win ? 'TAP FOR THE MAP' : SKM ? 'GO' : 'TAP TO TRY AGAIN'; this.paintIcons();
