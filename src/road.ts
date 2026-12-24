@@ -1480,7 +1480,8 @@ const CSS7 = `
 #rd .over .t { display:none !important; }
 ${goCss('#rd .gobig', 'absolute')}
 ${HOWTO_CSS}
-#rd.hk1 .hud, #rd.hk1 .score, #rd.hk1 .pts, #rd.hk1 .goal, #rd.hk1 .pw, #rd.hk1 .mus, #rd.hk1 .chain { display:none !important; }
+/* Luke 2026-12-23: he missed the progress bar on the first Driveway, so the top bar stays on in the first minute too (the hook had hidden it) */
+#rd.hk1 .score, #rd.hk1 .pts, #rd.hk1 .goal, #rd.hk1 .pw, #rd.hk1 .mus, #rd.hk1 .chain { display:none !important; }
 ${BUGCARD_CSS}
 ${BELLY_CSS}
 ${WHO_CSS}
