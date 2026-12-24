@@ -1,7 +1,7 @@
 // 2026-12-23 hazards + big moments (src/hazards.ts): staged pictures. SCENE=pothole|bounce|semi|bird|branch|frost|gold|revive|hail   (vite on PORT)
 const { open } = require('../couch-round/lib.cjs');
 const fs = require('fs'); const OUT = process.env.OUT || '/tmp/hz'; fs.mkdirSync(OUT, { recursive: true }); const SC = process.env.SCENE || 'pothole';
-const LV = { pothole: 1, bounce: 1, semi: 2, bird: 1, branch: 3, frost: 3, gold: 1, revive: 2, hail: 3 }[SC];
+const LV = { sound: 1, pothole: 1, bounce: 1, semi: 2, bird: 1, branch: 3, frost: 3, gold: 1, revive: 2, hail: 3 }[SC];
 const HZ = { pothole: 'pothole', bounce: 'pothole', semi: 'semi', bird: 'bird', branch: 'branch', frost: 'frost' }[SC];
 (async () => {
   const { browser, page, errors } = await open((HZ ? '?haz=' + HZ : '?nohaz') + (process.env.Q || ''), { page: '/plunger.html', ready: '__phone', w: 390, h: 844, clock: true, dpr: +(process.env.DPR || 1), seed: +(process.env.SEED || 5) });
@@ -39,7 +39,18 @@ const HZ = { pothole: 'pothole', bounce: 'pothole', semi: 'semi', bird: 'bird', 
     await P(() => { const p = window.__phone.p, k = p.things.find((q) => q.gr && p.live(q)); if (k) p.jumpTo(k.x, k.y); }); await tick(700, 'double'); await tick(3500, 'ending'); await tick(1800, 'back');
   } else if (SC === 'revive') {
     await P(() => { const p = window.__phone.p; p.wipe(1); }); for (let i = 0; i < 60 && !(await P(() => !!window.__phone.p.hz.rv)); i++) await tick(50);
-    await shot('fell'); await tick(450, 'dim'); await tick(350, 'spare-lights'); await tick(300, 'glow'); for (let i = 0; i < 40 && (await P(() => { const v = window.__phone.p.hz.rv; return v && v.st < 2; })); i++) await page.clock.runFor(16); await P(() => document.getAnimations().forEach((a) => { try { if (/rvBeam|rvRay/.test(a.animationName)) { a.currentTime = a.animationName === 'rvBeam' ? 240 : 600; a.pause(); } } catch (e) {} })); await shot('beam'); if (process.env.BEAM) { await browser.close(); return; } await tick(200, 'beam2'); await tick(150, 'thwack'); await tick(350, 'back-on'); await tick(600, 'saved'); await tick(900, 'line');
+    const until = async (t, name, wait = 0) => { for (let i = 0; i < 400 && (await P((t) => { const v = window.__phone.p.hz.rv; return v && v.t < t; }, t)); i++) await page.clock.runFor(16); if (wait) await page.waitForTimeout(wait); await shot(name); };
+    await until(0.3, 'fell'); await until(0.9, 'charge-starts', 300); await until(1.5, 'charging', 900); await until(1.95, 'full-charge', 600);
+    await P(() => document.getAnimations().forEach((a) => { try { if (a.animationName === 'rvBeam') { a.currentTime = 240; a.pause(); } } catch (e) {} })); await shot('zap');
+    await until(9, 'hit'); await tick(100, 'slam'); await tick(300, 'back-on'); await tick(500, 'banner'); await tick(900, 'line');
+  } else if (SC === 'sound') {
+    const r = await P(async () => {
+      const m = await import('/src/hazards.ts'), sr = 44100, ctx = new OfflineAudioContext(1, sr * 3.4, sr), nb = ctx.createBuffer(1, sr * 2, sr), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      m.reviveSfx(ctx, ctx.destination, nb, 1.5, 1.6); const buf = await ctx.startRendering(), x = buf.getChannelData(0), out = []; let peak = 0;
+      for (let i = 0; i < x.length; i += sr / 10) { let s = 0, pk = 0; for (let j = i; j < Math.min(x.length, i + sr / 10); j++) { s += x[j] * x[j]; pk = Math.max(pk, Math.abs(x[j])); } out.push([+(i / sr).toFixed(1), +Math.sqrt(s / (sr / 10)).toFixed(3), +pk.toFixed(2)]); peak = Math.max(peak, pk); }
+      return { peak, out };
+    });
+    console.log('peak', r.peak); for (const [t, rms, pk] of r.out) console.log(t.toFixed(1), 'rms', rms.toFixed(3), 'peak', pk.toFixed(2), '#'.repeat(Math.round(rms * 60)));
   } else if (SC === 'hail') {
     await P(() => { const p = window.__phone.p; p.hl.t = 0; p.hl.gap = 0; p.hl.phase = 'calm'; p.wv.st = 'swarm'; p.wv.i = 0; p.wv.t = 0; }); await tick(300, 'red-circle');
     const at = await P(() => { const d = window.__phone.p.hl.dots.find((q) => q.me); return d ? d.at : 1.5; }); await tick(Math.max(0, at * 1000 - 300 - 350), 'ice-coming'); await tick(250, 'ice-close'); await tick(200, 'hit'); await tick(300, 'falls');
