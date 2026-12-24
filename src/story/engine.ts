@@ -6,6 +6,9 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Actor } from './actor';
 import { gltfLoader } from '../gltf';
+import { Audio } from '../audio';
+import { RoadSfx } from '../roadsfx';
+import { RoadMusic, type Track } from '../roadmusic';
 
 export type Box = { x0: number; x1: number; z0: number; z1: number };
 export type Line = [string, string, (() => void)?];
@@ -17,6 +20,7 @@ export interface Def {
   x: number; z: number;                              // where Dad starts
   x0: number; x1: number; z0: number; z1: number;    // the floor
   cam: [number, number];                             // how far the camera may slide (x)
+  music?: string;                                    // this stop's tune (public/music/<name>_bed.mp3)
   items: Record<string, [number | string, string, number?]>;   // id: [picture number on the sheet or an emoji, name, sheet]
   secrets: string[];
   names: Record<string, string>; glyph?: Record<string, string>;
@@ -58,10 +62,20 @@ async function engine(def: Def) {
   window.addEventListener('orientationchange', () => setTimeout(size, 250)); window.visualViewport?.addEventListener('resize', size); if ('ResizeObserver' in window) new ResizeObserver(size).observe(canvas);
   window.addEventListener('resize', size); size();
 
-  // ---------- sound: tiny synth blips (real sounds come in a later pass) ----------
-  let ac: AudioContext | null = null;
-  const tone = (f: number, d = 0.08, v = 0.05, type: OscillatorType = 'triangle', at = 0, f2 = f) => { try { ac ??= new AudioContext(); if (ac.state === 'suspended') void ac.resume(); const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at; o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + 0.02); } catch { /* no sound */ } };
-  const jingle = () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.16, 0.07, 'triangle', i * 0.08));
+  // ---------- sound (Luke 2026-12-23: "some good sfx and some cool background music") ----------
+  // The same sound kit and mixer as the windshield game (roadsfx.ts, roadmusic.ts), so both halves sound like one game. Each stop has its own
+  // tune (def.music; written in tools/music/make.py). snd(name, fallback) plays a recorded sound, or the old synth blip until the files have loaded.
+  const audio = new Audio(), sx = new RoadSfx(audio), mu = new RoadMusic(audio); sx.onHero = (at, k) => mu.duck(at, k); sx.onBig = (at, d, h) => mu.big(at, d, h);
+  const wake = () => { audio.unlock(); sx.init(); mu.init(); mu.play((def.music ?? 'home') as Track); };
+  window.addEventListener('pointerdown', wake, true); window.addEventListener('keydown', wake, true);
+  const snd = (name: string, fb?: () => void, o: { vol?: number; rate?: number; at?: number } = {}) => { if (!sx.play(name, o)) fb?.(); };
+  const tone = (f: number, d = 0.08, v = 0.05, type: OscillatorType = 'triangle', at = 0, f2 = f) => { try { const ac = audio.ctx; if (!ac || audio.muted) return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at; o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(audio.sfxBus); o.start(t); o.stop(t + d + 0.02); } catch { /* no sound */ } };
+  // a footstep: a soft low thump, left foot and right foot a shade apart
+  let foot = 0, stepD = 0; const step = () => { foot ^= 1; tone(foot ? 105 : 92, 0.07, 0.11, 'sine', 0, 52); tone(900, 0.02, 0.012, 'triangle'); };
+  // the ♪ button: music on and off, remembered (the same setting as the windshield game)
+  const musEl = document.createElement('button'); musEl.id = 'mus'; const musMark = () => { musEl.textContent = mu.level > 0 ? '♪' : '♪̸'; musEl.classList.toggle('off', mu.level <= 0); }; musMark();
+  musEl.addEventListener('pointerdown', (e) => { e.stopPropagation(); wake(); mu.setLevel(mu.level > 0 ? 0 : 0.7); musMark(); snd('click'); }); $('#ui').appendChild(musEl);
+  const jingle = () => snd('tool', () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.16, 0.07, 'triangle', i * 0.08)));
 
   // ---------- save ----------
   let S: Save = { f: {}, items: def.init?.() ?? [], x: def.x, z: def.z };
@@ -131,7 +145,7 @@ async function engine(def: Def) {
     l[2]?.();
   };
   const say = (lines: Line[], then: (() => void) | null = null) => { queue = lines.slice(); after = then; dad.path = []; showLine(); };
-  const advance = () => { if (typing < full.length) { typing = full.length; txEl.textContent = full; return; } queue.shift(); tone(660, 0.05, 0.03); showLine(); };
+  const advance = () => { if (typing < full.length) { typing = full.length; txEl.textContent = full; return; } queue.shift(); snd('click', () => tone(660, 0.05, 0.03), { vol: 0.5 }); showLine(); };
   dlgEl.addEventListener('pointerdown', (e) => { e.stopPropagation(); advance(); });
   // portraits: a quick photo of a head, taken in the game's own light with everything else put away
   const snap = (id: string, o: THREE.Object3D, yaw: number, top: number, span: number) => {
@@ -151,7 +165,7 @@ async function engine(def: Def) {
   const drawPocket = (fresh = '') => { pocketEl.innerHTML = ''; for (const id of S.items) { if (!ITEM[id]) continue; const d = document.createElement('div'); d.className = 'it' + (id === fresh ? ' new' : ''); icon(d, id); pocketEl.appendChild(d); } };
   const give = (id: string, then: (() => void) | null = null) => { if (!has(id)) S.items.push(id); save(); busy = true; icon($('#got .big'), id); $('#got b').textContent = ITEM[id][1]; gotEl.classList.add('on'); jingle(); dad.play('pick', 0.15, true); setTimeout(() => { gotEl.classList.remove('on'); busy = false; dad.play('idle'); drawPocket(id); refresh(); then?.(); }, 1300); };
   const take = (id: string) => { S.items = S.items.filter((i) => i !== id); save(); drawPocket(); };
-  const secret = (id: string) => { if (!F['s_' + id]) { F['s_' + id] = 1; save(); tone(1320, 0.2, 0.05, 'sine', 0, 1760); } };
+  const secret = (id: string) => { if (!F['s_' + id]) { F['s_' + id] = 1; save(); snd('star', () => tone(1320, 0.2, 0.05, 'sine', 0, 1760)); snd('sparkle', undefined, { at: 0.12 }); } };
   const refresh = () => {
     if (!hooks) return;
     todoEl.innerHTML = '<h4>TO DO</h4>' + hooks.todo().map(([t, c]) => `<div class="${c ?? ''}">${t}</div>`).join(''); todoEl.style.display = hooks.showTodo() ? '' : 'none';
@@ -168,10 +182,10 @@ async function engine(def: Def) {
    let morph = 0, dir = 0;   // dir -1 = shrinking, +1 = growing; morph = seconds into it
   if (def.tiny && !F.intro) dad.root.scale.setScalar(SMALL);
   const flash = () => { $('#flash').style.opacity = '0.85'; setTimeout(() => ($('#flash').style.opacity = '0'), 320); };
-  const resize = (d: -1 | 1) => { dir = d; morph = 0.001; flash(); for (let i = 0; i < 9; i++) tone(d < 0 ? 900 - i * 80 : 260 + i * 80, 0.09, 0.06, 'sine', i * 0.06); };
+  const resize = (d: -1 | 1) => { dir = d; morph = 0.001; flash(); snd(d < 0 ? 'power_wind' : 'power_go', undefined, { vol: 0.7 }); for (let i = 0; i < 9; i++) tone(d < 0 ? 900 - i * 80 : 260 + i * 80, 0.09, 0.06, 'sine', i * 0.06); };
 
   const endEl = $('#end'); let endHref = '';
-  const endCard = (h: string, p: string, go: string, href: string) => { $('#end h2').textContent = h; $('#end p').textContent = p; $('#end .go').textContent = go; endHref = href; endEl.classList.add('on'); };
+  const endCard = (h: string, p: string, go: string, href: string) => { $('#end h2').textContent = h; $('#end p').textContent = p; $('#end .go').textContent = go; endHref = href; endEl.classList.add('on'); mu.sting('win'); };
   $('#end .go').addEventListener('click', () => { location.href = endHref; });
 
   // ---------- input ----------
@@ -179,13 +193,13 @@ async function engine(def: Def) {
   let ptr: { id: number; x0: number; y0: number; x: number; y: number; drag: boolean } | null = null; let jx = 0, jz = 0; const keys = new Set<string>();
   const proj = new THREE.Vector3(); const toScreen = (x: number, y: number, z: number): [number, number, number] => { proj.set(x, y, z).project(cam); return [(proj.x * 0.5 + 0.5) * VW, (-proj.y * 0.5 + 0.5) * VH, proj.z]; };
   const ray = new THREE.Raycaster(), floorP = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), v3 = new THREE.Vector3();
-  const useIt = (it: It) => { if (talking || busy) return; const [sx, sz] = it.stand, go = () => { dad.face(it.x, it.z); it.seen = true; tone(520, 0.06, 0.04); it.use(); }; if (Math.hypot(dad.x - sx, dad.z - sz) < 0.35) return go(); const p = findPath(dad.x, dad.z, sx, sz); if (!p.length) return go(); dad.go(p, go); };
+  const useIt = (it: It) => { if (talking || busy) return; const [sx, sz] = it.stand, go = () => { dad.face(it.x, it.z); it.seen = true; snd('tip', () => tone(520, 0.06, 0.04)); it.use(); }; if (Math.hypot(dad.x - sx, dad.z - sz) < 0.35) return go(); const p = findPath(dad.x, dad.z, sx, sz); if (!p.length) return go(); dad.go(p, go); };
   const tap = (x: number, y: number) => {
     if (talking) return advance(); if (busy || morph) return;
     let best: It | null = null, bd = 1e9; for (const it of its) { if (it.on && !it.on()) continue; const [sx, sy] = toScreen(it.x, it.y * 0.6, it.z), [ex] = toScreen(it.x + it.r, it.y * 0.6, it.z), rr = Math.max(34, Math.abs(ex - sx) * 1.1), d = Math.hypot(sx - x, sy - y); if (d < rr && d < bd) { bd = d; best = it; } }
     if (best) return useIt(best);
     ray.setFromCamera(new THREE.Vector2((x / VW) * 2 - 1, -(y / VH) * 2 + 1), cam); if (!ray.ray.intersectPlane(floorP, v3)) return;
-    const p = findPath(dad.x, dad.z, Math.max(XMIN + 0.3, Math.min(XMAX - 0.3, v3.x)), Math.max(Z0 + 0.3, Math.min(Z1 - 0.45, v3.z))); if (p.length) { dad.go(p); tone(440, 0.04, 0.025); }
+    const p = findPath(dad.x, dad.z, Math.max(XMIN + 0.3, Math.min(XMAX - 0.3, v3.x)), Math.max(Z0 + 0.3, Math.min(Z1 - 0.45, v3.z))); if (p.length) { dad.go(p); snd('tick', () => tone(440, 0.04, 0.025), { vol: 0.6 }); }
   };
   canvas.addEventListener('pointerdown', (e) => { if (talking) return advance(); ptr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, drag: false }; try { canvas.setPointerCapture(e.pointerId); } catch { /* fine */ } });
   canvas.addEventListener('pointermove', (e) => { if (!ptr || e.pointerId !== ptr.id) return; ptr.x = e.clientX; ptr.y = e.clientY; const dx = ptr.x - ptr.x0, dy = ptr.y - ptr.y0, d = Math.hypot(dx, dy); if (!ptr.drag && d > 14) { ptr.drag = true; dad.path = []; dad.onArrive = null; stickEl.style.display = 'block'; stickEl.style.transform = `translate(${ptr.x0}px,${ptr.y0}px)`; }
@@ -212,9 +226,11 @@ async function engine(def: Def) {
     let small = dad.root.scale.x < 0.5 ? 1 : 0;
     if (morph) { morph += dt; const k = Math.min(1, morph / 1.1), e = 1 - Math.pow(1 - k, 3), wob = Math.sin(k * 20) * 0.06 * (1 - k), s = dir < 0 ? 1 - e * (1 - SMALL) + wob : SMALL + e * (1 - SMALL) + wob; small = dir < 0 ? Math.min(1, morph / 1.2) : 1 - Math.min(1, morph / 1.2);
       dad.root.scale.setScalar(s); dad.root.rotation.y = dad.yaw + (1 - k) * morph * 14; shoeLight.intensity = 0.5 + (1 - k) * 14; if (k >= 1 && dir > 0) { morph = 0; dad.root.scale.setScalar(1); shoeLight.intensity = 0.5; } }
-    if (sp > 0) { printD += sp * dt; if (printD > 0.42) { printD = 0; const p = prints[printI++ % prints.length], side = printI % 2 ? 0.1 : -0.1; p.m.position.set(dad.x + Math.cos(dad.yaw) * side, 0.03, dad.z - Math.sin(dad.yaw) * side); p.m.rotation.z = dad.yaw; p.t = 0; } }
+    if (sp > 0) { printD += sp * dt; stepD += sp * dt; if (stepD > 0.6) { stepD = 0; if (!small) step(); }
+      if (printD > 0.42) { printD = 0; const p = prints[printI++ % prints.length], side = printI % 2 ? 0.1 : -0.1; p.m.position.set(dad.x + Math.cos(dad.yaw) * side, 0.03, dad.z - Math.sin(dad.yaw) * side); p.m.rotation.z = dad.yaw; p.t = 0; } }
     for (const p of prints) { p.t += dt; (p.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.75 - p.t * 0.25); }
     const pulse = 0.85 + Math.sin(tAll * 5) * 0.15; for (const s of shoeGlow) (s.material as THREE.SpriteMaterial).opacity = pulse * 0.4; for (const m of bootMats) m.emissiveIntensity = 0.34 + Math.sin(tAll * 5) * 0.12;   // the boots themselves glow (the model's glow map); the halo is only a soft spill on the floor
+    mu.talk(talking); mu.lift(small > 0.5);
     hooks?.frame?.(dt, tAll);
     // camera: never turns, follows him, looks a little ahead; it leans in when he is tiny
     const lookX = Math.max(def.cam[0], Math.min(def.cam[1], dad.x + Math.sin(dad.yaw) * (sp > 0 ? 0.5 : 0)));
@@ -234,7 +250,7 @@ async function engine(def: Def) {
 
   const E = {
     def, scene, cam, renderer, sun, canvas, S, F, ITEM, dad, cast, blockers, its, glowTex, faces,
-    tone, jingle, save, hit, regrid, findPath, npcBox, say, advance, snap, has, give, take, secret, refresh, drawPocket, add, useIt, toScreen, flash, resize, endCard,
+    tone, jingle, snd, audio, mu, sx, save, hit, regrid, findPath, npcBox, say, advance, snap, has, give, take, secret, refresh, drawPocket, add, useIt, toScreen, flash, resize, endCard,
     get talking() { return talking; }, get busy() { return busy; }, set busy(v: boolean) { busy = v; }, get near() { return near; }, get morph() { return morph; }, get t() { return tAll; },
     run(h: Hooks) {
       hooks = h; snapCast(); dots = its.map(() => { const d = document.createElement('div'); d.className = 'dot'; $('#ui').insertBefore(d, chipEl); return d; });

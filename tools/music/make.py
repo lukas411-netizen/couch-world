@@ -415,6 +415,76 @@ def stinger_lose():
     for j, n in enumerate(voice('Am7', 52, 4)): gtr.add(2.18 + j * 0.06, 2.6, n, 50)
     return s
 
+
+# ================================================================== STORY MODE, THE HOUSE: something is very wrong and Dad says it's fine.
+# A sneaky caper: plucked bass walking down, muted guitar ticks, a marimba tune that keeps looking over its shoulder (Luke 2026-12-23: "cool background music")
+@song('home')
+def _():
+    s = Song(104, 4, 16, swing=1 / 6, seed=11)
+    bars = per_bar('Am | Am | Dm7 | E7 | Am | F | Dm7 | E7 | F | C | Dm7 | E7 | Am | F | Dm7 E7 | Am')
+    bass = s.part(32, vol=104, pan=60, rev=18)        # upright bass, the creeping line
+    for i, (b, l, c) in enumerate(flat(bars, 4)):
+        r = root(c, 33); f = fifth(c, 33); f = f - 12 if f - r > 7 else f; _, iv = chord(c); t3 = r + iv[1]
+        if l == 4:
+            bass.add(b, 0.8, r, 76); bass.add(b + 1.5, 0.4, t3, 58); bass.add(b + 2, 0.8, f if f >= 28 else f + 12, 68); bass.add(b + 3, 0.45, t3, 56); bass.add(b + 3.5, 0.4, r + 1 if i % 4 == 3 else r - 2, 50)
+        else:
+            bass.add(b, 0.8, r, 74); bass.add(b + 1, 0.8, f if f >= 28 else f + 12, 62)
+    gtr = s.part(28, vol=74, pan=34, rev=25)          # muted guitar: two dry ticks a bar, like a clock
+    for b, l, c in flat(bars, 4):
+        vs = voice(c, 57, 3)
+        for bt in ([1, 2.5, 3] if l == 4 else [1]):
+            for j, n in enumerate(vs): gtr.add(b + bt + j * 0.006, 0.14, n, 50 - j * 3)
+    mar = s.part(12, vol=112, pan=74, rev=45)         # marimba tune
+    tune = mel('r/1 A4/.5 C5/.5 E5/1 D#5/.5 E5/.5 | r/2 C5/.5 B4/.5 A4/1 | r/1 D5/.5 F5/.5 A5/1 G5/.5 F5/.5 | E5/1.5 G#4/.5 B4/2 | '
+               'r/1 A4/.5 C5/.5 E5/1 D#5/.5 E5/.5 | F5/1.5 E5/.5 C5/2 | r/.5 D5/.5 F5/.5 D5/.5 A4/1 D5/1 | B4/1 G#4/1 E4/2 | '
+               'r/1 C5/.5 F5/.5 A5/1.5 G5/.5 | E5/1 G5/1 C5/2 | r/1 F5/.5 E5/.5 D5/1 A4/1 | G#4/.5 B4/.5 D5/.5 E5/.5 G#5/2 | '
+               'A5/1 E5/.5 C5/.5 A4/2 | r/1 A4/.5 C5/.5 F5/1 E5/1 | D5/1 F5/1 E5/1 G#4/1 | A4/3 r/1', 4)
+    mar.line(tune, 80, 0.8)
+    viol = s.part(45, vol=70, pan=50, rev=40)         # pizzicato strings answer in the gaps
+    for i, (b, l, c) in enumerate(flat(bars, 4)):
+        if l == 4 and i % 2 == 1:
+            vs = voice(c, 64, 3); viol.add(b + 2.5, 0.3, vs[2], 52); viol.add(b + 3, 0.3, vs[1], 48); viol.add(b + 3.5, 0.3, vs[0], 44)
+    br = s.part(40, drum=True, vol=72, rev=28)        # brushes + finger snaps on two and four
+    drums(br, 16, 4, lambda i: [(0, KICK, 36), (2.5, KICK, 26), (1, RIM, 46), (3, RIM, 50)] + [(k * 0.5, HATC, 30 if k % 2 else 22) for k in range(8)])
+    # LIFT (when it gets busy): vibraphone shadows the tune a third below-ish, shaker
+    lift = [s.part(11, vol=84, pan=30, rev=55), s.part(0, drum=True, vol=70, rev=20)]
+    lift[0].line([(b, d, n - 12) for b, d, n in tune], 46, 0.9)
+    drums(lift[1], 16, 4, lambda i: [(k * 0.5, SHAKER, 44 if k % 2 else 30) for k in range(8)] + [(1, TAMB, 40), (3, TAMB, 46)])
+    return s, lift
+
+# ================================================================== STORY MODE, THE GAS STATION: one pump, no traffic, heat coming off the road.
+# A slow desert shuffle: twangy baritone guitar tune with room around it, tremolo chords, brushes, a far-off harmonica
+@song('station')
+def _():
+    s = Song(84, 4, 16, swing=1 / 6, seed=12)
+    bars = per_bar('Em | Em | G | A | Em | Em | C | B7 | Am | Em | C | B7 | Em | G | A B7 | Em')
+    trem = s.part(27, vol=70, pan=38, rev=60, cho=70)   # clean electric guitar, slow strums
+    for b, l, c in flat(bars, 4):
+        strum(trem, c, b, 52, [(0, 'd', 1.8, 1)] + ([(2.5, 'u', 0.5, 0.7), (3, 'd', 0.9, 0.8)] if l == 4 else []), 46, n=4, gap=0.03)
+    bass = s.part(33, vol=100, rev=15)
+    for i, (b, l, c) in enumerate(flat(bars, 4)):
+        r = root(c, 28); f = fifth(c, 28); f = f - 12 if f - r > 7 else f
+        bass.add(b, 1.3, r, 72)
+        if l == 4: bass.add(b + 1.5, 0.4, r, 54); bass.add(b + 2, 1.2, f if f >= 26 else f + 12, 64); bass.add(b + 3.5, 0.4, r - 2 if i % 2 else r + 3, 50)
+    twang = s.part(26, vol=108, pan=70, rev=65)       # the tune, low and twangy (jazz guitar patch an octave down reads baritone)
+    tune = mel('E4/1.5 G4/.5 B4/2 | r/1 A4/.5 G4/.5 E4/2 | r/1 D4/.5 G4/.5 B4/1 D5/1 | C#5/1.5 A4/.5 E4/2 | '
+               'E4/1.5 G4/.5 B4/1.5 D5/.5 | E5/2 r/1 B4/.5 A4/.5 | G4/1 E4/1 C4/1 E4/1 | F#4/1.5 D#4/.5 B3/2 | '
+               'r/1 A4/.5 C5/.5 E5/1.5 D5/.5 | B4/2 G4/2 | r/1 G4/.5 C5/.5 E5/1 G5/1 | F#5/1 D#5/1 B4/2 | '
+               'E5/1.5 D5/.5 B4/1 G4/1 | D5/1.5 B4/.5 G4/2 | A4/1 C#5/1 B4/1 D#4/1 | E4/3 r/1', 4)
+    twang.line([(b, d, n - 12) for b, d, n in tune], 84, 0.95)
+    harp = s.part(22, vol=58, pan=84, rev=75)         # harmonica, far away, only the long notes of the second half
+    harp.line([(b, d, n) for b, d, n in tune if b >= 32 and d >= 1.5], 50, 1.0)
+    br = s.part(40, drum=True, vol=74, rev=35)
+    drums(br, 16, 4, lambda i: [(0, KICK, 38), (2, KICK, 30), (1, SNARE, 30), (3, SNARE, 34)] + [(k * 0.5, SHAKER, 36 if k % 2 == 0 else 24) for k in range(8)] + ([(3.5, TOM_L, 40)] if i % 4 == 3 else []))
+    lift = [s.part(11, vol=78, pan=30, rev=55), s.part(0, drum=True, vol=70, rev=20)]
+    rng = random.Random(13)
+    for b, l, c in flat(bars, 4):
+        vs = voice(c, 64, 4)
+        for k in range(int(l * 2)):
+            if rng.random() < 0.55: lift[0].add(b + k * 0.5, 0.4, vs[(k * 3 + int(b)) % 4], 44 + (8 if k % 2 == 0 else 0))
+    drums(lift[1], 16, 4, lambda i: [(1, TAMB, 44), (3, TAMB, 48), (1.5, CABASA, 34), (3.5, CABASA, 34)])
+    return s, lift
+
 # ------------------------------------------------------------------ build
 def build_loop(name):
     s, lift = SONGS[name]()
